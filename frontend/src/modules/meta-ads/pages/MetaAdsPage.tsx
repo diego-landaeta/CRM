@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState, lazy, Suspense } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { useCampusDeLaPantalla } from '@/shared/hooks/useCampusDeLaPantalla';
 import ElegirCampus from '@/shared/components/ui/ElegirCampus';
 import { ArrowsClockwise, PlugsConnected, Receipt, Eye, CursorClick, Target, ChartLineUp, Warning, Gear, CaretRight, CaretDown, Plus, CaretUpDown, Buildings } from '@phosphor-icons/react';
@@ -67,7 +68,9 @@ export default function MetaAdsPage() {
   // La app de Meta es de todo el CRM (#1209): solo quien tiene además `meta_ads.app`.
   const veLaApp = !soloVer && can('meta_ads.app');
   // El portfolio es del negocio entero, sin campus propio (#212, gemela de ISEIE#198):
-  // permiso dedicado, no basta con `meta_ads.edit` (#850/molinangel).
+  // permiso dedicado, no basta con `meta_ads.edit` (revisión de Diego 24/11: por rol
+  // lo veía y el 403 era del servidor, no de aquí; y de molinangel en #850: el
+  // catálogo lo pone en NADIE por defecto). Se enseña por el permiso, como pide el CLAUDE.md.
   const puedePortfolio = can('meta_ads.conectar_portfolio');
   const [accounts, setAccounts] = useState<MetaAccount[]>([]);
   // ID de la cuenta filtrada en la UI. null = "Todas" (agrega cross-cuentas, default).
@@ -79,7 +82,15 @@ export default function MetaAdsPage() {
   const [dashboard, setDashboard] = useState<MetaDashboard | null>(null);
   const [roi, setRoi] = useState<MetaRoiRow[]>([]);
   const [syncing, setSyncing] = useState(false);
-  const [tab, setTab] = useState<'campaigns' | 'products' | 'roi' | 'manual' | 'config' | 'portfolio'>('campaigns');
+  const [searchParams] = useSearchParams();
+  const TABS_VALIDAS = ['campaigns', 'products', 'roi', 'manual', 'config', 'portfolio'] as const;
+  type MetaAdsTab = (typeof TABS_VALIDAS)[number];
+  const tabDeLaUrl = searchParams.get('tab') as MetaAdsTab | null;
+  const tabInicial: MetaAdsTab =
+    tabDeLaUrl && TABS_VALIDAS.includes(tabDeLaUrl) && (tabDeLaUrl !== 'portfolio' || puedePortfolio)
+      ? tabDeLaUrl
+      : 'campaigns';
+  const [tab, setTab] = useState<MetaAdsTab>(tabInicial);
   const [productsView, setProductsView] = useState<any[]>([]);
   const [associateOpen, setAssociateOpen] = useState<MetaCampaign | null>(null);
   const [associateAdSetOpen, setAssociateAdSetOpen] = useState<MetaAdSet | null>(null);
