@@ -9,7 +9,7 @@ import { FINAL_RECORRIDO as FINAL, anclaje } from '@/shared/lib/recorridosComun'
  *
  * El mismo modelo que `recorridosCobros.ts`, que es donde se registra. Solo
  * importa TIPOS de allí (sin ciclo de módulos). IGUAL EN LOS DOS CRM: mismos
- * ids, anclajes y textos; la ruta es la misma en los dos.
+ * ids, anclajes y textos; solo cambia la ruta (aquí /clientes/apostillas, en CRM-ISEIE /clients/apostillas).
  */
 
 export type IdRecorridoApostillas = 'apostillas';
