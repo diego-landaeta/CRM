@@ -124,7 +124,7 @@ export async function negarSiTieneFactura(client, paymentId) {
   // termina antes y se ve: 409.
   await client.query('SELECT 1 FROM tutor_commissions WHERE payment_id = $1 ORDER BY id FOR UPDATE', [paymentId]);
   const { rows: [t] } = await client.query(`SELECT ${COMISION_TUTOR_PAGADA('$1')} AS pagada`, [paymentId]);
-  const motivo = motivoParaNoBorrar(rows,{ comisionTutorPagada: !!t?.pagada });
+  const motivo = motivoParaNoBorrar(rows, { comisionTutorPagada: !!t?.pagada });
   if (motivo) {
     const porFactura = rows.some((f) => !anuladaACero(f));
     throw new AppError(motivo, 409, porFactura ? 'PAYMENT_HAS_INVOICE' : 'PAYMENT_HAS_PAID_COMMISSION');
