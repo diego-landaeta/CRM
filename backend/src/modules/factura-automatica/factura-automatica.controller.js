@@ -1,7 +1,7 @@
 import { AppError } from '../../shared/utils/AppError.js';
 import * as service from './factura-automatica.service.js';
 import {
-  activa, activaEn, diasDePlazo, revisionAdmin,
+  activa, activaEn,
   activaEnConDb, diasDePlazoConDb, enviarPdfConDb, revisionAdminConDb,
 } from './factura-automatica.config.js';
 import { datosFiscalesSchema, envioFacturaSchema, panelSchema } from './factura-automatica.validation.js';
@@ -41,8 +41,11 @@ const idDeVenta = (req) => {
 // GET /api/factura-automatica/interruptor — ¿está encendida en este servidor?
 // Lo pregunta el recorrido guiado (#856): apagada, dice que la enciende Diego.
 // Solo el sí o el no y el plazo; la lista de campus se queda en el .env.
-export function interruptor(req, res) {
-  res.json({ success: true, data: { activa: activa(), dias: diasDePlazo(), revision: revisionAdmin() } });
+// El plazo y la revisión, con lo guardado desde la pantalla si lo hay (#1202).
+export async function interruptor(req, res, next) {
+  try {
+    res.json({ success: true, data: { activa: activa(), dias: await diasDePlazoConDb(), revision: await revisionAdminConDb() } });
+  } catch (e) { next(e); }
 }
 
 // GET /api/factura-automatica/venta/:conversionId
@@ -56,6 +59,17 @@ export async function estado(req, res, next) {
 export async function reenviar(req, res, next) {
   try {
     res.json({ success: true, data: await service.reenviar(idDeVenta(req)) });
+  } catch (err) { next(err); }
+}
+
+// POST /api/factura-automatica/venta/:conversionId/quitar-pausa — CRM#1301:
+// la venta de una factura devuelta a la cola vuelve a facturarse sola.
+export async function quitarPausa(req, res, next) {
+  try {
+    const id = idDeVenta(req);
+    const r = await service.quitarPausa(id);
+    logger.info({ userId: req.user?.userId, conversionId: id, emitidas: r.emitidas.length }, 'factura automática: pausa quitada');
+    res.json({ success: true, data: r });
   } catch (err) { next(err); }
 }
 
