@@ -8,6 +8,7 @@ import { useCampusDeLaPantalla } from '@/shared/hooks/useCampusDeLaPantalla';
 import { casaPorTrozos } from '@/shared/lib/buscarPorTrozos';
 import { rutaDeFormacion } from '../lib/rutasFormacion';
 import { alumnosApi, type ResumenDelCampus } from '../api/alumnos.api';
+import { formacionesApi } from '../api/formaciones.api';
 import { ordenarFormaciones, totalesDelCampus, type OrdenFormaciones } from '../lib/alumnosFormacion';
 import AccesoAlumnosCampus from '../components/AccesoAlumnosCampus';
 
@@ -47,6 +48,9 @@ export default function FormacionesPage() {
   const verAlumnos = can('products.alumnos');
   const [alumnos, setAlumnos] = useState<ResumenDelCampus | null>(null);
   const [orden, setOrden] = useState<OrdenFormaciones>('nombre');
+  // CRM#1255: módulos con otros días en Moodle por formación, según lo último leído (no llama a Moodle).
+  const verDesbloqueo = can('moodle.crear_cursos');
+  const [distintasEnMoodle, setDistintasEnMoodle] = useState<Record<string, number>>({});
 
   useEffect(() => {
     if (!campus.id) { setFilas([]); return undefined; }
@@ -70,6 +74,16 @@ export default function FormacionesPage() {
       .catch(() => { if (vivo) setAlumnos(null); });
     return () => { vivo = false; };
   }, [campus.id, verAlumnos]);
+
+  useEffect(() => {
+    setDistintasEnMoodle({});
+    if (!campus.id || !verDesbloqueo) return undefined;
+    let vivo = true;
+    formacionesApi.desbloqueoDelCampus(campus.id)
+      .then((r) => { if (vivo) setDistintasEnMoodle(r.data?.por_producto ?? {}); })
+      .catch(() => { if (vivo) setDistintasEnMoodle({}); });
+    return () => { vivo = false; };
+  }, [campus.id, verDesbloqueo]);
 
   const cifras = alumnos?.por_producto ?? null;
   const totales = useMemo(() => totalesDelCampus(cifras), [cifras]);
@@ -158,6 +172,12 @@ export default function FormacionesPage() {
                 <li key={f.id}>
                   <Link to={rutaDeFormacion(f.id, campus.id!)} className="flex items-center gap-3 px-3 py-2 text-sm hover:bg-muted">
                     <span className="min-w-0 flex-1 truncate font-medium text-foreground">{f.nombre}</span>
+                    {distintasEnMoodle[String(f.id)] > 0 && (
+                      <span className="shrink-0 rounded-full bg-warning-soft px-1.5 text-xs font-semibold text-warning-soft-foreground" data-testid="marca-desbloqueo-distinto"
+                        title="En Moodle hay módulos con otros días de «se desbloquea»: ábrela para verlo">
+                        Días distintos en Moodle
+                      </span>
+                    )}
                     <span className="hidden shrink-0 text-xs text-muted-foreground sm:inline">
                       {[f.horas, f.num_modulos ? `${f.num_modulos} módulos` : null, f.modalidad].filter(Boolean).join(' · ')}
                     </span>

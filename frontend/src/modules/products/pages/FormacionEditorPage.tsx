@@ -19,6 +19,7 @@ import {
 } from '../lib/formacionForm';
 import { RUTA_FORMACIONES, rutaDeFormacion } from '../lib/rutasFormacion';
 import LlevarAMoodle from '../components/LlevarAMoodle';
+import { AvisoDeDesbloqueo, PanelDeDesbloqueo, useDesbloqueoFrenteAMoodle } from '../components/DesbloqueoFrenteAMoodle';
 import AlumnosDeFormacion from '../components/AlumnosDeFormacion';
 
 /**
@@ -59,6 +60,9 @@ export default function FormacionEditorPage() {
   // Los días que tiene cada sección en el curso unido, según lo último que se llevó. Si un
   // módulo se vacía, en Moodle siguen hasta que se vuelva a llevar (revisión de Diego).
   const diasEnMoodle = diasDelCursoUnido(formacion);
+  // CRM#1255: los módulos con otros días en Moodle, según lo último leído (no llama a Moodle).
+  const desbloqueo = useDesbloqueoFrenteAMoodle(formacion, campusId);
+  const ponerAlDia = (f: Formacion) => { setFormacion(f); setForm(formDesde(f)); setCambiado(false); };
 
   const cargar = useCallback(async () => {
     if (!productId || !campusId) return;
@@ -266,6 +270,10 @@ export default function FormacionEditorPage() {
                           Ahora tiene {diasEnMoodle[i]} días en Moodle: se quitará la restricción al llevarlo a Moodle.
                         </span>
                       ) : null}
+                      {formacion && campusId && (
+                        <AvisoDeDesbloqueo control={desbloqueo} posicion={i} formacion={formacion} campusId={campusId}
+                          pendiente={cambiado} puedeEditar={puedeEditar} alGuardar={ponerAlDia} />
+                      )}
                     </div>
                   )}
                 </li>
@@ -296,6 +304,8 @@ export default function FormacionEditorPage() {
               ) : (
                 <p className="text-sm text-muted-foreground">Sin curso de Moodle unido.</p>
               )}
+              <PanelDeDesbloqueo control={desbloqueo} formacion={formacion} campusId={campusId}
+                pendiente={cambiado} puedeEditar={puedeEditar} alGuardar={ponerAlDia} />
               <LlevarAMoodle formacion={formacion} campusId={campusId} pendiente={cambiado}
                 alGuardar={(f) => { setFormacion(f); setForm(formDesde(f)); setCambiado(false); }} />
               <p className="text-xs text-muted-foreground">

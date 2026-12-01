@@ -97,6 +97,12 @@ router.put('/:id/formacion', puede('products.edit'), projectAccess, FormacionCon
 // FORMACIONES_MOODLE_EN_PRODUCCION=1; permiso propio, `moodle.crear_cursos`.
 router.get('/:id/formacion/moodle', puede('moodle.crear_cursos'), projectAccess, FormacionController.verMoodle);
 router.post('/:id/formacion/moodle', puede('moodle.crear_cursos'), projectAccess, FormacionController.llevarAMoodle);
+// CRM#1255: los días de «se desbloquea» frente a Moodle en la ficha y en el listado. Leer lo
+// último comprobado no llama a Moodle; «Comprobar ahora» solo lee; «Traer» copia al CRM.
+router.get('/:id/formacion/moodle/desbloqueo', puede('moodle.crear_cursos'), projectAccess, FormacionController.verDesbloqueo);
+router.post('/:id/formacion/moodle/desbloqueo', puede('moodle.crear_cursos'), projectAccess, FormacionController.comprobarDesbloqueoMoodle);
+router.post('/:id/formacion/moodle/desbloqueo/traer', puede('moodle.crear_cursos'), projectAccess, FormacionController.traerDesbloqueo);
+router.get('/formaciones/desbloqueo', puede('moodle.crear_cursos'), projectAccess, FormacionController.desbloqueoDelCampus);
 
 // Alumnos de cada formación (CRM#1113): activos, terminados y cómo van de pagos. Permiso propio
 // (`products.alumnos`: son ventas y cobros); solo en sus campus y, dentro, el alcance de Ventas.

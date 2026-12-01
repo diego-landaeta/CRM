@@ -109,6 +109,22 @@ export interface DesbloqueoDistinto {
   aqui: number | null;
 }
 
+/**
+ * Los días de «se desbloquea» frente a Moodle de una formación, según lo último que se leyó (CRM#1255).
+ * `comprobado_en` es null si aún no se ha mirado desde que arrancó el servidor; `lectura` = 'sin_lectura'
+ * si la última vez no se pudo leer (plugin anterior a la 1.16.0, campus sin «Fecha relativa» o caído).
+ */
+export interface DesbloqueoFrenteAMoodle {
+  curso_id: number | null;
+  comprobado_en: string | null;
+  lectura: 'ok' | 'sin_lectura' | null;
+  distintas: DesbloqueoDistinto[];
+  motivo: 'sin_curso' | 'varios_cursos' | 'sin_comprobar' | 'sin_lectura' | null;
+  /** Solo tras «Traer lo de Moodle»: los módulos copiados y los que no se pueden (días desde la matrícula). */
+  traidos?: number[];
+  omitidos?: number[];
+}
+
 /** Fase 2: lo que se va a hacer en Moodle, antes de pulsar. */
 export interface VistaPreviaMoodle {
   accion: 'crear' | 'actualizar' | 'varios';
@@ -174,6 +190,18 @@ export const formacionesApi = {
   /** Fase 2: crea o actualiza su curso de Moodle, con una sección por módulo. Al crear, la categoría y el nombre corto elegidos. */
   llevarAMoodle: (id: number, projectId: number, elegido: { categoria?: number | null; nombre_corto?: string | null } = {}) =>
     client.post(`/products/${id}/formacion/moodle`, { projectId, ...elegido }) as Promise<ApiResponse<{ curso: CursoGuardado; formacion: Formacion }>>,
+  /** CRM#1255: lo último que se leyó de los días de «se desbloquea» en Moodle. No llama a Moodle. */
+  desbloqueoMoodle: (id: number, projectId: number) =>
+    client.get(`/products/${id}/formacion/moodle/desbloqueo?projectId=${projectId}`) as Promise<ApiResponse<DesbloqueoFrenteAMoodle>>,
+  /** «Comprobar con Moodle»: lee los días de Moodle (solo lee) y los guarda con su hora. */
+  comprobarDesbloqueoMoodle: (id: number, projectId: number) =>
+    client.post(`/products/${id}/formacion/moodle/desbloqueo`, { projectId }) as Promise<ApiResponse<DesbloqueoFrenteAMoodle>>,
+  /** «Traer lo de Moodle»: copia a los módulos los días que tiene Moodle (todos, o los de `posiciones`). */
+  traerDesbloqueoMoodle: (id: number, projectId: number, posiciones?: number[]) =>
+    client.post(`/products/${id}/formacion/moodle/desbloqueo/traer`, { projectId, ...(posiciones ? { posiciones } : {}) }) as Promise<ApiResponse<{ desbloqueo: DesbloqueoFrenteAMoodle; formacion: Formacion }>>,
+  /** El listado: cuántos módulos tiene cada formación con otros días en Moodle (lo último leído). */
+  desbloqueoDelCampus: (projectId: number) =>
+    client.get(`/products/formaciones/desbloqueo?projectId=${projectId}`) as Promise<ApiResponse<{ por_producto: Record<string, number> }>>,
   /** Integraciones › Moodle: las categorías del campus y la de cada tipo. */
   categoriasDelCampus: (projectId: number, refrescar = false) =>
     client.get(`/integrations/moodle/categorias?projectId=${projectId}${refrescar ? '&refrescar=1' : ''}`) as Promise<ApiResponse<CategoriasDelCampus>>,

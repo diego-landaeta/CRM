@@ -1,4 +1,4 @@
-import type { CategoriaMoodle, DesbloqueoDistinto, OrigenCategoria, TipoFormacion } from '../api/formaciones.api';
+import type { CategoriaMoodle, DesbloqueoDistinto, DesbloqueoFrenteAMoodle, OrigenCategoria, TipoFormacion } from '../api/formaciones.api';
 
 /**
  * Formaciones › Moodle (CRM#1113 / CRM-ISEIE#767, fase 2): cómo se enseñan las
@@ -61,6 +61,33 @@ export function textoDelDesbloqueoDistinto(d: DesbloqueoDistinto): string {
     return `En Moodle tiene ${dias(d.en_moodle)}${desdeMatricula}; aquí, desde el principio. Al llevarlo a Moodle se quitará la restricción.`;
   }
   return `En Moodle no tiene «se desbloquea»; aquí, ${dias(d.aqui ?? 0)}. Al llevarlo a Moodle se pondrán ${d.aqui}.`;
+}
+
+/**
+ * Qué dice el panel de «Curso de Moodle» sobre los días de «se desbloquea» (CRM#1255): sin
+ * comparar aún, sin poder leer Moodle, coinciden o cuántos módulos no. Con cambios sin guardar
+ * no se compara (las posiciones de lo guardado ya no son las de la pantalla).
+ */
+export function resumenDelDesbloqueo(estado: DesbloqueoFrenteAMoodle | null, pendiente = false): string {
+  if (pendiente) return 'Guarda los cambios para comparar los días con los de Moodle.';
+  if (!estado) return 'No se ha podido saber si los días coinciden con los de Moodle.';
+  if (estado.motivo === 'sin_comprobar') return 'Aún no se han comparado con los de Moodle: pulsa «Comprobar con Moodle».';
+  if (estado.motivo === 'sin_lectura') return 'No se han podido leer los días de Moodle (hace falta el plugin del CRM 1.16.0 con «Fecha relativa», o el campus no contesta).';
+  if (estado.motivo === 'varios_cursos') return 'Hay varios cursos unidos: no se comparan.';
+  if (estado.motivo === 'sin_curso') return 'Sin curso de Moodle unido.';
+  const n = estado.distintas.length;
+  if (n === 0) return 'Los días de «se desbloquea» son los mismos que en Moodle.';
+  return n === 1
+    ? 'En Moodle, un módulo tiene otros días de «se desbloquea» que aquí: los cambiaron allí a mano.'
+    : `En Moodle, ${n} módulos tienen otros días de «se desbloquea» que aquí: los cambiaron allí a mano.`;
+}
+
+/** La fecha y la hora cortas de la comprobación, en hora de España. Vacío si aún no se ha comprobado. */
+export function horaDeLaComprobacion(iso: string | null | undefined): string {
+  if (!iso) return '';
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return '';
+  return d.toLocaleString('es-ES', { dateStyle: 'short', timeStyle: 'short', timeZone: 'Europe/Madrid' });
 }
 
 /**

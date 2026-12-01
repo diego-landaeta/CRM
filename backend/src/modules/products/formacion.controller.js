@@ -2,7 +2,10 @@ import { tienePermiso } from '../../shared/middleware/permissions.js';
 import { z } from 'zod';
 import { AppError } from '../../shared/utils/AppError.js';
 import * as Formacion from './formacion.service.js';
-import { campusConectado, enlaceAlCurso, llevarAMoodle as llevar, moodleDisponible, vistaPrevia } from './formacion.moodle.js';
+import {
+  campusConectado, comprobarDesbloqueo, desbloqueoGuardado, enlaceAlCurso, formacionesConDesbloqueoDistinto, llevarAMoodle as llevar,
+  moodleDisponible, traerDesbloqueoDeMoodle, vistaPrevia,
+} from './formacion.moodle.js';
 
 /**
  * Productos › Formaciones (CRM#1113): crear y editar una formación con sus
@@ -76,5 +79,44 @@ export async function llevarAMoodle(req, res, next) {
       categoria: d.data.categoria ?? null, nombreCorto: d.data.nombre_corto || null, userId: req.user?.userId, ip: req.ip,
     });
     res.json({ success: true, data: { curso, formacion: await ver(req, id) } });
+  } catch (err) { next(err); }
+}
+
+// GET /api/products/:id/formacion/moodle/desbloqueo?projectId=
+// CRM#1255: los módulos con otros días de «se desbloquea» en Moodle, según lo último leído
+// (con su hora). No llama a Moodle: la ficha lo pide al abrirse.
+export async function verDesbloqueo(req, res, next) {
+  try {
+    res.json({ success: true, data: await desbloqueoGuardado(Number(req.params.id), req.projectId) });
+  } catch (err) { next(err); }
+}
+
+// POST /api/products/:id/formacion/moodle/desbloqueo  { projectId }
+// «Comprobar ahora»: lee Moodle (solo lee) y guarda lo leído.
+export async function comprobarDesbloqueoMoodle(req, res, next) {
+  try {
+    res.json({ success: true, data: await comprobarDesbloqueo(Number(req.params.id), req.projectId) });
+  } catch (err) { next(err); }
+}
+
+// POST /api/products/:id/formacion/moodle/desbloqueo/traer  { projectId, posiciones? }
+// «Traer lo de Moodle»: copia a los módulos del CRM los días que tiene Moodle (todos, o solo
+// los módulos de `posiciones`, desde 0).
+const traerSchema = z.object({ posiciones: z.array(z.coerce.number().int().min(0).max(1000)).max(1000).optional() });
+export async function traerDesbloqueo(req, res, next) {
+  try {
+    const d = traerSchema.safeParse(req.body || {});
+    if (!d.success) throw new AppError('Las posiciones de los módulos no son válidas', 400, 'VALIDATION_ERROR');
+    const id = Number(req.params.id);
+    const estado = await traerDesbloqueoDeMoodle(id, req.projectId, { userId: req.user?.userId, ip: req.ip, posiciones: d.data.posiciones ?? null });
+    res.json({ success: true, data: { desbloqueo: estado, formacion: await ver(req, id) } });
+  } catch (err) { next(err); }
+}
+
+// GET /api/products/formaciones/desbloqueo?projectId=
+// El listado: cuántos módulos tiene cada formación con otros días en Moodle (lo último leído).
+export async function desbloqueoDelCampus(req, res, next) {
+  try {
+    res.json({ success: true, data: { por_producto: await formacionesConDesbloqueoDistinto(req.projectId) } });
   } catch (err) { next(err); }
 }
