@@ -1,5 +1,4 @@
-
-import { query } from '../../shared/config/db.js';
+import { query, getClient } from '../../shared/config/db.js';
 
 export async function obtenerConfiguraciones() {
   const resultado = await query(`
@@ -28,10 +27,12 @@ export async function guardarConfiguracion({
   valor,
   usuarioId,
 }) {
-  await query('BEGIN');
+  const db = await getClient();
 
   try {
-    const anterior = await query(
+    await db.query('BEGIN');
+
+    const anterior = await db.query(
       `SELECT valor
        FROM correos_configuracion
        WHERE clave = $1
@@ -41,7 +42,7 @@ export async function guardarConfiguracion({
 
     const valorAnterior = anterior.rows[0]?.valor ?? null;
 
-    const resultado = await query(
+    const resultado = await db.query(
       `INSERT INTO correos_configuracion (
          clave, valor, actualizado_por, actualizado_en
        )
@@ -55,7 +56,7 @@ export async function guardarConfiguracion({
       [clave, valor, usuarioId],
     );
 
-    await query(
+    await db.query(
       `INSERT INTO correos_configuracion_auditoria (
          clave, valor_anterior, valor_nuevo, usuario_id
        )
@@ -63,12 +64,14 @@ export async function guardarConfiguracion({
       [clave, valorAnterior, valor, usuarioId],
     );
 
-    await query('COMMIT');
+    await db.query('COMMIT');
 
     return resultado.rows[0];
   } catch (error) {
-    await query('ROLLBACK');
+    await db.query('ROLLBACK').catch(() => {});
     throw error;
+  } finally {
+    db.release();
   }
 }
 

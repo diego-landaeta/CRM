@@ -50,3 +50,12 @@ export const CORREOS_CATALOGO = [
 export function buscarCorreo(id) {
   return CORREOS_CATALOGO.find((correo) => correo.id === id) ?? null;
 }
+
+/**
+ * Las claves de .env que de verdad se pueden leer/guardar desde aquí. Nunca
+ * incluye secretos técnicos (como COPIA_DIARIA_CLAVE): si no está en el
+ * catálogo, no se puede tocar por este camino.
+ */
+export function clavesPermitidas() {
+  return new Set(CORREOS_CATALOGO.flatMap((correo) => Object.values(correo.configuraciones)));
+}
