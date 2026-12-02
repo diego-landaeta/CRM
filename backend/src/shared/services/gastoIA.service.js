@@ -1,6 +1,8 @@
 import { query } from '../config/db.js';
 import { logger } from '../utils/logger.js';
 import { avisaSiCruzaUmbral } from './gastoIAAviso.service.js';
+import { ajustesDeIAConDb } from '../../modules/credentials/clave-ia.js';
+
 
 /**
  * Cuanto llevamos gastado en IA este mes, y cuando hay que parar (#22, #30).
@@ -100,7 +102,7 @@ export function costeDe({
 }
 
 /** El tope del mes, en USD. `0` = sin tope (se sigue apuntando el gasto). */
-export function topeMensual() {
+export function topeMensual() { 
   const crudo = process.env.IA_TOPE_MENSUAL_USD;
   if (crudo === undefined || crudo === '') return 20;
   const n = Number(crudo);
@@ -110,6 +112,17 @@ export function topeMensual() {
     return 20;
   }
   return n;
+}
+
+/**
+ * El tope del mes, con lo guardado desde la pantalla primero (CRM#1211) y el
+ * `.env` de siempre como reserva. `topeMensual()` se deja igual —las pruebas
+ * existentes la llaman en síncrono— y esta es la que de verdad manda en
+ * `estado()`.
+ */
+export async function topeMensualConDb() {
+  const { tope_mensual_usd } = await ajustesDeIAConDb();
+  return tope_mensual_usd;
 }
 
 // ─── ¿esta puesta la tabla? ──────────────────────────────────────────────────
@@ -180,7 +193,7 @@ function principioDelMes() {
  * «no hay tope», que no es lo mismo que «el tope esta a cero».
  */
 export async function estado() {
-  const tope = topeMensual();
+    const tope = await topeMensualConDb();
   if (!(await hayTabla())) {
     return {
       instalado: false,
@@ -321,5 +334,6 @@ export async function registrar({
 }
 
 export default {
-  precioDe, costeDe, topeMensual, hayTabla, estado, compruebaAntesDeGastar, registrar,
+  precioDe, costeDe, topeMensual, topeMensualConDb, hayTabla, estado, compruebaAntesDeGastar, registrar,
 };
+

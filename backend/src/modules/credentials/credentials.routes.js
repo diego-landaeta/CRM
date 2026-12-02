@@ -19,6 +19,10 @@ router.get('/paridad', puede('credentials.view'), ctrl.paridad);
 router.get('/registro', puede('credentials.view'), ctrl.registro);
 // Qué clave de IA se usa (campus, global o servidor), sin enseñarla (CRM#893).
 router.get('/ia', puede('credentials.view'), ctrl.iaEnUso);
+// Los ajustes de la IA: tope, limites, modelo (CRM#1211). Antes que
+// `/:id/...` por la misma razon que `paridad`/`registro`.
+router.get('/ia/ajustes', puede('credentials.view'), ctrl.ajustesIA);
+router.patch('/ia/ajustes', puede('credentials.edit'), ctrl.ajustarIA);
 
 router.post('/', puede('credentials.edit'), ctrl.upsert);
 router.post('/:id/test', puede('credentials.edit'), ctrl.test);
@@ -27,3 +31,4 @@ router.get('/:id/revelar', puede('credentials.revelar'), ctrl.revelar);
 router.delete('/:id', puede('credentials.edit'), ctrl.remove);
 
 export default router;
+

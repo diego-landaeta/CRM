@@ -11,6 +11,16 @@ import PasoAPaso, { EnlaceFuera, Ruta } from '@/shared/components/ui/PasoAPaso';
 
 const ConfirmDialog = lazy(() => import('@/shared/components/ui/ConfirmDialog'));
 
+/**
+ * Los modelos de Claude que se pueden elegir desde la pantalla (CRM#1211).
+ * Tiene que ir a la par con `MODELOS_IA` de `credentials.validation.js`.
+ */
+const MODELOS_IA = [
+  'claude-opus-5', 'claude-opus-4-8', 'claude-opus-4-7', 'claude-opus-4-6',
+  'claude-sonnet-5', 'claude-sonnet-4-6', 'claude-sonnet-4-5',
+  'claude-haiku-4-5', 'claude-fable-5',
+];
+
 export default function ApisTab() {
   const [credentials, setCredentials] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -94,6 +104,7 @@ export default function ApisTab() {
                     {iaEnUso.texto}
                   </p>
                 )}
+                {svc.service === 'claude' && <ClaudeAjustes credential={cred} />}
               </div>
             );
           })}
@@ -145,6 +156,122 @@ function CredentialCard({ service, projectName, credential, onConfigure, onTest,
           <button onClick={onConfigure} className="px-3 py-1.5 rounded-lg bg-primary text-primary-foreground text-xs font-semibold hover:bg-primary/90">Configurar</button>
         </>
       )}
+    </div>
+  );
+}
+
+/**
+ * Tope, límites y modelo de la IA, desde la pantalla (CRM#1211).
+ *
+ * Antes de esta tarea, `IA_TOPE_MENSUAL_USD`, `IA_PREGUNTAS_POR_MINUTO`,
+ * `IA_ANALISIS_SEMANAL`, `CLAUDE_MODEL` y `CHAT_MAX_MESSAGES_PER_HOUR` solo
+ * existían en el `.env` del servidor. Cada campo dice si sale de lo guardado
+ * aquí o del `.env` (`desdePantalla`, que manda el backend).
+ *
+ * Sin clave de Claude guardada todavía no hay dónde guardar los ajustes
+ * (viajan en la misma fila): el botón de guardar queda deshabilitado con el
+ * motivo, en vez de fallar en silencio.
+ */
+function ClaudeAjustes({ credential }) {
+  const [form, setForm] = useState(null);
+  const [gasto, setGasto] = useState(null);
+  const [desdePantalla, setDesdePantalla] = useState({});
+  const [cargando, setCargando] = useState(true);
+  const [guardando, setGuardando] = useState(false);
+
+  async function cargar() {
+    setCargando(true);
+    try {
+      const res = await client.get('/credentials/ia/ajustes');
+      if (res.success) {
+        setForm(res.data.ajustes);
+        setGasto(res.data.gasto);
+        setDesdePantalla(res.data.desdePantalla || {});
+      }
+    } catch (err) {
+      if (err.status !== 403) toast({ title: 'No se pudieron cargar los ajustes de la IA', description: err?.data?.error || err.message, variant: 'destructive' });
+    } finally { setCargando(false); }
+  }
+
+  useEffect(() => { cargar(); }, []);
+
+  async function guardar() {
+    if (!form) return;
+    setGuardando(true);
+    try {
+      await client.patch('/credentials/ia/ajustes', form);
+      toast({ title: 'Ajustes de la IA guardados' });
+      await cargar();
+    } catch (err) {
+      toast({ title: 'No se pudo guardar', description: err?.data?.error || err.message, variant: 'destructive' });
+    } finally { setGuardando(false); }
+  }
+
+  if (cargando || !form) return null;
+
+  const origen = (campo) => (desdePantalla[campo] ? 'desde la pantalla' : 'del .env (o de serie)');
+
+  return (
+    <div className="bg-card p-5 rounded-lg border border-border space-y-4">
+      <div>
+        <p className="font-semibold text-sm">Ajustes de la IA</p>
+        <p className="text-secundario text-muted-foreground">Tope de gasto, límites y modelo — antes solo en el .env.</p>
+      </div>
+
+      {gasto && (
+        <p className="text-secundario text-muted-foreground">
+          Gastado este mes: <strong className="text-foreground">{gasto.gastado ?? 0} USD</strong>
+          {' '}de {gasto.tope === 0 ? 'sin tope' : `${gasto.tope} USD`}
+          {gasto.cerca && <span className="text-warning-soft-foreground"> · cerca del tope</span>}
+          {gasto.agotado && <span className="text-destructive"> · tope agotado</span>}
+        </p>
+      )}
+
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+        <label className="block">
+          <span className="text-secundario font-medium text-muted-foreground mb-1 block">Tope mensual (USD)</span>
+          <input type="number" min={0} value={form.tope_mensual_usd}
+            onChange={(e) => setForm({ ...form, tope_mensual_usd: Number(e.target.value) })}
+            className={inputClass} />
+          <span className="text-[11px] text-muted-foreground">{origen('tope_mensual_usd')}</span>
+        </label>
+        <label className="block">
+          <span className="text-secundario font-medium text-muted-foreground mb-1 block">Preguntas por minuto</span>
+          <input type="number" min={1} max={60} value={form.preguntas_por_minuto}
+            onChange={(e) => setForm({ ...form, preguntas_por_minuto: Number(e.target.value) })}
+            className={inputClass} />
+          <span className="text-[11px] text-muted-foreground">{origen('preguntas_por_minuto')}</span>
+        </label>
+        <label className="block">
+          <span className="text-secundario font-medium text-muted-foreground mb-1 block">Modelo</span>
+          <select value={form.modelo} onChange={(e) => setForm({ ...form, modelo: e.target.value })} className={inputClass}>
+            {MODELOS_IA.map((m) => <option key={m} value={m}>{m}</option>)}
+          </select>
+          <span className="text-[11px] text-muted-foreground">{origen('modelo')}</span>
+        </label>
+        <label className="block">
+          <span className="text-secundario font-medium text-muted-foreground mb-1 block">Tope del chat (mensajes/hora)</span>
+          <input type="number" min={1} max={200} value={form.chat_max_mensajes_hora}
+            onChange={(e) => setForm({ ...form, chat_max_mensajes_hora: Number(e.target.value) })}
+            className={inputClass} />
+          <span className="text-[11px] text-muted-foreground">{origen('chat_max_mensajes_hora')}</span>
+        </label>
+      </div>
+
+      <label className="flex items-center gap-2">
+        <input type="checkbox" checked={form.analisis_semanal}
+          onChange={(e) => setForm({ ...form, analisis_semanal: e.target.checked })} />
+        <span className="text-secundario">Análisis semanal en el correo de los lunes</span>
+        <span className="text-[11px] text-muted-foreground">({origen('analisis_semanal')})</span>
+      </label>
+
+      <div className="flex justify-end">
+        <button onClick={guardar} disabled={guardando || !credential}
+          title={!credential ? 'Guarda primero la clave de Claude de arriba' : undefined}
+          className="px-4 py-2 rounded-lg bg-primary text-primary-foreground text-sm font-semibold hover:bg-primary/90 disabled:opacity-50">
+          {guardando ? 'Guardando…' : 'Guardar ajustes'}
+        </button>
+      </div>
     </div>
   );
 }

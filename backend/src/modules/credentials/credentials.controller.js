@@ -1,14 +1,15 @@
 import * as model from './credentials.model.js';
-import { upsertCredentialSchema, listCredentialsSchema } from './credentials.validation.js';
+import { upsertCredentialSchema, listCredentialsSchema, ajustarIaSchema } from './credentials.validation.js';
 import { AppError } from '../../shared/utils/AppError.js';
 import { query } from '../../shared/config/db.js';
 import { decrypt } from '../../shared/utils/crypto.js';
 import { refreshGoogleAdsAccessToken } from '../../shared/services/googleAds.service.js';
 import { anotar, historial, ACCIONES } from './credentials.registro.js';
 import { veTodoElCrm, campusDeLaPersona } from '../../shared/utils/ambito.js';
-import { claveDeIA, ORIGENES, DONDE_SE_CONFIGURA, probarClaveDeIA } from './clave-ia.js';
+import { claveDeIA, ORIGENES, DONDE_SE_CONFIGURA, probarClaveDeIA, ajustesDeIAConDb, SERVICIO_IA } from './clave-ia.js';
 import { probarCredencial as probarCredencialGA4 } from '../google-analytics/google-analytics.client.js';
 import { probarCredencial as probarCredencialGSC } from '../search-console/search-console.client.js';
+import * as gastoIA from '../../shared/services/gastoIA.service.js';
 
 /**
  * Lo que ve de las claves quien no ve todo el CRM (CRM#632).
@@ -50,6 +51,38 @@ export async function iaEnUso(req, res, next) {
         texto: origen ? `La IA usa ${ORIGENES[origen]}.` : `No hay ninguna clave de Claude: la IA no funciona. Se pone en ${DONDE_SE_CONFIGURA}.`,
       },
     });
+  } catch (err) { next(err); }
+}
+
+/**
+ * GET /api/credentials/ia/ajustes — los ajustes efectivos de la IA (CRM#1211):
+ * tope, preguntas por minuto, análisis semanal, modelo y tope del chat (con
+ * precedencia DB→.env), más cuánto se lleva gastado este mes.
+ */
+export async function ajustesIA(req, res, next) {
+  try {
+    const [ajustes, gasto, filas] = await Promise.all([
+      ajustesDeIAConDb(), gastoIA.estado(), model.list({ projectId: null, service: SERVICIO_IA }),
+    ]);
+    const guardado = filas[0]?.metadata?.ajustes || {};
+    const desdePantalla = Object.fromEntries(Object.keys(ajustes).map((k) => [k, guardado[k] !== undefined]));
+    res.json({ success: true, data: { ajustes, gasto, desdePantalla } });
+  } catch (err) { next(err); }
+}
+
+/**
+ * PATCH /api/credentials/ia/ajustes — los guarda en `metadata.ajustes` de la
+ * fila global de Claude. Si todavía no hay clave guardada, no hay fila donde
+ * guardarlos: se avisa en vez de inventar una.
+ */
+export async function ajustarIA(req, res, next) {
+  try {
+    const parsed = ajustarIaSchema.safeParse(req.body);
+    if (!parsed.success) throw new AppError(parsed.error.errors[0].message, 400, 'VALIDATION_ERROR');
+    const fila = await model.ajustarMetadata({ service: SERVICIO_IA, ajustes: parsed.data, userId: req.user.userId });
+    if (!fila) throw new AppError('Guarda primero la clave de Claude: los ajustes se guardan junto a ella.', 409, 'SIN_CREDENCIAL');
+    await anotar(req, ACCIONES.AJUSTAR_IA, { id: fila.id, servicio: SERVICIO_IA, projectId: null });
+    res.json({ success: true, data: await ajustesDeIAConDb() });
   } catch (err) { next(err); }
 }
 

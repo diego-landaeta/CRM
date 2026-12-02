@@ -2,16 +2,15 @@ import * as model from './report.model.js';
 import { listaDelAmbito, campusDeTodos, exigirCampusSuyo } from '../../shared/utils/ambito.js';
 import { query } from '../../shared/config/db.js';
 import { AppError } from '../../shared/utils/AppError.js';
-import { soloLaClave, DONDE_SE_CONFIGURA } from '../credentials/clave-ia.js';
+import { soloLaClave, DONDE_SE_CONFIGURA, ajustesDeIAConDb } from '../credentials/clave-ia.js';
 import { logger } from '../../shared/utils/logger.js';
 import * as gasto from '../../shared/services/gastoIA.service.js';
 
-const MODELO = () => process.env.CLAUDE_MODEL || 'claude-sonnet-4-5';
 
 // La clave: la del campus, la global de la web o la del servidor (CRM#893).
 const getAnthropicKey = (projectId = null) => soloLaClave(projectId);
 
-async function callClaude(apiKey, prompt) {
+async function callClaude(apiKey, prompt, modelo) {
   const res = await fetch('https://api.anthropic.com/v1/messages', {
     method: 'POST',
     headers: {
@@ -20,7 +19,7 @@ async function callClaude(apiKey, prompt) {
       'content-type': 'application/json',
     },
     body: JSON.stringify({
-      model: MODELO(),
+      model: modelo,
       max_tokens: 4096,
       messages: [{ role: 'user', content: prompt }],
     }),
@@ -155,6 +154,7 @@ export async function generate(req, res, next) {
 
     const data = await gatherData(projectId, periodo);
     const apiKey = await getAnthropicKey(projectId);
+    const ajustes = await ajustesDeIAConDb();
     let content; let warning = null;
     // El tope se mira antes de gastar (#22). Cuando salta, el reporte sale
     // igual con los datos del CRM: quedarse sin reporte no es lo que se pide,
@@ -164,13 +164,13 @@ export async function generate(req, res, next) {
     const permiso = apiKey ? await gasto.compruebaAntesDeGastar() : { permitido: true };
     if (apiKey && permiso.permitido) {
       try {
-        const r = await callClaude(apiKey, buildPrompt(data));
+        const r = await callClaude(apiKey, buildPrompt(data), ajustes.modelo);
         content = r.texto;
         await gasto.registrar({
           projectId,
           userId: req.user.userId,
           origen: 'reporte',
-          modelo: MODELO(),
+          modelo: ajustes.modelo,
           entrada: r.usage.input_tokens || 0,
           salida: r.usage.output_tokens || 0,
           cacheLectura: r.usage.cache_read_input_tokens || 0,
@@ -186,7 +186,7 @@ export async function generate(req, res, next) {
           projectId,
           userId: req.user.userId,
           origen: 'reporte',
-          modelo: MODELO(),
+          modelo: ajustes.modelo,
           fallo: String(err.message).slice(0, 300),
         });
         content = fallbackReport(data);
