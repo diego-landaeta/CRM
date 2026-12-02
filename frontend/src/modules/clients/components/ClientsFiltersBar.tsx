@@ -87,7 +87,7 @@ export default function ClientsFiltersBar(props: Props) {
     activePills.push({ key: 'prod', label: label.length > 20 ? label.slice(0, 20) + '…' : label, onClear: () => setFilterProducto('') });
   }
   if (filterEstadoPago) activePills.push({ key: 'pago', label: ESTADO_PAGO_LABELS[filterEstadoPago] || filterEstadoPago, onClear: () => setFilterEstadoPago('') });
-  if (filterMoodle && setFilterMoodle) activePills.push({ key: 'moodle', label: 'Suspendidos en Moodle', onClear: () => setFilterMoodle('') });
+  if (filterMoodle && setFilterMoodle) activePills.push({ key: 'moodle', label: 'Con suspensión en Moodle', onClear: () => setFilterMoodle('') });
   if (dateFrom || dateTo) activePills.push({ key: 'date', label: `${dateFrom || '...'} → ${dateTo || 'hoy'}`, onClear: () => { setDateFrom(''); setDateTo(''); } });
 
   function clearAll() {
@@ -172,7 +172,7 @@ export default function ClientsFiltersBar(props: Props) {
                       className="w-full h-9 px-3 rounded-md border border-border bg-muted/40 text-sm"
                     >
                       <option value="">Todos</option>
-                      <option value="suspendidos">Suspendidos en Moodle</option>
+                      <option value="suspendidos">Con suspensión en Moodle</option>
                     </select>
                   </Row>
                 )}

@@ -15,7 +15,7 @@
   Va detrás de SUSPENSIONES_MOODLE_EN_PRODUCCION (soloEnPruebas.js): apagado, el aviso se
   contesta con un 400 antes de llegar aquí.
 
-  EL MOTIVO ES UNA PROPUESTA (pendiente del OK de Diego en la #531): está todo en
+  EL MOTIVO, con el criterio que aprobó Diego en CRM#1047 (orden y plazos): está todo en
   `motivoDe`, que no toca la base, para cambiarlo sin tocar lo demás. Se guarda el que se
   dedujo en el momento: si después cambian los cobros, el historial no se reescribe.
 */
