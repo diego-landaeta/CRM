@@ -11,9 +11,11 @@ import EstadoDeLaSincronizacion from '../components/EstadoDeLaSincronizacion';
 import SupabaseCard from '../components/SupabaseCard';
 import CategoriasFormacionesMoodle from '../components/CategoriasFormacionesMoodle';
 import MonitaskCard from '@/modules/monitask/components/MonitaskCard';
+import GoogleCredencialCard from '../components/GoogleCredencialCard';
 import { toast } from '@/shared/hooks/useToast';
 import usePermission from '@/shared/hooks/usePermission';
 import { SOLO_EN_PRUEBAS } from '@/shared/lib/soloEnPruebas';
+import PasoAPaso, { EnlaceFuera, Ruta } from '@/shared/components/ui/PasoAPaso';
 import { useLinksPagoEncendidos } from '@/shared/lib/linksPago';
 import { ReglasDeLosLinks, WebhookDeLaCuentaBloque } from '@/modules/links-pago/components/ConfigLinksPago';
 import CodigosPromocionales from '@/modules/links-pago/components/CodigosPromocionales';
@@ -170,7 +172,7 @@ export default function IntegrationsPage() {
         ) as unknown as string}
         subtitle={vistaGeneral
           ? 'El estado de las conexiones (Stripe, Brevo, el campus Moodle) de cada campus.'
-          : `Configura conexiones externas (Stripe, Brevo, el campus Moodle${esIA ? ', Supabase' : ''}) para ${activeProject?.nombre || 'el proyecto activo'}.`}
+          : `Configura conexiones externas (Stripe, Brevo, el campus Moodle${esIA ? ', Supabase' : ''}, Google Analytics, Search Console) para ${activeProject?.nombre || 'el proyecto activo'}.`}
         /* El recorrido de Stripe y los links (18/11): con un campus elegido, que es
            cuando salen sus tarjetas. */
         actions={pid ? <VerRecorrido id="integraciones-stripe" /> : null}
@@ -187,6 +189,7 @@ export default function IntegrationsPage() {
           <ul className="list-disc list-inside pl-2 space-y-0.5">
             <li><strong>Stripe:</strong> con el access token guardado, el CRM sondea los cobros cada cinco minutos y los deja en <em>Pagos Stripe</em> para asociarlos a una venta. En proyectos IA, además, el dashboard lee MRR, suscripciones y cobros fallidos en vivo. El webhook es <em>opcional</em>: sirve para no esperar esos cinco minutos, y sin su secreto de firma se rechaza.</li>
             <li><strong>Campus (Moodle):</strong> las consultas de alumnos, «Moodle › Mi campus» y las notas. Con el token del campus, el CRM comprueba que cada tutor es usuario del campus de su proyecto. Su servicio necesita {TOTAL_FUNCIONES_MOODLE} funciones y «Puede descargar archivos»: «Probar conexión» dice cuáles faltan.</li>
+            <li><strong>Google Analytics 4 y Search Console:</strong> con la cuenta de servicio de Google del campus (su JSON) y su propiedad, el CRM trae las visitas por canal y por página y las búsquedas en Google. Cada tarjeta explica cómo crearla y darle acceso de solo lectura; «Probar» hace una llamada real y dice qué falta.</li>
             <li><strong>Brevo:</strong> envía emails transaccionales (lead asignado, recordatorios, confirmación de pago) usando el From email validado. La automatización de resúmenes diarios / SLA 30min está en desarrollo.</li>
             {esIA && (
               <li><strong>Supabase:</strong> la base de la propia app IA. De ahí salen sus usuarios y
@@ -239,6 +242,10 @@ export default function IntegrationsPage() {
           <div id="integracion-moodle" data-testid="integracion-moodle" className={`scroll-mt-4 rounded-lg ${irAMoodle ? 'ring-2 ring-primary' : ''}`}>
             <MoodleCard projectId={pid} />
           </div>
+          {/* Google Analytics 4 y Search Console del campus (CRM#1099): la cuenta de
+              servicio y la propiedad, donde las leen sus módulos. */}
+          <GoogleCredencialCard key={`ga4-${pid}`} projectId={pid} servicio="ga4" />
+          <GoogleCredencialCard key={`gsc-${pid}`} projectId={pid} servicio="gsc" />
         </div>
       )}
     </div>
@@ -654,6 +661,7 @@ function StripeLinksCard({ projectId }: { projectId: number }) {
       </div>
 
       <div className="p-5 space-y-4">
+        <GuiaLinksDePago configurada={!!data?.has_secret} />
         <div className="rounded-md border border-border bg-muted/30 p-3 text-xs space-y-2">
           <p className="font-semibold">Qué permisos tiene que llevar la clave restringida</p>
           <p className="text-muted-foreground">
@@ -745,6 +753,30 @@ function StripeLinksCard({ projectId }: { projectId: number }) {
       </div>
       {loading && <div className="px-5 py-3 text-xs text-muted-foreground border-t border-border">Cargando…</div>}
     </div>
+  );
+}
+
+/** El paso a paso de los links de pago, y cómo se encienden (#1279). */
+function GuiaLinksDePago({ configurada }: { configurada: boolean }) {
+  return (
+    <PasoAPaso
+      id="links-de-pago"
+      abiertoAlEmpezar={!configurada}
+      que={<>Con esta clave el CRM crea, en la cuenta de Stripe de este campus, los links de pago que la gestora manda al alumno desde la ficha del prospecto o de la venta. Es aparte de la clave de lectura de la tarjeta «Stripe», que no se toca.</>}
+      pasos={[
+        <>En Stripe, entra en la cuenta de este campus y pon arriba a la derecha <Ruta>Modo de prueba</Ruta>: primero se prueba ahí.</>,
+        <>Ve a <EnlaceFuera href="https://dashboard.stripe.com/apikeys">Desarrolladores › Claves de API</EnlaceFuera> › <Ruta>Crear clave restringida</Ruta>. Ponle de nombre «CRM links».</>,
+        <>Dale los permisos de la lista de abajo (Payment Links, Products y Prices en escritura; Checkout Sessions en lectura; Webhook Endpoints en escritura) y deja todo lo demás en «Ninguno». Si vas a cobrar en cuotas, también Subscriptions y Subscription Schedules en escritura.</>,
+        <>Pulsa <Ruta>Crear clave</Ruta>, copia la clave (empieza por <code>rk_test_</code>) y pégala aquí en <Ruta>Clave restringida de escritura</Ruta>. Pulsa <Ruta>Guardar</Ruta>.</>,
+        <>Rellena las <Ruta>Reglas de los links en este campus</Ruta> (descuento máximo, caducidad, cuotas y monedas) y guárdalas. Luego, en <Ruta>Webhook de la cuenta de Stripe</Ruta> (sale con la clave guardada), pulsa <Ruta>Añadir los eventos de los links</Ruta> y <Ruta>Activar</Ruta>: así los cobros entran al momento y no cada 5 minutos. Usa el webhook de la tarjeta «Stripe»; si dice que no hay ninguno, ponlo primero allí.</>,
+        <>Cuando un link de prueba se pague bien, repite los pasos 2 a 4 en <Ruta>modo real</Ruta> (la clave empieza por <code>rk_live_</code>).</>,
+      ]}
+      alGuardar={<>La clave se guarda cifrada y se enseña tapada. Desde ese momento, en la ficha del prospecto y de la venta sale «Crear link de pago» a quien tiene el permiso «Crear links de pago» (de serie, el equipo comercial).</>}
+      comprobar={<>
+        Pulsa <Ruta>Probar conexión</Ruta>: solo lee, no crea nada, y marca en verde cada permiso que la clave puede leer. La escritura se confirma creando un link de prueba desde la ficha de un prospecto y pagándolo con la tarjeta de prueba <code>4242 4242 4242 4242</code>.
+        {' '}<strong>Cómo se encienden en producción:</strong> esta tarjeta y los links solo salen en producción cuando Diego los aprueba con <code>LINKS_PAGO_EN_PRODUCCION=1</code> en el servidor; en /testeo están siempre.
+      </>}
+    />
   );
 }
 
@@ -1357,6 +1389,14 @@ interface EstadoPlugin {
   sincronizado_at?: string | null;
   sincronizacion_error?: string | null;
   version_plugin?: string | null;
+  /** El Moodle se ha quedado con una actualización pendiente (Campus-Moodle#24, plugin 1.12.0). */
+  actualizacion_pendiente?: {
+    version_disco?: string;
+    version_bd?: string;
+    pendientes?: string;
+    desde?: string;
+    explicacion?: string;
+  } | null;
 }
 
 /**
@@ -1415,6 +1455,7 @@ function PluginDelCrm({ projectId, alConectar }: { projectId: number; alConectar
 
   if (!estado) return null;
   const conectado = estado.activo;
+  const pendiente = estado.actualizacion_pendiente || null;
   return (
     <div className="space-y-3 rounded-lg border border-border p-4" data-testid="plugin-del-crm">
       <div className="flex flex-wrap items-start justify-between gap-2">
@@ -1433,13 +1474,28 @@ function PluginDelCrm({ projectId, alConectar }: { projectId: number; alConectar
           <span className="rounded-full bg-muted px-2 py-1 text-[11px] font-bold text-muted-foreground">Sin conectar</span>
         )}
       </div>
+      {conectado && pendiente && (
+        // Campus-Moodle#24: el Moodle espera a que un administrador complete una actualización.
+        <div role="alert" data-testid="actualizacion-pendiente"
+          className="flex items-start gap-2 rounded-md border border-destructive/30 bg-destructive-soft p-3 text-destructive-soft-foreground">
+          <WarningCircle size={16} weight="fill" className="mt-0.5 shrink-0 text-destructive" aria-hidden />
+          <div className="min-w-0 text-xs">
+            <p className="font-semibold">
+              Actualización pendiente en el Moodle{pendiente.desde ? ` · desde ${fmt(pendiente.desde)}` : ''}
+            </p>
+            <p className="mt-1 break-words">{pendiente.explicacion}</p>
+          </div>
+        </div>
+      )}
       {conectado && (estado.sincronizado_at || estado.sincronizacion_error) && (
         <p className={`mt-2 text-xs ${estado.sincronizacion_error ? 'text-destructive' : 'text-muted-foreground'}`}>
           {estado.sincronizacion_error
             ? <>{estado.sincronizacion_error}{estado.sincronizado_at ? ` · último repaso bueno ${fmt(estado.sincronizado_at)}` : ''}</>
-            : <>Al día · repasado {fmt(estado.sincronizado_at!)}{estado.version_plugin ? ` · plugin ${estado.version_plugin}` : ''}</>}
+            : <>{pendiente ? 'Repasado' : 'Al día · repasado'} {fmt(estado.sincronizado_at!)}{estado.version_plugin ? ` · plugin ${estado.version_plugin}` : ''}</>}
         </p>
       )}
+
+      <GuiaPluginDelCrm conectado={conectado} />
 
       {codigo ? (
         <div className="space-y-2 rounded-md bg-muted/60 p-3">
@@ -1475,6 +1531,26 @@ function PluginDelCrm({ projectId, alConectar }: { projectId: number; alConectar
         </div>
       )}
     </div>
+  );
+}
+
+/** El paso a paso del plugin del CRM en Moodle: dónde se pega el código (#1279). */
+function GuiaPluginDelCrm({ conectado }: { conectado: boolean }) {
+  return (
+    <PasoAPaso
+      id="plugin-del-crm"
+      abiertoAlEmpezar={!conectado}
+      que={<>Un plugin (<code>local_crm</code>) que se instala en el Moodle del campus. Con él, los mensajes de los alumnos llegan al CRM al momento y las tutoras los contestan desde aquí. Se conecta con un código de un solo uso; no hay que copiar tokens.</>}
+      pasos={[
+        <>Pide el ZIP del plugin <code>local_crm</code> al equipo del CRM (sale del repositorio Campus-Moodle). Hace falta una cuenta de administrador del Moodle.</>,
+        <>En el Moodle: <Ruta>Administración del sitio › Extensiones › Instalar complementos</Ruta>, sube el ZIP y pulsa <Ruta>Instalar complemento desde archivo ZIP</Ruta>. Acepta la actualización de la base de datos que propone Moodle hasta el final.</>,
+        <>Aquí, pulsa <Ruta>Conectar campus</Ruta>: sale un código. Pulsa <Ruta>Copiar</Ruta>.</>,
+        <>En el Moodle: <Ruta>Administración del sitio › Extensiones › Extensiones locales › Conectar con el CRM</Ruta>. <strong>Ahí se pega el código</strong>, y se pulsa <Ruta>Conectar</Ruta>.</>,
+        <>Vuelve a esta pantalla sin cerrarla: avisa sola en unos segundos («Campus conectado»).</>,
+      ]}
+      alGuardar={<>El plugin crea su propio token en el Moodle, se presenta al CRM y el CRM le da su clave. El código vale una sola vez y caduca: si caduca, pulsa otra vez «Conectar campus».</>}
+      comprobar={<>Arriba sale «Conectado» con la hora del último aviso y, cada 15 minutos, «Al día · repasado» con la versión del plugin. Para probarlo de verdad, escribe un mensaje a una tutora desde el campus con un alumno de prueba: debe aparecer en Consultas del CRM.</>}
+    />
   );
 }
 

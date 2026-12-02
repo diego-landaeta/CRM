@@ -138,6 +138,12 @@ export const TIPOS = {
     clase: ACCION, etiqueta: 'Disputa de Stripe a punto de vencer', agrupa: false,
     descripcion: 'Una disputa sigue sin respuesta en Stripe y vence en pocos días',
   },
+  // Search Console (#1156): los lunes, a los admin del campus, si los clics o las
+  // impresiones de la semana caen más del umbral. Pide mirar qué ha pasado.
+  gsc_caida: {
+    clase: ACCION, etiqueta: 'Caída en Google', agrupa: false,
+    descripcion: 'Los lunes, si los clics o las impresiones de una web caen más del umbral contra la semana anterior',
+  },
   task_asignada: {
     clase: ACCION, etiqueta: 'Tarea asignada', agrupa: false,
     descripcion: 'Cuando te asignan una tarea del equipo',
@@ -268,6 +274,12 @@ export const TIPOS = {
   moodle_campus_caido: {
     clase: ACCION, etiqueta: 'Moodle de un campus', agrupa: false,
     descripcion: 'El Moodle de un campus no responde o su token ya no vale',
+  },
+  // Campus-Moodle#24: el Moodle de un campus se ha quedado con una actualización pendiente
+  // («Comprobación de plugins») y puede no dejar entrar. A los super admin, una vez por vez.
+  moodle_actualizacion_pendiente: {
+    clase: ACCION, etiqueta: 'Moodle con actualización pendiente', agrupa: false,
+    descripcion: 'El Moodle de un campus espera a que un administrador complete una actualización',
   },
   // Matrícula automática (#767): a administración del campus (sus admins y los super admin).
   // Una por alumno: cada una es una matrícula que hacer o que arreglar.

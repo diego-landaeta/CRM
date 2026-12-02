@@ -179,6 +179,17 @@ CAMBIOS.push({
   aprobadoPor: 'Diego, 06/11',
 });
 
+// #1272 (Diego, 28/11): la opción A de la issue.
+CAMBIOS.push({
+  id: 'resumen-ventas-gestora',
+  que: 'La gestora puede pedir el resumen de Ventas (las cinco tarjetas de arriba), recortado a lo suyo, como la serie, el desglose y los países. Las ventas por asesora, la tabla del equipo y las ventas sin formación siguen solo para el equipo de administración.',
+  motivo: 'Prueba de usabilidad del 28/11: a la gestora `/ventas/resumen` le daba 403 y las tarjetas se quedaban cargando para siempre. El controlador ya la recortaba a lo suyo (`filtrosDeQuery` → `alcanceComercial`): no ve nada que no viera ya en la serie y el desglose.',
+  filas: ['GET /api/ventas/resumen'],
+  roles: ['gestor'],
+  sentido: 'gana',
+  aprobadoPor: 'Diego, 28/11',
+});
+
 /** ¿Está aprobado (o pendiente de aprobar en esta lista) que esta fila cambie para este rol? */
 export function cambioPrevisto(filaId, rol) {
   return CAMBIOS.find((c) => c.filas.includes(filaId) && c.roles.includes(rol)) || null;
@@ -758,6 +769,14 @@ export function cambiosDeMenuPorPerfil() {
  * para Diego.
  */
 export const CAMBIOS_DE_REGLA = [
+  {
+    id: 'colaborador-atiende-soporte',
+    que: 'Un rol cerrado (colaborador, tutor o tutor redactor) con el permiso «Atender tickets de Soporte» (`soporte.gestionar`) dado en su ficha puede pedir `/api/soporte`: atender los tickets. Sin ese permiso, de Soporte solo pide acceso, como hasta hoy.',
+    motivo: 'Diego (01/12): Ángel (CEDIA), colaborador en ISEIE, tiene el permiso pero el corte del colaborador le cerraba Soporte. El permiso lo da una persona, uno a uno.',
+    roles: ['colaborador', 'tutor', 'tutor_redactor'],
+    sentido: 'gana',
+    aprobadoPor: 'Diego, 01/12',
+  },
   {
     id: 'nadie-da-lo-que-no-tiene',
     que: 'Dar de alta a alguien o cambiarle el rol o los roles de más, y ponerle permisos a un rol: solo si quien lo hace tiene todo lo que se gana (salvo lo que es solo sobre lo suyo: sus cursos, su correo, su factura, su WhatsApp). Un admin ya no hace soporte a nadie. Soporte SÍ sigue dando de alta admins, gestoras y colaboradores (Diego, 26/10).',
