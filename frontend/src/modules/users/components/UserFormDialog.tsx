@@ -256,6 +256,7 @@ export default function UserFormDialog({
         <div
           role="dialog"
           aria-modal="true"
+          data-recorrido="ficha-usuario"
           className="relative bg-card rounded-lg border border-border shadow-dialog w-full max-w-lg mx-4 p-4 sm:p-8 overflow-y-auto max-h-[90vh] animate-in"
         >
           <div className="flex items-center justify-between mb-6">
