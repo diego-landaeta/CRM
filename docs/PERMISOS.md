@@ -5,7 +5,7 @@
 > y de las comprobaciones a mano apuntadas en `inventario/manuales.js`. Una prueba
 > falla si el código cambia y esto no.
 
-1006 rutas en 76 módulos, y 31 acciones con condición dentro de una ruta.
+1047 rutas en 76 módulos, y 31 acciones con condición dentro de una ruta.
 Ningún guardia sin clasificar.
 
 **Cómo leerlo.** «Qué la protegía» es lo que había en el código antes de #423 (congelado en `inventario/antes-423.json`): `roleGuard` dejaba pasar
@@ -73,6 +73,9 @@ alcance —qué campus, qué prospectos— no cambia quién entra y va al final.
 | cambiar | `PATCH /api/asignacion/:id` | (no existía) | (ruta nueva) | `webhooks_salientes.edit` |
 | nuevaClave | `POST /api/asignacion/:id/clave` | (no existía) | (ruta nueva) | `webhooks_salientes.edit` |
 | prueba | `POST /api/asignacion/:id/prueba` | (no existía) | (ruta nueva) | `webhooks_salientes.edit` |
+| ponerPais | `PUT /api/asignacion/:id/paises/:pais` | (no existía) | (ruta nueva) | `webhooks_salientes.edit` |
+| quitarPais | `DELETE /api/asignacion/:id/paises/:pais` | (no existía) | (ruta nueva) | `webhooks_salientes.edit` |
+| ponerSedes | `PUT /api/asignacion/:id/sedes` | (no existía) | (ruta nueva) | `webhooks_salientes.edit` |
 | borrar | `DELETE /api/asignacion/:id` | (no existía) | (ruta nueva) | `webhooks_salientes.delete` |
 
 ## audiences
@@ -123,6 +126,7 @@ alcance —qué campus, qué prospectos— no cambia quién entra y va al final.
 | aprobarEmitir | `POST /api/certifex/diplomas/aprobar-emitir` | sesión · rol (admin, superadmin) o permiso diplomas.emit | superadmin, admin y quien tenga el permiso por rol a medida o excepción | `diplomas.emit` |
 | emitir | `POST /api/certifex/diplomas/emitir` | sesión · rol (admin, superadmin) o permiso diplomas.emit | superadmin, admin y quien tenga el permiso por rol a medida o excepción | `diplomas.emit` |
 | avisos | `POST /api/certifex/diplomas/avisos` | sesión · rol (admin, superadmin) o permiso diplomas.emit | superadmin, admin y quien tenga el permiso por rol a medida o excepción | `diplomas.emit` |
+| avisosLote | `POST /api/certifex/diplomas/avisos/lote` | (no existía) | (ruta nueva) | `diplomas.emit` |
 | nuevo | `POST /api/certifex/diplomas/nuevo` | sesión · rol (admin, superadmin) o permiso diplomas.emit | superadmin, admin y quien tenga el permiso por rol a medida o excepción | `diplomas.emit` |
 | formaciones | `GET /api/certifex/diplomas/formaciones` | sesión · rol (admin, superadmin) o permiso diplomas.emit | superadmin, admin y quien tenga el permiso por rol a medida o excepción | `diplomas.emit` |
 | listar | `GET /api/certifex/consultas` | sesión · roleGuard(admin, superadmin, soporte) +superadmin +soporte por el atajo | superadmin, admin, soporte | `certifex_consultas.view` |
@@ -294,6 +298,10 @@ alcance —qué campus, qué prospectos— no cambia quién entra y va al final.
 | list | `GET /api/conversions/:id/refunds` | sesión | superadmin, admin, gestor, soporte, project_manager | `conversions.view` |
 | create | `POST /api/conversions/:id/refunds` | sesión · roleGuard(admin, superadmin) +superadmin +soporte por el atajo | superadmin, admin, soporte | `conversions.devoluciones` |
 | remove | `DELETE /api/conversions/refunds/:refundId` | sesión · roleGuard(admin, superadmin) +superadmin +soporte por el atajo | superadmin, admin, soporte | `conversions.devoluciones` |
+| listar | `GET /api/conversions/:id/adicionales` | (no existía) | (ruta nueva) | `conversions.view` |
+| anadir | `POST /api/conversions/:id/adicionales` | (no existía) | (ruta nueva) | `conversions.edit` |
+| quitar | `DELETE /api/conversions/:id/adicionales/:itemId` | (no existía) | (ruta nueva) | `conversions.edit` |
+| cobrar | `POST /api/conversions/:id/adicionales/:itemId/cobro` | (no existía) | (ruta nueva) | `conversions.cobros` |
 | get | `GET /api/conversions/:id/baja` | (no existía) | (ruta nueva) | `conversions.view` |
 | set | `PUT /api/conversions/:id/baja` | (no existía) | (ruta nueva) | `conversions.baja_alumno` |
 | remove | `DELETE /api/conversions/:id/baja` | (no existía) | (ruta nueva) | `conversions.baja_alumno` |
@@ -327,6 +335,13 @@ alcance —qué campus, qué prospectos— no cambia quién entra y va al final.
 | listar | `GET /api/correos/` | sesión · roleGuard(admin, superadmin) +superadmin +soporte por el atajo | superadmin, admin, soporte | `correos.view` |
 | recuento | `GET /api/correos/recuento` | sesión · roleGuard(admin, superadmin) +superadmin +soporte por el atajo | superadmin, admin, soporte | `correos.view` |
 | sincronizar | `POST /api/correos/sincronizar` | sesión · roleGuard(admin, superadmin) +superadmin +soporte por el atajo | superadmin, admin, soporte | `correos.sincronizar` |
+| listar | `GET /api/correos/buzones` | (no existía) | (ruta nueva) | `correos.view` |
+| crear | `POST /api/correos/buzones` | (no existía) | (ruta nueva) | `correos.buzones` |
+| probar | `POST /api/correos/buzones/probar` | (no existía) | (ruta nueva) | `correos.buzones` |
+| cambiar | `PATCH /api/correos/buzones/:id` | (no existía) | (ruta nueva) | `correos.buzones` |
+| quitar | `DELETE /api/correos/buzones/:id` | (no existía) | (ruta nueva) | `correos.buzones` |
+| probar | `POST /api/correos/buzones/:id/probar` | (no existía) | (ruta nueva) | `correos.buzones` |
+| usarComoCorreoDeEmpresa | `POST /api/correos/buzones/:id/correo-de-empresa` | (no existía) | (ruta nueva) | `correos.buzones` |
 | uno | `GET /api/correos/:id` | sesión · roleGuard(admin, superadmin) +superadmin +soporte por el atajo | superadmin, admin, soporte | `correos.view` |
 
 ## credentials
@@ -437,6 +452,7 @@ alcance —qué campus, qué prospectos— no cambia quién entra y va al final.
 | interruptor | `GET /api/factura-automatica/interruptor` | (no existía) | (ruta nueva) | `facturas.view` |
 | estado | `GET /api/factura-automatica/venta/:conversionId` | (no existía) | (ruta nueva) | `facturas.view` |
 | reenviar | `POST /api/factura-automatica/venta/:conversionId/reenviar` | (no existía) | (ruta nueva) | `facturas.cola` |
+| quitarPausa | `POST /api/factura-automatica/venta/:conversionId/quitar-pausa` | (no existía) | (ruta nueva) | `facturas.devolver_a_cola` |
 | verEnvio | `GET /api/factura-automatica/venta/:conversionId/envio` | (no existía) | (ruta nueva) | `facturas.view` |
 | guardarEnvio | `PUT /api/factura-automatica/venta/:conversionId/envio` | (no existía) | (ruta nueva) | `facturas.envio_auto` |
 | guardarDatosFiscales | `PUT /api/factura-automatica/venta/:conversionId/datos-fiscales` | (no existía) | (ruta nueva) | `conversions.edit` |
@@ -500,6 +516,7 @@ alcance —qué campus, qué prospectos— no cambia quién entra y va al final.
 |---|---|---|---|---|
 | panel | `GET /api/feedback/panel` | sesión | superadmin, admin, gestor, soporte, project_manager | `feedback.view` |
 | lista | `GET /api/feedback/lista` | sesión | superadmin, admin, gestor, soporte, project_manager | `feedback.view` |
+| exportar | `GET /api/feedback/exportar` | (no existía) | (ruta nueva) | `feedback.exportar` |
 | deUnLead | `GET /api/feedback/lead/:leadId` | sesión | superadmin, admin, gestor, soporte, project_manager | `feedback.view` |
 | enviarLoRevisado | `POST /api/feedback/lead/:leadId/enviar` | sesión | superadmin, admin, gestor, soporte, project_manager | `feedback.enviar` |
 | noEnviar | `POST /api/feedback/lead/:leadId/no-enviar` | sesión | superadmin, admin, gestor, soporte, project_manager | `feedback.enviar` |
@@ -603,6 +620,9 @@ alcance —qué campus, qué prospectos— no cambia quién entra y va al final.
 | ver | `GET /api/integrations/moodle/categorias` | (no existía) | (ruta nueva) | `integrations.view` |
 | guardar | `PUT /api/integrations/moodle/categorias` | (no existía) | (ruta nueva) | `integrations.edit` |
 | sitios | `POST /api/integrations/google/gsc/sitios` | (no existía) | (ruta nueva) | `integrations.google` |
+| guardarUmbrales | `PUT /api/integrations/google/gsc/umbrales` | (no existía) | (ruta nueva) | `integrations.google` |
+| ponerSincronizacion | `PUT /api/integrations/google/:servicio/sincronizacion` | (no existía) | (ruta nueva) | `integrations.google` |
+| sincronizarAhora | `POST /api/integrations/google/:servicio/sincronizar` | (no existía) | (ruta nueva) | `integrations.google` |
 | ver | `GET /api/integrations/google/:servicio` | (no existía) | (ruta nueva) | `integrations.view` |
 | guardar | `PUT /api/integrations/google/:servicio` | (no existía) | (ruta nueva) | `integrations.google` |
 | probar | `POST /api/integrations/google/:servicio/probar` | (no existía) | (ruta nueva) | `integrations.google` |
@@ -663,6 +683,8 @@ alcance —qué campus, qué prospectos— no cambia quién entra y va al final.
 | cancel | `POST /api/invoices/:id/cancel` | sesión | superadmin, admin, gestor, soporte, project_manager | `facturas.anular` |
 | anular | `POST /api/invoices/:id/anular` | (no existía) | (ruta nueva) | `facturas.gestionar` |
 | destroy | `DELETE /api/invoices/:id` | sesión · roleGuard(admin, superadmin, gestor) +superadmin +soporte por el atajo · a mano: invoices.model.js · puedeGestionarFactura | superadmin, admin y gestor con «factura_manager» | `facturas.gestionar` |
+| eliminarPorError | `POST /api/invoices/:id/eliminar-por-error` | (no existía) | (ruta nueva) | `facturas.eliminar_por_error` |
+| devolverACola | `POST /api/invoices/:id/devolver-a-cola` | (no existía) | (ruta nueva) | `facturas.devolver_a_cola` |
 | rectificar | `POST /api/invoices/:id/rectificar` | sesión · roleGuard(admin, superadmin, gestor) +superadmin +soporte por el atajo · a mano: invoices.model.js · puedeGestionarFactura | superadmin, admin y gestor con «factura_manager» | `facturas.gestionar` |
 | emitir | `POST /api/invoices/:id/emitir` | sesión | superadmin, admin, gestor, soporte, project_manager | `facturas.emitir_borrador` |
 | completarDatos | `POST /api/invoices/:id/completar-datos` | sesión | superadmin, admin, gestor, soporte, project_manager | `facturas.completar` |
@@ -788,6 +810,8 @@ alcance —qué campus, qué prospectos— no cambia quién entra y va al final.
 | cambiarAcceso | `PATCH /api/mcp/panel/personas/:id` | sesión · soloRoles(superadmin, admin) | superadmin, admin | `mcp.administrar` |
 | actividad | `GET /api/mcp/panel/actividad` | sesión · soloRoles(superadmin, admin) | superadmin, admin | `mcp.administrar` |
 | interruptor | `POST /api/mcp/panel/interruptor` | sesión · soloRoles(superadmin) | superadmin | `mcp.supervisar` |
+| verSeguridad | `GET /api/mcp/panel/seguridad` | (no existía) | (ruta nueva) | `mcp.seguridad` |
+| guardarSeguridad | `PUT /api/mcp/panel/seguridad` | (no existía) | (ruta nueva) | `mcp.seguridad` |
 | (anónima) | `GET /api/mcp/oauth/recurso/mcp/u/:secreto` | nada (pública) | cualquiera, sin sesión | — |
 | (anónima) | `GET /api/mcp/oauth/metadatos` | nada (pública) | cualquiera, sin sesión | — |
 | (anónima) | `GET /api/mcp/oauth/.well-known/oauth-authorization-server` | nada (pública) | cualquiera, sin sesión | — |
@@ -823,6 +847,12 @@ alcance —qué campus, qué prospectos— no cambia quién entra y va al final.
 
 | Acción | Método y ruta | Qué la protegía | Quién podía | Permiso |
 |---|---|---|---|---|
+| ver | `GET /api/meta-ads/app` | (no existía) | (ruta nueva) | `meta_ads.app` |
+| guardar | `PUT /api/meta-ads/app` | (no existía) | (ruta nueva) | `meta_ads.app` |
+| probar | `POST /api/meta-ads/app/probar` | (no existía) | (ruta nueva) | `meta_ads.app` |
+| quitar | `DELETE /api/meta-ads/app` | (no existía) | (ruta nueva) | `meta_ads.app` |
+| guardarAjustes | `PUT /api/meta-ads/app/ajustes` | (no existía) | (ruta nueva) | `meta_ads.app` |
+| renovar | `POST /api/meta-ads/app/renovar` | (no existía) | (ruta nueva) | `meta_ads.app` |
 | listAccounts | `GET /api/meta-ads/accounts` | sesión · roleGuard(admin, superadmin) +superadmin +soporte por el atajo | superadmin, admin, soporte | `meta_ads.view` |
 | getAccount | `GET /api/meta-ads/account` | sesión · roleGuard(admin, superadmin) +superadmin +soporte por el atajo | superadmin, admin, soporte | `meta_ads.view` |
 | connect | `POST /api/meta-ads/connect` | sesión · roleGuard(admin, superadmin) +superadmin +soporte por el atajo | superadmin, admin, soporte | `meta_ads.edit` |
@@ -1095,7 +1125,7 @@ alcance —qué campus, qué prospectos— no cambia quién entra y va al final.
 | Acción | Método y ruta | Qué la protegía | Quién podía | Permiso |
 |---|---|---|---|---|
 | create | `POST /api/ventas/` | sesión · roleGuard(gestor, admin, superadmin) +superadmin +soporte por el atajo | superadmin, admin, gestor, soporte | `ventas.registrar` |
-| resumenVentas | `GET /api/ventas/resumen` | sesión · roleGuard(admin, superadmin) +superadmin +soporte por el atajo | superadmin, admin, soporte | `ventas.view_equipo` |
+| resumenVentas | `GET /api/ventas/resumen` | sesión · roleGuard(admin, superadmin) +superadmin +soporte por el atajo | superadmin, admin, soporte | `ventas.view` |
 | ventasPorAsesora | `GET /api/ventas/por-asesora` | sesión · roleGuard(admin, superadmin) +superadmin +soporte por el atajo | superadmin, admin, soporte | `ventas.view_equipo` |
 | sinFormacion | `GET /api/ventas/sin-formacion` | (no existía) | (ruta nueva) | `ventas.view_equipo` |
 | ventasPorCliente | `GET /api/ventas/por-cliente` | sesión | superadmin, admin, gestor, soporte, project_manager | `ventas.view` |
@@ -1135,7 +1165,7 @@ alcance —qué campus, qué prospectos— no cambia quién entra y va al final.
 | descargarAdjunto | `GET /api/soporte/adjuntos/:adjuntoId` | (no existía) | (ruta nueva) | lo de cada uno |
 | porId | `GET /api/soporte/:id` | (no existía) | (ruta nueva) | lo de cada uno |
 | responder | `POST /api/soporte/:id/mensajes` | (no existía) | (ruta nueva) | lo de cada uno |
-| cambiarEstado | `PATCH /api/soporte/:id/estado` | (no existía) | (ruta nueva) | lo de cada uno |
+| cambiarEstado | `PATCH /api/soporte/:id/estado` | (no existía) | (ruta nueva) | `soporte.gestionar` |
 | subirAdjunto | `POST /api/soporte/:id/adjuntos` | (no existía) | (ruta nueva) | lo de cada uno |
 | borrar | `DELETE /api/soporte/:id` | (no existía) | (ruta nueva) | lo de cada uno |
 
@@ -1265,6 +1295,10 @@ alcance —qué campus, qué prospectos— no cambia quién entra y va al final.
 | miRedaccionMoodle | `GET /api/tutores/mi-campus/redaccion-moodle` | (no existía) | (ruta nueva) | `tutores.mis_cursos` |
 | calificar | `POST /api/tutores/mi-campus/tareas/:projectId/:cursoId/:tareaId/calificar` | (no existía) | (ruta nueva) | `tutores.mis_cursos` o `tutores.campus_administracion` |
 | brochureDelCurso | `GET /api/tutores/curso/:productId/brochure` | sesión · a mano: tutor.controller.js · esTutor \|\| exigirGestion | superadmin, admin, tutor y gestor/soporte/project_manager con «gestor_colaboraciones» | `tutores.mis_cursos` o `tutores.gestionar` |
+| supervisionLista | `GET /api/tutores/supervision` | (no existía) | (ruta nueva) | `tutores.supervisar` |
+| supervisionMiCampus | `GET /api/tutores/supervision/:id/mi-campus` | (no existía) | (ruta nueva) | `tutores.supervisar` |
+| supervisionTareas | `GET /api/tutores/supervision/:id/tareas` | (no existía) | (ruta nueva) | `tutores.supervisar` |
+| supervisionRedaccion | `GET /api/tutores/supervision/:id/redaccion-moodle` | (no existía) | (ruta nueva) | `tutores.supervisar` |
 | buscar | `GET /api/tutores/buscar` | (no existía) | (ruta nueva) | `tutores.gestionar` |
 | listar | `GET /api/tutores/` | sesión · a mano: tutor.controller.js · exigirGestion | superadmin, admin y gestor/soporte/project_manager/tutor con «gestor_colaboraciones» | `tutores.gestionar` |
 | alta | `POST /api/tutores/` | sesión · a mano: tutor.controller.js · exigirGestion | superadmin, admin y gestor/soporte/project_manager/tutor con «gestor_colaboraciones» | `tutores.gestionar` |
@@ -1313,6 +1347,8 @@ alcance —qué campus, qué prospectos— no cambia quién entra y va al final.
 | reactivate | `PATCH /api/users/:id/reactivate` | sesión · roleGuard(admin, superadmin) +superadmin +soporte por el atajo | superadmin, admin, soporte | `users.edit` |
 | setPassword | `PATCH /api/users/:id/password` | sesión · roleGuard(admin, superadmin) +superadmin +soporte por el atajo · a mano: user.controller.js · setPassword | superadmin, admin | `users.contrasena` |
 | avisoCorreo | `GET /api/users/:id/aviso-correo` | sesión · roleGuard(admin, superadmin) +superadmin +soporte por el atajo · soloRoles(superadmin) | superadmin | `users.aviso_correo` |
+| cambiosDeCorreo | `GET /api/users/:id/cambios-de-correo` | (no existía) | (ruta nueva) | `users.cambios_correo` |
+| anularCambioDeCorreo | `POST /api/users/:id/cambios-de-correo/anular` | (no existía) | (ruta nueva) | `users.cambios_correo` |
 | desbloquearBrevo | `DELETE /api/users/:id/brevo-bloqueo` | (no existía) | (ruta nueva) | `users.brevo_desbloquear` |
 | setAvailability | `PATCH /api/users/:id/availability` | sesión · roleGuard(admin, superadmin) +superadmin +soporte por el atajo | superadmin, admin, soporte | `users.edit` |
 | listBlocks | `GET /api/users/:id/availability-blocks` | sesión · roleGuard(admin, superadmin) +superadmin +soporte por el atajo | superadmin, admin, soporte | `users.view` |
@@ -1429,6 +1465,11 @@ alcance —qué campus, qué prospectos— no cambia quién entra y va al final.
 | previewWc | `GET /api/woocommerce/preview` | sesión · roleGuard(admin, superadmin) +superadmin +soporte por el atajo | superadmin, admin, soporte | `woocommerce.view` |
 | saveMapping | `PUT /api/woocommerce/mapping` | sesión · roleGuard(admin, superadmin) +superadmin +soporte por el atajo | superadmin, admin, soporte | `woocommerce.edit` |
 | scrapePreview | `POST /api/woocommerce/scrape-preview` | sesión · roleGuard(admin, superadmin) +superadmin +soporte por el atajo | superadmin, admin, soporte | `woocommerce.sync` |
+| listar | `GET /api/woocommerce/webs-catalogo` | (no existía) | (ruta nueva) | `woocommerce.view` |
+| crear | `POST /api/woocommerce/webs-catalogo` | (no existía) | (ruta nueva) | `woocommerce.edit` |
+| cambiar | `PATCH /api/woocommerce/webs-catalogo/:id` | (no existía) | (ruta nueva) | `woocommerce.edit` |
+| borrar | `DELETE /api/woocommerce/webs-catalogo/:id` | (no existía) | (ruta nueva) | `woocommerce.edit` |
+| importar | `POST /api/woocommerce/webs-catalogo/:id/importar` | (no existía) | (ruta nueva) | `woocommerce.sync` |
 | listar | `GET /api/woocommerce/orders` | (no existía) | (ruta nueva) | `woocommerce.pedidos` |
 | sincronizar | `POST /api/woocommerce/sync/orders` | (no existía) | (ruta nueva) | `woocommerce.pedidos` |
 | configurar | `PUT /api/woocommerce/orders-config` | (no existía) | (ruta nueva) | `woocommerce.pedidos` |
@@ -1496,7 +1537,7 @@ lo que pide para tener sentido (editar pide ver).
 |---|---|---|---|---|
 | Ver sus ventas | `ventas.view` | Sus cifras: por cliente, por producto, facturado y su evolución. | Admin, Gestora, Soporte, Project manager, Líder de equipo |  |
 | Registrar una venta | `ventas.registrar` | Apuntar una venta nueva desde Ventas. | Admin, Gestora, Soporte, Líder de equipo | `ventas.view` |
-| Ver las ventas del equipo | `ventas.view_equipo` | El resumen y las ventas por asesora de todo el equipo. | Admin, Soporte, Project manager, Líder de equipo | `ventas.view` |
+| Ver las ventas del equipo | `ventas.view_equipo` | Las ventas por asesora y la tabla de todo el equipo (el resumen de arriba lo ve cada uno con lo suyo). | Admin, Soporte, Project manager, Líder de equipo | `ventas.view` |
 | Metas de venta | `ventas.metas` | Poner y quitar metas (una gestora, solo la suya; un admin, la de su gente). · nunca: Tutor, Soporte, Project manager, Colaborador | Admin, Gestora, Líder de equipo | `ventas.view` |
 
 ## Tareas
@@ -1586,6 +1627,7 @@ lo que pide para tener sentido (editar pide ver).
 |---|---|---|---|---|
 | Ver Meta Ads | `meta_ads.view` | Cuentas, campañas, anuncios y su rendimiento. | Admin, Soporte, Project manager |  |
 | Conectar y sincronizar Meta Ads | `meta_ads.edit` | Conectar cuentas, sincronizarlas y asociar campañas a productos. | Admin, Soporte | `meta_ads.view` |
+| Configurar la app de Meta | `meta_ads.app` | El ID y el secreto de la app de Meta de todo el CRM, probarla y quitarla, y la renovación automática de los tokens de todos los campus (encenderla, sus días y «Renovar ahora»). Solo para quien ve el CRM entero. | solo superadmin | `meta_ads.edit`, `meta_ads.view` |
 
 ### Google Analytics
 
@@ -1639,6 +1681,7 @@ lo que pide para tener sentido (editar pide ver).
 |---|---|---|---|---|
 | Sus cursos y comisiones | `tutores.mis_cursos` | El tutor ve sus colaboraciones, sus cursos y sus comisiones. | Tutor, Tutor redactor |  |
 | Mi campus de administración | `tutores.campus_administracion` | Ver en «Mi campus» todos los cursos del Moodle de sus campus: consultas por responder, entregas por corregir y alumnos con su % hecho. Solo lectura; se abre en Moodle. | Admin |  |
+| Supervisar tutores | `tutores.supervisar` | Ver, sin tocar nada, a los tutores de sus campus: su «Mi campus» (consultas, entregas por corregir, mensajes y carga), lo que redactan en Moodle y sus tareas de tutora. | solo superadmin |  |
 | Gestionar colaboraciones | `tutores.gestionar` | Dar de alta tutores, asignarles cursos, calcular sus comisiones y ver las fichas de los de sus campus. | Admin |  |
 | Avisar de comisiones | `tutores.avisar` | Ver el aviso de comisiones y mandarlo al tutor. | Admin, Gestora, Soporte, Project manager, Líder de equipo |  |
 | Liquidar comisiones | `tutores.liquidar` | Pagar o revertir las comisiones de un tutor (mueve dinero). | Admin | `tutores.gestionar` |
@@ -1689,7 +1732,9 @@ lo que pide para tener sentido (editar pide ver).
 | Cancelar borradores y proformas | `facturas.anular` | Cancelar, con su motivo, una factura sin emitir o una proforma. | Admin, Gestora, Soporte, Project manager, Líder de equipo | `facturas.view` |
 | Emitir un borrador | `facturas.emitir_borrador` | Darle número a un borrador. | Admin, Gestora, Soporte, Project manager, Líder de equipo | `facturas.view` |
 | Poner número al cobrar | `facturas.emitir` | Que el cobro salga facturado y la proforma sin esperar visto bueno. | Admin | `facturas.view` |
-| Anular y abonar | `facturas.gestionar` | Anular una emitida con su motivo (sale su abono), abonar (rectificativa), asociar a una venta, y corregir o borrar facturas, proformas y borradores. Diego, 19/11/2026: también las gestoras, cualquier factura de su campus. | Admin, Gestora, Líder de equipo | `facturas.view` |
+| Anular y abonar | `facturas.gestionar` | Anular una emitida con su motivo (sale su abono), abonar (rectificativa), asociar a una venta, corregir facturas y borrar proformas y borradores. Diego, 19/11/2026: también las gestoras, cualquier factura de su campus. | Admin, Gestora, Líder de equipo | `facturas.view` |
+| Eliminar una emitida por error | `facturas.eliminar_por_error` | Borrar, con su motivo, una factura emitida por error: solo si no se ha enviado, no tiene cobro y es la última de su serie. Si no, se anula con su abono. Queda en el Registro. | Admin | `facturas.view` |
+| Devolver a la cola de facturación | `facturas.devolver_a_cola` | Borrar, con su motivo, una factura mal emitida y sin enviar que es la última de su serie: su cobro vuelve a «Pendientes de facturar» y la buena sale con el mismo número. Una gestora, en sus ventas. Queda en el Registro. | Admin, Gestora, Líder de equipo | `facturas.view` |
 | Emitir desde la cola | `facturas.cola` | Emitir los cobros de la cola, cobrar proformas y mover la fecha «al día». | solo superadmin | `facturas.view` |
 | Auditoría de facturación | `facturas.auditoria` | Ver el aviso de facturación pausada, auditar y reanudarla con «Marcar como solucionado». | Admin | `facturas.view` |
 | Elegir el envío de la factura | `facturas.envio_auto` | «Enviar factura automáticamente: Sí / No» y «Enviar a este correo» al registrar una venta o crear un link, y cambiarlo en la venta. | Admin | `facturas.view` |
@@ -1781,7 +1826,7 @@ lo que pide para tener sentido (editar pide ver).
 |---|---|---|---|---|
 | Ver integraciones | `integrations.view` | Los servicios conectados (Stripe, Brevo…). | Admin, Soporte, Project manager |  |
 | Configurar integraciones | `integrations.edit` | Conectarlos, probarlos y desconectarlos. | Admin, Soporte | `integrations.view` |
-| Conectar Google Analytics y Search Console | `integrations.google` | Subir la cuenta de servicio de Google de un campus, elegir su propiedad de GA4 o de Search Console, probarla y quitarla. | Admin | `integrations.view` |
+| Conectar Google Analytics y Search Console | `integrations.google` | Subir la cuenta de servicio de Google de un campus, elegir su propiedad de GA4 o de Search Console, probarla y quitarla; encender su sincronización, sincronizar ahora y poner los umbrales del aviso de caída de Search Console. | Admin | `integrations.view` |
 | Ver la salud de las conexiones | `integrations.salud` | Si cada conexión de sus campus funciona (Stripe, Moodle, WooCommerce, Brevo, Meta, webhooks), con su última señal y el motivo si falla; y comprobarlas ahora. | Admin | `integrations.view` |
 
 ## Análisis
@@ -1803,6 +1848,7 @@ lo que pide para tener sentido (editar pide ver).
 |---|---|---|---|---|
 | Ver feedback | `feedback.view` | El panel y las respuestas de los clientes. | Admin, Gestora, Soporte, Project manager, Líder de equipo |  |
 | Enviar la encuesta | `feedback.enviar` | Mandar, o no, la encuesta revisada a un cliente. | Admin, Gestora, Soporte, Project manager, Líder de equipo | `feedback.view` |
+| Exportar las respuestas | `feedback.exportar` | Bajar en CSV las respuestas filtradas: fecha, campus, gestora, motivo, puntuación y comentario, sin datos de contacto. | Admin, Gestora, Soporte, Project manager, Líder de equipo | `feedback.view` |
 
 ### Análisis IA
 
@@ -1885,6 +1931,7 @@ lo que pide para tener sentido (editar pide ver).
 | Usar el MCP | `mcp.usar` | Conectar su Claude al CRM con su URL personal. · nunca: Tutor, Tutor redactor, Colaborador · nunca si su rol principal es: Tutor, Tutor redactor, Colaborador | Admin |  |
 | Administrar el MCP | `mcp.administrar` | Dar o quitar el MCP a personas de sus campus y ver qué se ha consultado. | Admin |  |
 | Apagar el MCP | `mcp.supervisar` | El interruptor de emergencia y rechazar conexiones ajenas. | solo superadmin |  |
+| Ajustar la seguridad del MCP | `mcp.seguridad` | El código al conectar, la caducidad de las URLs, las alertas y a quién llegan, el máximo de filas y los límites de Moodle, para todo el CRM. | solo superadmin |  |
 
 ### Conectores
 
@@ -1939,6 +1986,12 @@ lo que pide para tener sentido (editar pide ver).
 | Ver las peticiones de acceso | `accesos.view` | Las peticiones de acceso del equipo (un admin, las de sus campus). | Admin, Soporte |  |
 | Gestionar las peticiones de acceso | `accesos.gestionar` | Marcarlas en preparación, hechas o rechazadas y contestar a quien las pidió. | Admin, Soporte | `accesos.view` |
 
+### Soporte
+
+| Permiso | Clave | Qué deja hacer | De serie | Necesita |
+|---|---|---|---|---|
+| Atender tickets de Soporte | `soporte.gestionar` | Responder los tickets, escribir notas internas y cambiarles el estado (en curso, resuelto, cerrado). | Admin, Soporte |  |
+
 ### Solicitudes de cambio
 
 | Permiso | Clave | Qué deja hacer | De serie | Necesita |
@@ -1971,6 +2024,7 @@ lo que pide para tener sentido (editar pide ver).
 |---|---|---|---|---|
 | Ver correos | `correos.view` | Los correos entrantes del equipo. | Admin, Soporte, Project manager |  |
 | Traer correos | `correos.sincronizar` | Sincronizar el buzón. | Admin, Soporte | `correos.view` |
+| Conectar buzones | `correos.buzones` | Conectar, probar, cambiar y quitar los buzones de correo que lee la Bandeja. Un admin, los de sus campus. | Admin, Soporte | `correos.view` |
 
 ### Estado del sistema
 
@@ -2013,6 +2067,7 @@ lo que pide para tener sentido (editar pide ver).
 | Empresas enteras y correos | `users.empresas` | Dar empresas enteras a un admin y cambiar el correo de alguien. | solo superadmin | `users.view` |
 | Aviso de cambio de correo | `users.aviso_correo` | Ver el aviso que recibe quien cambia de correo. | solo superadmin | `users.view` |
 | Desbloquear correos en Brevo | `users.brevo_desbloquear` | Sacar de la lista de bloqueados de Brevo el correo de alguien del equipo para que vuelvan a llegarle los avisos. | Admin | `users.view` |
+| Cambios de correo | `users.cambios_correo` | Ver en la ficha el cambio de correo que alguien tiene pendiente (a qué dirección, hasta cuándo, intentos) y los anteriores, y anularlo. Nunca el código. | Soporte | `users.view` |
 
 ### Equipos comerciales
 

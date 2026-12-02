@@ -1,5 +1,6 @@
 import { query } from '../../shared/config/db.js';
 import { logger } from '../../shared/utils/logger.js';
+import { contarIntegracion } from './registro.integraciones.js';
 
 /**
  * El registro del sistema, con vista «general» y «todos» (#111).
@@ -243,9 +244,13 @@ async function deUsuarios(filtros, limite) {
   params.push(limite);
   const { rows } = await query(
     `SELECT l.id, l.created_at AS cuando, l.action, l.details,
-            l.ip_address, l.user_id AS usuario_id, u.nombre AS usuario
+            l.ip_address, l.user_id AS usuario_id, u.nombre AS usuario,
+            pr.nombre AS campus
        FROM user_activity_log l
        LEFT JOIN users u ON u.id = l.user_id
+       -- El nombre del campus, para contarlo en el resumen (CRM#1249).
+       LEFT JOIN projects pr
+              ON pr.id = (CASE WHEN (l.details->>'project_id') ~ '^[0-9]+$' THEN (l.details->>'project_id')::int END)
        ${donde}
       ORDER BY l.created_at DESC
       LIMIT $${params.length}`,
@@ -259,7 +264,7 @@ async function deUsuarios(filtros, limite) {
     usuario: r.usuario,
     project_id: r.details?.project_id ?? null,
     accion: r.action,
-    resumen: enCristiano(r.action, r.details),
+    resumen: enCristiano(r.action, r.details, { campus: r.campus }),
     entidad: null,
     entidad_id: null,
     entidad_nombre: null,
@@ -268,8 +273,26 @@ async function deUsuarios(filtros, limite) {
     // La IP se queda FUERA del detalle a proposito: el registro lo mira gente
     // de dentro y una IP es un dato personal de un compañero. Si hace falta
     // para una investigacion, esta en `user_activity_log`, que es su sitio.
-    detalle: r.details || null,
+    detalle: detalleQueSePuedeVer(r.action, r.details, filtros.verTodo === true),
   }));
+}
+
+/**
+ * Lo que no sale del detalle de una fila (#1199).
+ *
+ * Al pedir un código de cambio de correo para una dirección que ya es de otra
+ * persona, `pedirCodigo` responde igual que si fuera libre y anota por qué no lo
+ * mandó (`no_mandado`). Eso, en el registro de un admin de campus, le diría que
+ * esa dirección tiene cuenta en el CRM, quizá en otra empresa: justo lo que la
+ * petición señuelo evita. Solo lo ven quienes ven el CRM entero (superadmin y
+ * soporte); en la base sigue estando.
+ */
+function detalleQueSePuedeVer(action, details, verTodo) {
+  if (!details) return null;
+  if (verTodo || action !== 'usuario.pedir_cambio_correo' || !('no_mandado' in details)) return details;
+  const visible = { ...details };
+  delete visible.no_mandado;
+  return visible;
 }
 
 /**
@@ -279,22 +302,28 @@ async function deUsuarios(filtros, limite) {
  * que nadie tradujo tiene que APARECER, aunque sea feo. Esconderlo hasta que
  * alguien lo añada aqui es como se pierden sucesos en un registro.
  */
-function enCristiano(action, details) {
+export function enCristiano(action, details, { campus = null } = {}) {
   const d = details || {};
+  // Credenciales, GA4 / Search Console y la app de Meta (CRM#1249).
+  const deIntegraciones = contarIntegracion(action, details, { campus });
+  if (deIntegraciones) return deIntegraciones;
   const M = {
     login: 'Inició sesión',
     logout: 'Cerró sesión',
     login_failed: 'Intento de inicio de sesión fallido',
-    'credencial.ver': `Vio la credencial de ${d.servicio || '—'}`,
-    'credencial.crear': `Creó la credencial de ${d.servicio || '—'}`,
-    'credencial.cambiar': `Cambió la credencial de ${d.servicio || '—'}`,
-    'credencial.borrar': `Borró la credencial de ${d.servicio || '—'}`,
-    'credencial.probar': `Probó la credencial de ${d.servicio || '—'}`,
     // #248: el super admin, sobre otro usuario. La contraseña nunca se guarda.
     'usuario.cambiar_correo': `Cambió el correo de ${d.nombre || `usuario ${d.usuario_id}`}: ${d.de || '—'} → ${d.a || '—'}`,
+    // #1199: desde la ficha de Usuarios. La dirección es la que había pedido.
+    'usuario.anular_cambio_correo': `Anuló el cambio de correo pendiente de ${d.nombre || `usuario ${d.usuario_id}`} (a ${d.a || '—'})`,
     'usuario.cambiar_contrasena': `Cambió la contraseña de ${d.nombre || `usuario ${d.usuario_id}`}`,
     // La suya, desde «Mi perfil» (POST /auth/change-password). `change_password`
     // es como se apuntaba antes.
+    // CRM#1034: una factura emitida por error, borrada con su motivo.
+    'factura.eliminar_por_error': `Eliminó la factura ${d.codigo || `#${d.invoice_id}`}, emitida por error: ${d.motivo || '—'}`,
+    // #1277: Conexión → MCP → Seguridad. Solo qué ajustes, nunca los valores.
+    'mcp.seguridad': `Cambió la seguridad del MCP: ${(d.claves || []).join(', ') || '—'}`,
+    // CRM#1301: borrada sin enviar para rehacerla; su cobro vuelve a la cola.
+    'factura.devolver_a_cola': `Devolvió a la cola de facturación la factura ${d.codigo || `#${d.invoice_id}`}${d.total != null ? ` (${d.total} €)` : ''}${d.cobro ? `, cobro del ${d.cobro.fecha}` : ''}: ${d.motivo || '—'}${d.factura_automatica_en_pausa ? ' (factura automática de la venta en pausa)' : ''}`,
     password_changed: 'Cambió su contraseña',
     change_password: 'Cambió su contraseña',
   };

@@ -64,6 +64,7 @@ import connectorsModule from './modules/connectors/index.js';
 import webhooksSalientesModule from './modules/webhooks-salientes/index.js';
 import asignacionModule from './modules/asignacion/index.js';
 import { registrarActividad } from './shared/middleware/registrarActividad.js';
+import { senalDeLaPeticion } from './shared/services/moodle.limitador.js';
 import makeModule from './modules/make/index.js';
 import messagesModule from './modules/messages/index.js';
 import statusModule from './modules/status/index.js';
@@ -134,6 +135,7 @@ import { startReporteSemanalScheduler } from './jobs/reporteSemanalScheduler.js'
 import { startMcpRotacionScheduler } from './jobs/mcpRotacionScheduler.js';
 import { startMoodleAvisosScheduler } from './jobs/moodleAvisosScheduler.js';
 import { startMcpVigilanciaScheduler } from './jobs/mcpVigilanciaScheduler.js';
+import { iniciarAjustes as iniciarAjustesMcp } from './modules/mcp/mcp.ajustes.js';
 import { startCorreoEntranteScheduler } from './jobs/correoEntranteScheduler.js';
 import { startPasoVencidoScheduler } from './jobs/pasoVencidoScheduler.js';
 import { startFeedbackDia7Scheduler } from './jobs/feedbackDia7Scheduler.js';
@@ -220,6 +222,9 @@ app.use('/api/paypal-webhook', express.raw({ type: 'application/json', limit: '1
 app.use(express.json({ limit: '5mb' }));
 app.use(express.urlencoded({ extended: true, limit: '5mb' }));  // Elementor envía form-encoded
 app.use(cookieParser());
+// Si el navegador cierra la petición, sus llamadas a Moodle que aún esperan turno en el
+// freno común salen de la cola (moodle.limitador.js). Después de express.json a propósito.
+app.use(senalDeLaPeticion);
 // Lo que hace una gestora y no guarda su autor, para «activa en los últimos 15 min» (CRM#513).
 app.use(registrarActividad);
 
@@ -548,6 +553,10 @@ if (process.env.NODE_ENV !== 'test') {
   // los correos saldrían con enlaces a localhost (#1154). Mejor que PM2 lo
   // enseñe al desplegar que enterarse por las encuestas que nadie contesta.
   comprobarBaseDeLaEncuesta();
+  // #1277: la seguridad del MCP puesta en la pantalla, en memoria y al día cada
+  // minuto. Se ESPERA antes de escuchar (revisión de Diego en la #1286): si no,
+  // las primeras peticiones tras un reinicio iban con lo del `.env`.
+  await iniciarAjustesMcp();
   app.listen(PORT, () => {
     logger.info(`CRM API corriendo en puerto ${PORT}`);
     startEmailSequenceScheduler();
@@ -562,11 +571,11 @@ if (process.env.NODE_ENV !== 'test') {
     startDocumentOrphanScheduler();
     startGoogleAdsTokenScheduler();
     startMetaAdsSyncScheduler();
-    // Sincronización de Google Analytics 4 (CRM#55). Apagada sin GA4_SYNC_ACTIVO=1.
+    // Sincronización de Google Analytics 4 (CRM#55): solo los campus encendidos en su tarjeta (CRM#1210).
     startGoogleAnalyticsSyncScheduler();
-    // Sincronización de Search Console (CRM#36). Apagada sin GSC_SYNC_ACTIVO=1.
+    // Sincronización de Search Console (CRM#36): solo los campus encendidos en su tarjeta (CRM#1210).
     startSearchConsoleSyncScheduler();
-    // Renovación diaria de tokens de Meta e Instagram (#471). Apagada sin META_TOKENS_RENOVACION_ACTIVA=1.
+    // Renovación diaria de tokens de Meta e Instagram (#471). Se enciende en Meta Ads › Configuración › App de Meta (#1209).
     startMetaTokensScheduler();
     startTutorCommissionsScheduler();
     startTutoresCampusScheduler();
