@@ -1,9 +1,11 @@
 import { query } from '../../shared/config/db.js';
+import { yCompartidas } from '../conversions/compartidas.js';
 // `asesoraId` puede ser una gestora o varias: las de un equipo comercial
 // (09/11/2026, `alcanceComercial`). Por eso todo va con `= ANY($n::int[])`.
 import { comoIds } from '../../shared/utils/roles.js';
 // El país de entrada de un prospecto (#221).
 import { sqlPaisDelLead, sqlPaisDeLaVenta } from '../leads/pais.js';
+import { categoriaEnSql, CATEGORIAS, SIN_ORIGEN } from '../leads/canal.js';
 // Lo cobrado de una venta es la suma de sus pagos (#692), no `importe_pagado`.
 import { COBRADO_DE } from '../conversions/cobrado.js';
 
@@ -1553,7 +1555,7 @@ const PAIS_TEL = `CASE
     ELSE '— sin prefijo — revisar'
   END`;
 
-export async function paisesMasVendidos({ projectId, projectIds, from, to, asesoraId, paisEntrada }) {
+export async function paisesMasVendidos({ projectId, projectIds, from, to, asesoraId, paisEntrada, compartidas = null }) {
   // Dos fechas distintas otra vez: las ventas por fecha de venta y los leads por
   // fecha de entrada. Se juntan por pais con FULL OUTER JOIN porque hay paises
   // que mandan leads y no compran, y al reves (clientes cargados sin lead).
@@ -1561,25 +1563,38 @@ export async function paisesMasVendidos({ projectId, projectIds, from, to, aseso
   const fl = buildFilter({ projectId, projectIds, from, to, asesoraId, paisEntrada }, ENTRY, 'l.project_id');
   const off = fv.params.length;
   const wl = fl.where.replace(/\$(\d+)/g, (_, n) => '$' + (Number(n) + off));
+  // Con una gestora, su PARTE de cada venta (`conversion_reparto`), como el
+  // resto de Ventas y `overview`: la compartida le cuenta la mitad. Antes salía
+  // entera a las dos (QA de CRM#1182 y CRM-ISEIE#820). Su parámetro va el
+  // último, detrás de los de los dos filtros.
+  const params = [...fv.params, ...fl.params];
+  let peso = '1';
+  if (asesoraId) {
+    params.push(comoIds(asesoraId));
+    peso = `COALESCE((SELECT SUM(r.peso) FROM conversion_reparto r
+                      WHERE r.conversion_id = c.id AND r.vendedora_id = ANY($${params.length}::int[])), 1)`;
+  }
 
   const { rows } = await query(
     `WITH v AS (
-       SELECT c.id, c.importe_total, c.lead_id,
+       SELECT c.id, c.importe_total, c.lead_id, ${peso} AS peso,
               (CASE WHEN LENGTH(regexp_replace(regexp_replace(COALESCE(l.telefono, ''), '[^0-9]', '', 'g'), '^00', '')) > 15 THEN LEFT(regexp_replace(regexp_replace(COALESCE(l.telefono, ''), '[^0-9]', '', 'g'), '^00', ''), 11) ELSE regexp_replace(regexp_replace(COALESCE(l.telefono, ''), '[^0-9]', '', 'g'), '^00', '') END) AS tel
          FROM conversions c
          LEFT JOIN leads l ON l.id = c.lead_id
          ${fv.where}
           AND NOT c.es_mensualidad
+          -- Solo compartidas o solo enteras (#186): las ventas; los leads, todos.
+          ${yCompartidas(compartidas, 'c')}
      ),
 
      ventas AS (
        SELECT ${PAIS_TEL} AS pais,
               COUNT(*)::int AS ventas,
               COUNT(DISTINCT v.lead_id)::int AS clientes,
-              ROUND(COALESCE(SUM(v.importe_total), 0), 2) AS vendido,
+              ROUND(COALESCE(SUM(v.importe_total * v.peso), 0), 2) AS vendido,
               ROUND(COALESCE(SUM(
                 (SELECT COALESCE(SUM(cp.importe), 0)
-                   FROM conversion_payments cp WHERE cp.conversion_id = v.id)), 0), 2) AS cobrado
+                   FROM conversion_payments cp WHERE cp.conversion_id = v.id) * v.peso), 0), 2) AS cobrado
          FROM v GROUP BY 1
      ),
      le AS (
@@ -1608,12 +1623,13 @@ export async function paisesMasVendidos({ projectId, projectIds, from, to, aseso
        FROM ventas
        FULL OUTER JOIN lds ON lds.pais = ventas.pais
       ORDER BY vendido DESC, leads DESC`,
-    [...fv.params, ...fl.params]
+    params
   );
   return rows;
 }
 
-// De dónde vienen los prospectos y las ventas (#48).
+// De dónde vienen los prospectos y las ventas (#48), en las categorías fijas
+// (`CATEGORIA_DE_ORIGEN`, abajo).
 //
 // El canal sale de `lead_utms.canal_detectado`, que lo rellena el alta con la
 // regla de leads/canal.js (o el script que la aplica hacia atrás). Un prospecto
@@ -1623,7 +1639,7 @@ export async function paisesMasVendidos({ projectId, projectIds, from, to, aseso
 // «sin teléfono» de países.
 //
 // «Sin origen»: no hay fila de origen, o la fila no trae ninguna pista (ni UTM,
-// ni referrer, ni dirección) y su canal es «directo» o nulo. Un «directo» con
+// ni referrer, ni dirección, ni gclid/ttclid) y su canal es «directo» o nulo. Un «directo» con
 // la dirección guardada y sin referrer SÍ es un directo de verdad.
 //
 // Dos fechas distintas, como en países: los prospectos por su fecha de entrada
@@ -1634,9 +1650,33 @@ export const CANAL_DE_ORIGEN = `CASE
     WHEN (lu.canal_detectado IS NULL OR lu.canal_detectado = 'directo')
          AND COALESCE(lu.utm_source, '') = '' AND COALESCE(lu.utm_medium, '') = ''
          AND COALESCE(lu.utm_campaign, '') = '' AND COALESCE(lu.landing_url, '') = ''
-         AND COALESCE(lu.referrer, '') = '' THEN 'sin_origen'
+         AND COALESCE(lu.referrer, '') = '' AND COALESCE(lu.gclid, '') = ''
+         AND COALESCE(lu.ttclid, '') = '' THEN 'sin_origen'
     ELSE COALESCE(lu.canal_detectado::text, 'directo')
   END`;
+
+// Las categorías fijas del informe (Diego, 25/11/2026, #48): Pago Google, Pago
+// Meta, Orgánico, IA, Directo, Referido y Otros, y «sin origen» aparte. Salen
+// de `CATEGORIAS` (leads/canal.js), la misma tabla que usa el código.
+export const CATEGORIA_DE_ORIGEN = categoriaEnSql(CANAL_DE_ORIGEN);
+const TEXTO_DE_CATEGORIA = Object.fromEntries([...CATEGORIAS.map((c) => [c.clave, c.texto]), [SIN_ORIGEN, 'Sin origen']]);
+
+// Lo de DENTRO de «IA» y de «Otros» (#1248): una categoría fija no dice si la IA
+// es ChatGPT o Perplexity, ni si «Otros» es TikTok o WhatsApp.
+//   · IA: la web de la que llegó (el host del referrer o, si no hay, de la
+//     utm_source: chatgpt.com, perplexity.ai…). Sin ninguna, '' («sin web»).
+//   · Otros: el canal guardado (tiktok_ads, whatsapp, instagram…).
+//   · El resto de categorías no se abre: NULL.
+// Las categorías NO cambian: el desglose es para mirar dentro.
+const HOST_DE_ORIGEN = `COALESCE(NULLIF(lower(substring(
+    COALESCE(NULLIF(lu.referrer, ''), NULLIF(lu.utm_source, ''))
+    from '^(?:[a-zA-Z][a-zA-Z0-9+.-]*://)?(?:www\.)?([^/:?#\s]+)')), ''), '')`;
+const DENTRO_DE_LA_CATEGORIA = `CASE (${CATEGORIA_DE_ORIGEN})
+    WHEN 'ia' THEN ${HOST_DE_ORIGEN}
+    WHEN 'otros' THEN COALESCE(lu.canal_detectado::text, '')
+    ELSE NULL END`;
+/** Las categorías que se pueden abrir, y por qué se abren. */
+export const CATEGORIAS_CON_DESGLOSE = { ia: 'web', otros: 'canal' };
 
 export async function origenDeLosProspectos({ projectId, projectIds, from, to, asesoraId, paisEntrada }) {
   const fv = buildFilter({ projectId, projectIds, from, to, asesoraId, paisEntrada }, 'c.fecha_conversion', 'c.project_id');
@@ -1644,9 +1684,12 @@ export async function origenDeLosProspectos({ projectId, projectIds, from, to, a
   const off = fv.params.length;
   const wl = fl.where.replace(/\$(\d+)/g, (_, n) => '$' + (Number(n) + off));
 
+  // Una fila por (categoría, lo de dentro). Las categorías se suman aquí abajo a
+  // partir de estas filas, así lo de dentro cuadra SIEMPRE con lo de fuera.
   const { rows } = await query(
     `WITH ventas AS (
-       SELECT ${CANAL_DE_ORIGEN} AS canal,
+       SELECT ${CATEGORIA_DE_ORIGEN} AS canal,
+              ${DENTRO_DE_LA_CATEGORIA} AS dentro,
               COUNT(*)::int AS ventas,
               COUNT(DISTINCT c.lead_id)::int AS clientes,
               ROUND(COALESCE(SUM(c.importe_total), 0), 2) AS vendido,
@@ -1658,10 +1701,11 @@ export async function origenDeLosProspectos({ projectId, projectIds, from, to, a
          LEFT JOIN lead_utms lu ON lu.lead_id = c.lead_id
          ${fv.where}
           AND NOT c.es_mensualidad
-        GROUP BY 1
+        GROUP BY 1, 2
      ),
      lds AS (
-       SELECT ${CANAL_DE_ORIGEN} AS canal,
+       SELECT ${CATEGORIA_DE_ORIGEN} AS canal,
+              ${DENTRO_DE_LA_CATEGORIA} AS dentro,
               COUNT(*)::int AS leads,
               COUNT(*) FILTER (WHERE EXISTS (SELECT 1 FROM conversions cvx
                                               WHERE cvx.lead_id = l.id
@@ -1669,33 +1713,67 @@ export async function origenDeLosProspectos({ projectId, projectIds, from, to, a
          FROM (SELECT * FROM leads WHERE deleted_at IS NULL) l
          LEFT JOIN lead_utms lu ON lu.lead_id = l.id
          ${wl}
-        GROUP BY 1
+        GROUP BY 1, 2
      )
      SELECT COALESCE(ventas.canal, lds.canal) AS canal,
+            COALESCE(ventas.dentro, lds.dentro) AS dentro,
             COALESCE(lds.leads, 0) AS leads,
             COALESCE(lds.leads_convertidos, 0) AS leads_convertidos,
-            CASE WHEN COALESCE(lds.leads, 0) > 0
-                 THEN ROUND(COALESCE(lds.leads_convertidos, 0)::numeric * 100 / lds.leads, 1)
-                 ELSE 0 END AS tasa_conversion,
             COALESCE(ventas.ventas, 0) AS ventas,
             COALESCE(ventas.clientes, 0) AS clientes,
             COALESCE(ventas.vendido, 0) AS vendido,
             COALESCE(ventas.cobrado, 0) AS cobrado
        FROM ventas
-       FULL OUTER JOIN lds ON lds.canal = ventas.canal
-      ORDER BY vendido DESC, leads DESC`,
+       FULL OUTER JOIN lds ON lds.canal = ventas.canal AND lds.dentro IS NOT DISTINCT FROM ventas.dentro`,
     [...fv.params, ...fl.params]
   );
+
   const totalLeads = rows.reduce((s, r) => s + Number(r.leads || 0), 0);
-  return rows.map((r) => ({
-    ...r,
-    tasa_conversion: Number(r.tasa_conversion),
-    vendido: Number(r.vendido),
-    cobrado: Number(r.cobrado),
-    // Qué parte de los prospectos del rango es de este canal. En `sin_origen`
-    // es EL porcentaje que dice si la tubería funciona.
-    pct_prospectos: totalLeads > 0 ? Number(((Number(r.leads || 0) * 100) / totalLeads).toFixed(1)) : 0,
-  }));
+  const cifras = (r) => {
+    const leads = Number(r.leads || 0);
+    const convertidos = Number(r.leads_convertidos || 0);
+    return {
+      leads,
+      leads_convertidos: convertidos,
+      tasa_conversion: leads > 0 ? Math.round((convertidos * 1000) / leads) / 10 : 0,
+      ventas: Number(r.ventas || 0),
+      clientes: Number(r.clientes || 0),
+      vendido: Math.round(Number(r.vendido || 0) * 100) / 100,
+      cobrado: Math.round(Number(r.cobrado || 0) * 100) / 100,
+      // Qué parte de los prospectos del rango es de esta fila. En `sin_origen`
+      // es EL porcentaje que dice si la tubería funciona.
+      pct_prospectos: totalLeads > 0 ? Number(((leads * 100) / totalLeads).toFixed(1)) : 0,
+    };
+  };
+  const sumar = (filas) => filas.reduce((a, r) => ({
+    leads: a.leads + Number(r.leads || 0),
+    leads_convertidos: a.leads_convertidos + Number(r.leads_convertidos || 0),
+    ventas: a.ventas + Number(r.ventas || 0),
+    clientes: a.clientes + Number(r.clientes || 0),
+    vendido: a.vendido + Number(r.vendido || 0),
+    cobrado: a.cobrado + Number(r.cobrado || 0),
+  }), { leads: 0, leads_convertidos: 0, ventas: 0, clientes: 0, vendido: 0, cobrado: 0 });
+  const orden = (a, b) => (b.vendido - a.vendido) || (b.leads - a.leads);
+
+  const porCategoria = new Map();
+  for (const r of rows) {
+    if (!porCategoria.has(r.canal)) porCategoria.set(r.canal, []);
+    porCategoria.get(r.canal).push(r);
+  }
+  return [...porCategoria.entries()].map(([canal, filas]) => {
+    const fila = {
+      // `canal` es la clave de la categoría fija; `nombre`, cómo se llama en pantalla.
+      canal,
+      nombre: TEXTO_DE_CATEGORIA[canal] || canal,
+      ...cifras(sumar(filas)),
+    };
+    if (CATEGORIAS_CON_DESGLOSE[canal]) {
+      // Lo de dentro, con las mismas cifras; `clave` es la web o el canal ('' = sin ninguno).
+      fila.desglose_por = CATEGORIAS_CON_DESGLOSE[canal];
+      fila.desglose = filas.map((r) => ({ clave: r.dentro || '', ...cifras(r) })).sort(orden);
+    }
+    return fila;
+  }).sort(orden);
 }
 
 // Prospectos y ventas por CAMPUS y PAÍS DE ENTRADA (#221): «Psiko Aprende ·
@@ -1713,16 +1791,26 @@ export async function paisesDeEntrada({ projectId, projectIds, from, to, asesora
   const fl = buildFilter({ projectId, projectIds, from, to, asesoraId, paisEntrada }, ENTRY, 'l.project_id');
   const off = fv.params.length;
   const wl = fl.where.replace(/\$(\d+)/g, (_, n) => '$' + (Number(n) + off));
+  // Con una gestora, su PARTE de cada venta (`conversion_reparto`), igual que
+  // `paisesMasVendidos`: la compartida le cuenta la mitad, no entera (QA de
+  // CRM#1182 y CRM-ISEIE#820). Su parámetro va el último.
+  const params = [...fv.params, ...fl.params];
+  let peso = '1';
+  if (asesoraId) {
+    params.push(comoIds(asesoraId));
+    peso = `COALESCE((SELECT SUM(r.peso) FROM conversion_reparto r
+                      WHERE r.conversion_id = c.id AND r.vendedora_id = ANY($${params.length}::int[])), 1)`;
+  }
 
   const { rows } = await query(
     `WITH ventas AS (
        SELECT c.project_id, lv.pais_origen AS pais,
               COUNT(*)::int AS ventas,
               COUNT(DISTINCT c.lead_id)::int AS clientes,
-              ROUND(COALESCE(SUM(c.importe_total), 0), 2) AS vendido,
+              ROUND(COALESCE(SUM(c.importe_total * ${peso}), 0), 2) AS vendido,
               ROUND(COALESCE(SUM(
                 (SELECT COALESCE(SUM(cp.importe), 0)
-                   FROM conversion_payments cp WHERE cp.conversion_id = c.id)), 0), 2) AS cobrado
+                   FROM conversion_payments cp WHERE cp.conversion_id = c.id) * ${peso}), 0), 2) AS cobrado
          FROM conversions c
          LEFT JOIN leads lv ON lv.id = c.lead_id
          ${fv.where}
@@ -1756,7 +1844,7 @@ export async function paisesDeEntrada({ projectId, projectIds, from, to, asesora
                           AND lds.pais IS NOT DISTINCT FROM ventas.pais
        LEFT JOIN projects p ON p.id = COALESCE(ventas.project_id, lds.project_id)
       ORDER BY p.nombre, (COALESCE(ventas.pais, lds.pais) IS NULL), vendido DESC, leads DESC`,
-    [...fv.params, ...fl.params]
+    params
   );
   return rows.map((r) => ({
     ...r,

@@ -39,6 +39,7 @@ import {
   esRolExtraDeTutora, modosDeGrupoDelCurso, modoDeLaTarea, SIN_GRUPOS, GRUPOS_VISIBLES,
 } from '../../shared/services/moodle.client.js';
 import { conexionDelCampus } from './tutor.campus.js';
+import { peticionCerrada } from '../../shared/services/moodle.limitador.js';
 
 const CACHE_MS = 2 * 60 * 1000;
 /** Lo leído con algún fallo se guarda menos: al volver a entrar se intenta otra vez. */
@@ -157,6 +158,28 @@ export async function progresoDeAlumnos(conexion, cursos, opciones) {
   return { porAlumno, aviso: fallos === ids.length ? 'No se ha podido leer el % hecho de los alumnos.' : null };
 }
 
+/**
+ * Con más cursos que esto en un campus, «Mi campus» no lee cada curso al abrir la página:
+ * da la lista al momento y cada curso se abre en su ficha (`/mi-campus/cursos/:p/:c`).
+ * José Bolaños (ISEIE, 02/12/2026) está en 316 cursos: leerlos todos tardaba unos 3
+ * minutos y la página daba error 500 antes de acabar.
+ */
+export const maxCursosConDetalle = (env = process.env) => {
+  const n = parseInt(env.MI_CAMPUS_MAX_CURSOS || '40', 10);
+  return Number.isInteger(n) && n > 0 ? n : 40;
+};
+
+/** La lista de sus cursos sin leer cada uno: nombre, enlace y «ábrelo para ver lo demás». */
+export function cursosSinDetalle(cursos, url) {
+  return cursos
+    .map((k) => ({
+      id: k.id, nombre: k.nombre, url: `${url}/course/view.php?id=${k.id}`, error: null,
+      seguimiento: Boolean(k.seguimiento), avisoProgreso: null,
+      alumnos: [], dudas: [], sinResponder: [], tareas: [], sinDetalle: true,
+    }))
+    .sort((a, b) => String(a.nombre || '').localeCompare(String(b.nombre || ''), 'es'));
+}
+
 /** Como Promise.all, pero de `n` en `n`: un campus no aguanta 95 peticiones a la vez. */
 export async function enTandas(lista, n, fn) {
   const salida = new Array(lista.length);
@@ -266,7 +289,7 @@ async function mensajesSinResponder(conexion, c, dudas, opciones) {
 }
 
 /** Un campus: sus cursos de profesora, cada uno con alumnos, dudas y tareas por corregir. */
-async function unCampus(tutorId, c, { conProgreso = true, conMensajes = true, ...opciones } = {}) {
+async function unCampus(tutorId, c, { conProgreso = true, conMensajes = true, sinDetalleSiMuchos = false, ...opciones } = {}) {
   const base = {
     projectId: c.projectId, campus: c.campus, url: null, error: null, aviso: c.aviso || null,
     cursos: [], dudasSinCurso: [], sinResponderSinCurso: [], avisoMensajes: null,
@@ -283,6 +306,15 @@ async function unCampus(tutorId, c, { conProgreso = true, conMensajes = true, ..
     cursos = await cursosDe(conexion, c.moodleId, opciones);
   } catch (err) {
     return { ...base, error: mensaje(err, 'No se han podido leer sus cursos del campus.') };
+  }
+
+  // Muchos cursos (solo «Mi campus»; el aviso de entregas sin corregir los lee todos): la
+  // lista al momento, y las dudas del CRM aparte, que no cuestan llamadas a Moodle.
+  if (sinDetalleSiMuchos && cursos.length > maxCursosConDetalle()) {
+    base.cursos = cursosSinDetalle(cursos, url);
+    base.cursosSinDetalle = cursos.length;
+    base.dudasSinCurso = await dudasAbiertas(tutorId, c.projectId);
+    return base;
   }
 
   // Los matriculados de cada curso; solo quedan los cursos donde es profesora.
@@ -482,8 +514,13 @@ export function campusElegidos(suyos, pedidos) {
  * Todo «Mi campus» de una tutora. Con `refrescar`, sin la copia de dos minutos. Con
  * `campus` (ids de proyecto), solo esos campus suyos: lo demás ni se lee de Moodle.
  */
-export async function miCampus(tutorId, { refrescar = false, campus: pedidos = null, ...opciones } = {}) {
-  const suyos = await campusDeLaTutora(tutorId);
+export async function miCampus(tutorId, { refrescar = false, campus: pedidos = null, soloEn = null, ...opciones } = {}) {
+  // `soloEn` (supervisión de tutores, 26/11/2026): los campus de QUIEN MIRA. No es un
+  // filtro que se pueda saltar como `campus`: lo que no está ahí no existe para él, ni
+  // en el selector ni en lo que tiene por desarrollar. null = sin recorte.
+  const limite = Array.isArray(soloEn) ? new Set(soloEn.map(Number)) : null;
+  const dentro = (projectId) => !limite || (projectId != null && limite.has(Number(projectId)));
+  const suyos = (await campusDeLaTutora(tutorId)).filter((c) => dentro(c.projectId));
   const { elegidos, filtro } = campusElegidos(suyos, pedidos);
   const campus = [];
   let leidoAt = null;
@@ -493,17 +530,21 @@ export async function miCampus(tutorId, { refrescar = false, campus: pedidos = n
     let entrada = guardado;
     const dura = guardado && conFallos(guardado.datos) ? CACHE_CON_FALLOS_MS : CACHE_MS;
     if (refrescar || !guardado || Date.now() - guardado.at >= dura) {
-      entrada = { at: Date.now(), datos: await leerUnCampus(tutorId, c, opciones) };
-      cache.set(clave, entrada);
+      entrada = { at: Date.now(), datos: await leerUnCampus(tutorId, c, { sinDetalleSiMuchos: true, ...opciones }) };
+      // Si la tutora cerró la página a media lectura, lo leído lleva cursos «cancelados»: no
+      // se guarda, o al volver vería esos fallos en la copia.
+      if (!peticionCerrada()) cache.set(clave, entrada);
     }
     campus.push(entrada.datos);
     // «Leído a las…»: la hora de lo más antiguo que se enseña, no la de ahora.
     if (leidoAt === null || entrada.at < leidoAt) leidoAt = entrada.at;
   }
   const pendientes = (await pendientesDeDesarrollar(tutorId))
-    .filter((p) => !filtro || p.projectId == null || filtro.has(p.projectId));
+    .filter((p) => !filtro || p.projectId == null || filtro.has(p.projectId))
+    .filter((p) => !limite || p.projectId == null || dentro(p.projectId));
   const sinConectar = (await campusSinConectar(tutorId))
-    .filter((s) => !filtro || filtro.has(s.projectId));
+    .filter((s) => !filtro || filtro.has(s.projectId))
+    .filter((s) => dentro(s.projectId));
   return sinLasYaAtendidas(tutorId, {
     leidoAt: new Date(leidoAt ?? Date.now()).toISOString(),
     campus,
