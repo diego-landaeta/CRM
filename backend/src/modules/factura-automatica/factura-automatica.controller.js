@@ -2,7 +2,7 @@ import { AppError } from '../../shared/utils/AppError.js';
 import * as service from './factura-automatica.service.js';
 import {
   activa, activaEn,
-  activaEnConDb, diasDePlazoConDb, enviarPdfConDb, revisionAdminConDb,
+  activaEnConDb, diasDePlazoConDb, enviarPdfConDb,
 } from './factura-automatica.config.js';
 import { datosFiscalesSchema, envioFacturaSchema, panelSchema } from './factura-automatica.validation.js';
 import * as envio from './factura-automatica.envio.js';
@@ -44,7 +44,7 @@ const idDeVenta = (req) => {
 // El plazo y la revisión, con lo guardado desde la pantalla si lo hay (#1202).
 export async function interruptor(req, res, next) {
   try {
-    res.json({ success: true, data: { activa: activa(), dias: await diasDePlazoConDb(), revision: await revisionAdminConDb() } });
+    res.json({ success: true, data: { activa: activa(), dias: await diasDePlazoConDb() } });
   } catch (e) { next(e); }
 }
 
@@ -141,7 +141,6 @@ export async function panel(req, res, next) {
         activa: activaAqui,
         dias: await diasDePlazoConDb(),
         enviar_pdf: await enviarPdfConDb(),
-        revision: await revisionAdminConDb(),
       },
     });
   } catch (err) { next(err); }

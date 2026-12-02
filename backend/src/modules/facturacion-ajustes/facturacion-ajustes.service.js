@@ -1,6 +1,6 @@
 import { query } from '../../shared/config/db.js';
 import {
-  activa as activaFactura, diasDePlazo, enviarPdf, revisionAdmin,
+  activa as activaFactura, diasDePlazo, enviarPdf,
 } from '../factura-automatica/factura-automatica.config.js';
 import { leerConfig as leerConfigAuditoria } from '../facturacion-auditoria/facturacion-auditoria.config.js';
 
@@ -49,11 +49,6 @@ export async function verGlobal() {
       process.env.FACTURA_AUTOMATICA_ENVIAR_PDF !== undefined ? enviarPdf() : null,
       true
     ),
-    revisionAdmin: campo(
-      fila?.revision_admin ?? null,
-      process.env.FACTURA_ENVIO_REVISION_ADMIN !== undefined ? revisionAdmin() : null,
-      false
-    ),
     auditoriaEstado: campo(
       auditoriaGuardada,
       process.env.FACTURACION_AUDITORIA_ACTIVA !== undefined ? auditoriaEstadoDe(envAuditoria.activa, envAuditoria.pausar) : null,
@@ -78,15 +73,15 @@ export async function guardarGlobal(datos, userId) {
   const pausar = datos.auditoriaEstado === null ? null : datos.auditoriaEstado === 'pausa';
   await query(
     `INSERT INTO ajustes_facturacion
-       (id, dias, enviar_pdf, revision_admin, auditoria_activa, auditoria_pausar, auditoria_correos, auditoria_desde, updated_by, updated_at)
-     VALUES (1, $1, $2, $3, $4, $5, $6, $7, $8, NOW())
+       (id, dias, enviar_pdf, auditoria_activa, auditoria_pausar, auditoria_correos, auditoria_desde, updated_by, updated_at)
+     VALUES (1, $1, $2, $3, $4, $5, $6, $7, NOW())
      ON CONFLICT (id) DO UPDATE SET
-       dias = EXCLUDED.dias, enviar_pdf = EXCLUDED.enviar_pdf, revision_admin = EXCLUDED.revision_admin,
+       dias = EXCLUDED.dias, enviar_pdf = EXCLUDED.enviar_pdf,
        auditoria_activa = EXCLUDED.auditoria_activa, auditoria_pausar = EXCLUDED.auditoria_pausar,
        auditoria_correos = EXCLUDED.auditoria_correos, auditoria_desde = EXCLUDED.auditoria_desde,
        updated_by = EXCLUDED.updated_by, updated_at = NOW()`,
     [
-      datos.dias, datos.enviarPdf, datos.revisionAdmin, activa, pausar,
+      datos.dias, datos.enviarPdf, activa, pausar,
       datos.auditoriaCorreos.length ? datos.auditoriaCorreos.join(',') : null,
       datos.auditoriaDesde, userId,
     ]

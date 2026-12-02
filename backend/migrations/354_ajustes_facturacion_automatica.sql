@@ -17,7 +17,6 @@ CREATE TABLE IF NOT EXISTS ajustes_facturacion (
   id                 SMALLINT PRIMARY KEY DEFAULT 1 CHECK (id = 1),
   dias               SMALLINT CHECK (dias BETWEEN 1 AND 30),
   enviar_pdf         BOOLEAN,
-  revision_admin     BOOLEAN,
   auditoria_activa   BOOLEAN,
   auditoria_pausar   BOOLEAN,
   auditoria_correos  TEXT,

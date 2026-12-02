@@ -46,15 +46,16 @@ vi.mock('../src/shared/config/db.js', () => ({
     if (s.startsWith('SELECT * FROM ajustes_facturacion WHERE id = 1')) {
       return { rows: estado.ajustesGlobales ? [estado.ajustesGlobales] : [] };
     }
-    if (s.startsWith('INSERT INTO ajustes_facturacion')) {
-      const [dias, enviar_pdf, revision_admin, auditoria_activa, auditoria_pausar, auditoria_correos, auditoria_desde, updated_by] = params;
+    if (s.startsWith('INSERT INTO ajustes_facturacion')) {      
+    const [dias, enviar_pdf, auditoria_activa, auditoria_pausar, auditoria_correos, auditoria_desde, updated_by] = params;
+
       estado.ajustesGlobales = {
-        id: 1, dias, enviar_pdf, revision_admin, auditoria_activa, auditoria_pausar,
+        id: 1, dias, enviar_pdf, auditoria_activa, auditoria_pausar,
         auditoria_correos, auditoria_desde, updated_by, updated_at: new Date(),
       };
       return { rows: [] };
     }
-    if (s.startsWith('SELECT dias, enviar_pdf, revision_admin FROM ajustes_facturacion WHERE id = 1')) {
+    if (s.startsWith('SELECT dias, enviar_pdf FROM ajustes_facturacion WHERE id = 1')) {
       return { rows: estado.ajustesGlobales ? [estado.ajustesGlobales] : [] };
     }
     if (s.startsWith('SELECT pr.id AS project_id, pr.nombre AS campus')) {
@@ -118,7 +119,7 @@ const como = (id, role) => ({ Authorization: `Bearer ${jwt.sign(registrar({ user
 const ADMIN = () => como(1, 'superadmin');
 const GESTORA = () => como(2, 'gestor');
 
-const AJUSTES_VACIOS = { dias: null, enviarPdf: null, revisionAdmin: null, auditoriaEstado: null, auditoriaCorreos: [], auditoriaDesde: null };
+const AJUSTES_VACIOS = { dias: null, enviarPdf: null, auditoriaEstado: null, auditoriaCorreos: [], auditoriaDesde: null };
 
 beforeEach(() => {
   db.reiniciar();

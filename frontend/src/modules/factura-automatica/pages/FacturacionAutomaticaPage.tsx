@@ -122,7 +122,7 @@ export default function FacturacionAutomaticaPage() {
       )}
 
       {/* «Por enviar» (25/11): con el modo de revisión, o si queda alguna de antes. */}
-      {panel && (panel.revision || (panel.por_enviar?.length ?? 0) > 0) && (
+      {panel && (panel.por_enviar?.length ?? 0) > 0 && (
         <PorEnviar facturas={panel.por_enviar || []} rutaVenta={(id) => `/finanzas/ventas/${id}`} onEnviada={cargar} />
       )}
 
@@ -460,7 +460,6 @@ type Con<T> = { valor: T; origen: Origen };
 type AjustesGlobales = {
   dias: Con<number>;
   enviarPdf: Con<boolean>;
-  revisionAdmin: Con<boolean>;
   auditoriaEstado: Con<'apagada' | 'aviso' | 'pausa'>;
   auditoriaCorreos: Con<string[]>;
   auditoriaDesde: Con<string | null>;
@@ -490,8 +489,6 @@ function AjustesFacturacionAutomatica() {
   const [dias, setDias] = useState(7);
   const [fijarPdf, setFijarPdf] = useState(false);
   const [enviarPdf, setEnviarPdf] = useState(true);
-  const [fijarRevision, setFijarRevision] = useState(false);
-  const [revisionAdmin, setRevisionAdmin] = useState(false);
   const [fijarAuditoria, setFijarAuditoria] = useState(false);
   const [auditoriaEstado, setAuditoriaEstado] = useState<'apagada' | 'aviso' | 'pausa'>('apagada');
   const [correos, setCorreos] = useState('');
@@ -507,7 +504,6 @@ function AjustesFacturacionAutomatica() {
         setDatos(r.data);
         setFijarDias(g.dias.origen === 'pantalla'); setDias(g.dias.valor);
         setFijarPdf(g.enviarPdf.origen === 'pantalla'); setEnviarPdf(g.enviarPdf.valor);
-        setFijarRevision(g.revisionAdmin.origen === 'pantalla'); setRevisionAdmin(g.revisionAdmin.valor);
         setFijarAuditoria(g.auditoriaEstado.origen === 'pantalla'); setAuditoriaEstado(g.auditoriaEstado.valor);
         setCorreos((g.auditoriaCorreos.valor || []).join(', '));
         setFijarDesde(g.auditoriaDesde.origen === 'pantalla'); setAuditoriaDesde(g.auditoriaDesde.valor || '');
@@ -526,7 +522,6 @@ function AjustesFacturacionAutomatica() {
       const body = {
         dias: fijarDias ? dias : null,
         enviarPdf: fijarPdf ? enviarPdf : null,
-        revisionAdmin: fijarRevision ? revisionAdmin : null,
         auditoriaEstado: fijarAuditoria ? auditoriaEstado : null,
         auditoriaCorreos: correos.split(',').map((s) => s.trim()).filter(Boolean),
         auditoriaDesde: fijarDesde ? (auditoriaDesde || null) : null,
@@ -611,17 +606,6 @@ function AjustesFacturacionAutomatica() {
               <option value="1">Sí</option><option value="0">No</option>
             </select>
             <Origencito o={datos.global.enviarPdf.origen} />
-          </div>
-
-          <div className="flex flex-wrap items-center gap-2">
-            <label className="inline-flex items-center gap-1.5">
-              <input type="checkbox" checked={fijarRevision} onChange={(e) => setFijarRevision(e.target.checked)} /> Revisión de administración
-            </label>
-            <select value={revisionAdmin ? '1' : '0'} disabled={!fijarRevision} onChange={(e) => setRevisionAdmin(e.target.value === '1')}
-              className="h-8 px-2 rounded-md border border-border bg-background text-sm disabled:opacity-50">
-              <option value="0">No (al alumno)</option><option value="1">Sí (queda «Por enviar»)</option>
-            </select>
-            <Origencito o={datos.global.revisionAdmin.origen} />
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
