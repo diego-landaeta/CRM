@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, fireEvent } from '@testing-library/react';
+import { MemoryRouter } from 'react-router-dom';
 
 /**
  * #1268 · Prueba de uso en /testeo del 28/11: la ficha y Meta Ads hablaban en
@@ -31,6 +32,7 @@ const { default: MetaAdsPage } = await import('@/modules/meta-ads/pages/MetaAdsP
 const { default: LeadUtmsCard, DE_DONDE_VINO } = await import('@/modules/leads/components/lead-detail/LeadUtmsCard');
 const { CHANNEL_LABELS } = await import('@/shared/components/ui/ChannelBadge');
 const textos = await import('@/modules/meta-ads/lib/textosMeta');
+const pintar = (el) => render(<MemoryRouter>{el}</MemoryRouter>);
 
 // Una clave en inglés de Meta: todo mayúsculas con guion bajo, o una palabra suelta en mayúsculas.
 const CLAVE_EN_INGLES = /\b(ACTIVE|PAUSED|DELETED|ARCHIVED|COMPLETED|OUTCOME_[A-Z_]+|[A-Z]+_[A-Z_]+)\b/;
@@ -91,7 +93,7 @@ describe('Meta Ads en pantalla', () => {
   });
 
   it('campañas y conjuntos con su estado y su objetivo en castellano, sin claves en inglés', async () => {
-    render(<MetaAdsPage />);
+    pintar(<MetaAdsPage />);
     await screen.findByText('Máster otoño');
     expect(screen.getByText('Activa')).toBeTruthy();
     expect(screen.getByText('En pausa')).toBeTruthy();
@@ -104,7 +106,7 @@ describe('Meta Ads en pantalla', () => {
   });
 
   it('nada de «backfill», «background» ni «90d»: «Traer el histórico»', async () => {
-    render(<MetaAdsPage />);
+    pintar(<MetaAdsPage />);
     await screen.findByText('Máster otoño');
     expect(screen.getByRole('button', { name: /Traer el histórico/ })).toBeTruthy();
     const todo = `${document.body.textContent} ${[...document.querySelectorAll('[title]')].map((e) => e.getAttribute('title')).join(' ')}`;
@@ -112,7 +114,7 @@ describe('Meta Ads en pantalla', () => {
   });
 
   it('las cifras hablan de prospectos y clics, no de «Leads» ni «Clicks»', async () => {
-    render(<MetaAdsPage />);
+    pintar(<MetaAdsPage />);
     await screen.findByText('Máster otoño');
     expect(document.body.textContent).not.toMatch(/\bLeads\b|\bClicks\b/);
     expect(screen.getByText('Coste por prospecto')).toBeTruthy();
