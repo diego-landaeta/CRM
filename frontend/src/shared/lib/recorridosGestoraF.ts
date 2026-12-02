@@ -188,7 +188,7 @@ export const RECORRIDOS_GESTORA_F: Record<IdRecorridoGestoraF, RecorridoGestoraF
       {
         donde: anclaje('meta-acciones'),
         titulo: 'Sincronizar y conectar',
-        texto: '«Sincronizar ahora» trae el último día; «90d», los últimos 90 días, en segundo plano (tarda). «Cuenta» conecta otra cuenta a este campus y «Configuración» cambia la conexión o la quita.',
+        texto: '«Sincronizar ahora» trae el último día; «Traer el histórico», los últimos 90 días, en segundo plano (tarda). «Cuenta» conecta otra cuenta a este campus y «Configuración» cambia la conexión o la quita.',
       },
       {
         donde: anclaje('meta-rango'),
