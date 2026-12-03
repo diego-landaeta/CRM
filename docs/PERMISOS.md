@@ -354,6 +354,8 @@ alcance —qué campus, qué prospectos— no cambia quién entra y va al final.
 | paridad | `GET /api/credentials/paridad` | sesión · soloRoles(soporte, superadmin) | superadmin, soporte | `credentials.view` |
 | registro | `GET /api/credentials/registro` | sesión · soloRoles(soporte, superadmin) | superadmin, soporte | `credentials.view` |
 | iaEnUso | `GET /api/credentials/ia` | (no existía) | (ruta nueva) | `credentials.view` |
+| ajustesIA | `GET /api/credentials/ia/ajustes` | (no existía) | (ruta nueva) | `credentials.view` |
+| ajustarIA | `PATCH /api/credentials/ia/ajustes` | (no existía) | (ruta nueva) | `credentials.edit` |
 | upsert | `POST /api/credentials/` | sesión · soloRoles(soporte, superadmin) | superadmin, soporte | `credentials.edit` |
 | test | `POST /api/credentials/:id/test` | sesión · soloRoles(soporte, superadmin) | superadmin, soporte | `credentials.edit` |
 | revelar | `GET /api/credentials/:id/revelar` | sesión · soloRoles(soporte, superadmin) | superadmin, soporte | `credentials.revelar` |

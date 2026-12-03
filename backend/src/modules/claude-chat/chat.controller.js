@@ -1,12 +1,9 @@
 import * as model from './chat.model.js';
 import { query } from '../../shared/config/db.js';
 import { AppError } from '../../shared/utils/AppError.js';
-import { claveDeIA, soloLaClave, DONDE_SE_CONFIGURA } from '../credentials/clave-ia.js';
+import { claveDeIA, soloLaClave, DONDE_SE_CONFIGURA, ajustesDeIAConDb } from '../credentials/clave-ia.js';
 import { logger } from '../../shared/utils/logger.js';
 import * as gasto from '../../shared/services/gastoIA.service.js';
-
-const RATE_LIMIT = parseInt(process.env.CHAT_MAX_MESSAGES_PER_HOUR || '20');
-const MODELO = () => process.env.CLAUDE_MODEL || 'claude-sonnet-4-5';
 
 // La clave: la del campus, la global de la web o la del servidor (CRM#893).
 const getAnthropicKey = (projectId = null) => soloLaClave(projectId);
@@ -60,10 +57,14 @@ export async function chat(req, res, next) {
       );
     }
 
+    // Los ajustes de la IA (tope del chat, modelo): desde la pantalla si hay
+    // algo guardado, el .env de siempre si no (CRM#1211).
+    const ajustes = await ajustesDeIAConDb();
+
     // Rate limit
     const used = await model.countUserMessagesLastHour(req.user.userId);
-    if (used >= RATE_LIMIT) {
-      throw new AppError(`Limite ${RATE_LIMIT} msg/hora alcanzado`, 429, 'RATE_LIMITED');
+    if (used >= ajustes.chat_max_mensajes_hora) {
+      throw new AppError(`Limite ${ajustes.chat_max_mensajes_hora} msg/hora alcanzado`, 429, 'RATE_LIMITED');
     }
 
     // Conversation
@@ -121,7 +122,7 @@ export async function chat(req, res, next) {
           'content-type': 'application/json',
         },
         body: JSON.stringify({
-          model: process.env.CLAUDE_MODEL || 'claude-sonnet-4-5',
+          model: ajustes.modelo,
           max_tokens: 2048,
           system,
           messages,
@@ -170,7 +171,7 @@ export async function chat(req, res, next) {
         projectId: projectId || null,
         userId: req.user.userId,
         origen: 'chat',
-        modelo: MODELO(),
+        modelo: ajustes.modelo,
         entrada: inputTokens,
         salida: outputTokens,
         cacheLectura,
@@ -195,7 +196,7 @@ export async function chat(req, res, next) {
       projectId: projectId || null,
       userId: req.user.userId,
       origen: 'chat',
-      modelo: MODELO(),
+             modelo: ajustes.modelo,
       entrada: inputTokens,
       salida: outputTokens,
       cacheLectura,
@@ -243,13 +244,13 @@ export async function status(req, res, next) {
     // El gasto va aqui y no en otra llamada: la pantalla pregunta «¿puedo
     // escribir ahora?», y la clave sin el tope no contesta esa pregunta —
     // se puede tener clave y estar agotado, y son avisos distintos.
-    const gastoAhora = await gasto.estado();
+    const [gastoAhora, ajustes] = await Promise.all([gasto.estado(), ajustesDeIAConDb()]);
     res.json({
       success: true,
       data: {
         api_configured: !!apiKey,
         origen_clave: origen,
-        rate_limit_per_hour: RATE_LIMIT,
+        rate_limit_per_hour: ajustes.chat_max_mensajes_hora,
         used_last_hour: await model.countUserMessagesLastHour(req.user.userId),
         gasto: gastoAhora,
         warning: apiKey ? null : `No hay ninguna clave de Claude. Se pone en ${DONDE_SE_CONFIGURA}.`,

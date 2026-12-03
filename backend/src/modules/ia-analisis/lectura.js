@@ -1,8 +1,8 @@
 import { cifrasSinRespaldo } from './cifras.js';
 import { llamarAnthropic } from './preguntar.service.js';
 import * as gasto from '../../shared/services/gastoIA.service.js';
-import { soloLaClave } from '../credentials/clave-ia.js';
 import { logger } from '../../shared/utils/logger.js';
+import { soloLaClave, ajustesDeIAConDb } from '../credentials/clave-ia.js';
 
 /**
  * La lectura de la semana para el correo de los lunes (#30, cuarta subfase).
@@ -29,7 +29,6 @@ import { logger } from '../../shared/utils/logger.js';
  * IA caida— no puede impedir que llegue el reporte, que es lo que importa.
  */
 
-const MODELO = () => process.env.CLAUDE_MODEL || 'claude-sonnet-4-5';
 
 /** Cuanto cambia `ahora` respecto a `antes`, en %, con un decimal. `null` si no hay base. */
 export function variacion(ahora, antes) {
@@ -84,6 +83,7 @@ export async function lecturaDeLaSemana({
   try {
     const apiKey = await claveDeAnthropic();
     if (!apiKey) return null;
+    const ajustes = await ajustesDeIAConDb();
 
     const permiso = await gasto.compruebaAntesDeGastar();
     if (!permiso.permitido) {
@@ -94,15 +94,16 @@ export async function lecturaDeLaSemana({
     const datos = datosDeLaSemana({ empresa, periodo, esta, anterior });
     let r;
     try {
-      r = await llamar({
+          r = await llamar({
         apiKey,
         system: INSTRUCCION,
         tools: undefined,
         messages: [{ role: 'user', content: JSON.stringify(datos) }],
+        modelo: ajustes.modelo,
       });
     } catch (err) {
       await gasto.registrar({
-        userId, origen: 'ia-semanal', modelo: MODELO(), fallo: String(err.message).slice(0, 300),
+        userId, origen: 'ia-semanal', modelo: ajustes.modelo, fallo: String(err.message).slice(0, 300),
       });
       logger.warn({ err: err.message }, 'Lectura de la semana: la IA no respondió');
       return null;
@@ -110,7 +111,7 @@ export async function lecturaDeLaSemana({
 
     const u = r.usage || {};
     await gasto.registrar({
-      userId, origen: 'ia-semanal', modelo: MODELO(),
+      userId, origen: 'ia-semanal', modelo: ajustes.modelo,
       entrada: u.input_tokens || 0, salida: u.output_tokens || 0,
       cacheLectura: u.cache_read_input_tokens || 0, cacheEscritura: u.cache_creation_input_tokens || 0,
     });
@@ -120,6 +121,7 @@ export async function lecturaDeLaSemana({
 
     // Aqui NO se marca, se descarta: ver la cabecera.
     const sinComprobar = cifrasSinRespaldo(texto, [datos]);
+
     if (sinComprobar.length) {
       logger.warn({ empresa, sinComprobar }, 'Lectura de la semana descartada: cifras que no salen de los datos');
       return null;

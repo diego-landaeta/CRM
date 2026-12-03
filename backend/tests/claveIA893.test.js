@@ -31,6 +31,7 @@ vi.mock('../src/modules/credentials/credentials.model.js', () => ({
     return base.claves.get(clave(service, projectId)) || null;
   }),
   recordTestResult: vi.fn(async (id, result) => { base.probadas.push({ id, result }); }),
+  list: vi.fn(async () => []),
 }));
 vi.mock('../src/shared/utils/crypto.js', () => ({ decrypt: vi.fn((v) => `descifrada:${v}`), encrypt: vi.fn() }));
 vi.mock('../src/shared/config/db.js', () => ({ query: vi.fn(async () => ({ rows: [] })), getClient: vi.fn() }));

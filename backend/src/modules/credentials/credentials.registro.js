@@ -28,6 +28,8 @@ export const ACCIONES = {
   CAMBIAR: 'credencial.cambiar',
   BORRAR: 'credencial.borrar',
   PROBAR: 'credencial.probar',
+  // CRM#1211: cambiar solo los ajustes (metadata.ajustes), sin tocar el secreto.
+  AJUSTAR_IA: 'credencial.ajustar_ia',
 };
 
 /** De `cuentas`, solo lo que es un número: aquí no entra nada más. */

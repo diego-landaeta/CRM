@@ -42,3 +42,29 @@ export const listCredentialsSchema = z.object({
 });
 
 export const SERVICIOS = SERVICES;
+
+/**
+ * Los modelos de Claude que se pueden elegir desde la pantalla (CRM#1211).
+ *
+ * Lista cerrada a propósito: tiene que ir a la par con `PRECIOS` de
+ * `gastoIA.service.js` (ahí está lo que cuesta cada uno). Guardar un modelo
+ * que no se sabe cobrar dejaría el tope de gasto ciego para ese modelo.
+ */
+export const MODELOS_IA = [
+  'claude-opus-5', 'claude-opus-4-8', 'claude-opus-4-7', 'claude-opus-4-6',
+  'claude-sonnet-5', 'claude-sonnet-4-6', 'claude-sonnet-4-5',
+  'claude-haiku-4-5', 'claude-fable-5',
+];
+
+/**
+ * Los ajustes de la IA, guardados en `metadata.ajustes` de la clave global de
+ * Claude (CRM#1211). No son un secreto: por eso no pasan por `value`, sino por
+ * `PATCH /api/credentials/:service/ajustes`.
+ */
+export const ajustarIaSchema = z.object({
+  tope_mensual_usd: z.number().min(0).max(10000),
+  preguntas_por_minuto: z.number().int().min(1).max(60),
+  analisis_semanal: z.boolean(),
+  modelo: z.enum(MODELOS_IA),
+  chat_max_mensajes_hora: z.number().int().min(1).max(200),
+});

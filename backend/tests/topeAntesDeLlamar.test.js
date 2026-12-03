@@ -31,6 +31,7 @@ vi.mock('../src/shared/config/db.js', () => ({
 
 vi.mock('../src/modules/credentials/credentials.model.js', () => ({
   getDecryptedValue: vi.fn(async () => 'sk-ant-de-mentira'),
+  list: vi.fn(async () => []),
 }));
 
 vi.mock('../src/modules/reports-ia/report.model.js', () => ({
