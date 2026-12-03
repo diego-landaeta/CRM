@@ -1,5 +1,5 @@
 -- ─────────────────────────────────────────────────────────────────────────────
--- 358 · Recordatorios al alumno que no contesta la confirmación de datos del
+-- 360 · Recordatorios al alumno que no contesta la confirmación de datos del
 --       diploma (#1260, gemela CRM-ISEIE#878)
 --
 -- Hasta ahora, si el alumno no abría el correo con sus datos (migración 291),
