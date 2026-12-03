@@ -96,11 +96,12 @@ describe('quien no', () => {
       request.post(`/api/invoices/${FACTURA}/emitir`).set(h).send({}),
       request.post(`/api/invoices/${FACTURA}/rectificar`).set(h).send({}),
       request.delete(`/api/invoices/${FACTURA}`).set(h),
-      request.get(`/api/invoices/by-conversion/${VENTA}`).set(h),
       request.get(`/api/invoices/lead-fiscal/${LEAD}`).set(h),
       request.post('/api/invoices').set(h).send({ projectId: P, conversionId: VENTA, leadId: LEAD }),
     ];
     for (const r of await Promise.all(intentos)) expect(r.status).toBe(403);
+    // `by-conversion` pasa por `exigirVenta` (conversion.acceso.js): CRM#1356, ahora 404.
+    expect((await request.get(`/api/invoices/by-conversion/${VENTA}`).set(h)).status).toBe(404);
     const [f] = await q(`SELECT estado FROM invoices WHERE id = $1`, [FACTURA]);
     expect(f.estado).toBe('emitida');
   });
