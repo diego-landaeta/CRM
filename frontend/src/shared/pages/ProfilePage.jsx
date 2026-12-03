@@ -197,7 +197,7 @@ export default function ProfilePage() {
   return (
     <div className="space-y-5 max-w-2xl mx-auto">
       <PageHeader
-        title="Mi Perfil"
+        title="Mi cuenta"
         subtitle="Gestiona tu información personal y seguridad"
       />
 
