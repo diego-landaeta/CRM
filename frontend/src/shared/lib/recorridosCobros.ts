@@ -17,12 +17,16 @@ import { RECORRIDOS_GESTORA_C, type IdRecorridoGestoraC } from '@/shared/lib/rec
 import { RECORRIDOS_GESTORA_D, type IdRecorridoGestoraD } from '@/shared/lib/recorridosGestoraD';
 // Lo que faltaba de Comercial (#941, tanda G: Convocatorias, los duplicados y Solicitud de admisión), en su propio fichero.
 import { RECORRIDOS_GESTORA_E, type IdRecorridoGestoraE } from '@/shared/lib/recorridosGestoraE';
+// Captación y publicidad (#941, tanda H: Email, Formularios, Widget web, Meta Ads y Google Analytics), en su propio fichero.
+import { RECORRIDOS_GESTORA_F, type IdRecorridoGestoraF } from '@/shared/lib/recorridosGestoraF';
 // Links de pago y cuotas, los principales (CRM#1012), en su propio fichero.
 import { RECORRIDOS_LINKS, type IdRecorridoLinks } from '@/shared/lib/recorridosLinksYCuotas';
 import { RECORRIDOS_CUENTA_MOODLE, type IdRecorridoCuentaMoodle } from '@/shared/lib/recorridosCuentaMoodle';
 import { RECORRIDOS_APOSTILLAS, type IdRecorridoApostillas } from '@/shared/lib/recorridosApostillas';
 // Supervisión de tutores y la ficha de una formación (UX del 28/11, CRM#1266), en su propio fichero.
 import { RECORRIDOS_ACADEMICO, type IdRecorridoAcademico } from '@/shared/lib/recorridosAcademico';
+// Qué documento lleva cada cuota de la venta (CRM#1338), en su propio fichero.
+import { RECORRIDOS_CUOTAS_Y_FACTURAS, type IdRecorridoCuotasYFacturas } from '@/shared/lib/recorridosCuotasYFacturas';
 
 /**
  * LOS RECORRIDOS DE STRIPE Y DE LOS COBROS (Diego, 18/11: «deben haber tutorial
@@ -78,9 +82,11 @@ export type IdRecorridoCobros =
   | IdRecorridoGestoraC
   | IdRecorridoGestoraD
   | IdRecorridoGestoraE
+  | IdRecorridoGestoraF
   | IdRecorridoLinks
   | IdRecorridoApostillas
   | IdRecorridoAcademico
+  | IdRecorridoCuotasYFacturas
   | IdRecorridoCuentaMoodle;
 
 export interface RecorridoCobros {
@@ -521,13 +527,17 @@ export const RECORRIDOS_COBROS: Record<IdRecorridoCobros, RecorridoCobros> = {
   ...RECORRIDOS_GESTORA_D,
   // ─── 9 · Lo que faltaba de Comercial (#941, tanda G): `recorridosGestoraE.ts` ───
   ...RECORRIDOS_GESTORA_E,
+  // ─── 9 · Captación y publicidad (#941, tanda H): `recorridosGestoraF.ts` ───
+  ...RECORRIDOS_GESTORA_F,
   // ─── 10 · Links de pago y cuotas (CRM#1012): `recorridosLinksYCuotas.ts` ───
   ...RECORRIDOS_LINKS,
   // ─── 11 · Apostillas de La Haya (CRM#1298): `recorridosApostillas.ts` ───
   ...RECORRIDOS_APOSTILLAS,
   // ─── 12 · Supervisión de tutores y ficha de la formación (CRM#1266): `recorridosAcademico.ts` ───
   ...RECORRIDOS_ACADEMICO,
-  // ─── 13 · Cuenta de Moodle en la ficha de Usuarios (CRM#1263): `recorridosCuentaMoodle.ts` ───
+  // ─── 13 · Cuotas y facturas de la venta (CRM#1338): `recorridosCuotasYFacturas.ts` ───
+  ...RECORRIDOS_CUOTAS_Y_FACTURAS,
+  // ─── 14 · Cuenta de Moodle en la ficha de Usuarios (CRM#1263): `recorridosCuentaMoodle.ts` ───
   ...RECORRIDOS_CUENTA_MOODLE,
 };
 
