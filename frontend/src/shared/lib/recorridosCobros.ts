@@ -19,6 +19,8 @@ import { RECORRIDOS_GESTORA_D, type IdRecorridoGestoraD } from '@/shared/lib/rec
 import { RECORRIDOS_GESTORA_E, type IdRecorridoGestoraE } from '@/shared/lib/recorridosGestoraE';
 // Links de pago y cuotas, los principales (CRM#1012), en su propio fichero.
 import { RECORRIDOS_LINKS, type IdRecorridoLinks } from '@/shared/lib/recorridosLinksYCuotas';
+// Qué documento lleva cada cuota de la venta (CRM#1338), en su propio fichero.
+import { RECORRIDOS_CUOTAS_Y_FACTURAS, type IdRecorridoCuotasYFacturas } from '@/shared/lib/recorridosCuotasYFacturas';
 
 /**
  * LOS RECORRIDOS DE STRIPE Y DE LOS COBROS (Diego, 18/11: «deben haber tutorial
@@ -74,7 +76,8 @@ export type IdRecorridoCobros =
   | IdRecorridoGestoraC
   | IdRecorridoGestoraD
   | IdRecorridoGestoraE
-  | IdRecorridoLinks;
+  | IdRecorridoLinks
+  | IdRecorridoCuotasYFacturas;
 
 export interface RecorridoCobros {
   id: IdRecorridoCobros;
@@ -516,5 +519,7 @@ export const RECORRIDOS_COBROS: Record<IdRecorridoCobros, RecorridoCobros> = {
   ...RECORRIDOS_GESTORA_E,
   // ─── 10 · Links de pago y cuotas (CRM#1012): `recorridosLinksYCuotas.ts` ───
   ...RECORRIDOS_LINKS,
+  // ─── 13 · Cuotas y facturas de la venta (CRM#1338): `recorridosCuotasYFacturas.ts` ───
+  ...RECORRIDOS_CUOTAS_Y_FACTURAS,
 };
 
