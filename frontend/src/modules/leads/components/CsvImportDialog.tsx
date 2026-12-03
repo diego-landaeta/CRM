@@ -50,7 +50,8 @@ const REQUIRED_FIELDS: FieldDef[] = [
   { key: 'notas', label: 'Notas', required: false, hints: ['notas', 'notes', 'observacion', 'comentario'] },
 ];
 
-const MAX_ROWS = 200;
+// 500, lo que ya admitía CRM-ISEIE (03/12/2026: el mismo diálogo en los dos CRM).
+const MAX_ROWS = 500;
 
 // Parser CSV simple (no maneja casos extremos de comillas anidadas pero ok para 95% de CSVs)
 function parseCsv(text: string): ParseResult {

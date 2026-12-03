@@ -17,7 +17,8 @@ import ProductCombobox from './ProductCombobox';
 import client from '@/shared/api/client';
 import { useEscapeKey } from '@/shared/hooks/useDialogA11y';
 import { detectCountryFromPhone } from '../lib/phoneCountry';
-import type { Lead } from '@/shared/types';
+import type { Lead } from '@/shared/types';
+
 import FilaCampos from '@/shared/components/ui/FilaCampos';
 import { rutaApp } from '@/shared/lib/rutaApp';
 import { esRolDeGestora } from '@/shared/lib/roles';
@@ -99,11 +100,15 @@ export default function LeadFormDialog({ open, onClose, lead, onSubmit }: Props)
   // (noValidate) pasaban como vacíos.
   const [numerosMalos, setNumerosMalos] = useState<string[]>([]);
   const vacio = (k: string) => (customValues[k] ?? '') === '';
+  // El nombre vacío sin marcar «No tiene nombre». El esquema deja el nombre
+  // opcional (por esa casilla), así que lo dice el formulario: «Falta el nombre».
+  const [faltaNombre, setFaltaNombre] = useState(false);
   const [duplicates, setDuplicates] = useState<DuplicateLead[]>([]);
   const [pendingDup, setPendingDup] = useState<{
     lead: { id: number; nombre?: string; email?: string; telefono?: string; status?: string; responsable_nombre?: string; created_at?: string; masked?: boolean; message?: string };
     formData: LeadFormData;
     productoInteresId: number | null;
+    nombreFinal: string;
   } | null>(null);
 
   const {
@@ -111,6 +116,7 @@ export default function LeadFormDialog({ open, onClose, lead, onSubmit }: Props)
     handleSubmit,
     reset,
     watch,
+    getValues,
     control,
     formState: { errors, isSubmitting },
   } = useForm<LeadFormData>({
@@ -125,6 +131,11 @@ export default function LeadFormDialog({ open, onClose, lead, onSubmit }: Props)
   // ningún campo: zodResolver lo deja en la clave vacía, o en `root`.
   const errorSinCampo = (errors as Record<string, { message?: string } | undefined>)['']?.message
     ?? errors.root?.message;
+
+  const watchedNombre = watch('nombre');
+  const sinNombreMarcado = (customValues as any)?._sin_nombre === true;
+  const avisoNombre = faltaNombre && !sinNombreMarcado && !(watchedNombre || '').trim()
+    ? 'Falta el nombre' : undefined;
 
   const watchedEmail = watch('email');
   const watchedTelefono = watch('telefono');
@@ -174,6 +185,7 @@ export default function LeadFormDialog({ open, onClose, lead, onSubmit }: Props)
       // Los avisos de personalizados de la vez anterior no se arrastran.
       setFaltanPersonalizados([]);
       setNumerosMalos([]);
+      setFaltaNombre(false);
     }
   }, [open, lead, reset]);
 
@@ -197,7 +209,16 @@ export default function LeadFormDialog({ open, onClose, lead, onSubmit }: Props)
 
   if (!open) return null;
 
+  // El nombre vacío, sin la casilla «No tiene nombre». Se mira también cuando
+  // el esquema falla por otra cosa: así salen todos los avisos a la vez.
+  function nombreQueFalta(): boolean {
+    const falta = !sinNombreMarcado && !String(getValues('nombre') || '').trim();
+    setFaltaNombre(falta);
+    return falta;
+  }
+
   async function handleFormSubmit(data: LeadFormData, evento?: { target?: EventTarget | null }): Promise<void> {
+    const sinNombre = nombreQueFalta();
     if (!effectiveProjectId) {
       // Modo ALL sin proyecto elegido: se dice debajo del desplegable.
       setFaltaProyecto(true);
@@ -213,7 +234,14 @@ export default function LeadFormDialog({ open, onClose, lead, onSubmit }: Props)
       .filter((c) => c.validity?.badInput)
       .map((c) => c.id.replace('prospecto-cf-', ''));
     setNumerosMalos(malos);
-    if (faltan.length || malos.length) return;
+    if (sinNombre || faltan.length || malos.length) return;
+    // «No tiene nombre»: un identificador único, para no juntar a todos los
+    // «Sin nombre» como duplicados (como en CRM-ISEIE).
+    let nombre = data.nombre || '';
+    if (sinNombreMarcado && (!nombre.trim() || /^sin nombre$/i.test(nombre.trim()))) {
+      const tag = data.telefono ? `tel ${data.telefono}` : `${Date.now().toString().slice(-6)}`;
+      nombre = `Anónimo (${tag})`;
+    }
     // El ProductCombobox guarda el NOMBRE del producto en data.producto_interes,
     // pero el backend acepta producto_interes_id (number). Resolvemos el nombre
     // a ID buscando en el array `products` (case-insensitive trim).
@@ -233,18 +261,19 @@ export default function LeadFormDialog({ open, onClose, lead, onSubmit }: Props)
           whatsapp_usuario: data.whatsapp_usuario || null,
         }) as { success: boolean; data?: { duplicate: any } };
         if (res?.success && res.data?.duplicate) {
-          setPendingDup({ lead: res.data.duplicate, formData: data, productoInteresId: producto_interes_id });
+          setPendingDup({ lead: res.data.duplicate, formData: data, productoInteresId: producto_interes_id, nombreFinal: nombre });
           return;
         }
       } catch { /* si falla, no bloqueamos */ }
     }
 
-    await proceedSubmit(data, producto_interes_id);
+    await proceedSubmit(data, producto_interes_id, nombre);
   }
 
-  async function proceedSubmit(data: LeadFormData, producto_interes_id: number | null): Promise<void> {
+  async function proceedSubmit(data: LeadFormData, producto_interes_id: number | null, nombre: string): Promise<void> {
     await onSubmit({
       ...data,
+      nombre,
       producto_interes_id,
       custom_fields: customValues,
       _project_id: effectiveProjectId,
@@ -270,7 +299,7 @@ export default function LeadFormDialog({ open, onClose, lead, onSubmit }: Props)
 
           {/* noValidate: los avisos los da el CRM (el esquema y los Field), no
               el globo del navegador (#106). */}
-          <form onSubmit={handleSubmit(handleFormSubmit, () => { if (!effectiveProjectId) setFaltaProyecto(true); })} noValidate className="space-y-3">
+          <form onSubmit={handleSubmit(handleFormSubmit, () => { nombreQueFalta(); if (!effectiveProjectId) setFaltaProyecto(true); })} noValidate className="space-y-3">
             {/* En modo "Todos los proyectos": pedimos al usuario que elija
                 a qué proyecto pertenece el lead antes de poder rellenar nada. */}
             {isAllProjects && !isEdit && (
@@ -302,13 +331,31 @@ export default function LeadFormDialog({ open, onClose, lead, onSubmit }: Props)
               </div>
             )}
             <FilaCampos>
-              <Field label="Nombre" required error={errors.nombre?.message} htmlFor="prospecto-nombre">
-                <input autoComplete="off" id="prospecto-nombre" {...register('nombre')} placeholder="Nombre completo" className={inputClass} />
+              <Field label={sinNombreMarcado ? 'Nombre (se generará automáticamente)' : 'Nombre'}
+                required={!sinNombreMarcado} error={avisoNombre || errors.nombre?.message} htmlFor="prospecto-nombre">
+                <input autoComplete="off" id="prospecto-nombre"
+                  {...register('nombre')}
+                  placeholder={sinNombreMarcado ? 'Se autorellenará como Anónimo (tel ...)' : 'Nombre completo'}
+                  className={inputClass}
+                  disabled={sinNombreMarcado}
+                />
               </Field>
               <Field label="Email" error={errors.email?.message} hint="Opcional si pones teléfono" htmlFor="prospecto-email">
                 <input autoComplete="off" id="prospecto-email" {...register('email')} type="email" placeholder="correo@ejemplo.com (opcional)" className={inputClass} />
               </Field>
             </FilaCampos>
+
+            {/* Para quien llega sin nombre (como en CRM-ISEIE): evita juntar a
+                todos los «Sin nombre» como duplicados. */}
+            <label className="flex items-center gap-2 text-xs text-muted-foreground cursor-pointer select-none">
+              <input
+                type="checkbox"
+                checked={sinNombreMarcado}
+                onChange={(e) => setCustomValues((v) => ({ ...(v as any), _sin_nombre: e.target.checked }))}
+                className="accent-primary"
+              />
+              <span><strong>No tiene nombre</strong> — el contacto no proporcionó nombre. Se generará un identificador único tipo "Anónimo (tel XXX)" para evitar duplicados.</span>
+            </label>
 
             {duplicates.length > 0 && (
               <div className="bg-warning-soft border border-warning/30 rounded-md p-3 flex gap-3 items-start">
@@ -587,7 +634,7 @@ export default function LeadFormDialog({ open, onClose, lead, onSubmit }: Props)
                 >Ver prospecto existente</button>
               )}
               <button type="button"
-                onClick={async () => { const p = pendingDup; setPendingDup(null); await proceedSubmit(p.formData, p.productoInteresId); }}
+                onClick={async () => { const p = pendingDup; setPendingDup(null); await proceedSubmit(p.formData, p.productoInteresId, p.nombreFinal); }}
                 className="h-9 px-4 rounded-md border border-border bg-card text-sm font-semibold hover:bg-muted"
               >Crear igualmente (marcar como duplicado)</button>
               <button type="button" onClick={() => setPendingDup(null)}
