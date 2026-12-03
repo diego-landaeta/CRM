@@ -282,4 +282,17 @@ describe('LeadFormDialog', () => {
     await screen.findAllByText(/Nuevo prospecto/);
     expect(etiquetasSueltas(container)).toEqual([]);
   });
+  // Como en CRM-ISEIE (03/12/2026): con «No tiene nombre» marcado no se pide el
+  // nombre; se crea como «Anónimo (tel …)».
+  it('con «No tiene nombre» marcado, no pide el nombre y crea «Anónimo (tel …)»', async () => {
+    const onSubmit = vi.fn().mockResolvedValue();
+    const { container } = render(<LeadFormDialog open onClose={vi.fn()} onSubmit={onSubmit} />);
+    await act(async () => { await Promise.resolve(); });
+    fireEvent.click(screen.getByRole('checkbox', { name: /No tiene nombre/ }));
+    fireEvent.input(container.querySelector('input[name="telefono"]'), { target: { value: '600123456' } });
+    fireEvent.submit(container.querySelector('form'));
+    await waitFor(() => expect(onSubmit).toHaveBeenCalledTimes(1));
+    expect(onSubmit.mock.calls[0][0].nombre).toBe('Anónimo (tel 600123456)');
+    expect(screen.queryByText('Falta el nombre')).toBeNull();
+  });
 });
