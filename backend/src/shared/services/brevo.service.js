@@ -7,10 +7,9 @@ import { dejaPasar, porQueSeParo } from './email-freno.service.js';
 import { guardarEnEnviados, hayBuzon } from './copia-en-enviados.service.js';
 import { mandarDesdeBuzon, saleDelBuzon } from './correo-buzon.service.js';
 import { marcaDeLaPersona as marcaDeLaPersonaComun, remitenteDe } from './marca.service.js';
+import { ajustesDeCorreoSistemaConDb } from '../../modules/credentials/correo-sistema.js';
 
 const BREVO_API_URL = 'https://api.brevo.com/v3';
-const FROM_EMAIL = process.env.BREVO_FROM_EMAIL || 'no-reply@crm-test.local';
-const FROM_NAME = process.env.BREVO_FROM_NAME || 'CRM MultiProyecto';
 
 /** La cuenta del CRM: la clave global de la base y, si no hay, la del .env. */
 async function getApiKey() {
@@ -120,7 +119,10 @@ async function sendEmail({ to, subject, htmlContent, textContent, tags = [], pro
   const destinatarios = Array.isArray(to)
     ? to.map((d) => d?.email || d).filter(Boolean).join(',')
     : (to?.email || to || '');
-  let remitente = fromEmail || FROM_EMAIL;
+  // El remitente del sistema: lo guardado desde la pantalla y, si no hay nada,
+  // el .env de siempre (CRM#1211). Se lee fresco en cada envío.
+  const sistema = await ajustesDeCorreoSistemaConDb();
+  let remitente = fromEmail || sistema.from_email;
 
   // EL FRENO, antes que nada.
   //
@@ -171,14 +173,14 @@ async function sendEmail({ to, subject, htmlContent, textContent, tags = [], pro
   if (saleDelBuzon(remitente)) {
     const r = await mandarDesdeBuzon({
       to, subject, htmlContent, textContent,
-      fromName: fromName || FROM_NAME, replyTo, attachment,
+      fromName: fromName || sistema.from_name, replyTo, attachment,
     });
     if (r.sent) {
       logger.info({ messageId: r.messageId, to: destinatarios, subject }, 'Correo enviado por el buzon');
       await registrar({ clave, destinatarios, asunto: subject, etiquetas: tags, projectId,
         cuerpoHtml: guardado, remitente, estado: 'enviado', intentos: 1, brevoMsgId: r.messageId });
       dejarCopiaEnEnviados({
-        de: remitente, deNombre: fromName || FROM_NAME,
+        de: remitente, deNombre: fromName || sistema.from_name,
         para: destinatarios, asunto: subject, html: guardado,
         messageId: r.messageId,
       });
@@ -199,7 +201,7 @@ async function sendEmail({ to, subject, htmlContent, textContent, tags = [], pro
   }
 
   const payload = {
-    sender: { email: remitente, name: fromName || FROM_NAME },
+    sender: { email: remitente, name: fromName || sistema.from_name },
     to: Array.isArray(to) ? to : [{ email: to.email || to, name: to.name }],
     subject,
     htmlContent,
@@ -251,7 +253,7 @@ async function sendEmail({ to, subject, htmlContent, textContent, tags = [], pro
           estado: 'enviado', intentos: intento, brevoMsgId: data.messageId });
 
         dejarCopiaEnEnviados({
-          de: remitente, deNombre: fromName || FROM_NAME,
+          de: remitente, deNombre: fromName || sistema.from_name,
           para: destinatarios, asunto: subject, html: guardado,
           messageId: data.messageId,
         });
@@ -279,7 +281,7 @@ async function sendEmail({ to, subject, htmlContent, textContent, tags = [], pro
   // Con un remitente que no es el del CRM —el de la marca—, una vez mas por la
   // cuenta del CRM y con su remitente: que llegue desde 360crm.tech es mejor
   // que no llegue. Suele ser un dominio aun sin autenticar o una clave caducada.
-  if (cuenta !== 'crm' && remitente !== FROM_EMAIL) {
+  if (cuenta !== 'crm' && remitente !== sistema.from_email) {
     logger.warn({ remitente, to: destinatarios, subject, fallo: ultimoFallo.reason },
       'Brevo: no salio con el remitente de la marca; se intenta por la cuenta del CRM');
     const otra = await sendEmail({ to, subject, htmlContent, textContent, tags, projectId,
@@ -474,6 +476,33 @@ export async function sendLeadAssignedEmail({ gestor, lead, proyecto, baseUrl })
     textContent,
     projectId: proyecto?.id ?? null,
     tags: ['lead-assigned', 'crm'],
+  });
+}
+
+/**
+ * «Probar» de la cuenta del sistema (CRM#1211): manda un correo real a quien
+ * pulsa el botón, con el remitente guardado. Si no sale, el mensaje de
+ * `sendEmail` ya explica por qué (sin clave, bloqueado por el freno de
+ * pruebas...).
+ */
+export async function sendPruebaCorreoSistemaEmail({ nombre, email }) {
+  const P = plantilla;
+  const { htmlContent, textContent } = P.correo({
+    proyecto: MARCA_CORREOS,
+    titulo: 'Prueba del correo del sistema',
+    saludo: nombre,
+    resumen: 'Si ves esto, la cuenta y el remitente están bien',
+    bloques: [
+      P.parrafo('Este es un correo de prueba de «Configuración › APIs globales → Correo del sistema».'),
+      P.nota('Si te ha llegado con el remitente que esperabas, está todo correcto.'),
+    ],
+  });
+  return await sendEmail({
+    to: [{ email, name: nombre }],
+    subject: 'Prueba del correo del sistema (CRM)',
+    htmlContent, textContent,
+    cuenta: 'crm',
+    tags: ['prueba-correo-sistema'],
   });
 }
 

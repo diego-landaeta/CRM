@@ -5,6 +5,7 @@ import { marcaDeLosCampus, remitenteDe, nombreCortoDeEmpresa } from '../../share
 import { comisiones, resumenComisiones } from './tutor.model.js';
 import { AppError } from '../../shared/utils/AppError.js';
 import { NO_ESCRIBIR_A_TUTORES } from '../../shared/config/frenoTutores.js';
+import { ajustesDeCorreoSistemaConDb } from '../credentials/correo-sistema.js';
 
 /**
  * «Avisar al tutor»: el correo mensual de facturación, desde Comisiones.
@@ -391,8 +392,8 @@ export function comprobarRepetido(datos, repetir) {
  * Tiene que estar verificado en Brevo. Si no lo está, `sendEmail` lo reintenta
  * por la cuenta del CRM: llega igual, con otro remitente.
  */
-export function buzonDeFacturacion(datos) {
-  const propio = String(process.env.AVISO_TUTOR_FROM || '').trim();
+export function buzonDeFacturacion(datos, avisoTutorFrom = '') {
+  const propio = String(avisoTutorFrom || '').trim();
   if (propio) return propio;
   const correos = [...new Set(datos.grupos
     .map((g) => String(g.empresa?.email || '').trim().toLowerCase())
@@ -456,11 +457,14 @@ export async function avisar({
   }
 
   // Sale como todos los correos: por la cuenta y con el nombre de su marca
-  // (`remitenteDe`), y desde el buzón de facturación si lo hay.
+  // (`remitenteDe`), y desde el buzón de facturación si lo hay. El remitente
+  // y el nombre de ese buzón, como todo el correo del sistema (CRM#1211): lo
+  // guardado desde la pantalla y, si no hay nada, el .env de siempre.
   // Sin `clave` a propósito: con ella `sendEmail` no dejaría reenviarlo; el
   // «ya se le mandó» lo decide `comprobarRepetido`, con confirmación.
+  const ajustesCorreo = await ajustesDeCorreoSistemaConDb();
   const { projectId: cuentaDe, fromName } = remitenteDe(datos.marca);
-  const buzon = buzonDeFacturacion(datos);
+  const buzon = buzonDeFacturacion(datos, ajustesCorreo.aviso_tutor_from);
   const r = await sendEmail({
     to: { email: datos.email, name: datos.nombre },
     subject: correo.asunto,
@@ -469,7 +473,7 @@ export async function avisar({
     tags: ['aviso-tutor'],
     projectId: cuentaDe,
     fromEmail: buzon,
-    fromName: process.env.AVISO_TUTOR_FROM_NAME || (fromName ? `${fromName} · Facturación` : 'Facturación'),
+    fromName: ajustesCorreo.aviso_tutor_from_nombre || (fromName ? `${fromName} · Facturación` : 'Facturación'),
     // Le pide que CONTESTE con su factura: la respuesta tiene que caer en el
     // buzón de facturación, no en el «no responder» de la marca.
     replyTo: buzon,

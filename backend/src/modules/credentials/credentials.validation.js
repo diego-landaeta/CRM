@@ -42,3 +42,19 @@ export const listCredentialsSchema = z.object({
 });
 
 export const SERVICIOS = SERVICES;
+
+/**
+ * Los ajustes del correo del sistema, guardados en `metadata.ajustes` de la
+ * clave global de Brevo (CRM#1211). No son un secreto: por eso no pasan por
+ * `value`, sino por `PATCH /api/credentials/correo-sistema/ajustes`.
+ *
+ * `aviso_tutor_from`/`aviso_tutor_from_nombre` pueden quedar vacíos a
+ * propósito: sin nada, cada quien decide su propio valor por defecto (ver
+ * `correo-sistema.js`).
+ */
+export const ajustarCorreoSistemaSchema = z.object({
+  from_email: z.string().email('No es un correo válido'),
+  from_name: z.string().min(1, 'Hace falta un nombre').max(200),
+  aviso_tutor_from: z.union([z.literal(''), z.string().email('No es un correo válido')]),
+  aviso_tutor_from_nombre: z.string().max(200),
+});

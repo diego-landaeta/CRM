@@ -1,5 +1,5 @@
 import * as model from './credentials.model.js';
-import { upsertCredentialSchema, listCredentialsSchema } from './credentials.validation.js';
+import { upsertCredentialSchema, listCredentialsSchema, ajustarCorreoSistemaSchema } from './credentials.validation.js';
 import { AppError } from '../../shared/utils/AppError.js';
 import { query } from '../../shared/config/db.js';
 import { decrypt } from '../../shared/utils/crypto.js';
@@ -7,8 +7,10 @@ import { refreshGoogleAdsAccessToken } from '../../shared/services/googleAds.ser
 import { anotar, historial, ACCIONES } from './credentials.registro.js';
 import { veTodoElCrm, campusDeLaPersona } from '../../shared/utils/ambito.js';
 import { claveDeIA, ORIGENES, DONDE_SE_CONFIGURA, probarClaveDeIA } from './clave-ia.js';
+import { ajustesDeCorreoSistemaConDb, SERVICIO_CORREO_SISTEMA } from './correo-sistema.js';
 import { probarCredencial as probarCredencialGA4 } from '../google-analytics/google-analytics.client.js';
 import { probarCredencial as probarCredencialGSC } from '../search-console/search-console.client.js';
+import { sendPruebaCorreoSistemaEmail } from '../../shared/services/brevo.service.js';
 
 /**
  * Lo que ve de las claves quien no ve todo el CRM (CRM#632).
@@ -50,6 +52,38 @@ export async function iaEnUso(req, res, next) {
         texto: origen ? `La IA usa ${ORIGENES[origen]}.` : `No hay ninguna clave de Claude: la IA no funciona. Se pone en ${DONDE_SE_CONFIGURA}.`,
       },
     });
+  } catch (err) { next(err); }
+}
+
+/**
+ * GET /api/credentials/correo-sistema/ajustes — los ajustes efectivos del
+ * correo del sistema (CRM#1211): remitente, su nombre, y el buzón/nombre de
+ * los avisos a tutores (con precedencia DB→.env).
+ */
+export async function ajustesCorreoSistema(req, res, next) {
+  try {
+    const [ajustes, filas] = await Promise.all([
+      ajustesDeCorreoSistemaConDb(), model.list({ projectId: null, service: SERVICIO_CORREO_SISTEMA }),
+    ]);
+    const guardado = filas[0]?.metadata?.ajustes || {};
+    const desdePantalla = Object.fromEntries(Object.keys(ajustes).map((k) => [k, guardado[k] !== undefined]));
+    res.json({ success: true, data: { ajustes, desdePantalla } });
+  } catch (err) { next(err); }
+}
+
+/**
+ * PATCH /api/credentials/correo-sistema/ajustes — los guarda en
+ * `metadata.ajustes` de la fila global de Brevo. Si todavía no hay clave
+ * guardada, no hay fila donde guardarlos: se avisa en vez de inventar una.
+ */
+export async function ajustarCorreoSistema(req, res, next) {
+  try {
+    const parsed = ajustarCorreoSistemaSchema.safeParse(req.body);
+    if (!parsed.success) throw new AppError(parsed.error.errors[0].message, 400, 'VALIDATION_ERROR');
+    const fila = await model.ajustarMetadata({ service: SERVICIO_CORREO_SISTEMA, ajustes: parsed.data, userId: req.user.userId });
+    if (!fila) throw new AppError('Guarda primero la clave de Brevo: los ajustes se guardan junto a ella.', 409, 'SIN_CREDENCIAL');
+    await anotar(req, ACCIONES.AJUSTAR_CORREO_SISTEMA, { id: fila.id, servicio: SERVICIO_CORREO_SISTEMA, projectId: null });
+    res.json({ success: true, data: await ajustesDeCorreoSistemaConDb() });
   } catch (err) { next(err); }
 }
 
@@ -149,13 +183,29 @@ export async function test(req, res, next) {
     // Carga la fila completa para conocer el `service`. Necesario para decidir
     // si hacemos validacion real (google_ads) o stub.
     const { rows } = await query(
-      `SELECT ac.service, ac.encrypted_value, ac.iv, ac.auth_tag, p.gsc_property
+      `SELECT ac.service, ac.project_id, ac.encrypted_value, ac.iv, ac.auth_tag, p.gsc_property
          FROM api_credentials ac LEFT JOIN projects p ON p.id = ac.project_id
         WHERE ac.id = $1`,
       [id]
     );
     const row = rows[0];
     if (!row) throw new AppError('Credencial no encontrada', 404, 'NOT_FOUND');
+
+    if (row.service === 'brevo' && row.project_id == null) {
+      // CRM#1211: la cuenta del sistema se prueba mandando un correo real a
+      // quien pulsa el botón, con el remitente guardado.
+      //
+      // El token no lleva el nombre (`req.user.nombre` no existe: ver
+      // `generateAccessToken` en auth.service.js), solo el email — se pide
+      // aparte, para que el correo de prueba salude bien.
+      const { rows: quien } = await query('SELECT nombre FROM users WHERE id = $1', [req.user.userId]);
+      const r = await sendPruebaCorreoSistemaEmail({ nombre: quien[0]?.nombre, email: req.user.email });
+      const resultado = r?.sent
+        ? { result: 'ok', message: `Correo de prueba enviado a ${req.user.email}.` }
+        : { result: 'failed', message: r?.detalle || r?.motivo || r?.reason || 'No se pudo mandar el correo de prueba.' };
+      await model.recordTestResult(id, resultado.result);
+      return res.json({ success: true, data: resultado });
+    }
 
     if (row.service === 'google_ads') {
       // F2-014: validacion real contra el endpoint OAuth2 de Google.

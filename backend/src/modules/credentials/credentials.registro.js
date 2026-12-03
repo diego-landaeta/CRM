@@ -28,6 +28,8 @@ export const ACCIONES = {
   CAMBIAR: 'credencial.cambiar',
   BORRAR: 'credencial.borrar',
   PROBAR: 'credencial.probar',
+  // CRM#1211: cambiar solo los ajustes del correo del sistema (metadata.ajustes).
+  AJUSTAR_CORREO_SISTEMA: 'credencial.ajustar_correo_sistema',
 };
 
 /** De `cuentas`, solo lo que es un número: aquí no entra nada más. */
