@@ -8,7 +8,7 @@ import jwt from 'jsonwebtoken';
  *
  * La sospecha (revisión de la #1350): `GET /conversions/:id`, `/installments`,
  * `/documento-al-cobrar`, `/documentos-cuotas`, `/reparto`, `/refunds`,
- * `/adicionales` y `/baja` solo pedían el permiso, y una gestora que conociera
+ * `/adicionales` (no en main: llega con los adicionales de la venta) y `/baja` solo pedían el permiso, y una gestora que conociera
  * el id leía la venta de otra. Esta prueba lo comprueba RUTA A RUTA, con una
  * venta de una gestora y otra gestora del MISMO campus (y con el mismo permiso):
  *
@@ -54,7 +54,6 @@ const RUTAS = (id) => [
   `/api/conversions/${id}/documentos-cuotas`,
   `/api/conversions/${id}/reparto`,
   `/api/conversions/${id}/refunds`,
-  `/api/conversions/${id}/adicionales`,
   `/api/conversions/${id}/baja`,
 ];
 
