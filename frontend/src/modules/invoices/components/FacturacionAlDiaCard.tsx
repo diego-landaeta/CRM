@@ -27,6 +27,11 @@ type ColaItem = {
   datos_fiscales?: DatosFiscalesEnCola | null;
   /** «Enviar factura automáticamente» y su correo (24/11). Solo con la automática encendida. */
   envio_factura?: { auto: boolean; email: string | null; confirmado: boolean } | null;
+  /**
+   * CRM#1336/CRM-ISEIE#950: si «Emitir con la fecha del cobro» cumpliría el
+   * orden de la serie ahora mismo, y si no, con qué factura chocaría.
+   */
+  margen_fecha_cobro?: { puede: boolean; ultima: { codigo: string; fecha: string } | null } | null;
 };
 
 /**
@@ -82,6 +87,43 @@ function fmt(n: unknown) {
 }
 function fecha(d: unknown) {
   return d ? new Date(String(d)).toLocaleDateString('es-ES', { day: '2-digit', month: 'short', year: 'numeric' }) : '—';
+}
+
+// CRM#1336/CRM-ISEIE#950: el 01/12 se emitieron desde la cola facturas de
+// cobros del 30/11 con fecha de hoy, sin avisar. Estas dos funciones trabajan
+// con el texto «YYYY-MM-DD» tal cual, sin pasar por Date, para no mover el
+// día por la zona horaria del navegador.
+function hoyISO() {
+  const d = new Date();
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+}
+function diaMes(iso: string) {
+  const [, m, d] = String(iso).slice(0, 10).split('-');
+  return `${d}/${m}`;
+}
+function mesLargo(iso: string) {
+  const [y, m] = String(iso).slice(0, 7).split('-').map(Number);
+  return new Date(y, m - 1, 1).toLocaleDateString('es-ES', { month: 'long' });
+}
+
+/** Debajo de la fecha del cobro, en la cola: si no es de hoy, lo dice claro. */
+function AvisoFechaCobro({ fecha: f }: { fecha: string }) {
+  const hoy = hoyISO();
+  const cobro = String(f).slice(0, 10);
+  if (!cobro || cobro === hoy) return null;
+  const otroMes = cobro.slice(0, 7) !== hoy.slice(0, 7);
+  return (
+    <span
+      data-recorrido={otroMes ? 'cola-aviso-mes' : 'cola-aviso-dia'}
+      className={`block whitespace-normal text-[10px] font-medium ${
+        otroMes ? 'text-destructive' : 'text-warning-soft-foreground'
+      }`}
+    >
+      {otroMes
+        ? `Este cobro es de ${mesLargo(cobro)} y la factura saldría en ${mesLargo(hoy)}: el mes no cuadra.`
+        : `Cobrado el ${diaMes(cobro)} · si la emites hoy, la factura sale con fecha ${diaMes(hoy)}.`}
+    </span>
+  );
 }
 
 export default function FacturacionAlDiaCard({ projectId, titulo, ocultarSiVacia = false, resaltar = null }: {
@@ -160,7 +202,7 @@ export default function FacturacionAlDiaCard({ projectId, titulo, ocultarSiVacia
     cuando ya estaba gastado. Ahora primero se pide cual toca, se enseña, y se
     puede cambiar. Cancelar no consume numero.
   */
-  const [pidiendoNumero, setPidiendoNumero] = useState<{ paymentId: number; forzar: boolean; sugerido: string; texto: string; confirmarDuplicada: boolean } | null>(null);
+  const [pidiendoNumero, setPidiendoNumero] = useState<{ paymentId: number; forzar: boolean; sugerido: string; texto: string; confirmarDuplicada: boolean; emitirConFechaDelCobro: boolean } | null>(null);
 
   /*
     POSIBLE DUPLICADA YA SABIDA (CRM#764, 18/11). Si la fila ya dice que se
@@ -181,20 +223,21 @@ export default function FacturacionAlDiaCard({ projectId, titulo, ocultarSiVacia
       const r = await client.get<{ codigo: string; siguiente: number; serie: string }>(
         `/invoices/siguiente-numero?projectId=${projectId}`);
       const sug = r?.success ? String(r.data.siguiente) : '';
-      setPidiendoNumero({ paymentId, forzar, sugerido: sug, texto: sug, confirmarDuplicada });
+      setPidiendoNumero({ paymentId, forzar, sugerido: sug, texto: sug, confirmarDuplicada, emitirConFechaDelCobro: false });
     } catch {
       // Si no se puede consultar, se deja escribirlo a mano igualmente.
-      setPidiendoNumero({ paymentId, forzar, sugerido: '', texto: '', confirmarDuplicada });
+      setPidiendoNumero({ paymentId, forzar, sugerido: '', texto: '', confirmarDuplicada, emitirConFechaDelCobro: false });
     } finally { setGenerando(null); }
   }
 
-  async function generar(paymentId: number, forzar = false, numero?: string, confirmarDuplicada = false) {
+  async function generar(paymentId: number, forzar = false, numero?: string, confirmarDuplicada = false, emitirConFechaDelCobro = false) {
     if (!projectId) return;
     setGenerando(paymentId);
     try {
       const r = await client.post<{ codigo?: string }>('/invoices/cola/generar',
         { projectId, paymentId, ...(forzar ? { forzar: true } : {}), ...(numero ? { numero: Number(numero) } : {}),
-          ...(confirmarDuplicada ? { confirmar_duplicada: true } : {}) });
+          ...(confirmarDuplicada ? { confirmar_duplicada: true } : {}),
+          ...(emitirConFechaDelCobro ? { emitir_con_fecha_del_cobro: true } : {}) });
       if (r.success) {
         toast({ title: 'Factura generada', description: r.data?.codigo || '' });
         cargar();
@@ -207,14 +250,14 @@ export default function FacturacionAlDiaCard({ projectId, titulo, ocultarSiVacia
           setGenerando(null);
           // El número y la confirmación que ya se dieron siguen valiendo: antes
           // se leía el número del cuadro, que para entonces ya estaba cerrado.
-          return generar(paymentId, true, numero, confirmarDuplicada);
+          return generar(paymentId, true, numero, confirmarDuplicada, emitirConFechaDelCobro);
         }
       } else if (!confirmarDuplicada && posibleDuplicada(err)) {
         // Ya hay una factura de este cliente por el mismo importe esa semana
         // (CRM#819): se pregunta; con «Emitir igualmente» se manda confirmada.
         if (await preguntarSiEmitirDuplicada(posibleDuplicada(err) as OtraFactura)) {
           setGenerando(null);
-          return generar(paymentId, forzar, numero, true);
+          return generar(paymentId, forzar, numero, true, emitirConFechaDelCobro);
         }
       } else {
         toast({
@@ -251,6 +294,12 @@ export default function FacturacionAlDiaCard({ projectId, titulo, ocultarSiVacia
 
   // no se ha emitido nada y cancelar no gasta numero.
 
+  // CRM#1336/CRM-ISEIE#950: la fila de la cola a la que corresponde el
+  // cuadro, para saber si «Emitir con la fecha del cobro» cabe en la serie.
+  const filaPidiendo = pidiendoNumero ? cola.find((c) => c.payment_id === pidiendoNumero.paymentId) || null : null;
+  const fechaCobroPidiendo = filaPidiendo ? String(filaPidiendo.fecha).slice(0, 10) : '';
+  const puedeFechaCobro = filaPidiendo?.margen_fecha_cobro?.puede !== false;
+
   const cuadroNumero = pidiendoNumero && (
 
     <div className="fixed inset-0 z-50 grid place-items-center bg-black/40 p-4" role="dialog" aria-modal="true">
@@ -280,6 +329,26 @@ export default function FacturacionAlDiaCard({ projectId, titulo, ocultarSiVacia
             {' '}factura manualmente y avisa.
           </span>
         </p>
+        {fechaCobroPidiendo && fechaCobroPidiendo !== hoyISO() && (
+          <label data-recorrido="cola-emitir-fecha-cobro" className={`mt-2 flex items-start gap-2 rounded-md border px-2.5 py-2 text-[11px] ${
+            puedeFechaCobro ? 'border-border bg-muted/40' : 'border-border bg-muted/20 opacity-70'
+          }`}>
+            <input
+              type="checkbox"
+              className="mt-0.5"
+              disabled={!puedeFechaCobro}
+              checked={pidiendoNumero.emitirConFechaDelCobro}
+              onChange={(e) => setPidiendoNumero({ ...pidiendoNumero, emitirConFechaDelCobro: e.target.checked })}
+            />
+            <span>
+              Emitir con la fecha del cobro ({diaMes(fechaCobroPidiendo)}), en vez de con la de hoy.
+              {!puedeFechaCobro && filaPidiendo?.margen_fecha_cobro?.ultima && (
+                <> No se puede: ya hay una factura ({filaPidiendo.margen_fecha_cobro.ultima.codigo}) con fecha
+                {' '}{diaMes(filaPidiendo.margen_fecha_cobro.ultima.fecha)} más adelantada en esta serie.</>
+              )}
+            </span>
+          </label>
+        )}
         <input
 
           autoFocus
@@ -288,7 +357,7 @@ export default function FacturacionAlDiaCard({ projectId, titulo, ocultarSiVacia
 
           onChange={(e) => setPidiendoNumero({ ...pidiendoNumero, texto: e.target.value.replace(/[^0-9]/g, '') })}
 
-          onKeyDown={(e) => { if (e.key === 'Enter' && pidiendoNumero.texto) { const p = pidiendoNumero; setPidiendoNumero(null); generar(p.paymentId, p.forzar, p.texto, p.confirmarDuplicada); } }}
+          onKeyDown={(e) => { if (e.key === 'Enter' && pidiendoNumero.texto) { const p = pidiendoNumero; setPidiendoNumero(null); generar(p.paymentId, p.forzar, p.texto, p.confirmarDuplicada, p.emitirConFechaDelCobro); } }}
 
           inputMode="numeric"
 
@@ -304,7 +373,7 @@ export default function FacturacionAlDiaCard({ projectId, titulo, ocultarSiVacia
 
           <button type="button" disabled={!pidiendoNumero.texto}
 
-            onClick={() => { const p = pidiendoNumero; setPidiendoNumero(null); generar(p.paymentId, p.forzar, p.texto, p.confirmarDuplicada); }}
+            onClick={() => { const p = pidiendoNumero; setPidiendoNumero(null); generar(p.paymentId, p.forzar, p.texto, p.confirmarDuplicada, p.emitirConFechaDelCobro); }}
 
             className="h-9 px-3 rounded-md bg-primary text-primary-foreground text-sm font-semibold disabled:opacity-40">
 
@@ -416,7 +485,10 @@ export default function FacturacionAlDiaCard({ projectId, titulo, ocultarSiVacia
                         : c.es_el_siguiente ? 'bg-success-soft/60' : ''
                     }`}
                   >
-                    <td className="px-2 py-1.5 text-muted-foreground whitespace-nowrap">{fecha(c.fecha)}</td>
+                    <td className="px-2 py-1.5 text-muted-foreground whitespace-nowrap">
+                      {fecha(c.fecha)}
+                      <AvisoFechaCobro fecha={c.fecha} />
+                    </td>
                     <td className="px-2 py-1.5 truncate max-w-[170px]">
                       {c.cliente || '—'}
                       {c.motivo && (
