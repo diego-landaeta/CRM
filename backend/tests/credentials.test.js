@@ -44,8 +44,10 @@ describe('POST /api/credentials (superadmin)', () => {
     const res = await request.post('/api/credentials')
       .set('Authorization', `Bearer ${superadminToken}`)
       .send({
+        // 'woocommerce', no 'brevo': desde CRM#1211 la global de brevo prueba
+        // de verdad (manda un correo), y esta prueba quiere el camino stub.
         project_id: null,
-        service: 'brevo',
+        service: 'woocommerce',
         value: 'xkeysib-test-key-12345',
       });
     expect(res.status).toBe(201);

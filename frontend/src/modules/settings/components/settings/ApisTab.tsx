@@ -11,6 +11,18 @@ import PasoAPaso, { EnlaceFuera, Ruta } from '@/shared/components/ui/PasoAPaso';
 
 const ConfirmDialog = lazy(() => import('@/shared/components/ui/ConfirmDialog'));
 
+/**
+ * El correo del sistema (CRM#1211): la MISMA fila con la que Brevo ya manda
+ * los avisos del CRM (`service='brevo', project_id=null`) — no la de cada
+ * campus, que tiene su propia tarjeta en Proyectos > Configurar > APIs.
+ */
+const SERVICIO_CORREO_SISTEMA = {
+  service: 'brevo',
+  name: 'Correo del sistema (Brevo)',
+  description: 'La cuenta con la que el CRM manda sus avisos (no la de cada campus)',
+  placeholder: 'xkeysib-...',
+};
+
 export default function ApisTab() {
   const [credentials, setCredentials] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -64,6 +76,8 @@ export default function ApisTab() {
     } finally { setPendingDelete(null); }
   }
 
+  const credCorreoSistema = getCredFor(SERVICIO_CORREO_SISTEMA.service, null);
+
   return (
     <div className="space-y-5">
       <div>
@@ -97,6 +111,18 @@ export default function ApisTab() {
               </div>
             );
           })}
+
+          <div className="space-y-1.5">
+            <CredentialCard
+              service={SERVICIO_CORREO_SISTEMA}
+              projectName="Global (todos los proyectos)"
+              credential={credCorreoSistema}
+              onConfigure={() => { setDialogService(SERVICIO_CORREO_SISTEMA); setDialogProjectId(null); }}
+              onTest={() => credCorreoSistema && handleTest(credCorreoSistema.id)}
+              onDelete={() => credCorreoSistema && handleDelete(credCorreoSistema.id)}
+            />
+            <CorreoSistemaAjustes credential={credCorreoSistema} />
+          </div>
         </div>
       )}
 
@@ -145,6 +171,107 @@ function CredentialCard({ service, projectName, credential, onConfigure, onTest,
           <button onClick={onConfigure} className="px-3 py-1.5 rounded-lg bg-primary text-primary-foreground text-xs font-semibold hover:bg-primary/90">Configurar</button>
         </>
       )}
+    </div>
+  );
+}
+
+/**
+ * El remitente del correo del sistema, desde la pantalla (CRM#1211).
+ *
+ * Antes de esta tarea, el remitente de los avisos del CRM
+ * (`BREVO_FROM_EMAIL`/`BREVO_FROM_NAME`) y el del buzón de facturación al que
+ * contesta un tutor (`AVISO_TUTOR_FROM`/`AVISO_TUTOR_FROM_NAME`) solo existían
+ * en el `.env` del servidor. Cada campo dice si sale de lo guardado aquí o
+ * del `.env` (`desdePantalla`, que manda el backend).
+ *
+ * Sin la clave de Brevo guardada todavía no hay dónde guardar los ajustes
+ * (viajan en la misma fila): el botón de guardar queda deshabilitado con el
+ * motivo, en vez de fallar en silencio.
+ */
+function CorreoSistemaAjustes({ credential }) {
+  const [form, setForm] = useState(null);
+  const [desdePantalla, setDesdePantalla] = useState({});
+  const [cargando, setCargando] = useState(true);
+  const [guardando, setGuardando] = useState(false);
+
+  async function cargar() {
+    setCargando(true);
+    try {
+      const res = await client.get('/credentials/correo-sistema/ajustes');
+      if (res.success) {
+        setForm(res.data.ajustes);
+        setDesdePantalla(res.data.desdePantalla || {});
+      }
+    } catch (err) {
+      if (err.status !== 403) toast({ title: 'No se pudieron cargar los ajustes del correo', description: err?.data?.error || err.message, variant: 'destructive' });
+    } finally { setCargando(false); }
+  }
+
+  useEffect(() => { cargar(); }, []);
+
+  async function guardar() {
+    if (!form) return;
+    setGuardando(true);
+    try {
+      await client.patch('/credentials/correo-sistema/ajustes', form);
+      toast({ title: 'Ajustes del correo del sistema guardados' });
+      await cargar();
+    } catch (err) {
+      toast({ title: 'No se pudo guardar', description: err?.data?.error || err.message, variant: 'destructive' });
+    } finally { setGuardando(false); }
+  }
+
+  if (cargando || !form) return null;
+
+  const origen = (campo) => (desdePantalla[campo] ? 'desde la pantalla' : 'del .env (o de serie)');
+
+  return (
+    <div className="bg-card p-5 rounded-lg border border-border space-y-4">
+      <div>
+        <p className="font-semibold text-sm">Remitente del correo del sistema</p>
+        <p className="text-secundario text-muted-foreground">El remitente de los avisos del CRM y del buzón de facturación — antes solo en el .env.</p>
+      </div>
+
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+        <label className="block">
+          <span className="text-secundario font-medium text-muted-foreground mb-1 block">Remitente</span>
+          <input type="email" value={form.from_email}
+            onChange={(e) => setForm({ ...form, from_email: e.target.value })}
+            className={inputClass} />
+          <span className="text-[11px] text-muted-foreground">{origen('from_email')}</span>
+        </label>
+        <label className="block">
+          <span className="text-secundario font-medium text-muted-foreground mb-1 block">Nombre del remitente</span>
+          <input type="text" value={form.from_name}
+            onChange={(e) => setForm({ ...form, from_name: e.target.value })}
+            className={inputClass} />
+          <span className="text-[11px] text-muted-foreground">{origen('from_name')}</span>
+        </label>
+        <label className="block">
+          <span className="text-secundario font-medium text-muted-foreground mb-1 block">Remitente del buzón de facturación</span>
+          <input type="email" value={form.aviso_tutor_from}
+            onChange={(e) => setForm({ ...form, aviso_tutor_from: e.target.value })}
+            placeholder="(usa el de la empresa que factura)"
+            className={inputClass} />
+          <span className="text-[11px] text-muted-foreground">{origen('aviso_tutor_from')}</span>
+        </label>
+        <label className="block">
+          <span className="text-secundario font-medium text-muted-foreground mb-1 block">Nombre del buzón de facturación</span>
+          <input type="text" value={form.aviso_tutor_from_nombre}
+            onChange={(e) => setForm({ ...form, aviso_tutor_from_nombre: e.target.value })}
+            placeholder="(usa «Facturación»)"
+            className={inputClass} />
+          <span className="text-[11px] text-muted-foreground">{origen('aviso_tutor_from_nombre')}</span>
+        </label>
+      </div>
+
+      <div className="flex justify-end">
+        <button onClick={guardar} disabled={guardando || !credential}
+          title={!credential ? 'Guarda primero la clave de Brevo de arriba' : undefined}
+          className="px-4 py-2 rounded-lg bg-primary text-primary-foreground text-sm font-semibold hover:bg-primary/90 disabled:opacity-50">
+          {guardando ? 'Guardando…' : 'Guardar ajustes'}
+        </button>
+      </div>
     </div>
   );
 }

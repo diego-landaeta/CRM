@@ -5,7 +5,7 @@
 > y de las comprobaciones a mano apuntadas en `inventario/manuales.js`. Una prueba
 > falla si el código cambia y esto no.
 
-1047 rutas en 76 módulos, y 31 acciones con condición dentro de una ruta.
+1049 rutas en 76 módulos, y 31 acciones con condición dentro de una ruta.
 Ningún guardia sin clasificar.
 
 **Cómo leerlo.** «Qué la protegía» es lo que había en el código antes de #423 (congelado en `inventario/antes-423.json`): `roleGuard` dejaba pasar
@@ -352,6 +352,8 @@ alcance —qué campus, qué prospectos— no cambia quién entra y va al final.
 | paridad | `GET /api/credentials/paridad` | sesión · soloRoles(soporte, superadmin) | superadmin, soporte | `credentials.view` |
 | registro | `GET /api/credentials/registro` | sesión · soloRoles(soporte, superadmin) | superadmin, soporte | `credentials.view` |
 | iaEnUso | `GET /api/credentials/ia` | (no existía) | (ruta nueva) | `credentials.view` |
+| ajustesCorreoSistema | `GET /api/credentials/correo-sistema/ajustes` | (no existía) | (ruta nueva) | `credentials.view` |
+| ajustarCorreoSistema | `PATCH /api/credentials/correo-sistema/ajustes` | (no existía) | (ruta nueva) | `credentials.edit` |
 | upsert | `POST /api/credentials/` | sesión · soloRoles(soporte, superadmin) | superadmin, soporte | `credentials.edit` |
 | test | `POST /api/credentials/:id/test` | sesión · soloRoles(soporte, superadmin) | superadmin, soporte | `credentials.edit` |
 | revelar | `GET /api/credentials/:id/revelar` | sesión · soloRoles(soporte, superadmin) | superadmin, soporte | `credentials.revelar` |
