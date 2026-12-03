@@ -413,7 +413,7 @@ export const RECORRIDOS_LINKS: Record<IdRecorridoLinks, RecorridoLinks> = {
         donde: anclaje('cola-generar'),
         permiso: 'facturas.cola',
         titulo: 'Generar factura, en orden',
-        texto: 'La fila en verde es la siguiente: se emiten en orden de fecha para que la numeración no se descoloque. La factura de la cuota del 30 espera a las del 29. Al pedir el número, si el cobro no es de hoy, puedes marcar «Emitir con la fecha del cobro»: sale con esa fecha si no deja la factura por detrás de otra ya emitida en la serie; si no cabe, te dice por qué y sale con la de hoy.',
+        texto: 'La fila en verde es la siguiente: se emiten en orden de fecha para que la numeración no se descoloque. La factura de la cuota del 30 espera a las del 29. Si el cobro no es de hoy, puedes marcar «Emitir con la fecha del cobro»: sale con esa fecha si cabe en la serie; si no, sale con la de hoy.',
       },
       {
         titulo: 'Y en la venta',
