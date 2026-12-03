@@ -286,6 +286,8 @@ alcance —qué campus, qué prospectos— no cambia quién entra y va al final.
 | addPayment | `POST /api/conversions/:id/payments` | sesión | superadmin, admin, gestor, soporte, project_manager | `conversions.cobros` |
 | removePayment | `DELETE /api/conversions/payments/:paymentId` | sesión | superadmin, admin, gestor, soporte, project_manager | `conversions.cobros` |
 | listInstallments | `GET /api/conversions/:id/installments` | sesión | superadmin, admin, gestor, soporte, project_manager | `conversions.view` |
+| documentoAlCobrarVenta | `GET /api/conversions/:id/documento-al-cobrar` | (no existía) | (ruta nueva) | `conversions.cobros` |
+| documentosCuotasVenta | `GET /api/conversions/:id/documentos-cuotas` | (no existía) | (ruta nueva) | `conversions.view` |
 | generateInstallments | `POST /api/conversions/:id/installments/generate` | sesión | superadmin, admin, gestor, soporte, project_manager | `conversions.cobros` |
 | updateInstallment | `PATCH /api/conversions/installments/:instId` | sesión | superadmin, admin, gestor, soporte, project_manager | `conversions.cobros` |
 | payInstallment | `POST /api/conversions/installments/:instId/pay` | sesión | superadmin, admin, gestor, soporte, project_manager | `conversions.cobros` |
