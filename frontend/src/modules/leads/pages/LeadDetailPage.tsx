@@ -30,6 +30,7 @@ import LeadEmailDialog from '../components/LeadEmailDialog';
 import LeadEmailsCard from '../components/LeadEmailsCard';
 // Links de pago (#680): solo en pruebas; la tarjeta se esconde sola en /crm.
 import LinksDePagoCard from '@/modules/links-pago/components/LinksDePagoCard';
+import { usePorQueNo } from '@/shared/lib/faltaPermiso';
 
 function LoadingSkeleton() {
   return (
@@ -74,8 +75,10 @@ export default function LeadDetailPage() {
   const navigate = useNavigate();
   const { user } = useAuth();
   const { can, veGestoras } = usePermission();
+  // Por qué no se puede gestionar una venta, para enseñar sus botones apagados (CRM#1341).
+  const porQueNoDe = usePorQueNo();
   const {
-    lead, timeline, interacciones, reminders, utms, loading, error, refetch,
+    lead, timeline, interacciones, reminders, utms, loading, error, errorStatus, refetch,
     updateStatus, addInteraction, addReminder, completeReminder, reassign, updateLead,
   } = useLeadDetail(id);
 
@@ -165,10 +168,13 @@ export default function LeadDetailPage() {
   if (loading) return <LoadingSkeleton />;
 
   if (error || !lead) {
+    // Un 403 es que el prospecto es de otra gestora: «Reintentar» no lo cambia
+    // (UX 28/11, #1269). Se dice tal cual y sin ese botón.
+    const sinPermiso = errorStatus === 403;
     return (
       <EmptyState
         icon={WarningCircle}
-        title={error ? 'No se pudo cargar el lead' : 'Lead no encontrado'}
+        title={sinPermiso ? 'No puedes abrir este prospecto' : error ? 'No se pudo cargar el prospecto' : 'Prospecto no encontrado'}
         description={error || 'El prospecto que buscas ya no existe o no tienes permisos para verlo.'}
         action={
           <div className="flex items-center justify-center gap-2">
@@ -178,7 +184,7 @@ export default function LeadDetailPage() {
             >
               Volver a Prospectos
             </button>
-            {error && (
+            {error && !sinPermiso && (
               <button
                 onClick={() => refetch()}
                 className="inline-flex items-center gap-1.5 text-sm font-semibold text-muted-foreground hover:text-foreground border border-border bg-card px-3 py-1.5 rounded-lg hover:bg-muted transition-colors focus:outline-none focus:ring-2 focus:ring-primary/40 focus:ring-offset-2"
@@ -192,6 +198,9 @@ export default function LeadDetailPage() {
       />
     );
   }
+
+  // Lo de siempre (sin cambiar quién puede): con el permiso, y suya o de admin.
+  const gestionaVentas = can('conversions.edit') && (user?.role === 'admin' || user?.role === 'superadmin' || lead.responsable_id === user?.id);
 
   return (
     /* El margen de scroll de lo que señala el recorrido de la ficha (#941): la
@@ -296,7 +305,9 @@ export default function LeadDetailPage() {
             <ConversionsTab
               lead={lead}
               projectId={lead.project_id}
-              canManage={can('conversions.edit') && (user?.role === 'admin' || user?.role === 'superadmin' || lead.responsable_id === user?.id)}
+              canManage={gestionaVentas}
+              porQueNoBorrar={porQueNoDe('conversions.delete', 'borrar ventas')}
+              porQueNo={gestionaVentas ? null : (porQueNoDe('conversions.edit', 'editar ventas') || 'Es una venta de otra gestora: la gestiona ella o un admin de su campus. Si hay que cambiar algo, pídeselo.')}
             />
           </div>
           <LeadRemindersCard

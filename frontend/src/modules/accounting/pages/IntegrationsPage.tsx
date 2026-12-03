@@ -1,4 +1,4 @@
-import { useEffect, useState, useCallback, useRef } from 'react';
+import { Fragment, useEffect, useState, useCallback, useRef } from 'react';
 import client from '@/shared/api/client';
 import { useProjectContext } from '@/contexts/ProjectContext';
 import PageHeader from '@/shared/components/ui/PageHeader';
@@ -15,6 +15,7 @@ import GoogleCredencialCard from '../components/GoogleCredencialCard';
 import { toast } from '@/shared/hooks/useToast';
 import usePermission from '@/shared/hooks/usePermission';
 import { SOLO_EN_PRUEBAS } from '@/shared/lib/soloEnPruebas';
+import PasoAPaso, { EnlaceFuera, Ruta } from '@/shared/components/ui/PasoAPaso';
 import { useLinksPagoEncendidos } from '@/shared/lib/linksPago';
 import { ReglasDeLosLinks, WebhookDeLaCuentaBloque } from '@/modules/links-pago/components/ConfigLinksPago';
 import CodigosPromocionales from '@/modules/links-pago/components/CodigosPromocionales';
@@ -657,6 +658,7 @@ function StripeLinksCard({ projectId }: { projectId: number }) {
       </div>
 
       <div className="p-5 space-y-4">
+        <GuiaLinksDePago configurada={!!data?.has_secret} />
         <div className="rounded-md border border-border bg-muted/30 p-3 text-xs space-y-2">
           <p className="font-semibold">Qué permisos tiene que llevar la clave restringida</p>
           <p className="text-muted-foreground">
@@ -748,6 +750,30 @@ function StripeLinksCard({ projectId }: { projectId: number }) {
       </div>
       {loading && <div className="px-5 py-3 text-xs text-muted-foreground border-t border-border">Cargando…</div>}
     </div>
+  );
+}
+
+/** El paso a paso de los links de pago, y cómo se encienden (#1279). */
+function GuiaLinksDePago({ configurada }: { configurada: boolean }) {
+  return (
+    <PasoAPaso
+      id="links-de-pago"
+      abiertoAlEmpezar={!configurada}
+      que={<>Con esta clave el CRM crea, en la cuenta de Stripe de este campus, los links de pago que la gestora manda al alumno desde la ficha del prospecto o de la venta. Es aparte de la clave de lectura de la tarjeta «Stripe», que no se toca.</>}
+      pasos={[
+        <>En Stripe, entra en la cuenta de este campus y pon arriba a la derecha <Ruta>Modo de prueba</Ruta>: primero se prueba ahí.</>,
+        <>Ve a <EnlaceFuera href="https://dashboard.stripe.com/apikeys">Desarrolladores › Claves de API</EnlaceFuera> › <Ruta>Crear clave restringida</Ruta>. Ponle de nombre «CRM links».</>,
+        <>Dale los permisos de la lista de abajo (Payment Links, Products y Prices en escritura; Checkout Sessions en lectura; Webhook Endpoints en escritura) y deja todo lo demás en «Ninguno». Si vas a cobrar en cuotas, también Subscriptions y Subscription Schedules en escritura.</>,
+        <>Pulsa <Ruta>Crear clave</Ruta>, copia la clave (empieza por <code>rk_test_</code>) y pégala aquí en <Ruta>Clave restringida de escritura</Ruta>. Pulsa <Ruta>Guardar</Ruta>.</>,
+        <>Rellena las <Ruta>Reglas de los links en este campus</Ruta> (descuento máximo, caducidad, cuotas y monedas) y guárdalas. Luego, en <Ruta>Webhook de la cuenta de Stripe</Ruta> (sale con la clave guardada), pulsa <Ruta>Añadir los eventos de los links</Ruta> y <Ruta>Activar</Ruta>: así los cobros entran al momento y no cada 5 minutos. Usa el webhook de la tarjeta «Stripe»; si dice que no hay ninguno, ponlo primero allí.</>,
+        <>Cuando un link de prueba se pague bien, repite los pasos 2 a 4 en <Ruta>modo real</Ruta> (la clave empieza por <code>rk_live_</code>).</>,
+      ]}
+      alGuardar={<>La clave se guarda cifrada y se enseña tapada. Desde ese momento, en la ficha del prospecto y de la venta sale «Crear link de pago» a quien tiene el permiso «Crear links de pago» (de serie, el equipo comercial).</>}
+      comprobar={<>
+        Pulsa <Ruta>Probar conexión</Ruta>: solo lee, no crea nada, y marca en verde cada permiso que la clave puede leer. La escritura se confirma creando un link de prueba desde la ficha de un prospecto y pagándolo con la tarjeta de prueba <code>4242 4242 4242 4242</code>.
+        {' '}<strong>Cómo se encienden en producción:</strong> esta tarjeta y los links solo salen en producción cuando Diego los aprueba con <code>LINKS_PAGO_EN_PRODUCCION=1</code> en el servidor; en /testeo están siempre.
+      </>}
+    />
   );
 }
 
@@ -1142,6 +1168,8 @@ function MoodleCard({ projectId }: { projectId: number }) {
   const funcionesProbadas = data?.config_public?.funciones as unknown as FuncionesProbadas | null | undefined;
   const consultasGuardadas = String(data?.config_public?.consultas) === 'true';
   const faltas = data?.last_test_status === 'success' ? faltasDeFunciones(funcionesProbadas, consultasGuardadas) : [];
+  // CRM#1253: el campus rechaza el token (lo apunta el servidor tras dos fallos seguidos).
+  const rechazo = tokenRechazadoDe(data);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -1227,10 +1255,11 @@ function MoodleCard({ projectId }: { projectId: number }) {
           <h3 className="font-semibold text-base">Campus (Moodle)</h3>
           <p className="text-xs text-muted-foreground">Consultas de alumnos: comprobar que cada tutor es usuario del campus de este proyecto.</p>
         </div>
-        <StatusPill data={data} aviso={faltas.length > 0} />
+        <StatusPill data={data} aviso={faltas.length > 0} sinConexion={!!rechazo} />
       </div>
 
       <div className="p-5 space-y-4">
+        {rechazo && <TokenRechazado rechazo={rechazo} conPlugin={pluginMoodle} verTutorial={() => setShowHelp(true)} />}
         {/* Lo fácil primero: con el plugin, instalar y pegar un código (#679). En /crm,
             solo con PLUGIN_MOODLE_EN_PRODUCCION=1 en el servidor (`shared/lib/pluginMoodle`). */}
         {pluginMoodle && (
@@ -1461,6 +1490,8 @@ function PluginDelCrm({ projectId, alConectar }: { projectId: number; alConectar
         </p>
       )}
 
+      <GuiaPluginDelCrm conectado={conectado} />
+
       {codigo ? (
         <div className="space-y-2 rounded-md bg-muted/60 p-3">
           <ol className="list-decimal space-y-1 pl-4 text-xs text-foreground">
@@ -1498,13 +1529,112 @@ function PluginDelCrm({ projectId, alConectar }: { projectId: number; alConectar
   );
 }
 
+// ─── El campus rechaza el token (CRM#1253) ────────────────────────────────
+/** Lo que apunta el servidor en `config_public.token_rechazado`. Nunca lleva el token. */
+interface RechazoDelToken {
+  desde?: string;
+  fallos?: number;
+  ultimo_at?: string;
+  proximo_at?: string | null;
+  codigo?: string;
+}
+
+/** Con dos fallos seguidos el servidor lo da por cierto (y avisa en la campana). Uno solo, no. */
+const FALLOS_PARA_DARLO_POR_CIERTO = 2;
+
+function tokenRechazadoDe(data: Integration | null): RechazoDelToken | null {
+  const r = data?.config_public?.token_rechazado as unknown as RechazoDelToken | undefined;
+  return r && typeof r === 'object' && (r.fallos ?? 0) >= FALLOS_PARA_DARLO_POR_CIERTO ? r : null;
+}
+
+/** Lo que contestó Moodle, en cristiano (nada de claves internas). */
+function queDijoMoodle(codigo?: string): string {
+  if (codigo === 'tokenexpired') return 'El token ha caducado.';
+  if (codigo === 'invalidlogin') return 'Moodle rechazó el acceso del servicio del CRM.';
+  return 'El token no es válido: se ha revocado, ha caducado o se cambió en el campus.';
+}
+
+/**
+ * «Sin conexión: el token no vale». Desde cuándo, el último error, cuándo vuelve a probar y cómo renovarlo: lo mismo que
+ * hace falta para conectar un campus (el plugin con su código, o el token a mano), no otro flujo.
+ * El aviso de la campana lleva aquí (`?campus=N&seccion=moodle`) y se retira solo al volver a valer.
+ */
+function TokenRechazado({ rechazo, conPlugin, verTutorial }: { rechazo: RechazoDelToken; conPlugin: boolean; verTutorial: () => void }) {
+  const datos: Array<[string, string]> = [
+    ['Desde', rechazo.desde ? fmt(rechazo.desde) : 'hace un tiempo'],
+    ['Último error', queDijoMoodle(rechazo.codigo)],
+    ['Último intento', rechazo.ultimo_at ? fmt(rechazo.ultimo_at) : '—'],
+    ['Próximo intento', rechazo.proximo_at ? `no antes de ${fmt(rechazo.proximo_at)}` : 'cuando se renueve el token'],
+  ];
+  return (
+    <div role="alert" data-testid="token-rechazado"
+      className="rounded-md border border-destructive/30 bg-destructive-soft p-3 text-destructive-soft-foreground">
+      <div className="flex items-start gap-2">
+        <WarningCircle size={16} weight="fill" className="mt-0.5 shrink-0 text-destructive" aria-hidden />
+        <div className="min-w-0 text-xs space-y-2">
+          <p className="font-semibold">Sin conexión: el token no vale</p>
+          <p className="break-words">
+            El CRM no puede entrar al Moodle de este campus, así que <strong>no lee sus consultas ni su campus</strong>. Ha dejado de insistir para no llenar el registro de Moodle.
+          </p>
+          <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-0.5">
+            {datos.map(([k, v]) => (
+              <Fragment key={k}>
+                <dt className="font-semibold">{k}</dt>
+                <dd className="min-w-0 break-words">{v}</dd>
+              </Fragment>
+            ))}
+          </dl>
+          <p className="font-semibold">Qué hacer: renovar el token</p>
+          <ol className="list-decimal pl-4 space-y-1">
+            {conPlugin && (
+              <li>Con el plugin del CRM: pulsa <strong>«Volver a conectar»</strong> en «Plugin del CRM» (más abajo) y pega el código en el Moodle (Extensiones › Extensiones locales › Conectar con el CRM).</li>
+            )}
+            <li>
+              {conPlugin ? 'O a mano: en' : 'En'} el Moodle, <strong>Administración del sitio › Servidor › Servicios web › Administrar tokens</strong>, crea un token para el servicio del CRM{' '}
+              (<button type="button" onClick={verTutorial} className="underline">ver el tutorial</button>).
+            </li>
+            <li>Pégalo en <strong>«Token del campus»</strong>, pulsa <strong>«Guardar»</strong> y después <strong>«Probar conexión»</strong>.</li>
+          </ol>
+          <p>Cuando el token vuelva a valer, este aviso y el de la campana se retiran solos.</p>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/** El paso a paso del plugin del CRM en Moodle: dónde se pega el código (#1279). */
+function GuiaPluginDelCrm({ conectado }: { conectado: boolean }) {
+  return (
+    <PasoAPaso
+      id="plugin-del-crm"
+      abiertoAlEmpezar={!conectado}
+      que={<>Un plugin (<code>local_crm</code>) que se instala en el Moodle del campus. Con él, los mensajes de los alumnos llegan al CRM al momento y las tutoras los contestan desde aquí. Se conecta con un código de un solo uso; no hay que copiar tokens.</>}
+      pasos={[
+        <>Pide el ZIP del plugin <code>local_crm</code> al equipo del CRM (sale del repositorio Campus-Moodle). Hace falta una cuenta de administrador del Moodle.</>,
+        <>En el Moodle: <Ruta>Administración del sitio › Extensiones › Instalar complementos</Ruta>, sube el ZIP y pulsa <Ruta>Instalar complemento desde archivo ZIP</Ruta>. Acepta la actualización de la base de datos que propone Moodle hasta el final.</>,
+        <>Aquí, pulsa <Ruta>Conectar campus</Ruta>: sale un código. Pulsa <Ruta>Copiar</Ruta>.</>,
+        <>En el Moodle: <Ruta>Administración del sitio › Extensiones › Extensiones locales › Conectar con el CRM</Ruta>. <strong>Ahí se pega el código</strong>, y se pulsa <Ruta>Conectar</Ruta>.</>,
+        <>Vuelve a esta pantalla sin cerrarla: avisa sola en unos segundos («Campus conectado»).</>,
+      ]}
+      alGuardar={<>El plugin crea su propio token en el Moodle, se presenta al CRM y el CRM le da su clave. El código vale una sola vez y caduca: si caduca, pulsa otra vez «Conectar campus».</>}
+      comprobar={<>Arriba sale «Conectado» con la hora del último aviso y, cada 15 minutos, «Al día · repasado» con la versión del plugin. Para probarlo de verdad, escribe un mensaje a una tutora desde el campus con un alumno de prueba: debe aparecer en Consultas del CRM.</>}
+    />
+  );
+}
+
 // ─── UI helpers ───────────────────────────────────────────────────────────
 // `aviso` (CRM#925, solo Moodle): la prueba fue bien, pero al servicio del token le
 // faltan funciones. No es verde: «Mi campus» o las notas saldrían vacías.
-function StatusPill({ data, aviso = false }: { data: Integration | null; aviso?: boolean }) {
+function StatusPill({ data, aviso = false, sinConexion = false }: { data: Integration | null; aviso?: boolean; sinConexion?: boolean }) {
   if (!data?.has_secret) return (
     <span className="text-[10px] font-bold px-2 py-1 rounded-full bg-muted text-muted-foreground">
       Sin configurar
+    </span>
+  );
+  // CRM#1253: lo último que sabemos es que el campus no acepta el token, pase lo que pase con la última prueba.
+  if (sinConexion) return (
+    <span className="inline-flex items-center gap-1 text-[10px] font-bold px-2 py-1 rounded-full bg-destructive-soft text-destructive-soft-foreground whitespace-nowrap">
+      <WarningCircle size={10} weight="fill" /> Sin conexión: el token no vale
     </span>
   );
   if (data.last_test_status === 'success' && aviso) return (

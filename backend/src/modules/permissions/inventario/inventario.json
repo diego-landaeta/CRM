@@ -3759,6 +3759,50 @@
   "puertas": []
  },
  {
+  "id": "GET /api/conversions/:id/documento-al-cobrar",
+  "tipo": "ruta",
+  "modulo": "conversions",
+  "metodo": "GET",
+  "ruta": "/api/conversions/:id/documento-al-cobrar",
+  "relativa": "GET /:id/documento-al-cobrar",
+  "controlador": "documentoAlCobrarVenta",
+  "publica": false,
+  "guardias": [
+   {
+    "tipo": "token"
+   },
+   {
+    "tipo": "puede",
+    "claves": [
+     "conversions.cobros"
+    ]
+   }
+  ],
+  "puertas": []
+ },
+ {
+  "id": "GET /api/conversions/:id/documentos-cuotas",
+  "tipo": "ruta",
+  "modulo": "conversions",
+  "metodo": "GET",
+  "ruta": "/api/conversions/:id/documentos-cuotas",
+  "relativa": "GET /:id/documentos-cuotas",
+  "controlador": "documentosCuotasVenta",
+  "publica": false,
+  "guardias": [
+   {
+    "tipo": "token"
+   },
+   {
+    "tipo": "puede",
+    "claves": [
+     "conversions.view"
+    ]
+   }
+  ],
+  "puertas": []
+ },
+ {
   "id": "POST /api/conversions/:id/installments/generate",
   "tipo": "ruta",
   "modulo": "conversions",
@@ -11823,6 +11867,50 @@
     "tipo": "puede",
     "claves": [
      "mcp.supervisar"
+    ]
+   }
+  ],
+  "puertas": []
+ },
+ {
+  "id": "GET /api/mcp/panel/seguridad",
+  "tipo": "ruta",
+  "modulo": "mcp",
+  "metodo": "GET",
+  "ruta": "/api/mcp/panel/seguridad",
+  "relativa": "GET /panel/seguridad",
+  "controlador": "verSeguridad",
+  "publica": false,
+  "guardias": [
+   {
+    "tipo": "token"
+   },
+   {
+    "tipo": "puede",
+    "claves": [
+     "mcp.seguridad"
+    ]
+   }
+  ],
+  "puertas": []
+ },
+ {
+  "id": "PUT /api/mcp/panel/seguridad",
+  "tipo": "ruta",
+  "modulo": "mcp",
+  "metodo": "PUT",
+  "ruta": "/api/mcp/panel/seguridad",
+  "relativa": "PUT /panel/seguridad",
+  "controlador": "guardarSeguridad",
+  "publica": false,
+  "guardias": [
+   {
+    "tipo": "token"
+   },
+   {
+    "tipo": "puede",
+    "claves": [
+     "mcp.seguridad"
     ]
    }
   ],

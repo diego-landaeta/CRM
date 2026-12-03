@@ -76,6 +76,9 @@ export interface User {
 
 export interface Lead {
   id: number;
+  /** CRM#1220: si quien pide la lista puede eliminarlo. CRM#1341: y si no, por qué. */
+  puede_eliminar?: boolean;
+  motivo_no_eliminar?: string;
   project_id: number;
   proyecto_nombre?: string;
   nombre: string;
@@ -88,6 +91,9 @@ export interface Lead {
   origen?: LeadOrigen | null;
   canal?: LeadOrigen | string | null;
   canal_detectado?: LeadOrigen | null;
+  /** El clic de Google Ads y el de TikTok Ads con el que entró (#1271). Llegan en el listado. */
+  gclid?: string | null;
+  ttclid?: string | null;
   producto_interes?: string | null;
   producto_interes_id?: number | null;
   producto_nombre?: string | null;
