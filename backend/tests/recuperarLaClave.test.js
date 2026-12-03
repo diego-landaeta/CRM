@@ -215,7 +215,7 @@ describe('al poner la contraseña con el enlace', () => {
   });
 });
 
-describe('el freno de los tutores (NO_ESCRIBIR_A_TUTORES)', () => {
+describe('el freno de los tutores (noEscribirATutores())', () => {
   // Sin CORREOS_A_TUTORES=1 el freno esta puesto: a un tutor no se le escribe.
   const TUTORA = { id: 7, email: 'tutora@empresa.com', nombre: 'Tutora', role: 'tutor', roles_extra: [] };
 
