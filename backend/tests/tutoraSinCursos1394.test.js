@@ -158,6 +158,19 @@ describe('#1394 · contar sus cursos en el campus', () => {
     expect(await cursosComoTutora(conexion, 7, { fetchImpl: f })).toEqual({ matriculada: 3, comoTutora: 2 });
   });
 
+  it('con MOODLE_ROLES_TUTORA=manager (como en ISEIE), los cursos como Gestor también cuentan', async () => {
+    const antes = process.env.MOODLE_ROLES_TUTORA;
+    try {
+      const f = moodleFalso({ cursos: { 7: [{ id: 1, rol: 'manager' }, { id: 2, rol: 'student' }] } });
+      delete process.env.MOODLE_ROLES_TUTORA;
+      expect(await cursosComoTutora(conexion, 7, { fetchImpl: f })).toEqual({ matriculada: 2, comoTutora: 0 });
+      process.env.MOODLE_ROLES_TUTORA = 'manager';
+      expect(await cursosComoTutora(conexion, 7, { fetchImpl: f })).toEqual({ matriculada: 2, comoTutora: 1 });
+    } finally {
+      if (antes === undefined) delete process.env.MOODLE_ROLES_TUTORA; else process.env.MOODLE_ROLES_TUTORA = antes;
+    }
+  });
+
   it('sin cursos: 0, con una sola llamada', async () => {
     const f = moodleFalso();
     expect(await cursosComoTutora(conexion, 7, { fetchImpl: f })).toEqual({ matriculada: 0, comoTutora: 0 });
