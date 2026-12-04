@@ -210,7 +210,7 @@ export default function BuzonesDialog({ onCerrar, onCambio, senalado = null }: P
               </h2>
               {!editando && (
                 <p className="text-xs text-muted-foreground mt-0.5">
-                  Los buzones que lee la Bandeja. El CRM los abre en solo lectura: no marca, no borra, no mueve nada.
+                  Los buzones que lee la Bandeja. Al leerlos, el CRM no marca, no borra ni mueve nada. Lo que se envía firmado con su dirección sale por ese mismo buzón.
                 </p>
               )}
             </div>
