@@ -257,6 +257,15 @@ export const SECCIONES = [
           a('edit', 'Sincronizar Search Console', 'Traer ya los datos de Search Console de un campus.', ADMIN_SOPORTE),
         ],
       },
+      {
+        // CRM#54: campañas, grupos y anuncios de Google con su gasto y su coste por venta.
+        clave: 'google_ads', nombre: 'Google Ads', acciones: [
+          a('view', 'Ver Google Ads', 'Campañas, grupos y anuncios de Google con su gasto, y lo que han traído al CRM.', yPM(ADMIN_SOPORTE)),
+          a('edit', 'Conectar y sincronizar Google Ads', 'Conectar la cuenta de Google Ads del campus en Integraciones (probarla y quitarla), traer ya sus datos y asociar campañas a otro campus.', ADMIN_SOPORTE),
+          // CRM#1273: el cliente OAuth de Google y el developer token, de todo el CRM.
+          a('app', 'Configurar la app de Google', 'El cliente OAuth de Google (ID y secreto) y el developer token de la MCC con los que el CRM habla con Google Ads, de todo el CRM: ponerlos, probarlos y quitarlos. Solo para quien ve el CRM entero.', NADIE, { requiere: ['google_ads.edit'] }),
+        ],
+      },
     ],
   },
   {
@@ -708,6 +717,15 @@ export const SECCIONES = [
           a('view', 'Ver el estado', 'Errores, piezas y correos del sistema.', yPM(ADMIN_SOPORTE)),
           a('edit', 'Apuntar incidencias', 'Abrir y cerrar incidencias y cambiar el estado de cada pieza.', ADMIN_SOPORTE),
           a('vista_previa_correos', 'Vista previa de correos', 'Ver cómo salen los correos del sistema.', yPM(SOPORTE)),
+        ],
+      },
+      {
+        // CRM#1276: lo que antes solo se ponía en el .env de cada tarea programada
+        // (*_DISABLED, *_TICK_MS, *_HORA) y de cada módulo (*_EN_PRODUCCION, *_ACTIVO).
+        // De todo el CRM: solo el super admin.
+        clave: 'tareas_programadas', nombre: 'Módulos y tareas programadas', acciones: [
+          a('view', 'Ver los módulos y las tareas programadas', 'Qué módulos están encendidos y de dónde sale; qué tareas, cada cuánto van, a qué hora, y cuándo corrieron por última vez y cómo les fue.', NADIE),
+          a('edit', 'Cambiar los módulos y las tareas programadas', 'Encender o apagar cada módulo (también lo que aún está en pruebas, como el cobro automático) y cada tarea, cada cuánto va y la hora de sus avisos, sin reiniciar el servidor.', NADIE, { requiere: ['tareas_programadas.view'] }),
         ],
       },
       {
