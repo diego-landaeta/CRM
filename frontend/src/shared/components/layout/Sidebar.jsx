@@ -287,8 +287,8 @@ export const SECCIONES_DE_ANTES = [
       { label: 'Google Analytics', to: '/google-analytics', detail: 'Lo que pasa antes del lead', icon: ChartLineUp, roles: ['superadmin', 'admin'], permiso: 'google_analytics.view', oPermiso: 'google_analytics.view' },
       // Tráfico orgánico (CRM#36): Search Console, búsquedas, páginas e indexación.
       { label: 'Tráfico orgánico', to: '/trafico-organico', detail: 'Search Console', icon: MagnifyingGlass, roles: ['superadmin', 'admin'], permiso: 'search_console.view', oPermiso: 'search_console.view' },
-      // Google Ads («Próximamente», #226) sale del menú hasta que tenga pantalla
-      // (#534, parte 3; `menu-sin-proximamente-534`).
+      // Google Ads (CRM#54): campañas, grupos y anuncios con su gasto y su coste por venta.
+      { label: 'Google Ads', to: '/google-ads', detail: 'Gasto y coste por venta', icon: ChartBar, roles: ['superadmin', 'admin'], permiso: 'google_ads.view', oPermiso: 'google_ads.view' },
     ],
   },
   {
@@ -511,6 +511,8 @@ export const SECCIONES_DE_ANTES = [
       // Claves y variables (#80). Desde CRM#632 (03/11) también el admin, que
       // ve las de sus campus; guardar y revelar siguen siendo de soporte.
       { label: 'Claves y variables', to: '/configuracion/claves', detail: 'Credenciales del proyecto', icon: Key, roles: ['superadmin', 'admin', 'soporte'], permiso: 'credentials.view' },
+      // Módulos y tareas programadas (#1276): encender, apagar y la hora de cada tarea. Solo super admin.
+      { label: 'Módulos y tareas programadas', to: '/configuracion/tareas-programadas', detail: 'Lo que el CRM hace solo y cuándo', icon: Clock, roles: ['superadmin'], permiso: 'tareas_programadas.view' },
       // El registro (#111). Los mismos roles que exige el servidor con
       // `roleGuard('admin', 'superadmin')`: cruza todas las fichas y a todos
       // los compañeros, y ofrecerlo a quien la API va a negar es peor que no
@@ -673,7 +675,11 @@ export function pasaPermisoDeRoles(item, can) {
  */
 const SIN_ENTRADA = {
   // El chat de WhatsApp también se abre por `/whatsapp` (App.jsx), sin entrada.
-  '/whatsapp': ['whatsapp.usar', 'whatsapp.supervisar'],
+  // Lo mismo que su entrada «Chat» (`/whatsapp/chat`): usarlo. Antes valía también
+  // supervisarlo, y a un supervisor sin WhatsApp propio el chat le arrancaba
+  // pidiendo SU sesión: cuatro 403 (CRM#1377 / ISEIE#989). La supervisión se hace
+  // desde el Banco de mensajes (Diego, 03/12: «que pida lo mismo que /whatsapp/chat»).
+  '/whatsapp': 'whatsapp.usar',
   // Las pestañas de Conexión › Webhooks (#690): el permiso de las entradas que
   // tenían en el menú antes de juntarse.
   '/conexion/webhooks/prospectos': ['webhooks.view'],
