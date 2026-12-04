@@ -5,7 +5,7 @@
 > y de las comprobaciones a mano apuntadas en `inventario/manuales.js`. Una prueba
 > falla si el código cambia y esto no.
 
-1050 rutas en 76 módulos, y 31 acciones con condición dentro de una ruta.
+1075 rutas en 78 módulos, y 31 acciones con condición dentro de una ruta.
 Ningún guardia sin clasificar.
 
 **Cómo leerlo.** «Qué la protegía» es lo que había en el código antes de #423 (congelado en `inventario/antes-423.json`): `roleGuard` dejaba pasar
@@ -555,6 +555,28 @@ alcance —qué campus, qué prospectos— no cambia quién entra y va al final.
 | remove | `DELETE /api/forms/:id` | sesión · roleGuard(admin, superadmin, soporte) +superadmin +soporte por el atajo | superadmin, admin, soporte | `forms.delete` |
 | startListening | `POST /api/forms/:id/listen` | sesión · roleGuard(admin, superadmin, soporte) +superadmin +soporte por el atajo | superadmin, admin, soporte | `forms.edit` |
 | stopListening | `POST /api/forms/:id/listen/stop` | sesión · roleGuard(admin, superadmin, soporte) +superadmin +soporte por el atajo | superadmin, admin, soporte | `forms.edit` |
+
+## google-ads
+
+| Acción | Método y ruta | Qué la protegía | Quién podía | Permiso |
+|---|---|---|---|---|
+| estado | `GET /api/google-ads/estado` | (no existía) | (ruta nueva) | `google_ads.view` |
+| campanas | `GET /api/google-ads/campanas` | (no existía) | (ruta nueva) | `google_ads.view` |
+| diario | `GET /api/google-ads/diario` | (no existía) | (ruta nueva) | `google_ads.view` |
+| grupos | `GET /api/google-ads/campanas/:campaignId/grupos` | (no existía) | (ruta nueva) | `google_ads.view` |
+| asignarCampus | `PATCH /api/google-ads/campanas/:campaignId/campus` | (no existía) | (ruta nueva) | `google_ads.edit` |
+| sincronizar | `POST /api/google-ads/sincronizar` | (no existía) | (ruta nueva) | `google_ads.edit` |
+| verConexion | `GET /api/google-ads/conexion` | (no existía) | (ruta nueva) | `integrations.view` |
+| guardarConexion | `PUT /api/google-ads/conexion` | (no existía) | (ruta nueva) | `google_ads.edit` |
+| ponerSincronizacion | `PUT /api/google-ads/conexion/sincronizacion` | (no existía) | (ruta nueva) | `google_ads.edit` |
+| probarConexion | `POST /api/google-ads/conexion/probar` | (no existía) | (ruta nueva) | `google_ads.edit` |
+| autorizar | `POST /api/google-ads/conexion/autorizar` | (no existía) | (ruta nueva) | `google_ads.edit` |
+| quitarConexion | `DELETE /api/google-ads/conexion` | (no existía) | (ruta nueva) | `google_ads.edit` |
+| verApp | `GET /api/google-ads/app` | (no existía) | (ruta nueva) | `google_ads.app` |
+| guardarApp | `PUT /api/google-ads/app` | (no existía) | (ruta nueva) | `google_ads.app` |
+| probarApp | `POST /api/google-ads/app/probar` | (no existía) | (ruta nueva) | `google_ads.app` |
+| quitarApp | `DELETE /api/google-ads/app` | (no existía) | (ruta nueva) | `google_ads.app` |
+| vueltaOAuth | `GET /api/google-ads/oauth/callback` | (no existía) | (ruta nueva) | — |
 
 ## google-analytics
 
@@ -1162,6 +1184,7 @@ alcance —qué campus, qué prospectos— no cambia quién entra y va al final.
 | listar | `GET /api/soporte/` | (no existía) | (ruta nueva) | lo de cada uno |
 | crear | `POST /api/soporte/` | (no existía) | (ruta nueva) | lo de cada uno |
 | tiempos | `GET /api/soporte/tiempos` | (no existía) | (ruta nueva) | lo de cada uno |
+| personas | `GET /api/soporte/personas` | (no existía) | (ruta nueva) | `soporte.reportar_por_otro` |
 | pedirAcceso | `POST /api/soporte/accesos` | (no existía) | (ruta nueva) | `accesos.pedir` |
 | listarAccesos | `GET /api/soporte/accesos` | (no existía) | (ruta nueva) | `accesos.view` |
 | gestionarAcceso | `PATCH /api/soporte/accesos/:id` | (no existía) | (ruta nueva) | `accesos.gestionar` |
@@ -1206,6 +1229,14 @@ alcance —qué campus, qué prospectos— no cambia quién entra y va al final.
 | crearVenta | `POST /api/stripe-payments/:id/crear-venta` | (no existía) | (ruta nueva) | `stripe.edit` |
 | updateDispute | `PATCH /api/stripe-payments/:id/dispute` | sesión · roleGuard(admin, superadmin) +superadmin +soporte por el atajo | superadmin, admin, soporte | `stripe.edit` |
 | webhook | `POST /api/stripe-webhook/:projectId` | nada (pública) | cualquiera, sin sesión | — |
+
+## tareas-programadas
+
+| Acción | Método y ruta | Qué la protegía | Quién podía | Permiso |
+|---|---|---|---|---|
+| listar | `GET /api/tareas-programadas/` | (no existía) | (ruta nueva) | `tareas_programadas.view` |
+| cambiarModulo | `PATCH /api/tareas-programadas/modulos/:clave` | (no existía) | (ruta nueva) | `tareas_programadas.edit` |
+| cambiar | `PATCH /api/tareas-programadas/:nombre` | (no existía) | (ruta nueva) | `tareas_programadas.edit` |
 
 ## tasks
 
@@ -1357,6 +1388,10 @@ alcance —qué campus, qué prospectos— no cambia quién entra y va al final.
 | listBlocks | `GET /api/users/:id/availability-blocks` | sesión · roleGuard(admin, superadmin) +superadmin +soporte por el atajo | superadmin, admin, soporte | `users.view` |
 | ver | `GET /api/users/:id/equipo-comercial` | (no existía) | (ruta nueva) | `users.view` |
 | guardar | `PUT /api/users/:id/equipo-comercial` | (no existía) | (ruta nueva) | `equipos.gestionar` |
+| ver | `GET /api/users/:id/moodle-campus` | (no existía) | (ruta nueva) | `users.edit` |
+| buscarCuenta | `GET /api/users/:id/moodle-campus/:projectId/buscar-cuenta` | (no existía) | (ruta nueva) | `users.edit` |
+| vincular | `POST /api/users/:id/moodle-campus/:projectId/vincular` | (no existía) | (ruta nueva) | `users.edit` |
+| desvincular | `POST /api/users/:id/moodle-campus/:projectId/desvincular` | (no existía) | (ruta nueva) | `users.edit` |
 | createBlock | `POST /api/users/:id/availability-blocks` | sesión · roleGuard(admin, superadmin) +superadmin +soporte por el atajo | superadmin, admin, soporte | `users.edit` |
 | create · dar empresas enteras a un admin, o cambiar el correo de alguien | `POST /api/users/` | cuando dar empresas enteras a un admin, o cambiar el correo de alguien: a mano, user.controller.js · create/update | superadmin | `users.empresas` |
 | update · dar empresas enteras a un admin, o cambiar el correo de alguien | `PATCH /api/users/:id` | cuando dar empresas enteras a un admin, o cambiar el correo de alguien: a mano, user.controller.js · create/update | superadmin | `users.empresas` |
@@ -1645,6 +1680,14 @@ lo que pide para tener sentido (editar pide ver).
 |---|---|---|---|---|
 | Ver Tráfico orgánico | `search_console.view` | Clics, impresiones, posición, búsquedas y páginas de Google, y qué páginas de formación no están indexadas. | Admin, Soporte, Project manager |  |
 | Sincronizar Search Console | `search_console.edit` | Traer ya los datos de Search Console de un campus. | Admin, Soporte | `search_console.view` |
+
+### Google Ads
+
+| Permiso | Clave | Qué deja hacer | De serie | Necesita |
+|---|---|---|---|---|
+| Ver Google Ads | `google_ads.view` | Campañas, grupos y anuncios de Google con su gasto, y lo que han traído al CRM. | Admin, Soporte, Project manager |  |
+| Conectar y sincronizar Google Ads | `google_ads.edit` | Conectar la cuenta de Google Ads del campus en Integraciones (probarla y quitarla), traer ya sus datos y asociar campañas a otro campus. | Admin, Soporte | `google_ads.view` |
+| Configurar la app de Google | `google_ads.app` | El cliente OAuth de Google (ID y secreto) y el developer token de la MCC con los que el CRM habla con Google Ads, de todo el CRM: ponerlos, probarlos y quitarlos. Solo para quien ve el CRM entero. | solo superadmin | `google_ads.edit`, `google_ads.view` |
 
 ## Catálogo
 
@@ -1994,6 +2037,7 @@ lo que pide para tener sentido (editar pide ver).
 | Permiso | Clave | Qué deja hacer | De serie | Necesita |
 |---|---|---|---|---|
 | Atender tickets de Soporte | `soporte.gestionar` | Responder los tickets, escribir notas internas y cambiarles el estado (en curso, resuelto, cerrado). | Admin, Soporte |  |
+| Apuntar tickets de otra persona | `soporte.reportar_por_otro` | Abrir un ticket a nombre de otra persona del CRM («Lo reporta»): el ticket es suyo y queda dicho quién lo apuntó. | Admin, Soporte |  |
 
 ### Solicitudes de cambio
 
@@ -2036,6 +2080,13 @@ lo que pide para tener sentido (editar pide ver).
 | Ver el estado | `status.view` | Errores, piezas y correos del sistema. | Admin, Soporte, Project manager |  |
 | Apuntar incidencias | `status.edit` | Abrir y cerrar incidencias y cambiar el estado de cada pieza. | Admin, Soporte | `status.view` |
 | Vista previa de correos | `status.vista_previa_correos` | Ver cómo salen los correos del sistema. | Soporte, Project manager | `status.view` |
+
+### Módulos y tareas programadas
+
+| Permiso | Clave | Qué deja hacer | De serie | Necesita |
+|---|---|---|---|---|
+| Ver los módulos y las tareas programadas | `tareas_programadas.view` | Qué módulos están encendidos y de dónde sale; qué tareas, cada cuánto van, a qué hora, y cuándo corrieron por última vez y cómo les fue. | solo superadmin |  |
+| Cambiar los módulos y las tareas programadas | `tareas_programadas.edit` | Encender o apagar cada módulo (también lo que aún está en pruebas, como el cobro automático) y cada tarea, cada cuánto va y la hora de sus avisos, sin reiniciar el servidor. | solo superadmin | `tareas_programadas.view` |
 
 ### Claves y variables
 
