@@ -42,16 +42,27 @@ import { ajustesDeIAConDb } from '../../modules/credentials/clave-ia.js';
 
 /** USD por millon de tokens. Solo modelos comprobados contra la documentacion. */
 const PRECIOS = {
+  'claude-opus-5-5': { entrada: 5, salida: 25 },
   'claude-opus-5': { entrada: 5, salida: 25 },
   'claude-opus-4-8': { entrada: 5, salida: 25 },
   'claude-opus-4-7': { entrada: 5, salida: 25 },
   'claude-opus-4-6': { entrada: 5, salida: 25 },
+  'claude-sonnet-5-5': { entrada: 3, salida: 15 },
   'claude-sonnet-5': { entrada: 3, salida: 15 },
   'claude-sonnet-4-6': { entrada: 3, salida: 15 },
   'claude-sonnet-4-5': { entrada: 3, salida: 15 },
+  'claude-haiku-5-5': { entrada: 1, salida: 5 },
   'claude-haiku-4-5': { entrada: 1, salida: 5 },
+  'claude-fable-5-2': { entrada: 10, salida: 50 },
   'claude-fable-5': { entrada: 10, salida: 50 },
 };
+
+/**
+ * Los modelos que sabemos cobrar, en el mismo orden que PRECIOS (CRM#1211,
+ * revisión de Diego en #1342). Única lista: ni la pantalla ni la validación
+ * guardan una copia aparte — las dos la piden aquí, así no se desparejan.
+ */
+export const MODELOS_CONOCIDOS = Object.keys(PRECIOS);
 
 /** Si no sabemos el modelo exacto pero si la familia, se cobra por familia. */
 const POR_FAMILIA = {

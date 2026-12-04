@@ -8,18 +8,12 @@ import { toast } from '@/shared/hooks/useToast';
 import { SERVICES_CATALOG } from './shared';
 import { lista } from '@/shared/lib/lista';
 import PasoAPaso, { EnlaceFuera, Ruta } from '@/shared/components/ui/PasoAPaso';
+import Select from '@/shared/components/ui/Select';
+import Casilla from '@/shared/components/ui/Casilla';
+import { Button } from '@/shared/components/ui/button';
+import { formatFecha } from '@/shared/lib/fechas';
 
 const ConfirmDialog = lazy(() => import('@/shared/components/ui/ConfirmDialog'));
-
-/**
- * Los modelos de Claude que se pueden elegir desde la pantalla (CRM#1211).
- * Tiene que ir a la par con `MODELOS_IA` de `credentials.validation.js`.
- */
-const MODELOS_IA = [
-  'claude-opus-5', 'claude-opus-4-8', 'claude-opus-4-7', 'claude-opus-4-6',
-  'claude-sonnet-5', 'claude-sonnet-4-6', 'claude-sonnet-4-5',
-  'claude-haiku-4-5', 'claude-fable-5',
-];
 
 export default function ApisTab() {
   const [credentials, setCredentials] = useState([]);
@@ -160,122 +154,6 @@ function CredentialCard({ service, projectName, credential, onConfigure, onTest,
   );
 }
 
-/**
- * Tope, límites y modelo de la IA, desde la pantalla (CRM#1211).
- *
- * Antes de esta tarea, `IA_TOPE_MENSUAL_USD`, `IA_PREGUNTAS_POR_MINUTO`,
- * `IA_ANALISIS_SEMANAL`, `CLAUDE_MODEL` y `CHAT_MAX_MESSAGES_PER_HOUR` solo
- * existían en el `.env` del servidor. Cada campo dice si sale de lo guardado
- * aquí o del `.env` (`desdePantalla`, que manda el backend).
- *
- * Sin clave de Claude guardada todavía no hay dónde guardar los ajustes
- * (viajan en la misma fila): el botón de guardar queda deshabilitado con el
- * motivo, en vez de fallar en silencio.
- */
-function ClaudeAjustes({ credential }) {
-  const [form, setForm] = useState(null);
-  const [gasto, setGasto] = useState(null);
-  const [desdePantalla, setDesdePantalla] = useState({});
-  const [cargando, setCargando] = useState(true);
-  const [guardando, setGuardando] = useState(false);
-
-  async function cargar() {
-    setCargando(true);
-    try {
-      const res = await client.get('/credentials/ia/ajustes');
-      if (res.success) {
-        setForm(res.data.ajustes);
-        setGasto(res.data.gasto);
-        setDesdePantalla(res.data.desdePantalla || {});
-      }
-    } catch (err) {
-      if (err.status !== 403) toast({ title: 'No se pudieron cargar los ajustes de la IA', description: err?.data?.error || err.message, variant: 'destructive' });
-    } finally { setCargando(false); }
-  }
-
-  useEffect(() => { cargar(); }, []);
-
-  async function guardar() {
-    if (!form) return;
-    setGuardando(true);
-    try {
-      await client.patch('/credentials/ia/ajustes', form);
-      toast({ title: 'Ajustes de la IA guardados' });
-      await cargar();
-    } catch (err) {
-      toast({ title: 'No se pudo guardar', description: err?.data?.error || err.message, variant: 'destructive' });
-    } finally { setGuardando(false); }
-  }
-
-  if (cargando || !form) return null;
-
-  const origen = (campo) => (desdePantalla[campo] ? 'desde la pantalla' : 'del .env (o de serie)');
-
-  return (
-    <div className="bg-card p-5 rounded-lg border border-border space-y-4">
-      <div>
-        <p className="font-semibold text-sm">Ajustes de la IA</p>
-        <p className="text-secundario text-muted-foreground">Tope de gasto, límites y modelo — antes solo en el .env.</p>
-      </div>
-
-      {gasto && (
-        <p className="text-secundario text-muted-foreground">
-          Gastado este mes: <strong className="text-foreground">{gasto.gastado ?? 0} USD</strong>
-          {' '}de {gasto.tope === 0 ? 'sin tope' : `${gasto.tope} USD`}
-          {gasto.cerca && <span className="text-warning-soft-foreground"> · cerca del tope</span>}
-          {gasto.agotado && <span className="text-destructive"> · tope agotado</span>}
-        </p>
-      )}
-
-      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-        <label className="block">
-          <span className="text-secundario font-medium text-muted-foreground mb-1 block">Tope mensual (USD)</span>
-          <input type="number" min={0} value={form.tope_mensual_usd}
-            onChange={(e) => setForm({ ...form, tope_mensual_usd: Number(e.target.value) })}
-            className={inputClass} />
-          <span className="text-[11px] text-muted-foreground">{origen('tope_mensual_usd')}</span>
-        </label>
-        <label className="block">
-          <span className="text-secundario font-medium text-muted-foreground mb-1 block">Preguntas por minuto</span>
-          <input type="number" min={1} max={60} value={form.preguntas_por_minuto}
-            onChange={(e) => setForm({ ...form, preguntas_por_minuto: Number(e.target.value) })}
-            className={inputClass} />
-          <span className="text-[11px] text-muted-foreground">{origen('preguntas_por_minuto')}</span>
-        </label>
-        <label className="block">
-          <span className="text-secundario font-medium text-muted-foreground mb-1 block">Modelo</span>
-          <select value={form.modelo} onChange={(e) => setForm({ ...form, modelo: e.target.value })} className={inputClass}>
-            {MODELOS_IA.map((m) => <option key={m} value={m}>{m}</option>)}
-          </select>
-          <span className="text-[11px] text-muted-foreground">{origen('modelo')}</span>
-        </label>
-        <label className="block">
-          <span className="text-secundario font-medium text-muted-foreground mb-1 block">Tope del chat (mensajes/hora)</span>
-          <input type="number" min={1} max={200} value={form.chat_max_mensajes_hora}
-            onChange={(e) => setForm({ ...form, chat_max_mensajes_hora: Number(e.target.value) })}
-            className={inputClass} />
-          <span className="text-[11px] text-muted-foreground">{origen('chat_max_mensajes_hora')}</span>
-        </label>
-      </div>
-
-      <label className="flex items-center gap-2">
-        <input type="checkbox" checked={form.analisis_semanal}
-          onChange={(e) => setForm({ ...form, analisis_semanal: e.target.checked })} />
-        <span className="text-secundario">Análisis semanal en el correo de los lunes</span>
-        <span className="text-[11px] text-muted-foreground">({origen('analisis_semanal')})</span>
-      </label>
-
-      <div className="flex justify-end">
-        <button onClick={guardar} disabled={guardando || !credential}
-          title={!credential ? 'Guarda primero la clave de Claude de arriba' : undefined}
-          className="px-4 py-2 rounded-lg bg-primary text-primary-foreground text-sm font-semibold hover:bg-primary/90 disabled:opacity-50">
-          {guardando ? 'Guardando…' : 'Guardar ajustes'}
-        </button>
-      </div>
-    </div>
-  );
-}
-
 function CredentialDialog({ open, onClose, service, projectId, existing, onSaved }) {
   const [value, setValue] = useState('');
   const [metadata, setMetadata] = useState('');
@@ -368,6 +246,167 @@ function GuiaClaveClaude({ configurada }: { configurada: boolean }) {
         alGuardar={<>Se guarda cifrada y desde entonces se enseña tapada (solo los últimos caracteres). Sustituye a la del servidor (<code>ANTHROPIC_API_KEY</code>), que queda de reserva: debajo de la tarjeta se dice cuál se está usando.</>}
         comprobar={<>Pulsa <Ruta>Test</Ruta>: el CRM pregunta a Anthropic si acepta la clave, sin gastar nada, y debe quedar en «ok». Si la rechaza, está mal copiada o revocada: repite el paso 3. Para ver que de verdad contesta, haz una pregunta en el chat con IA; si dice que no hay saldo, es el paso 2.</>}
       />
+    </div>
+  );
+}
+
+/**
+ * Tope, límites y modelo de la IA, desde la pantalla (CRM#1211).
+ *
+ * Antes de esta tarea, `IA_TOPE_MENSUAL_USD`, `IA_PREGUNTAS_POR_MINUTO`,
+ * `IA_ANALISIS_SEMANAL`, `CLAUDE_MODEL` y `CHAT_MAX_MESSAGES_PER_HOUR` solo
+ * existían en el `.env` del servidor. Cada campo dice si es el valor por
+ * defecto o quién lo cambió aquí y cuándo (`cambiadoPor`, que manda el
+ * backend con `metadata.updated_by`/`updated_at`).
+ *
+ * Sin clave de Claude guardada todavía no hay dónde guardar los ajustes
+ * (viajan en la misma fila): el botón de guardar queda deshabilitado con el
+ * motivo, en vez de fallar en silencio.
+ *
+ * «Sin tope» es una casilla aparte, no «poner 0 en el campo» (revisión de
+ * Diego en #1342): vaciar el campo por error ya no deja la IA sin límite de
+ * gasto sin que nadie lo decidiera a propósito. Marcarla pide confirmación.
+ */
+function ClaudeAjustes({ credential }) {
+  const [form, setForm] = useState(null);
+  const [topeTexto, setTopeTexto] = useState('');
+  const [sinTope, setSinTope] = useState(false);
+  const [confirmSinTope, setConfirmSinTope] = useState(false);
+  const [modelos, setModelos] = useState([]);
+  const [gasto, setGasto] = useState(null);
+  const [cambiadoPor, setCambiadoPor] = useState(null);
+  const [desdePantalla, setDesdePantalla] = useState({});
+  const [cargando, setCargando] = useState(true);
+  const [guardando, setGuardando] = useState(false);
+
+  async function cargar() {
+    setCargando(true);
+    try {
+      const res = await client.get('/credentials/ia/ajustes');
+      if (res.success) {
+        setForm(res.data.ajustes);
+        setTopeTexto(res.data.ajustes.tope_mensual_usd === 0 ? '' : String(res.data.ajustes.tope_mensual_usd));
+        setSinTope(res.data.ajustes.tope_mensual_usd === 0);
+        setModelos(res.data.modelos || []);
+        setGasto(res.data.gasto);
+        setCambiadoPor(res.data.cambiadoPor || null);
+        setDesdePantalla(res.data.desdePantalla || {});
+      }
+    } catch (err) {
+      if (err.status !== 403) toast({ title: 'No se pudieron cargar los ajustes de la IA', description: err?.data?.error || err.message, variant: 'destructive' });
+    } finally { setCargando(false); }
+  }
+
+  useEffect(() => { cargar(); }, []);
+
+  async function guardar() {
+    if (!form) return;
+    if (!sinTope && (topeTexto.trim() === '' || Number(topeTexto) <= 0)) {
+      toast({ title: 'Falta el tope mensual', description: 'Pon un importe en USD, o marca «Sin tope» si de verdad quieres dejarlo sin límite.', variant: 'destructive' });
+      return;
+    }
+    setGuardando(true);
+    try {
+      await client.patch('/credentials/ia/ajustes', { ...form, tope_mensual_usd: sinTope ? 0 : Number(topeTexto) });
+      toast({ title: 'Ajustes de la IA guardados' });
+      await cargar();
+    } catch (err) {
+      toast({ title: 'No se pudo guardar', description: err?.data?.error || err.message, variant: 'destructive' });
+    } finally { setGuardando(false); }
+  }
+
+  function marcarSinTope(marcar) {
+    if (marcar) { setConfirmSinTope(true); return; }
+    setSinTope(false);
+  }
+
+  if (cargando || !form) return null;
+
+  const origen = (campo) => {
+    if (!desdePantalla[campo]) return 'valor por defecto';
+    return cambiadoPor ? `cambiado aquí por ${cambiadoPor.nombre} el ${formatFecha(cambiadoPor.fecha)}` : 'cambiado aquí';
+  };
+
+  return (
+    <div className="bg-card p-5 rounded-lg border border-border space-y-4">
+      <div>
+        <p className="font-semibold text-sm">Ajustes de la IA</p>
+        <p className="text-secundario text-muted-foreground">Tope de gasto, límites y modelo — antes solo en el .env.</p>
+      </div>
+
+      {gasto && (
+        <p className="text-secundario text-muted-foreground">
+          Gastado este mes: <strong className="text-foreground">{gasto.gastado ?? 0} USD</strong>
+          {' '}de {gasto.tope === 0 ? 'sin tope' : `${gasto.tope} USD`}
+          {gasto.cerca && <span className="text-warning-soft-foreground"> · cerca del tope</span>}
+          {gasto.agotado && <span className="text-destructive"> · tope agotado</span>}
+        </p>
+      )}
+
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+        <label className="block">
+          <span className="text-secundario font-medium text-muted-foreground mb-1 block">Tope mensual (USD)</span>
+          <input type="number" min={0} value={topeTexto} disabled={sinTope}
+            onChange={(e) => setTopeTexto(e.target.value)}
+            className={inputClass} />
+          <span className="text-[11px] text-muted-foreground">
+            {sinTope ? 'Sin tope: la IA puede gastar sin límite' : `Si lo bajas, puede cortar el chat o los informes antes de fin de mes. ${origen('tope_mensual_usd')}`}
+          </span>
+        </label>
+        <div className="flex items-end pb-1">
+          <Casilla marcada={sinTope} onCambiar={marcarSinTope}
+            etiqueta="Sin tope (gasto ilimitado)"
+            descripcion="Pide confirmación: nadie lo marca por accidente." />
+        </div>
+        <label className="block">
+          <span className="text-secundario font-medium text-muted-foreground mb-1 block">Preguntas por minuto</span>
+          <input type="number" min={1} max={60} value={form.preguntas_por_minuto}
+            onChange={(e) => setForm({ ...form, preguntas_por_minuto: Number(e.target.value) })}
+            className={inputClass} />
+          <span className="text-[11px] text-muted-foreground">Si lo subes, el chat responde más seguido pero puede acercar el tope. {origen('preguntas_por_minuto')}</span>
+        </label>
+        <label className="block">
+          <span className="text-secundario font-medium text-muted-foreground mb-1 block">Modelo</span>
+          <Select<string>
+            value={form.modelo}
+            onChange={(v) => setForm({ ...form, modelo: v })}
+            options={modelos.map((m) => ({ value: m, label: m }))}
+            ariaLabel="Modelo de Claude"
+          />
+          <span className="text-[11px] text-muted-foreground">Un modelo más caro cuesta más por pregunta, pero suele responder mejor. {origen('modelo')}</span>
+        </label>
+        <label className="block">
+          <span className="text-secundario font-medium text-muted-foreground mb-1 block">Tope del chat (mensajes/hora)</span>
+          <input type="number" min={1} max={200} value={form.chat_max_mensajes_hora}
+            onChange={(e) => setForm({ ...form, chat_max_mensajes_hora: Number(e.target.value) })}
+            className={inputClass} />
+          <span className="text-[11px] text-muted-foreground">Si lo subes, alguien puede saturar el chat de IA más rápido. {origen('chat_max_mensajes_hora')}</span>
+        </label>
+      </div>
+
+      <Casilla marcada={form.analisis_semanal}
+        onCambiar={(v) => setForm({ ...form, analisis_semanal: v })}
+        etiqueta="Análisis semanal en el correo de los lunes"
+        descripcion={origen('analisis_semanal')} />
+
+      <div className="flex justify-end">
+        <Button onClick={guardar} disabled={guardando || !credential}
+          title={!credential ? 'Guarda primero la clave de Claude de arriba' : undefined}>
+          {guardando ? 'Guardando…' : 'Guardar ajustes'}
+        </Button>
+      </div>
+
+      <Suspense fallback={null}>
+        <ConfirmDialog
+          open={confirmSinTope}
+          title="¿Dejar la IA sin tope de gasto?"
+          message="Nadie va a frenar el gasto de Claude este mes. Solo márcalo si de verdad lo quieres así."
+          tone="warning"
+          confirmLabel="Sí, sin tope"
+          onConfirm={() => { setSinTope(true); setConfirmSinTope(false); }}
+          onCancel={() => setConfirmSinTope(false)}
+        />
+      </Suspense>
     </div>
   );
 }

@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { MODELOS_CONOCIDOS } from '../../shared/services/gastoIA.service.js';
 
 /**
  * Los servicios que se pueden guardar.
@@ -46,20 +47,16 @@ export const SERVICIOS = SERVICES;
 /**
  * Los modelos de Claude que se pueden elegir desde la pantalla (CRM#1211).
  *
- * Lista cerrada a propósito: tiene que ir a la par con `PRECIOS` de
- * `gastoIA.service.js` (ahí está lo que cuesta cada uno). Guardar un modelo
- * que no se sabe cobrar dejaría el tope de gasto ciego para ese modelo.
+ * Lista cerrada a propósito, pero ya NO una copia a mano: viene de `PRECIOS`
+ * de `gastoIA.service.js`, así la pantalla y la validación nunca pueden
+ * desparejarse (revisión de Diego en #1342).
  */
-export const MODELOS_IA = [
-  'claude-opus-5', 'claude-opus-4-8', 'claude-opus-4-7', 'claude-opus-4-6',
-  'claude-sonnet-5', 'claude-sonnet-4-6', 'claude-sonnet-4-5',
-  'claude-haiku-4-5', 'claude-fable-5',
-];
+export const MODELOS_IA = MODELOS_CONOCIDOS;
 
 /**
  * Los ajustes de la IA, guardados en `metadata.ajustes` de la clave global de
  * Claude (CRM#1211). No son un secreto: por eso no pasan por `value`, sino por
- * `PATCH /api/credentials/:service/ajustes`.
+ * `PATCH /api/credentials/ia/ajustes`.
  */
 export const ajustarIaSchema = z.object({
   tope_mensual_usd: z.number().min(0).max(10000),

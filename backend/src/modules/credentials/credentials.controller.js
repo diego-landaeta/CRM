@@ -64,9 +64,21 @@ export async function ajustesIA(req, res, next) {
     const [ajustes, gasto, filas] = await Promise.all([
       ajustesDeIAConDb(), gastoIA.estado(), model.list({ projectId: null, service: SERVICIO_IA }),
     ]);
-    const guardado = filas[0]?.metadata?.ajustes || {};
+    const fila = filas[0] || null;
+    const guardado = fila?.metadata?.ajustes || {};
     const desdePantalla = Object.fromEntries(Object.keys(ajustes).map((k) => [k, guardado[k] !== undefined]));
-    res.json({ success: true, data: { ajustes, gasto, desdePantalla } });
+
+    // Quién lo cambió y cuándo (revisión de Diego en #1342): la fila guarda
+    // `metadata.updated_by`/`updated_at` para TODOS los campos a la vez (no
+    // hay seguimiento por campo; basta para «cambiado aquí por X el Y»).
+    let cambiadoPor = null;
+    const idDeQuienCambio = fila?.metadata?.updated_by;
+    if (idDeQuienCambio) {
+      const { rows } = await query('SELECT nombre FROM users WHERE id = $1', [idDeQuienCambio]);
+      if (rows[0]) cambiadoPor = { nombre: rows[0].nombre, fecha: fila.updated_at };
+    }
+
+    res.json({ success: true, data: { ajustes, gasto, desdePantalla, cambiadoPor, modelos: gastoIA.MODELOS_CONOCIDOS } });
   } catch (err) { next(err); }
 }
 
