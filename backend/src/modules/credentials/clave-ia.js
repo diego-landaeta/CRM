@@ -111,9 +111,14 @@ export async function ajustesDeIAConDb({ listar = listCredenciales, env = proces
   }
   const a = fila?.metadata?.ajustes || {};
 
-  const topeEnv = Number(env.IA_TOPE_MENSUAL_USD);
-  const preguntasEnv = Number(env.IA_PREGUNTAS_POR_MINUTO);
-  const chatEnv = Number(env.CHAT_MAX_MESSAGES_PER_HOUR);
+  // `Number('')` da 0, no NaN: una variable puesta pero vacía en el .env
+  // (`IA_TOPE_MENSUAL_USD=` sin nada detrás) se colaba como "0" en vez de
+  // caer al valor de serie — encontrado en local el 2026-12-04, portando
+  // esto mismo a CRM-ISEIE#843.
+  const numEnv = (v) => (v === undefined || v === '' ? NaN : Number(v));
+  const topeEnv = numEnv(env.IA_TOPE_MENSUAL_USD);
+  const preguntasEnv = numEnv(env.IA_PREGUNTAS_POR_MINUTO);
+  const chatEnv = numEnv(env.CHAT_MAX_MESSAGES_PER_HOUR);
 
   return {
     tope_mensual_usd: a.tope_mensual_usd ?? (Number.isFinite(topeEnv) ? topeEnv : 20),
