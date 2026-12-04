@@ -83,6 +83,8 @@ const CoursesPendingPage = lazy(() => import('./modules/products/pages/CoursesPe
 const IADashboardPage = lazy(() => import('./modules/ia-dashboard/pages/IADashboardPage'));
 const RevenuePage = lazy(() => import('./modules/revenue/pages/RevenuePage'));
 const SoportePage = lazy(() => import('./modules/soporte/pages/SoportePage'));
+// La ficha de un ticket (CRM#1307): adonde lleva el aviso de «han respondido a tu ticket».
+const TicketPage = lazy(() => import('./modules/soporte/pages/TicketPage'));
 const IncidenciasPage = lazy(() => import('./modules/incidencias/pages/IncidenciasPage'));
 const StatusPage = lazy(() => import('./modules/status/pages/StatusPage'));
 const RegistroPage = lazy(() => import('./modules/registro/pages/RegistroPage'));
@@ -172,6 +174,8 @@ const MetaAdsPage = lazy(() => import('./modules/meta-ads/pages/MetaAdsPage'));
 // Google Analytics 4 (CRM#55): lo que pasa antes del lead.
 const GoogleAnalyticsPage = lazy(() => import('./modules/google-analytics/pages/GoogleAnalyticsPage'));
 const SeoPage = lazy(() => import('./modules/seo/pages/SeoPage'));
+// Google Ads (CRM#54): campañas y gasto, con el coste por venta.
+const GoogleAdsPage = lazy(() => import('./modules/google-ads/pages/GoogleAdsPage'));
 const ChangeRequestsPage = lazy(() => import('./modules/change-requests/pages/ChangeRequestsPage'));
 const ChangeRequestDetailPage = lazy(() => import('./modules/change-requests/pages/ChangeRequestDetailPage'));
 const DupReviewQueuePage = lazy(() => import('./modules/leads/pages/DupReviewQueuePage'));
@@ -192,6 +196,7 @@ const WebhooksLayout = lazy(() => import('./modules/webhooks/pages/WebhooksLayou
 const WebhooksResumenPage = lazy(() => import('./modules/webhooks/pages/WebhooksResumenPage'));
 const FieldDefinitionsPage = lazy(() => import('./modules/field-definitions/pages/FieldDefinitionsPage'));
 const ClavesPage = lazy(() => import('./modules/settings/pages/ClavesPage'));
+const TareasProgramadasPage = lazy(() => import('./modules/tareas-programadas/pages/TareasProgramadasPage'));
 const McpPage = lazy(() => import('./modules/mcp/pages/McpPage'));
 const MoodlePage = lazy(() => import('./modules/moodle/pages/MoodlePage'));
 const MoodleCampusPage = lazy(() => import('./modules/moodle/pages/MoodleCampusPage'));
@@ -313,6 +318,7 @@ function App() {
           <Route path="/google-analytics" element={<GoogleAnalyticsPage />} />
           {/* CRM#36: Search Console de cada campus. */}
           <Route path="/trafico-organico" element={<SeoPage />} />
+          <Route path="/google-ads" element={<GoogleAdsPage />} />
           <Route path="/prospectos/revision-duplicados" element={<DupReviewQueuePage />} />
           <Route path="/prospectos/duplicados" element={<DuplicatesPage />} />
           <Route path="/clientes/:id" element={<ClientDetailPage />} />
@@ -357,7 +363,7 @@ function App() {
           <Route path="/campanas" element={<CampanasLayout />}>
             <Route index element={<AunNoConectadoPage titulo="Campañas" />} />
             <Route path="meta" element={<Navigate to="/meta-ads" replace />} />
-            <Route path="google" element={<AunNoConectadoPage titulo="Google Ads" />} />
+            <Route path="google" element={<Navigate to="/google-ads" replace />} />
             <Route path="seo" element={<Navigate to="/trafico-organico" replace />} />
           </Route>
 
@@ -422,6 +428,8 @@ function App() {
           {/* Claves y variables (#80). El recorte de rol lo hace el servidor con
               `soloRoles`; aqui solo se sirve la pantalla. */}
           <Route path="/configuracion/claves" element={<ClavesPage />} />
+          {/* Módulos y tareas programadas (#1276): solo super admin; lo corta el servidor. */}
+          <Route path="/configuracion/tareas-programadas" element={<TareasProgramadasPage />} />
           {/* Conexión → MCP. Quién puede usarlo lo decide el servidor; la página lo dice. */}
           <Route path="/conexion/mcp" element={<McpPage />} />
           {/* Conexión → Moodle (#335): cursos, alumnos y recursos de cada campus. Solo super admin y admin: lo corta el servidor. */}
@@ -461,6 +469,7 @@ function App() {
           <Route path="/informes/feedback" element={<FeedbackPanelPage />} />
           <Route path="/chat-ia" element={PANTALLAS_IA ? <AIChatPage /> : <Navigate to="/" replace />} />
           <Route path="/soporte" element={<SoportePage />} />
+          <Route path="/soporte/:id" element={<TicketPage />} />
           {/* Incidencias (#253), al lado de Soporte. */}
           <Route path="/incidencias" element={<IncidenciasPage />} />
           {/* Las direcciones de antes (avisos ya enviados, marcadores): a Certificaciones. */}
