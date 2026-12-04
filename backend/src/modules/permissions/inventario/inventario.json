@@ -7591,6 +7591,438 @@
   "puertas": []
  },
  {
+  "id": "GET /api/google-ads/estado",
+  "tipo": "ruta",
+  "modulo": "google-ads",
+  "metodo": "GET",
+  "ruta": "/api/google-ads/estado",
+  "relativa": "GET /estado",
+  "controlador": "estado",
+  "publica": false,
+  "guardias": [
+   {
+    "tipo": "token"
+   },
+   {
+    "tipo": "puede",
+    "claves": [
+     "google_ads.view"
+    ]
+   }
+  ],
+  "puertas": []
+ },
+ {
+  "id": "GET /api/google-ads/campanas",
+  "tipo": "ruta",
+  "modulo": "google-ads",
+  "metodo": "GET",
+  "ruta": "/api/google-ads/campanas",
+  "relativa": "GET /campanas",
+  "controlador": "campanas",
+  "publica": false,
+  "guardias": [
+   {
+    "tipo": "token"
+   },
+   {
+    "tipo": "puede",
+    "claves": [
+     "google_ads.view"
+    ]
+   },
+   {
+    "tipo": "alcance",
+    "nombre": "deSusCampus"
+   }
+  ],
+  "puertas": []
+ },
+ {
+  "id": "GET /api/google-ads/diario",
+  "tipo": "ruta",
+  "modulo": "google-ads",
+  "metodo": "GET",
+  "ruta": "/api/google-ads/diario",
+  "relativa": "GET /diario",
+  "controlador": "diario",
+  "publica": false,
+  "guardias": [
+   {
+    "tipo": "token"
+   },
+   {
+    "tipo": "puede",
+    "claves": [
+     "google_ads.view"
+    ]
+   },
+   {
+    "tipo": "alcance",
+    "nombre": "deSusCampus"
+   }
+  ],
+  "puertas": []
+ },
+ {
+  "id": "GET /api/google-ads/campanas/:campaignId/grupos",
+  "tipo": "ruta",
+  "modulo": "google-ads",
+  "metodo": "GET",
+  "ruta": "/api/google-ads/campanas/:campaignId/grupos",
+  "relativa": "GET /campanas/:campaignId/grupos",
+  "controlador": "grupos",
+  "publica": false,
+  "guardias": [
+   {
+    "tipo": "token"
+   },
+   {
+    "tipo": "puede",
+    "claves": [
+     "google_ads.view"
+    ]
+   },
+   {
+    "tipo": "alcance",
+    "nombre": "deSusCampus"
+   }
+  ],
+  "puertas": []
+ },
+ {
+  "id": "PATCH /api/google-ads/campanas/:campaignId/campus",
+  "tipo": "ruta",
+  "modulo": "google-ads",
+  "metodo": "PATCH",
+  "ruta": "/api/google-ads/campanas/:campaignId/campus",
+  "relativa": "PATCH /campanas/:campaignId/campus",
+  "controlador": "asignarCampus",
+  "publica": false,
+  "guardias": [
+   {
+    "tipo": "token"
+   },
+   {
+    "tipo": "puede",
+    "claves": [
+     "google_ads.edit"
+    ]
+   },
+   {
+    "tipo": "alcance",
+    "nombre": "deSusCampus"
+   }
+  ],
+  "puertas": []
+ },
+ {
+  "id": "POST /api/google-ads/sincronizar",
+  "tipo": "ruta",
+  "modulo": "google-ads",
+  "metodo": "POST",
+  "ruta": "/api/google-ads/sincronizar",
+  "relativa": "POST /sincronizar",
+  "controlador": "sincronizar",
+  "publica": false,
+  "guardias": [
+   {
+    "tipo": "token"
+   },
+   {
+    "tipo": "puede",
+    "claves": [
+     "google_ads.edit"
+    ]
+   },
+   {
+    "tipo": "alcance",
+    "nombre": "deSusCampus"
+   }
+  ],
+  "puertas": []
+ },
+ {
+  "id": "GET /api/google-ads/conexion",
+  "tipo": "ruta",
+  "modulo": "google-ads",
+  "metodo": "GET",
+  "ruta": "/api/google-ads/conexion",
+  "relativa": "GET /conexion",
+  "controlador": "verConexion",
+  "publica": false,
+  "guardias": [
+   {
+    "tipo": "token"
+   },
+   {
+    "tipo": "puede",
+    "claves": [
+     "integrations.view"
+    ]
+   },
+   {
+    "tipo": "alcance",
+    "nombre": "projectAccess"
+   }
+  ],
+  "puertas": []
+ },
+ {
+  "id": "PUT /api/google-ads/conexion",
+  "tipo": "ruta",
+  "modulo": "google-ads",
+  "metodo": "PUT",
+  "ruta": "/api/google-ads/conexion",
+  "relativa": "PUT /conexion",
+  "controlador": "guardarConexion",
+  "publica": false,
+  "guardias": [
+   {
+    "tipo": "token"
+   },
+   {
+    "tipo": "puede",
+    "claves": [
+     "google_ads.edit"
+    ]
+   },
+   {
+    "tipo": "alcance",
+    "nombre": "projectAccess"
+   }
+  ],
+  "puertas": []
+ },
+ {
+  "id": "PUT /api/google-ads/conexion/sincronizacion",
+  "tipo": "ruta",
+  "modulo": "google-ads",
+  "metodo": "PUT",
+  "ruta": "/api/google-ads/conexion/sincronizacion",
+  "relativa": "PUT /conexion/sincronizacion",
+  "controlador": "ponerSincronizacion",
+  "publica": false,
+  "guardias": [
+   {
+    "tipo": "token"
+   },
+   {
+    "tipo": "puede",
+    "claves": [
+     "google_ads.edit"
+    ]
+   },
+   {
+    "tipo": "alcance",
+    "nombre": "projectAccess"
+   }
+  ],
+  "puertas": []
+ },
+ {
+  "id": "POST /api/google-ads/conexion/probar",
+  "tipo": "ruta",
+  "modulo": "google-ads",
+  "metodo": "POST",
+  "ruta": "/api/google-ads/conexion/probar",
+  "relativa": "POST /conexion/probar",
+  "controlador": "probarConexion",
+  "publica": false,
+  "guardias": [
+   {
+    "tipo": "token"
+   },
+   {
+    "tipo": "puede",
+    "claves": [
+     "google_ads.edit"
+    ]
+   },
+   {
+    "tipo": "alcance",
+    "nombre": "projectAccess"
+   }
+  ],
+  "puertas": []
+ },
+ {
+  "id": "POST /api/google-ads/conexion/autorizar",
+  "tipo": "ruta",
+  "modulo": "google-ads",
+  "metodo": "POST",
+  "ruta": "/api/google-ads/conexion/autorizar",
+  "relativa": "POST /conexion/autorizar",
+  "controlador": "autorizar",
+  "publica": false,
+  "guardias": [
+   {
+    "tipo": "token"
+   },
+   {
+    "tipo": "puede",
+    "claves": [
+     "google_ads.edit"
+    ]
+   },
+   {
+    "tipo": "alcance",
+    "nombre": "projectAccess"
+   }
+  ],
+  "puertas": []
+ },
+ {
+  "id": "DELETE /api/google-ads/conexion",
+  "tipo": "ruta",
+  "modulo": "google-ads",
+  "metodo": "DELETE",
+  "ruta": "/api/google-ads/conexion",
+  "relativa": "DELETE /conexion",
+  "controlador": "quitarConexion",
+  "publica": false,
+  "guardias": [
+   {
+    "tipo": "token"
+   },
+   {
+    "tipo": "puede",
+    "claves": [
+     "google_ads.edit"
+    ]
+   },
+   {
+    "tipo": "alcance",
+    "nombre": "projectAccess"
+   }
+  ],
+  "puertas": []
+ },
+ {
+  "id": "GET /api/google-ads/app",
+  "tipo": "ruta",
+  "modulo": "google-ads",
+  "metodo": "GET",
+  "ruta": "/api/google-ads/app",
+  "relativa": "GET /app",
+  "controlador": "verApp",
+  "publica": false,
+  "guardias": [
+   {
+    "tipo": "token"
+   },
+   {
+    "tipo": "puede",
+    "claves": [
+     "google_ads.app"
+    ]
+   },
+   {
+    "tipo": "puede",
+    "claves": [
+     "google_ads.edit"
+    ]
+   }
+  ],
+  "puertas": []
+ },
+ {
+  "id": "PUT /api/google-ads/app",
+  "tipo": "ruta",
+  "modulo": "google-ads",
+  "metodo": "PUT",
+  "ruta": "/api/google-ads/app",
+  "relativa": "PUT /app",
+  "controlador": "guardarApp",
+  "publica": false,
+  "guardias": [
+   {
+    "tipo": "token"
+   },
+   {
+    "tipo": "puede",
+    "claves": [
+     "google_ads.app"
+    ]
+   },
+   {
+    "tipo": "puede",
+    "claves": [
+     "google_ads.edit"
+    ]
+   }
+  ],
+  "puertas": []
+ },
+ {
+  "id": "POST /api/google-ads/app/probar",
+  "tipo": "ruta",
+  "modulo": "google-ads",
+  "metodo": "POST",
+  "ruta": "/api/google-ads/app/probar",
+  "relativa": "POST /app/probar",
+  "controlador": "probarApp",
+  "publica": false,
+  "guardias": [
+   {
+    "tipo": "token"
+   },
+   {
+    "tipo": "puede",
+    "claves": [
+     "google_ads.app"
+    ]
+   },
+   {
+    "tipo": "puede",
+    "claves": [
+     "google_ads.edit"
+    ]
+   }
+  ],
+  "puertas": []
+ },
+ {
+  "id": "DELETE /api/google-ads/app",
+  "tipo": "ruta",
+  "modulo": "google-ads",
+  "metodo": "DELETE",
+  "ruta": "/api/google-ads/app",
+  "relativa": "DELETE /app",
+  "controlador": "quitarApp",
+  "publica": false,
+  "guardias": [
+   {
+    "tipo": "token"
+   },
+   {
+    "tipo": "puede",
+    "claves": [
+     "google_ads.app"
+    ]
+   },
+   {
+    "tipo": "puede",
+    "claves": [
+     "google_ads.edit"
+    ]
+   }
+  ],
+  "puertas": []
+ },
+ {
+  "id": "GET /api/google-ads/oauth/callback",
+  "tipo": "ruta",
+  "modulo": "google-ads",
+  "metodo": "GET",
+  "ruta": "/api/google-ads/oauth/callback",
+  "relativa": "GET /callback",
+  "controlador": "vueltaOAuth",
+  "publica": true,
+  "guardias": [],
+  "puertas": []
+ },
+ {
   "id": "GET /api/google-analytics/estado",
   "tipo": "ruta",
   "modulo": "google-analytics",
@@ -17340,6 +17772,28 @@
   "puertas": []
  },
  {
+  "id": "GET /api/soporte/personas",
+  "tipo": "ruta",
+  "modulo": "soporte",
+  "metodo": "GET",
+  "ruta": "/api/soporte/personas",
+  "relativa": "GET /personas",
+  "controlador": "personas",
+  "publica": false,
+  "guardias": [
+   {
+    "tipo": "token"
+   },
+   {
+    "tipo": "puede",
+    "claves": [
+     "soporte.reportar_por_otro"
+    ]
+   }
+  ],
+  "puertas": []
+ },
+ {
   "id": "POST /api/soporte/accesos",
   "tipo": "ruta",
   "modulo": "soporte",
@@ -18045,6 +18499,72 @@
   "controlador": "webhook",
   "publica": true,
   "guardias": [],
+  "puertas": []
+ },
+ {
+  "id": "GET /api/tareas-programadas/",
+  "tipo": "ruta",
+  "modulo": "tareas-programadas",
+  "metodo": "GET",
+  "ruta": "/api/tareas-programadas/",
+  "relativa": "GET /",
+  "controlador": "listar",
+  "publica": false,
+  "guardias": [
+   {
+    "tipo": "token"
+   },
+   {
+    "tipo": "puede",
+    "claves": [
+     "tareas_programadas.view"
+    ]
+   }
+  ],
+  "puertas": []
+ },
+ {
+  "id": "PATCH /api/tareas-programadas/modulos/:clave",
+  "tipo": "ruta",
+  "modulo": "tareas-programadas",
+  "metodo": "PATCH",
+  "ruta": "/api/tareas-programadas/modulos/:clave",
+  "relativa": "PATCH /modulos/:clave",
+  "controlador": "cambiarModulo",
+  "publica": false,
+  "guardias": [
+   {
+    "tipo": "token"
+   },
+   {
+    "tipo": "puede",
+    "claves": [
+     "tareas_programadas.edit"
+    ]
+   }
+  ],
+  "puertas": []
+ },
+ {
+  "id": "PATCH /api/tareas-programadas/:nombre",
+  "tipo": "ruta",
+  "modulo": "tareas-programadas",
+  "metodo": "PATCH",
+  "ruta": "/api/tareas-programadas/:nombre",
+  "relativa": "PATCH /:nombre",
+  "controlador": "cambiar",
+  "publica": false,
+  "guardias": [
+   {
+    "tipo": "token"
+   },
+   {
+    "tipo": "puede",
+    "claves": [
+     "tareas_programadas.edit"
+    ]
+   }
+  ],
   "puertas": []
  },
  {
@@ -21006,6 +21526,94 @@
     "tipo": "puede",
     "claves": [
      "equipos.gestionar"
+    ]
+   }
+  ],
+  "puertas": []
+ },
+ {
+  "id": "GET /api/users/:id/moodle-campus",
+  "tipo": "ruta",
+  "modulo": "users",
+  "metodo": "GET",
+  "ruta": "/api/users/:id/moodle-campus",
+  "relativa": "GET /:id/moodle-campus",
+  "controlador": "ver",
+  "publica": false,
+  "guardias": [
+   {
+    "tipo": "token"
+   },
+   {
+    "tipo": "puede",
+    "claves": [
+     "users.edit"
+    ]
+   }
+  ],
+  "puertas": []
+ },
+ {
+  "id": "GET /api/users/:id/moodle-campus/:projectId/buscar-cuenta",
+  "tipo": "ruta",
+  "modulo": "users",
+  "metodo": "GET",
+  "ruta": "/api/users/:id/moodle-campus/:projectId/buscar-cuenta",
+  "relativa": "GET /:id/moodle-campus/:projectId/buscar-cuenta",
+  "controlador": "buscarCuenta",
+  "publica": false,
+  "guardias": [
+   {
+    "tipo": "token"
+   },
+   {
+    "tipo": "puede",
+    "claves": [
+     "users.edit"
+    ]
+   }
+  ],
+  "puertas": []
+ },
+ {
+  "id": "POST /api/users/:id/moodle-campus/:projectId/vincular",
+  "tipo": "ruta",
+  "modulo": "users",
+  "metodo": "POST",
+  "ruta": "/api/users/:id/moodle-campus/:projectId/vincular",
+  "relativa": "POST /:id/moodle-campus/:projectId/vincular",
+  "controlador": "vincular",
+  "publica": false,
+  "guardias": [
+   {
+    "tipo": "token"
+   },
+   {
+    "tipo": "puede",
+    "claves": [
+     "users.edit"
+    ]
+   }
+  ],
+  "puertas": []
+ },
+ {
+  "id": "POST /api/users/:id/moodle-campus/:projectId/desvincular",
+  "tipo": "ruta",
+  "modulo": "users",
+  "metodo": "POST",
+  "ruta": "/api/users/:id/moodle-campus/:projectId/desvincular",
+  "relativa": "POST /:id/moodle-campus/:projectId/desvincular",
+  "controlador": "desvincular",
+  "publica": false,
+  "guardias": [
+   {
+    "tipo": "token"
+   },
+   {
+    "tipo": "puede",
+    "claves": [
+     "users.edit"
     ]
    }
   ],
