@@ -595,11 +595,13 @@ export default function MiCampusPage() {
         )}
       />
 
+      {/* En el móvil las pestañas no caben (454 px a 375): se deslizan dentro de su
+          caja, sin partir el texto, y la página no se sale de la pantalla. */}
       {pestanas.length > 1 && (
-      <div role="tablist" aria-label="Mi campus" data-recorrido="mi-campus-pestanas" className="inline-flex rounded-md bg-muted p-0.5">
+      <div role="tablist" aria-label="Mi campus" data-recorrido="mi-campus-pestanas" className="inline-flex max-w-full overflow-x-auto rounded-md bg-muted p-0.5">
         {pestanas.map((t) => (
           <button key={t.id} type="button" role="tab" aria-selected={vista === t.id} onClick={() => irA(t.id)}
-            className={cn('inline-flex h-8 items-center gap-1.5 rounded px-3 text-secundario font-medium transition-colors',
+            className={cn('inline-flex h-8 shrink-0 items-center gap-1.5 whitespace-nowrap rounded px-3 text-secundario font-medium transition-colors',
               vista === t.id ? 'bg-card text-foreground shadow-sm' : 'text-muted-foreground hover:text-foreground')}>
             {t.icono} {t.label}
           </button>
