@@ -114,7 +114,10 @@ export default function BarraFiltros({
             </select>
           ))}
 
-          <div className="flex items-center justify-end gap-2">
+          {/* Con `extra`, los botones bajan a su propia fila: tres desplegables más
+              otro filtro no caben en una (Soporte a 1280 px cortaba «Actualizar»).
+              `flex-wrap`: en el móvil, si no caben juntos, bajan en vez de salirse. */}
+          <div className={cn('flex flex-wrap items-center justify-end gap-2', extra && 'xl:col-span-full')}>
             {extra}
             {onLimpiar && hayFiltros && (
               <button
