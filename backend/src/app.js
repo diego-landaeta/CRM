@@ -142,6 +142,7 @@ import { refrescar as refrescarTareas, iniciarAjustes as iniciarAjustesTareas } 
 import { refrescarModulos, iniciarModulos } from './shared/config/modulosPantalla.js';
 import { soloConModulo } from './shared/middleware/soloConModulo.js';
 import { iniciarAjustes as iniciarAjustesMcp } from './modules/mcp/mcp.ajustes.js';
+import { iniciarAjustes as iniciarRitmoMoodle } from './shared/services/moodle.ritmo.js';
 import { startCorreoEntranteScheduler } from './jobs/correoEntranteScheduler.js';
 import { startPasoVencidoScheduler } from './jobs/pasoVencidoScheduler.js';
 import { startFeedbackDia7Scheduler } from './jobs/feedbackDia7Scheduler.js';
@@ -570,6 +571,9 @@ if (process.env.NODE_ENV !== 'test') {
   // minuto. Se ESPERA antes de escuchar (revisión de Diego en la #1286): si no,
   // las primeras peticiones tras un reinicio iban con lo del `.env`.
   await iniciarAjustesMcp();
+  // CRM#1244: el ritmo de las llamadas a los Moodle puesto en la pantalla, antes de la
+  // primera llamada a un campus (y al día cada minuto).
+  await iniciarRitmoMoodle();
   app.listen(PORT, async () => {
     logger.info(`CRM API corriendo en puerto ${PORT}`);
     // #1276: lo puesto en «Módulos y tareas programadas», antes de la primera vuelta de
