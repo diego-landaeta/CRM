@@ -142,6 +142,8 @@ import { refrescar as refrescarTareas, iniciarAjustes as iniciarAjustesTareas } 
 import { refrescarModulos, iniciarModulos } from './shared/config/modulosPantalla.js';
 import { soloConModulo } from './shared/middleware/soloConModulo.js';
 import { iniciarAjustes as iniciarAjustesMcp } from './modules/mcp/mcp.ajustes.js';
+import { iniciarConexion as iniciarConexionCertifex } from './modules/certifex/certifex.conexion.js';
+import { iniciarAjustesCampus as iniciarDiplomasPorCampus } from './modules/diploma-confirmacion/diploma-confirmacion.campus.js';
 import { startCorreoEntranteScheduler } from './jobs/correoEntranteScheduler.js';
 import { startPasoVencidoScheduler } from './jobs/pasoVencidoScheduler.js';
 import { startFeedbackDia7Scheduler } from './jobs/feedbackDia7Scheduler.js';
@@ -570,6 +572,11 @@ if (process.env.NODE_ENV !== 'test') {
   // minuto. Se ESPERA antes de escuchar (revisión de Diego en la #1286): si no,
   // las primeras peticiones tras un reinicio iban con lo del `.env`.
   await iniciarAjustesMcp();
+  // CRM#1206: la conexión con Certifex y el bloque «Diplomas» de cada campus, puestos en
+  // Integraciones. También antes de escuchar: si no, el primer aviso de Certifex tras un
+  // reinicio se comprobaría solo con el secreto del `.env`.
+  await iniciarConexionCertifex();
+  await iniciarDiplomasPorCampus();
   app.listen(PORT, async () => {
     logger.info(`CRM API corriendo en puerto ${PORT}`);
     // #1276: lo puesto en «Módulos y tareas programadas», antes de la primera vuelta de
