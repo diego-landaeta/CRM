@@ -5,7 +5,7 @@
 > y de las comprobaciones a mano apuntadas en `inventario/manuales.js`. Una prueba
 > falla si el código cambia y esto no.
 
-1077 rutas en 78 módulos, y 31 acciones con condición dentro de una ruta.
+1079 rutas en 78 módulos, y 31 acciones con condición dentro de una ruta.
 Ningún guardia sin clasificar.
 
 **Cómo leerlo.** «Qué la protegía» es lo que había en el código antes de #423 (congelado en `inventario/antes-423.json`): `roleGuard` dejaba pasar
@@ -1350,6 +1350,8 @@ alcance —qué campus, qué prospectos— no cambia quién entra y va al final.
 | desvincularCuenta | `POST /api/tutores/:id/campus/:projectId/desvincular` | (no existía) | (ruta nueva) | `tutores.gestionar` |
 | buscarCuentaMoodle | `GET /api/tutores/:id/campus/:projectId/buscar-cuenta` | (no existía) | (ruta nueva) | `tutores.gestionar` |
 | vincularCuentaMoodle | `POST /api/tutores/:id/campus/:projectId/vincular` | (no existía) | (ruta nueva) | `tutores.gestionar` |
+| campusConCursos | `GET /api/tutores/:id/cursos-moodle` | (no existía) | (ruta nueva) | `tutores.cursos_moodle` |
+| cursosDelCampus | `GET /api/tutores/:id/campus/:projectId/cursos-moodle` | (no existía) | (ruta nueva) | `tutores.cursos_moodle` |
 | redaccionMoodle | `GET /api/tutores/:id/redaccion-moodle` | (no existía) | (ruta nueva) | `tutores.gestionar` |
 | asignarEmpresa | `POST /api/tutores/:id/empresas` | sesión · a mano: tutor.controller.js · exigirGestion | superadmin, admin y gestor/soporte/project_manager/tutor con «gestor_colaboraciones» | `tutores.gestionar` |
 | quitarEmpresa | `DELETE /api/tutores/:id/empresas/:issuerId` | sesión · a mano: tutor.controller.js · exigirGestion | superadmin, admin y gestor/soporte/project_manager/tutor con «gestor_colaboraciones» | `tutores.gestionar` |
@@ -1736,6 +1738,7 @@ lo que pide para tener sentido (editar pide ver).
 | Ajustes de comisiones | `tutores.ajustes` | Cambiar los porcentajes y reglas de las comisiones. | Admin | `tutores.gestionar` |
 | Contraseña de un tutor | `tutores.contrasena` | Ponerle contraseña nueva a un tutor de sus campus. | Admin | `tutores.gestionar` |
 | Correo de un tutor | `tutores.cambiar_correo` | Cambiar el correo de un tutor (es el de su factura). | solo superadmin | `tutores.gestionar` |
+| Cursos de Moodle de un tutor | `tutores.cursos_moodle` | Ver en su ficha, campus a campus, los cursos de Moodle en los que está matriculado, con su rol en cada uno y si ese rol cuenta como tutora. Solo lee. | Admin | `tutores.gestionar` |
 
 ### Consultas de alumnos
 
