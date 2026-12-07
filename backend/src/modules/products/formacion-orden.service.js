@@ -124,7 +124,7 @@ export async function ordenarModulos(campus, { userId = null, ip = null } = {}) 
           await db.query(
             'INSERT INTO user_activity_log (user_id, action, details, ip_address) VALUES ($1, $2, $3::jsonb, $4)',
             [userId, 'products.ordenar_modulos', JSON.stringify({
-              project_id: c.project_id, formaciones: c.formaciones, modulos: c.modulos, product_ids: c.ids,
+              project_id: c.project_id, campus: c.campus, formaciones: c.formaciones, modulos: c.modulos, product_ids: c.ids,
             }), ip || null]
           );
         }

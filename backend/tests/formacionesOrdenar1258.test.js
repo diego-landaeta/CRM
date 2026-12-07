@@ -149,9 +149,11 @@ describe('Formaciones: «Ordenar 1…n» los módulos fuera de sitio (CRM#1258)'
     const filas = await q(
       `SELECT user_id, details FROM user_activity_log WHERE action = 'products.ordenar_modulos' AND user_id = $1`, [ADMIN.id]);
     expect(filas).toHaveLength(1);
-    expect(filas[0].details).toMatchObject({ project_id: CAMPUS, formaciones: 1, modulos: 6, product_ids: [CERO_A_CINCO] });
+    expect(filas[0].details).toMatchObject({ project_id: CAMPUS, campus: `${MARCA} Campus`, formaciones: 1, modulos: 6, product_ids: [CERO_A_CINCO] });
     expect(enCristiano('products.ordenar_modulos', filas[0].details, { campus: 'ISEIE' }))
       .toBe('Ordenó 1…n los módulos de 1 formación (6 módulos renumerados) en ISEIE');
+    expect(enCristiano('products.ordenar_modulos', filas[0].details))
+      .toBe(`Ordenó 1…n los módulos de 1 formación (6 módulos renumerados) en ${MARCA} Campus`);
   });
 
   it('volver a pulsar no hace nada ni apunta nada', async () => {
