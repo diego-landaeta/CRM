@@ -28,6 +28,8 @@ import { RECORRIDOS_SOPORTE, type IdRecorridoSoporte } from '@/shared/lib/recorr
 import { RECORRIDOS_ACADEMICO, type IdRecorridoAcademico } from '@/shared/lib/recorridosAcademico';
 // Qué documento lleva cada cuota de la venta (CRM#1338), en su propio fichero.
 import { RECORRIDOS_CUOTAS_Y_FACTURAS, type IdRecorridoCuotasYFacturas } from '@/shared/lib/recorridosCuotasYFacturas';
+// Diplomas: revisar el temario, aprobar y emitir (CRM#1340), en su propio fichero.
+import { RECORRIDOS_DIPLOMAS, type IdRecorridoDiplomas } from '@/shared/lib/recorridosDiplomas';
 
 /**
  * LOS RECORRIDOS DE STRIPE Y DE LOS COBROS (Diego, 18/11: «deben haber tutorial
@@ -89,7 +91,8 @@ export type IdRecorridoCobros =
   | IdRecorridoSoporte
   | IdRecorridoAcademico
   | IdRecorridoCuotasYFacturas
-  | IdRecorridoCuentaMoodle;
+  | IdRecorridoCuentaMoodle
+  | IdRecorridoDiplomas;
 
 export interface RecorridoCobros {
   id: IdRecorridoCobros;
@@ -543,5 +546,7 @@ export const RECORRIDOS_COBROS: Record<IdRecorridoCobros, RecorridoCobros> = {
   ...RECORRIDOS_CUOTAS_Y_FACTURAS,
   // ─── 14 · Cuenta de Moodle en la ficha de Usuarios (CRM#1263): `recorridosCuentaMoodle.ts` ───
   ...RECORRIDOS_CUENTA_MOODLE,
+  // ─── 15 · Diplomas: revisar el temario, aprobar y emitir (CRM#1340): `recorridosDiplomas.ts` ───
+  ...RECORRIDOS_DIPLOMAS,
 };
 
