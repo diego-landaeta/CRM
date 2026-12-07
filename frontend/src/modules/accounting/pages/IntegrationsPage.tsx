@@ -14,6 +14,8 @@ import CategoriasFormacionesMoodle from '../components/CategoriasFormacionesMood
 import MonitaskCard from '@/modules/monitask/components/MonitaskCard';
 import GoogleCredencialCard from '../components/GoogleCredencialCard';
 import GoogleAdsCard from '../components/GoogleAdsCard';
+import CertifexCard from '../components/CertifexCard';
+import DiplomasDelCampusCard from '../components/DiplomasDelCampusCard';
 import { toast } from '@/shared/hooks/useToast';
 import usePermission from '@/shared/hooks/usePermission';
 import { SOLO_EN_PRUEBAS } from '@/shared/lib/soloEnPruebas';
@@ -230,6 +232,10 @@ export default function IntegrationsPage() {
       <div id="integracion-monitask" className={anillo('monitask')}>
         <MonitaskCard />
       </div>
+      {/* Certifex (CRM#1206): también de todo el CRM. Sale a quien tiene integrations.certifex. */}
+      <div id="integracion-certifex" className={anillo('certifex')}>
+        <CertifexCard />
+      </div>
 
       {vistaGeneral ? null : !pid ? (
         <div className="bg-card border border-border rounded-lg p-8 text-center text-muted-foreground">
@@ -265,6 +271,8 @@ export default function IntegrationsPage() {
           {/* Google Ads del campus (PR #1145): ID de cliente, MCC y «Conectar con Google»;
               debajo, la app de Google del CRM (#1273), a quien tiene `google_ads.app`. */}
           <div id="integracion-google-ads" className={anillo('google-ads')}><GoogleAdsCard key={`gads-${pid}`} projectId={pid} /></div>
+          {/* La confirmación de datos del diploma de este campus (CRM#1206), sin .env. */}
+          <div id="integracion-diplomas" className={anillo('diplomas')}><DiplomasDelCampusCard key={`dip-${pid}`} projectId={pid} /></div>
         </div>
       )}
     </div>
