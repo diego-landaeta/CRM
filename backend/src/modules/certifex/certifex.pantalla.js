@@ -216,6 +216,8 @@ export async function generarSecreto(userId) {
   const g = await guardado();
   if (g.faltaMigracion) throw FALTA_MIGRACION;
   const secreto = crypto.randomBytes(32).toString('hex');
+  // ¿Había uno (aquí o en el .env)? Se mira antes de guardar: después, el que hay es el nuevo.
+  const rotado = !!(g.secreto || secretoEnUso().secreto);
   const meta = g.fila?.metadata || {};
   await upsert({
     project_id: null,
@@ -230,7 +232,7 @@ export async function generarSecreto(userId) {
     entorno: 'produccion',
   });
   await refrescarConexion();
-  return { secreto, rotado: !!(g.secreto || secretoEnUso().origen === 'servidor') };
+  return { secreto, rotado };
 }
 
 /** «Quitar»: se borra lo de la pantalla (nada cifrado se queda). Vuelve el .env, si lo hay. */
