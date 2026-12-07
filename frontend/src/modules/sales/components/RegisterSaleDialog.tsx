@@ -881,7 +881,7 @@ export default function RegisterSaleDialog({ open, onClose, project, onSaved, mo
                         ? <span className="text-warning-soft-foreground">No hay ninguna formación con ese texto. Prueba con menos palabras.</span>
                         : productoId
                           ? 'Formación elegida.'
-                          : `${productosFiltrados.length} formación${productosFiltrados.length === 1 ? '' : 'es'} — elige una en la lista de arriba.`}
+                          : `${productosFiltrados.length} ${productosFiltrados.length === 1 ? 'formación' : 'formaciones'} — elige una en la lista de arriba.`}
                 </p>
               </div>
 
