@@ -474,6 +474,9 @@ export const SECCIONES = [
           // CRM#1210: y encender su sincronización, «Sincronizar ahora» y los umbrales
           // del aviso de caída de Search Console, sin `.env`.
           a('google', 'Conectar Google Analytics y Search Console', 'Subir la cuenta de servicio de Google de un campus, elegir su propiedad de GA4 o de Search Console, probarla y quitarla; encender su sincronización, sincronizar ahora y poner los umbrales del aviso de caída de Search Console.', ADMIN),
+          // CRM#1206: la conexión con Certifex es de todo el CRM (su clave ve y decide los
+          // diplomas de todos los campus): solo el superadmin, como la app de Meta.
+          a('certifex', 'Conectar Certifex', 'La dirección de Certifex, la clave del CRM y el secreto de los avisos (generarlo y rotarlo), probar la conexión y quitarla. Es de todo el CRM: solo para quien ve todos los campus.', NADIE),
           a('salud', 'Ver la salud de las conexiones', 'Si cada conexión de sus campus funciona (Stripe, Moodle, WooCommerce, Brevo, Meta, webhooks), con su última señal y el motivo si falla; y comprobarlas ahora.', ADMIN),
         ],
       },
@@ -568,6 +571,8 @@ export const SECCIONES = [
           // #624 (Diego, 03/11/2026): «que en esta sección se puedan revertir».
           a('revertir', 'Revertir diplomas', 'Anular el número de un diploma emitido desde el CRM y aún sin enviar, para corregirlo y volver a emitirlo: vuelve a «Aprobados sin diploma» y sale con otro número.', ADMIN),
           a('imprenta', 'Diploma para imprenta', 'Descargar el diploma en formato de imprenta.', ADMIN),
+          // CRM#1206: el bloque «Diplomas» de Integraciones, por campus, sin `.env`.
+          a('ajustes', 'Ajustar los diplomas del campus', 'En Integraciones, en sus campus: si se pide al alumno que confirme sus datos antes del diploma, cuántos días e intentos tiene, si el correo sale de verdad y si se pide sola al terminar el curso.', ADMIN, { independiente: true }),
         ],
       },
       {

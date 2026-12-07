@@ -28,6 +28,7 @@ export const NOMBRE_SERVICIO = {
   moodle: 'Moodle',
   github: 'GitHub',
   meta_app: 'la app de Meta',
+  certifex: 'Certifex',
 };
 
 /** «Google Analytics 4», o la clave tal cual si es un servicio que nadie ha nombrado aún. */
@@ -74,6 +75,35 @@ const APP_META = {
   'credencial.borrar': 'Quitó la app de Meta',
   'credencial.probar': 'Probó la app de Meta',
 };
+/** La conexión con Certifex (CRM#1206), de todo el CRM. */
+const CERTIFEX = {
+  'credencial.ver': 'Vio la conexión con Certifex',
+  'credencial.crear': 'Conectó Certifex',
+  'credencial.cambiar': 'Cambió la conexión con Certifex',
+  'credencial.borrar': 'Quitó la conexión con Certifex',
+  'credencial.probar': 'Probó la conexión con Certifex',
+};
+
+/** Los ajustes del bloque «Diplomas» de un campus (CRM#1206), en castellano. */
+const AJUSTE_DIPLOMA = [
+  ['confirmacion', 'confirmación previa', (v) => (v ? 'sí' : 'no')],
+  ['dias', 'días para contestar', (v) => numero(v)],
+  ['intentos', 'intentos del enlace', (v) => numero(v)],
+  ['enviar_correo', 'correo al alumno', (v) => (v ? 'sale' : 'simulado')],
+  ['automatica', 'pedirla', (v) => (v ? 'sola' : 'a mano')],
+];
+
+/** «confirmación previa sí → no, días para contestar de serie → 10», solo lo que cambió. */
+function cambiosDeDiplomas(antes, despues) {
+  if (!despues || typeof despues !== 'object') return null;
+  const a = antes && typeof antes === 'object' ? antes : {};
+  const valor = (f, v) => (v === null || v === undefined ? 'de serie' : f(v));
+  const partes = AJUSTE_DIPLOMA
+    .filter(([k]) => (a[k] ?? null) !== (despues[k] ?? null))
+    .map(([k, nombre, f]) => `${nombre} ${valor(f, a[k])} → ${valor(f, despues[k])}`);
+  return partes.length ? partes.join(', ') : 'sin cambios';
+}
+
 const VERBO_CREDENCIAL = {
   'credencial.ver': 'Vio',
   'credencial.crear': 'Creó',
@@ -95,6 +125,7 @@ export function contarIntegracion(action, details, { campus = null } = {}) {
 
   if (action in VERBO_CREDENCIAL) {
     if (d.servicio === 'meta_app') return APP_META[action];
+    if (d.servicio === 'certifex') return CERTIFEX[action];
     if (d.servicio === 'meta_app.ajustes') {
       return action === 'credencial.cambiar'
         ? 'Cambió los ajustes de la renovación de tokens de Meta'
@@ -107,6 +138,16 @@ export function contarIntegracion(action, details, { campus = null } = {}) {
     if (typeof d.revisadas !== 'number') return 'Renovó a mano los tokens de Meta';
     const fallidas = d.fallidas ? `, ${numero(d.fallidas)} sin poder renovar` : '';
     return `Renovó a mano los tokens de Meta: ${numero(d.revisadas)} revisados, ${numero(d.renovadas ?? 0)} renovados${fallidas}`;
+  }
+
+  if (action === 'certifex.secreto') {
+    if (d.pegado) return 'Puso a mano el secreto de los avisos de Certifex';
+    return d.rotado ? 'Rotó el secreto de los avisos de Certifex' : 'Generó el secreto de los avisos de Certifex';
+  }
+
+  if (action === 'diplomas.ajustes') {
+    const cambios = cambiosDeDiplomas(d.antes, d.despues);
+    return `Cambió los ajustes de los diplomas${deCampus(campus)}${cambios ? `: ${cambios}` : ''}`;
   }
 
   const servicio = nombreDelServicio(d.servicio);
