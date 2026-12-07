@@ -358,7 +358,7 @@ export default function ProfilePage() {
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <Field label="Nueva contraseña *" error={errPass.nueva?.message}>
               <div className="relative">
-                <input {...regPass('nueva')} type={showPassword ? 'text' : 'password'} placeholder="8 caracteres, una mayúscula y un número" className={inputClass + ' pr-10'} />
+                <input {...regPass('nueva')} type={showPassword ? 'text' : 'password'} placeholder="8 caracteres, mayúscula y número" className={inputClass + ' pr-10'} />
                 <button
                   type="button"
                   onClick={() => setShowPassword(!showPassword)}
