@@ -131,7 +131,7 @@ export default function RegisterSaleDialog({ open, onClose, project, onSaved, mo
   // Ficha parecida que ya tiene venta o cobro (#1021/#1430): no frena la
   // venta (ya se creó), solo avisa antes de cerrar o pasar al cobro.
   const [fichasParecidas, setFichasParecidas] = useState<FichaParecida[]>([]);
-  const [ventaCreada, setVentaCreada] = useState<{ saleId: number; leadId: number; pagado: boolean } | null>(null);
+  const [ventaCreada, setVentaCreada] = useState<{ saleId: number; leadId: number; pagado: boolean; retroactiva: boolean } | null>(null);
   const [fusionarCon, setFusionarCon] = useState<FichaParecida | null>(null);
   useEffect(() => { if (!open) { setVentaExistente(null); setVentaConCobro(null); setFichasParecidas([]); setVentaCreada(null); setFusionarCon(null); } }, [open]);
 
@@ -469,15 +469,15 @@ export default function RegisterSaleDialog({ open, onClose, project, onSaved, mo
       ? `Venta añadida al cliente existente${data.retroactiva ? ' (histórica)' : ''}`
       : (data.retroactiva ? `Venta histórica registrada (${fecha})${data.duplicado ? ' — sobre cliente existente' : ''}` : `Venta registrada${data.duplicado ? ' — sobre cliente existente' : ''}`);
     toast({ title: 'Venta creada', description: desc });
-    onSaved?.(data);
     // Ficha parecida con venta o cobro (#1021/#1430): se avisa antes de
     // seguir con cualquiera de los tres caminos de aquí abajo (numeración,
     // cobro o cerrar), que quedan pendientes hasta que se cierre el aviso.
     if (Array.isArray(data.fichas_parecidas) && data.fichas_parecidas.length > 0) {
       setFichasParecidas(data.fichas_parecidas);
-      setVentaCreada({ saleId: data.sale_id, leadId: data.lead_id, pagado: Number(body.importe_pagado) > 0 });
+      setVentaCreada({ saleId: data.sale_id, leadId: data.lead_id, retroactiva: data.retroactiva, pagado: Number(body.importe_pagado) > 0 });
       return;
     }
+    onSaved?.(data);
     // Con numeracion al registrar, la venta no se cierra todavia: se ofrece
     // ponerle el numero y emitir. Sin ella, como siempre — el cobro se queda
     // en la cola de facturacion, que es el freno del 14/09.
@@ -500,6 +500,7 @@ export default function RegisterSaleDialog({ open, onClose, project, onSaved, mo
     const creadaVenta = ventaCreada;
     setFichasParecidas([]); setVentaCreada(null);
     if (!creadaVenta) { onClose(); return; }
+    onSaved?.({ sale_id: creadaVenta.saleId, lead_id: creadaVenta.leadId, retroactiva: creadaVenta.retroactiva });
     if (numero.trim()) {
       setCreada({ sale_id: creadaVenta.saleId, lead_id: creadaVenta.leadId });
       setEmitir(creadaVenta.pagado ? 'factura' : 'proforma');
