@@ -200,21 +200,19 @@ describe('cada cobro a su cuota, contra la base (CRM#1438)', () => {
     expect((await llamar(ctrl.apuntarSugerido, yo, { params: { id: s.id } })).status).toBe(404);
   });
 
-  it('la cuota que dice Stripe solo si es la pendiente más antigua; si no, la más antigua', async () => {
+  it('la cuota que dice Stripe se salda aunque haya otra antes (CRM#309), con la diferencia anotada; sin cuota, la más antigua', async () => {
     // Pendientes: la 2 (vence en 5 días), la 3 y la 4 de 80.
-    const r = await addPayment(venta, { importe: 100, fecha: dia(0), metodo: 'tarjeta' },
-      { allowOverpay: true, allowDuplicate: true, cuotaId: cuotas[2], soloSiEsLaMasAntigua: true });
+    const r = await addPayment(venta, { importe: 98.5, fecha: dia(0), metodo: 'tarjeta' },
+      { allowOverpay: true, allowDuplicate: true, cuotaId: cuotas[2] });
     expect(r.error).toBeFalsy();
-    const c2 = await uno('SELECT payment_id FROM conversion_installments WHERE id = $1', [cuotas[1]]);
-    const c3 = await uno('SELECT payment_id FROM conversion_installments WHERE id = $1', [cuotas[2]]);
-    expect(c2.payment_id).toBe(r.payment.id);
-    expect(c3.payment_id).toBeNull();
-    // Y ahora la 3 sí es la más antigua: se respeta, con la diferencia anotada.
-    const r2 = await addPayment(venta, { importe: 98.5, fecha: dia(0), metodo: 'tarjeta' },
-      { allowOverpay: true, allowDuplicate: true, cuotaId: cuotas[2], soloSiEsLaMasAntigua: true });
-    const c3b = await uno('SELECT payment_id, notas FROM conversion_installments WHERE id = $1', [cuotas[2]]);
-    expect(c3b.payment_id).toBe(r2.payment.id);
-    expect(c3b.notas).toContain('Cobrada con -1,50 € de diferencia');
+    const c3 = await uno('SELECT payment_id, notas FROM conversion_installments WHERE id = $1', [cuotas[2]]);
+    expect(c3.payment_id).toBe(r.payment.id);
+    expect(c3.notas).toContain('Cobrada con -1,50 € de diferencia');
+    expect((await uno('SELECT payment_id FROM conversion_installments WHERE id = $1', [cuotas[1]])).payment_id).toBeNull();
+    // Un cobro sin cuota dicha va a la pendiente más antigua: la 2.
+    const r2 = await addPayment(venta, { importe: 100, fecha: dia(0), metodo: 'tarjeta' },
+      { allowOverpay: true, allowDuplicate: true });
+    expect((await uno('SELECT payment_id FROM conversion_installments WHERE id = $1', [cuotas[1]])).payment_id).toBe(r2.payment.id);
   });
 
   it('apuntarlo con un clic: el cargo queda en su venta y salda la cuota pendiente', async () => {

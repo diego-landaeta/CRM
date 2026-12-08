@@ -1002,17 +1002,10 @@ export async function addPayment(conversionId, { importe, fecha, notas, metodo, 
     // suelto hacía que el cobro de septiembre saldara la cuota 1.
     // Con `cuotaId` (el link de pago de UNA cuota, plan de pago del 19/11/2026),
     // el cobro salda esa cuota y no la primera pendiente.
-    // CRM#1438: la cuota que dice Stripe (cobro automático, `soloSiEsLaMasAntigua`)
-    // se salda solo si es la pendiente más antigua; si queda otra antes, el
-    // cobro va a esa, como cualquier otro. Y la diferencia con lo previsto queda
-    // anotada en la cuota.
-    let cuotaPedida = opts.cuotaId ? Number(opts.cuotaId) : null;
-    if (cuotaPedida && opts.soloSiEsLaMasAntigua) {
-      const { rows: [primera] } = await client.query(
-        `SELECT id FROM conversion_installments
-          WHERE conversion_id = $1 AND fecha_cobro IS NULL ORDER BY numero LIMIT 1`, [conversionId]);
-      if (primera && primera.id !== cuotaPedida) cuotaPedida = null;
-    }
+    // Si Stripe dice qué cuota es (la factura del cobro automático), manda Stripe
+    // aunque haya otra antes pendiente (CRM#309): esa tiene su propio reintento.
+    // CRM#1438: la diferencia con lo previsto queda anotada en la cuota.
+    const cuotaPedida = opts.cuotaId ? Number(opts.cuotaId) : null;
     if (cuotaPedida) {
       const { rows: [prev] } = await client.query(
         'SELECT importe_previsto FROM conversion_installments WHERE id = $1 AND conversion_id = $2',

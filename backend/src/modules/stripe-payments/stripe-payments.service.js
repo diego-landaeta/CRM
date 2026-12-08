@@ -462,9 +462,7 @@ async function enlazarSiSePuede(projectId, payment, dbRow, { compraDirecta = fal
           : `Auto-Stripe ${payment.stripe_id}`,
   }, { allowOverpay: true, allowDuplicate: true,
     // El link de una cuota (plan de pago) o la cuota que cobra Stripe sola: el cobro salda esa cuota.
-    cuotaId: destino.cuotaId || destino.link?.installment_id || null,
-    // CRM#1438: la cuota que dice Stripe vale solo si es la pendiente más antigua.
-    soloSiEsLaMasAntigua: !!destino.cobroAuto });
+    cuotaId: destino.cuotaId || destino.link?.installment_id || null });
   if (res?.error || !res?.payment) return;
   const cpId = res.payment.id;
   await model.linkPayment(dbRow.id, { leadId: ficha.id, conversionId: conv.id, conversionPaymentId: cpId, userId: null, method: metodoAuto });
