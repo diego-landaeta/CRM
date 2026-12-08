@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { hoyEnMadrid, sumarMeses } from '@/shared/lib/fechas';
-import { Receipt, X, MagnifyingGlass, UserCheck, UserPlus, UserMinus } from '@phosphor-icons/react';
+import { Receipt, X, MagnifyingGlass, UserCheck, UserPlus, UserMinus, Warning, GitMerge } from '@phosphor-icons/react';
+import MergeLeadDialog from '@/modules/leads/components/MergeLeadDialog';
 import usePermission from '@/shared/hooks/usePermission';
 import { lazy, Suspense, useRef } from 'react';
 import { invoicesApi } from '@/modules/invoices/api/invoices.api';
@@ -35,6 +36,12 @@ interface LeadLite {
   id: number; nombre?: string; email?: string; telefono?: string; status?: string;
   /** Quien lleva el prospecto: es de quien sera la venta en «de otra gestora». */
   responsable_id?: number | null; responsable_nombre?: string | null;
+}
+/** Otra ficha parecida que ya tiene venta o cobro (#1021/#1430). */
+interface FichaParecida {
+  id: number; nombre?: string; email?: string; telefono?: string;
+  tiene_venta: boolean; tiene_cobro: boolean;
+  motivo: 'correo' | 'telefono' | 'nombre_curso';
 }
 interface Props {
   open: boolean;
@@ -120,7 +127,13 @@ export default function RegisterSaleDialog({ open, onClose, project, onSaved, mo
   const [emitir, setEmitir] = useState<'factura' | 'proforma' | null>(null);
   // Venta registrada con algo cobrado y sin número puesto: se dice qué pasa con
   // la factura de ese cobro y, con «Emitir desde la cola», se emite ya (CRM#1043).
-  const [ventaConCobro, setVentaConCobro] = useState<number | null>(null);
+    const [ventaConCobro, setVentaConCobro] = useState<number | null>(null);
+  // Ficha parecida que ya tiene venta o cobro (#1021/#1430): no frena la
+  // venta (ya se creó), solo avisa antes de cerrar o pasar al cobro.
+  const [fichasParecidas, setFichasParecidas] = useState<FichaParecida[]>([]);
+  const [ventaCreada, setVentaCreada] = useState<{ saleId: number; leadId: number; pagado: boolean } | null>(null);
+  const [fusionarCon, setFusionarCon] = useState<FichaParecida | null>(null);
+  useEffect(() => { if (!open) { setVentaExistente(null); setVentaConCobro(null); setFichasParecidas([]); setVentaCreada(null); setFusionarCon(null); } }, [open]);
 
   const [mode, setMode] = useState<Mode>(modoInicial || 'existing');
 
@@ -449,14 +462,22 @@ export default function RegisterSaleDialog({ open, onClose, project, onSaved, mo
     }
   }
 
-  async function registrar(body: Record<string, unknown>) {
-    const res = await client.post<{ sale_id: number; lead_id: number; retroactiva: boolean; duplicado: boolean }>('/ventas', body);
+    async function registrar(body: Record<string, unknown>) {
+    const res = await client.post<{ sale_id: number; lead_id: number; retroactiva: boolean; duplicado: boolean; fichas_parecidas?: FichaParecida[] }>('/ventas', body);
     const data = res.data;
     const desc = mode === 'existing'
       ? `Venta añadida al cliente existente${data.retroactiva ? ' (histórica)' : ''}`
       : (data.retroactiva ? `Venta histórica registrada (${fecha})${data.duplicado ? ' — sobre cliente existente' : ''}` : `Venta registrada${data.duplicado ? ' — sobre cliente existente' : ''}`);
     toast({ title: 'Venta creada', description: desc });
     onSaved?.(data);
+    // Ficha parecida con venta o cobro (#1021/#1430): se avisa antes de
+    // seguir con cualquiera de los tres caminos de aquí abajo (numeración,
+    // cobro o cerrar), que quedan pendientes hasta que se cierre el aviso.
+    if (Array.isArray(data.fichas_parecidas) && data.fichas_parecidas.length > 0) {
+      setFichasParecidas(data.fichas_parecidas);
+      setVentaCreada({ saleId: data.sale_id, leadId: data.lead_id, pagado: Number(body.importe_pagado) > 0 });
+      return;
+    }
     // Con numeracion al registrar, la venta no se cierra todavia: se ofrece
     // ponerle el numero y emitir. Sin ella, como siempre — el cobro se queda
     // en la cola de facturacion, que es el freno del 14/09.
@@ -473,6 +494,22 @@ export default function RegisterSaleDialog({ open, onClose, project, onSaved, mo
     }
   }
 
+    // Se cierra el aviso de ficha parecida: se sigue con lo que tocaba —
+  // numeración, cobro o cerrar—, igual que si no hubiera salido el aviso.
+  function cerrarAvisoFichaParecida() {
+    const creadaVenta = ventaCreada;
+    setFichasParecidas([]); setVentaCreada(null);
+    if (!creadaVenta) { onClose(); return; }
+    if (numero.trim()) {
+      setCreada({ sale_id: creadaVenta.saleId, lead_id: creadaVenta.leadId });
+      setEmitir(creadaVenta.pagado ? 'factura' : 'proforma');
+    } else if (creadaVenta.pagado) {
+      setVentaConCobro(creadaVenta.saleId);
+    } else {
+      onClose();
+    }
+  }
+
   // «Crear otra venta igualmente»: lo mismo, con `forzar`. El servidor apunta quién.
   async function crearIgualmente() {
     if (!ventaExistente) return;
@@ -483,6 +520,72 @@ export default function RegisterSaleDialog({ open, onClose, project, onSaved, mo
       const e = err as { data?: { error?: string }; message?: string };
       toast({ title: 'No se pudo registrar la venta', description: e?.data?.error || e?.message, variant: 'destructive' });
     }
+  }
+
+    if (fichasParecidas.length > 0) {
+    const ETIQUETA_MOTIVO: Record<FichaParecida['motivo'], string> = {
+      correo: 'mismo correo',
+      telefono: 'mismo teléfono',
+      nombre_curso: 'mismo nombre y curso',
+    };
+    return (
+      <Portal>
+        <div className="fixed inset-0 z-[80] flex items-center justify-center p-4">
+          <div className="fixed inset-0 bg-black/60 backdrop-blur-sm" onClick={cerrarAvisoFichaParecida} />
+          <div role="alertdialog" aria-modal="true" className="relative bg-card rounded-lg border border-border w-full max-w-md p-5 space-y-3">
+            <div className="flex items-start gap-3">
+              <div className="w-9 h-9 rounded-md bg-amber-100 dark:bg-amber-950/40 text-amber-700 dark:text-amber-400 flex items-center justify-center flex-shrink-0">
+                <Warning size={18} weight="fill" />
+              </div>
+              <div className="min-w-0 flex-1">
+                <h3 className="font-semibold text-base">Venta creada — revisa esta ficha parecida</h3>
+                <p className="text-xs text-muted-foreground mt-0.5">
+                  Hay otra ficha que ya tiene una venta o un cobro. No se frenó la venta, pero puede ser la misma persona en dos fichas.
+                </p>
+              </div>
+            </div>
+            <div className="space-y-2 max-h-56 overflow-y-auto">
+              {fichasParecidas.map((f) => (
+                <div key={f.id} className="rounded-md border border-amber-300/60 bg-amber-50 dark:border-amber-800/50 dark:bg-amber-950/30 p-3 space-y-1.5">
+                  <p className="text-sm font-semibold truncate">{f.nombre || '— sin nombre —'}</p>
+                  <p className="text-xs text-muted-foreground truncate">{f.email || '—'} {f.telefono ? `· ${f.telefono}` : ''}</p>
+                  <p className="text-xs text-amber-800 dark:text-amber-200">
+                    {ETIQUETA_MOTIVO[f.motivo]} · ya tiene {[f.tiene_venta && 'venta', f.tiene_cobro && 'cobro'].filter(Boolean).join(' y ')}
+                  </p>
+                  <div className="flex items-center gap-3 pt-0.5">
+                    <a href={`/leads/${f.id}`} target="_blank" rel="noreferrer" className="text-xs text-primary font-semibold hover:underline">
+                      Ver ficha
+                    </a>
+                    <button type="button" onClick={() => setFusionarCon(f)}
+                      className="text-xs font-semibold text-amber-800 dark:text-amber-200 hover:underline inline-flex items-center gap-1">
+                      <GitMerge size={13} weight="bold" /> Fusionar fichas
+                    </button>
+                  </div>
+                </div>
+              ))}
+            </div>
+            <div className="flex justify-end">
+              <button type="button" onClick={cerrarAvisoFichaParecida}
+                className="h-9 px-4 rounded-md border border-border bg-card text-sm font-semibold hover:bg-muted">
+                Cerrar
+              </button>
+            </div>
+          </div>
+        </div>
+        <MergeLeadDialog
+          open={!!fusionarCon}
+          winner={ventaCreada ? { id: ventaCreada.leadId, nombre: selectedClient?.nombre || nombre || '—' } : null}
+          projectId={pid ?? null}
+          initialLoserId={fusionarCon?.id ?? null}
+          onClose={() => setFusionarCon(null)}
+          onMerged={() => {
+            const id = fusionarCon?.id;
+            setFusionarCon(null);
+            setFichasParecidas((prev) => prev.filter((f) => f.id !== id));
+          }}
+        />
+      </Portal>
+    );
   }
 
   // Emitiendo: el mismo dialogo fiscal que usa la conversion, con su numero.
