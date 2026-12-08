@@ -62,6 +62,16 @@ export async function createSale(data, requestUser, { comprobarRepetida: mirarRe
     }
     leadId = existing.rows[0].id;
     leadNombre = existing.rows[0].nombre;
+    // «Asignármela y registrar la venta» (CRM#1337): el prospecto es de otra
+    // gestora (o de una que ya no está) y quien registra se lo queda. Se
+    // reasigna ANTES de crear la conversion, reutilizando reassign() tal
+    // cual — con el destino siempre quien registra, no hace falta el
+    // permiso de reasignar prospectos de cualquiera. Si falla (la gestora
+    // que registra está desactivada, caso que no debería darse), que suba:
+    // mejor un 400 claro que una venta a medias.
+    if (data.tomar_prospecto && requestUser?.userId) {
+      await leadService.reassign(leadId, requestUser.userId, requestUser.userId);
+    }
     await comprobarRepetida({ leadId });
   } else {
     await comprobarRepetida({ email: data.email || null, nombre: data.nombre || null });
