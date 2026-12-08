@@ -595,8 +595,9 @@ export default function MiCampusPage() {
         )}
       />
 
-      {/* En el móvil las pestañas no caben (454 px a 375): se deslizan dentro de su
-          caja, sin partir el texto, y la página no se sale de la pantalla. */}
+      {/* En el móvil (375 px) las pestañas se partían en dos renglones y la última
+          se salía de la pantalla (QA de la gemela en ISEIE, CRM#1392). Cada una en
+          un renglón, y la barra se desliza a lo ancho. */}
       {pestanas.length > 1 && (
       <div role="tablist" aria-label="Mi campus" data-recorrido="mi-campus-pestanas" className="inline-flex max-w-full overflow-x-auto rounded-md bg-muted p-0.5">
         {pestanas.map((t) => (
