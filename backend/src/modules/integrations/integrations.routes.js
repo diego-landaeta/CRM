@@ -7,6 +7,7 @@ import * as ctrl from './integrations.controller.js';
 import * as salud from './salud.controller.js';
 import * as categoriasMoodle from './moodle-categorias.controller.js';
 import * as google from './google.controller.js';
+import * as conexiones from './conexiones.js';
 
 const router = Router();
 
@@ -33,6 +34,8 @@ router.get('/',                puede('integrations.view'), projectAccess, ctrl.l
 // Antes de `/:provider`, que si no se la come. Sin `projectAccess`: no es de un
 // campus, y el controlador recorta por el ámbito de quien pide (#218).
 router.get('/estado',          puede('integrations.view'), ctrl.estado);
+// Panel de conexiones (04/12): el estado de todas las conexiones de cada campus de quien mira.
+router.get('/conexiones',      puede('integrations.view'), conexiones.panel);
 // La salud de las conexiones de cada campus (CRM#533). Antes de `/:provider`,
 // por lo mismo. Sin `projectAccess`: el controlador recorta por el ámbito de
 // quien pide, como `/estado`. Solo superadmin y admin (`integrations.salud`).
@@ -47,6 +50,11 @@ router.put('/moodle/categorias', puede('integrations.edit'), projectAccess, cate
 // Ver, quien ve Integraciones; guardar, probar y quitar, solo admin y superadmin
 // (`integrations.google`). `:servicio` es `ga4` o `gsc`.
 router.post('/google/gsc/sitios',      puede('integrations.google'), projectAccess, google.sitios);
+// La sincronización del campus y los umbrales del aviso, desde la tarjeta (CRM#1210):
+// sin `.env`. Mismo permiso que conectar la cuenta.
+router.put('/google/gsc/umbrales',     puede('integrations.google'), projectAccess, google.guardarUmbrales);
+router.put('/google/:servicio/sincronizacion', puede('integrations.google'), projectAccess, google.ponerSincronizacion);
+router.post('/google/:servicio/sincronizar',   puede('integrations.google'), projectAccess, google.sincronizarAhora);
 router.get('/google/:servicio',        puede('integrations.view'), projectAccess, google.ver);
 router.put('/google/:servicio',        puede('integrations.google'), projectAccess, google.guardar);
 router.post('/google/:servicio/probar', puede('integrations.google'), projectAccess, google.probar);

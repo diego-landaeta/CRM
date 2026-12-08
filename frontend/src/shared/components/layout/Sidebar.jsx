@@ -63,7 +63,9 @@ import {
   // Los de los encabezados de seccion (#105). Ninguno repite el de una
   // entrada de su propia seccion: si el encabezado lleva el mismo dibujo
   // que una de sus filas, deja de ordenar y pasa a confundir.
-  Flask, House, Funnel, Books, ChalkboardTeacher, Bank, Shuffle, ChartPieSlice, EnvelopeSimple, LinkSimple } from '@phosphor-icons/react';
+  Flask, House, Funnel, Books, ChalkboardTeacher, Bank, Shuffle, ChartPieSlice, EnvelopeSimple, LinkSimple,
+  Bell, Sliders, MoneyWavy,
+} from '@phosphor-icons/react';
 import { linksPagoEncendidos } from '@/shared/lib/linksPago';
 import { funcionEncendida } from '@/shared/lib/funcionesDelServidor';
 import { useAuth } from '@/contexts/AuthContext';
@@ -90,6 +92,7 @@ import { tipoDelMenu } from '@/shared/lib/proyectosIA';
 import { abrirPedirAcceso } from '@/modules/soporte/lib/accesos';
 import { MARCA } from '@/shared/config/marca';
 import VerRecorrido from '@/shared/components/ui/VerRecorrido';
+import { soloSupervisaTutores } from '@/shared/lib/soloSupervisaTutores';
 
 import { reagruparMenu } from './bloquesDelMenu';
 
@@ -286,8 +289,8 @@ export const SECCIONES_DE_ANTES = [
       { label: 'Google Analytics', to: '/google-analytics', detail: 'Lo que pasa antes del lead', icon: ChartLineUp, roles: ['superadmin', 'admin'], permiso: 'google_analytics.view', oPermiso: 'google_analytics.view' },
       // Tráfico orgánico (CRM#36): Search Console, búsquedas, páginas e indexación.
       { label: 'Tráfico orgánico', to: '/trafico-organico', detail: 'Search Console', icon: MagnifyingGlass, roles: ['superadmin', 'admin'], permiso: 'search_console.view', oPermiso: 'search_console.view' },
-      // Google Ads («Próximamente», #226) sale del menú hasta que tenga pantalla
-      // (#534, parte 3; `menu-sin-proximamente-534`).
+      // Google Ads (CRM#54): campañas, grupos y anuncios con su gasto y su coste por venta.
+      { label: 'Google Ads', to: '/google-ads', detail: 'Gasto y coste por venta', icon: ChartBar, roles: ['superadmin', 'admin'], permiso: 'google_ads.view', oPermiso: 'google_ads.view' },
     ],
   },
   {
@@ -324,7 +327,9 @@ export const SECCIONES_DE_ANTES = [
       // desde «Mi campus». La pantalla sigue en /mis-cursos para los enlaces de los correos.
       // #681: sus cursos en Moodle, con lo que tiene por corregir y contestar.
       // Y administración (Diego, 25/11), con «Mi campus de administración»: todo el campus.
-      { label: 'Mi campus', to: '/mis-cursos/campus', detail: 'Por corregir, dudas y alumnos', icon: ClipboardText, roles: ['superadmin', 'admin', 'tutor', 'tutor_redactor'], statusTag: 'Pruebas', permiso: ['tutores.mis_cursos', 'tutores.campus_administracion', 'tutores.supervisar'] },
+      // Quien solo supervisa tutores (sin cursos propios ni administración) no tiene nada
+      // por corregir: su detalle dice dónde está lo suyo (UX 28/11, CRM#1266).
+      { label: 'Mi campus', to: '/mis-cursos/campus', detail: 'Por corregir, dudas y alumnos', detailSoloSupervisa: 'Supervisar tutores', icon: ClipboardText, roles: ['superadmin', 'admin', 'tutor', 'tutor_redactor'], statusTag: 'Pruebas', permiso: ['tutores.mis_cursos', 'tutores.campus_administracion', 'tutores.supervisar'] },
       // Consultas de alumnos (#188): el tutor, su bandeja; administración, todas.
       { label: 'Consultas', to: '/consultas', detail: 'Las dudas de los alumnos', icon: ChatCircleText, roles: ['superadmin', 'admin', 'tutor', 'tutor_redactor'], module: 'tutores', statusTag: 'Pruebas', permiso: ['consultas.view', 'consultas.atender'], oPermiso: 'consultas.view' },
       { label: 'Sin tutor', to: '/tutores/sin-tutor', detail: 'Formaciones sin asignar', icon: Warning, roles: ['superadmin', 'admin'], module: 'tutores', permiso: 'tutores.gestionar', oPermiso: 'tutores.gestionar' },
@@ -369,7 +374,7 @@ export const SECCIONES_DE_ANTES = [
       { label: 'Conversiones', seguirPorRol: true, to: '/finanzas/conversiones', detail: 'Los que compraron', icon: CurrencyEur, roles: ['superadmin', 'admin'], module: 'conversions', statusTag: 'Pruebas', permiso: 'conversions.view' },
       { label: 'Egresos', to: '/finanzas/egresos', detail: 'Gastos y salidas', icon: TrendDown, roles: ['superadmin', 'admin'], module: 'accounting_expenses', statusTag: 'Pruebas', permiso: 'expenses.view' },
       { label: 'Cuentas por cobrar', to: '/finanzas/por-cobrar', detail: 'Pendiente de cobro', icon: Wallet, roles: ['superadmin', 'admin', 'soporte', ...ROLES_DE_GESTORA], permiso: 'accounting.por_cobrar' },
-      { label: 'Cuentas por pagar', to: '/finanzas/por-pagar', detail: 'Pendiente de pago', icon: Receipt, roles: ['superadmin', 'admin'], module: 'accounting_payable', statusTag: 'Pruebas', permiso: 'accounts_payable.view' },
+      { label: 'Cuentas por pagar', to: '/finanzas/por-pagar', detail: 'Pendiente de pago', icon: MoneyWavy, roles: ['superadmin', 'admin'], module: 'accounting_payable', statusTag: 'Pruebas', permiso: 'accounts_payable.view' },
       { label: 'Comisiones', salvoTipo: ['ia'], to: '/finanzas/comisiones', detail: 'Del equipo comercial', icon: HandCoins, roles: ['superadmin', 'admin'], module: 'commissions', statusTag: 'Pruebas', permiso: 'commissions.view' },
       { label: 'Nóminas', salvoTipo: ['ia'], to: '/finanzas/nominas', detail: 'Pagos al equipo', icon: Calculator, roles: ['superadmin', 'admin'], module: 'payroll', statusTag: 'Pruebas', permiso: 'payroll.view' },
       { label: 'Pendientes de facturar', seguirPorRol: true, to: '/finanzas/pendiente-facturar', detail: 'Ventas sin factura', icon: WarningCircle, roles: ['superadmin', 'admin'], statusTag: 'Pruebas', permiso: 'facturas.view' },
@@ -498,28 +503,32 @@ export const SECCIONES_DE_ANTES = [
       { label: 'Novedades', to: '/novedades', detail: 'Lo nuevo de cada versión', icon: Sparkle, roles: ['superadmin', 'admin', ...ROLES_DE_GESTORA, 'soporte'], permiso: 'novedades.view' },
       { label: 'Mensajes', to: '/mensajes', detail: 'Del equipo', icon: ChatsCircle, permiso: 'mensajes.usar' },
       { label: 'Solicitudes de cambio', to: '/solicitudes-cambio', detail: 'Pedir un cambio', icon: GitMerge, permiso: 'change_requests.view' },
-      { label: 'Notificaciones', to: '/notificaciones', detail: 'Lo que ha pasado', icon: BookOpen },
+      { label: 'Notificaciones', to: '/notificaciones', detail: 'Lo que ha pasado', icon: Bell },
       // El tutor entra aqui: es donde cambia su contraseña.
-      { label: 'Mis preferencias', to: '/preferencias', detail: 'Tus ajustes', icon: UserCircle, roles: ['superadmin', 'admin', ...ROLES_DE_GESTORA, 'tutor', 'colaborador', 'tutor_redactor'] },
+      { label: 'Mis preferencias', to: '/preferencias', detail: 'Tus ajustes', icon: Sliders, roles: ['superadmin', 'admin', ...ROLES_DE_GESTORA, 'tutor', 'colaborador', 'tutor_redactor'] },
       { label: 'Soporte', to: '/soporte', detail: 'Ayuda y contacto', icon: Headset },
       // Incidencias (#253). Diego: «en el menú, al lado de Soporte». Los mismos
       // roles que traen `incidencias.view` de serie (la gestora ve las suyas).
-      { label: 'Incidencias', to: '/incidencias', detail: 'Lo que salió mal y cómo se arregló', icon: WarningDiamond, roles: ['superadmin', 'admin', ...ROLES_DE_GESTORA, 'soporte'], permiso: 'incidencias.view' },
+      { label: 'Incidencias', to: '/incidencias', detail: 'Lo que falló y cómo va', icon: WarningDiamond, roles: ['superadmin', 'admin', ...ROLES_DE_GESTORA, 'soporte'], permiso: 'incidencias.view' },
       // Claves y variables (#80). Desde CRM#632 (03/11) también el admin, que
       // ve las de sus campus; guardar y revelar siguen siendo de soporte.
       { label: 'Claves y variables', to: '/configuracion/claves', detail: 'Credenciales del proyecto', icon: Key, roles: ['superadmin', 'admin', 'soporte'], permiso: 'credentials.view' },
+      // Módulos y tareas programadas (#1276): encender, apagar y la hora de cada tarea. Solo super admin.
+      { label: 'Módulos y tareas programadas', to: '/configuracion/tareas-programadas', detail: 'Lo que el CRM hace solo y cuándo', icon: Clock, roles: ['superadmin'], permiso: 'tareas_programadas.view' },
       // El registro (#111). Los mismos roles que exige el servidor con
       // `roleGuard('admin', 'superadmin')`: cruza todas las fichas y a todos
       // los compañeros, y ofrecerlo a quien la API va a negar es peor que no
       // ofrecerlo.
       { label: 'Registro', to: '/registro', detail: 'Todo lo que ha pasado', icon: ClipboardText, roles: ['superadmin', 'admin'], permiso: 'registro.view' },
       // Los correos que salen del CRM (#146). Mismos roles que el Registro, y
-      // aqui pesa mas: esto enseña el TEXTO de correos a personas.
-      { label: 'Correos', to: '/correos', detail: 'Lo que ha mandado el CRM', icon: EnvelopeSimple, roles: ['superadmin', 'admin'], permiso: 'correos.view' },
+      // aqui pesa mas: esto enseña el TEXTO de correos a personas. El detalle
+      // nombra los buzones (UX 28/11, #1269): se conectan desde aquí, y solo con
+      // «lo que ha mandado el CRM» nadie los encontraba.
+      { label: 'Correos', to: '/correos', detail: 'Lo enviado y los buzones conectados', icon: EnvelopeSimple, roles: ['superadmin', 'admin'], permiso: 'correos.view' },
       // Lo que enseña pide `status.view` (piezas y correos), `credentials.view` o
       // `woocommerce.view`: sin ninguno, la pantalla era solo 403 (#631).
       { label: 'Status', to: '/status', detail: 'Si algo está caído', icon: Activity, permiso: ['status.view', 'credentials.view', 'woocommerce.view'] },
-      { label: 'Manual de usuario', to: '/manual', detail: 'Cómo se usa cada cosa', icon: BookOpen },
+      { label: 'Manual del CRM', to: '/manual', detail: 'Cómo se usa cada cosa', icon: BookOpen },
     ],
   },
 ];
@@ -584,7 +593,7 @@ export function hayRutaMasConcreta(camino, ruta, rutas = RUTAS_DEL_MENU) {
 }
 
 // CRM-217: catálogo de labels personalizables del sidebar para el editor de
-// "Etiquetas sidebar" en ProjectSettingsDialog. Cada label original sirve de
+// «Etiquetas del menú» en ProjectSettingsDialog. Cada label original sirve de
 // clave de override en `projects.sidebar_labels`.
 export function getSidebarLabelCatalog() {
   return NAV_SECTIONS.map((section) => {
@@ -889,7 +898,11 @@ export function esSoloColaboraciones(user) {
 export function entradasDeSeccion(section, { user, can, modules, projectType, soloColab }) {
   return section.items
     .filter((item) => !item.permiso || [].concat(item.permiso).some((p) => pasaPermisoDeRoles({ permiso: p }, can)))
-    .filter((item) => canSeeItem(item, rolesDe(user), modules, projectType, soloColab, user, can));
+    .filter((item) => canSeeItem(item, rolesDe(user), modules, projectType, soloColab, user, can))
+    // Quien solo supervisa tutores (UX 28/11, CRM#1266): en «Mi campus» no hay nada
+    // suyo por corregir, así que el detalle dice lo que sí encuentra. La regla es la
+    // misma con la que la pantalla le abre la pestaña «Supervisión de tutores».
+    .map((item) => (item.detailSoloSupervisa && soloSupervisaTutores(can) ? { ...item, detail: item.detailSoloSupervisa } : item));
 }
 
 /**
@@ -1826,20 +1839,32 @@ export default function Sidebar({ onNavigate, collapsed = false, onToggleCollaps
               <div className="py-1.5">
                 <UserMenuItem
                   icon={UserCircle}
-                  label="Mi perfil"
+                  label="Mi cuenta"
                   onClick={() => { setUserMenuOpen(false); navigate('/perfil'); onNavigate?.(); }}
                 />
                 {/* Y el project manager, que ve todo (Diego, 04/11): Usuarios y Roles, en solo lectura. */}
                 {(user?.role === 'admin' || user?.role === 'superadmin' || rolesDe(user).includes('project_manager')) && (
                   // «del CRM»: desde el menú personal se esperaba llegar a lo
                   // suyo, y esto son los proyectos, usuarios y APIs de todo el
-                  // CRM (#208). Lo personal es «Mi perfil», justo encima.
+                  // CRM (#208). Lo personal es «Mi cuenta», justo encima.
                   <UserMenuItem
                     icon={Gear}
                     label="Configuración del CRM"
                     onClick={() => { setUserMenuOpen(false); navigate('/configuracion'); onNavigate?.(); }}
                   />
                 )}
+                {/* El Manual y Soporte, como en CRM-ISEIE (03/12/2026): el menú de usuario,
+                    el mismo en los dos CRM. */}
+                <UserMenuItem
+                  icon={BookOpen}
+                  label="Manual del CRM"
+                  onClick={() => { setUserMenuOpen(false); navigate('/manual'); onNavigate?.(); }}
+                />
+                <UserMenuItem
+                  icon={Headset}
+                  label="Soporte"
+                  onClick={() => { setUserMenuOpen(false); navigate('/soporte'); onNavigate?.(); }}
+                />
                 {/* CRM#820: un alta, un permiso, un campus o Claude, a soporte como ticket. Para todos. */}
                 <UserMenuItem
                   icon={Key}

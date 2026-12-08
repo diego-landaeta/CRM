@@ -133,7 +133,7 @@ export const SECCIONES = [
         clave: 'ventas', nombre: 'Ventas', acciones: [
           a('view', 'Ver sus ventas', 'Sus cifras: por cliente, por producto, facturado y su evolución.', TODOS),
           a('registrar', 'Registrar una venta', 'Apuntar una venta nueva desde Ventas.', COMERCIAL),
-          a('view_equipo', 'Ver las ventas del equipo', 'El resumen y las ventas por asesora de todo el equipo.', yPM(ADMIN_SOPORTE), { requiere: ['ventas.view'] }),
+          a('view_equipo', 'Ver las ventas del equipo', 'Las ventas por asesora y la tabla de todo el equipo (el resumen de arriba lo ve cada uno con lo suyo).', yPM(ADMIN_SOPORTE), { requiere: ['ventas.view'] }),
           // Solo admin y gestora (IDOR de las metas): antes la ruta no pedía rol y un tutor, soporte o project
           // manager podía fijar o borrar la meta de cualquiera. Cambio pendiente de aprobar: `metas-sin-soporte-ni-pm`.
           a('metas', 'Metas de venta', 'Poner y quitar metas (una gestora, solo la suya; un admin, la de su gente).', ['admin', 'gestor'], { nunca: ['tutor', 'soporte', 'project_manager', 'colaborador'] }),
@@ -236,6 +236,11 @@ export const SECCIONES = [
         clave: 'meta_ads', nombre: 'Meta Ads', acciones: [
           a('view', 'Ver Meta Ads', 'Cuentas, campañas, anuncios y su rendimiento.', yPM(ADMIN_SOPORTE)),
           a('edit', 'Conectar y sincronizar Meta Ads', 'Conectar cuentas, sincronizarlas y asociar campañas a productos.', ADMIN_SOPORTE),
+          // CRM#1209: la app de Meta es de todo el CRM (no de un campus) y su secreto
+          // renueva los tokens de todos. Además de `edit`: las dos rutas piden las dos.
+          // Solo el superadmin (Diego, 28/11): un admin está recortado a sus campus y
+          // aquí vería y renovaría los tokens de todos. Como `facturas.cola`.
+          a('app', 'Configurar la app de Meta', 'El ID y el secreto de la app de Meta de todo el CRM, probarla y quitarla, y la renovación automática de los tokens de todos los campus (encenderla, sus días y «Renovar ahora»). Solo para quien ve el CRM entero.', NADIE, { requiere: ['meta_ads.edit'] }),
         ],
       },
       {
@@ -250,6 +255,15 @@ export const SECCIONES = [
         clave: 'search_console', nombre: 'Search Console', acciones: [
           a('view', 'Ver Tráfico orgánico', 'Clics, impresiones, posición, búsquedas y páginas de Google, y qué páginas de formación no están indexadas.', yPM(ADMIN_SOPORTE)),
           a('edit', 'Sincronizar Search Console', 'Traer ya los datos de Search Console de un campus.', ADMIN_SOPORTE),
+        ],
+      },
+      {
+        // CRM#54: campañas, grupos y anuncios de Google con su gasto y su coste por venta.
+        clave: 'google_ads', nombre: 'Google Ads', acciones: [
+          a('view', 'Ver Google Ads', 'Campañas, grupos y anuncios de Google con su gasto, y lo que han traído al CRM.', yPM(ADMIN_SOPORTE)),
+          a('edit', 'Conectar y sincronizar Google Ads', 'Conectar la cuenta de Google Ads del campus en Integraciones (probarla y quitarla), traer ya sus datos y asociar campañas a otro campus.', ADMIN_SOPORTE),
+          // CRM#1273: el cliente OAuth de Google y el developer token, de todo el CRM.
+          a('app', 'Configurar la app de Google', 'El cliente OAuth de Google (ID y secreto) y el developer token de la MCC con los que el CRM habla con Google Ads, de todo el CRM: ponerlos, probarlos y quitarlos. Solo para quien ve el CRM entero.', NADIE, { requiere: ['google_ads.edit'] }),
         ],
       },
     ],
@@ -339,7 +353,7 @@ export const SECCIONES = [
           // Diego, 25/11/2026 (sobre CRM#1113): la baja o el desistimiento del alumno en la venta.
           // Como editar o cobrar la venta, la gestora la da en LAS SUYAS (ventaPorId) y la líder
           // de equipo en las de su equipo: es quien habla con el alumno. No toca dinero.
-          a('baja_alumno', 'Dar de baja al alumno', 'Apuntar en la venta la baja o el desistimiento del alumno (fecha, motivo y nota) y deshacerla. Deja de contar como activo en Formaciones › Alumnos; no anula facturas ni toca cobros ni Moodle. Una gestora, en sus ventas.', [...ADMIN, 'gestor']),
+          a('baja_alumno', 'Dar de baja al alumno', 'Apuntar en la venta la baja o el desistimiento del alumno (fecha, motivo y nota) y deshacerla. Deja de contar como activo en Formaciones › Alumnos; no anula facturas ni toca Moodle; con «No pagará más», apaga el cobro automático y cancela la suscripción de Stripe. Una gestora, en sus ventas.', [...ADMIN, 'gestor']),
           a('sin_gestora', 'Venta sin gestora', 'Registrar una venta que no es de nadie: no cuenta en el informe de ninguna gestora.', ADMIN),
         ],
       },
@@ -457,7 +471,9 @@ export const SECCIONES = [
           // que prueba sin cambiar nada). Solo superadmin y admin, cada uno en lo suyo.
           // CRM#1099: la cuenta de servicio de Google de cada campus (GA4 y Search
           // Console). Verla va con `view`; cargarla, probarla y quitarla, solo admin.
-          a('google', 'Conectar Google Analytics y Search Console', 'Subir la cuenta de servicio de Google de un campus, elegir su propiedad de GA4 o de Search Console, probarla y quitarla.', ADMIN),
+          // CRM#1210: y encender su sincronización, «Sincronizar ahora» y los umbrales
+          // del aviso de caída de Search Console, sin `.env`.
+          a('google', 'Conectar Google Analytics y Search Console', 'Subir la cuenta de servicio de Google de un campus, elegir su propiedad de GA4 o de Search Console, probarla y quitarla; encender su sincronización, sincronizar ahora y poner los umbrales del aviso de caída de Search Console.', ADMIN),
           a('salud', 'Ver la salud de las conexiones', 'Si cada conexión de sus campus funciona (Stripe, Moodle, WooCommerce, Brevo, Meta, webhooks), con su última señal y el motivo si falla; y comprobarlas ahora.', ADMIN),
         ],
       },
@@ -574,6 +590,8 @@ export const SECCIONES = [
           a('usar', 'Usar el MCP', 'Conectar su Claude al CRM con su URL personal.', ADMIN, { nunca: ['tutor', 'tutor_redactor', 'colaborador'], nuncaPrincipal: ['tutor', 'tutor_redactor', 'colaborador'], soloPrincipal: true }),
           a('administrar', 'Administrar el MCP', 'Dar o quitar el MCP a personas de sus campus y ver qué se ha consultado.', ADMIN),
           a('supervisar', 'Apagar el MCP', 'El interruptor de emergencia y rechazar conexiones ajenas.', NADIE),
+          // #1277: lo que antes solo se ponía en el .env (MCP_CODIGO_*, MCP_TOKEN_*, MCP_ALERTA*…).
+          a('seguridad', 'Ajustar la seguridad del MCP', 'El código al conectar, la caducidad de las URLs, las alertas y a quién llegan, el máximo de filas y los límites de Moodle, para todo el CRM.', NADIE),
         ],
       },
       {
@@ -644,6 +662,11 @@ export const SECCIONES = [
         // campus; quien lo tenga sin ser admin, todos los tickets, como soporte.
         clave: 'soporte', nombre: 'Soporte', acciones: [
           a('gestionar', 'Atender tickets de Soporte', 'Responder los tickets, escribir notas internas y cambiarles el estado (en curso, resuelto, cerrado).', ADMIN_SOPORTE, { independiente: true }),
+          // CRM#1307 (Diego, 01/12): quien apunta un ticket por otra persona (admin o
+          // soporte) dice de quién es con «Lo reporta». El ticket pasa a ser de esa
+          // persona y queda dicho quién lo apuntó.
+          a('reportar_por_otro', 'Apuntar tickets de otra persona', 'Abrir un ticket a nombre de otra persona del CRM («Lo reporta»): el ticket es suyo y queda dicho quién lo apuntó.',
+            ADMIN_SOPORTE, { independiente: true }),
         ],
       },
       {
@@ -694,6 +717,15 @@ export const SECCIONES = [
           a('view', 'Ver el estado', 'Errores, piezas y correos del sistema.', yPM(ADMIN_SOPORTE)),
           a('edit', 'Apuntar incidencias', 'Abrir y cerrar incidencias y cambiar el estado de cada pieza.', ADMIN_SOPORTE),
           a('vista_previa_correos', 'Vista previa de correos', 'Ver cómo salen los correos del sistema.', yPM(SOPORTE)),
+        ],
+      },
+      {
+        // CRM#1276: lo que antes solo se ponía en el .env de cada tarea programada
+        // (*_DISABLED, *_TICK_MS, *_HORA) y de cada módulo (*_EN_PRODUCCION, *_ACTIVO).
+        // De todo el CRM: solo el super admin.
+        clave: 'tareas_programadas', nombre: 'Módulos y tareas programadas', acciones: [
+          a('view', 'Ver los módulos y las tareas programadas', 'Qué módulos están encendidos y de dónde sale; qué tareas, cada cuánto van, a qué hora, y cuándo corrieron por última vez y cómo les fue.', NADIE),
+          a('edit', 'Cambiar los módulos y las tareas programadas', 'Encender o apagar cada módulo (también lo que aún está en pruebas, como el cobro automático) y cada tarea, cada cuánto va y la hora de sus avisos, sin reiniciar el servidor.', NADIE, { requiere: ['tareas_programadas.view'] }),
         ],
       },
       {

@@ -28,14 +28,15 @@ import { consultasApi, type ConsultaFila } from '@/modules/consultas/api/consult
 import Progreso from '@/modules/moodle/components/ProgresoCurso';
 // El recorrido guiado de la pantalla (#928): solo con el botón (CRM#1012).
 import VerRecorrido from '@/shared/components/ui/VerRecorrido';
-// «Mi campus» de administración (Diego, 25/11): todo el campus, con su permiso.
-import usePermission from '@/shared/hooks/usePermission';
-import CampusAdministracion from '../components/CampusAdministracion';
 // La redactora ve lo suyo (#1026): su cuenta y su rol en los cursos que redacta. En pruebas.
 import RedaccionEnMoodle from '../components/RedaccionEnMoodle';
 import { SOLO_EN_PRUEBAS } from '@/shared/lib/soloEnPruebas';
+// «Mi campus» de administración (Diego, 25/11): todo el campus, con su permiso.
+import usePermission from '@/shared/hooks/usePermission';
+import CampusAdministracion from '../components/CampusAdministracion';
 // Supervisión de tutores (26/11/2026, gemela de CRM-ISEIE): con `tutores.supervisar`, lo de los demás tutores, solo lectura.
 import SupervisionTutores from '../components/SupervisionTutores';
+import { soloSupervisaTutores } from '@/shared/lib/soloSupervisaTutores';
 
 /*
   «Mi campus» (#681): lo que la tutora tiene que hacer hoy en Moodle.
@@ -446,7 +447,8 @@ export default function MiCampusPage() {
   const [leidoAdministracion, setLeidoAdministracion] = useState<string | null>(null);
   // Sin el permiso de administración, las pestañas de siempre (tutoras y redactoras, igual que antes).
   // Con «Supervisar tutores» (26/11/2026), su pestaña al final; quien solo supervisa, solo esa.
-  const soloSupervisa = puedeSupervisar && !puedeMios && !puedeAdministracion;
+  // La misma regla que usa el menú para decirle «Supervisar tutores» (CRM#1266).
+  const soloSupervisa = soloSupervisaTutores(can);
   const pestanas: Array<{ id: Vista; label: string; icono: React.ReactNode }> = [
     ...(soloSupervisa ? [] : !puedeAdministracion
       ? [...(soloRedactora ? PESTANAS.filter((t) => t.id !== 'cursos') : PESTANAS)]
@@ -578,8 +580,11 @@ export default function MiCampusPage() {
         subtitle={subtitulo}
         actions={(
           <>
-          {/* El recorrido (#928): solo con el botón (CRM#1012). */}
-          <VerRecorrido id="mi-campus" listo={vista !== 'campus' || !cargando} compacto />
+          {/* El recorrido (#928): solo con el botón (CRM#1012). En la pestaña de
+              supervisión, el suyo (CRM#1266): el de «Mi campus» no la explica. */}
+          {vista === 'supervision'
+            ? <VerRecorrido id="supervision-tutores" compacto />
+            : <VerRecorrido id="mi-campus" listo={vista !== 'campus' || !cargando} compacto />}
           {vista === 'campus' && (
           <Button data-recorrido="mi-campus-actualizar" variant="outline" size="sm" disabled={cargando} onClick={actualizar} className="h-8 text-secundario">
             <ArrowsClockwise size={14} className={cn('mr-1.5', cargando && 'animate-spin')} aria-hidden />

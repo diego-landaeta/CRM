@@ -179,6 +179,17 @@ CAMBIOS.push({
   aprobadoPor: 'Diego, 06/11',
 });
 
+// #1272 (Diego, 28/11): la opción A de la issue.
+CAMBIOS.push({
+  id: 'resumen-ventas-gestora',
+  que: 'La gestora puede pedir el resumen de Ventas (las cinco tarjetas de arriba), recortado a lo suyo, como la serie, el desglose y los países. Las ventas por asesora, la tabla del equipo y las ventas sin formación siguen solo para el equipo de administración.',
+  motivo: 'Prueba de usabilidad del 28/11: a la gestora `/ventas/resumen` le daba 403 y las tarjetas se quedaban cargando para siempre. El controlador ya la recortaba a lo suyo (`filtrosDeQuery` → `alcanceComercial`): no ve nada que no viera ya en la serie y el desglose.',
+  filas: ['GET /api/ventas/resumen'],
+  roles: ['gestor'],
+  sentido: 'gana',
+  aprobadoPor: 'Diego, 28/11',
+});
+
 /** ¿Está aprobado (o pendiente de aprobar en esta lista) que esta fila cambie para este rol? */
 export function cambioPrevisto(filaId, rol) {
   return CAMBIOS.find((c) => c.filas.includes(filaId) && c.roles.includes(rol)) || null;
@@ -663,6 +674,38 @@ export const CAMBIOS_DE_MENU = [
     aprobadoPor: 'Pendiente de Diego (menú por permiso)',
   },
   {
+    id: 'menu-google-analytics-55',
+    que: '«Publicidad › Google Analytics»: visitas de la web por día, por canal y por página de entrada, cruzadas con prospectos y ventas (CRM#55). La ve quien tiene `google_analytics.view`, clave nueva: admin, soporte y project manager de serie, cada uno en sus campus. Sincronizar a mano, `google_analytics.edit` (admin y soporte).',
+    motivo: 'CRM#55: el embudo empezaba cuando alguien deja su teléfono; con GA4 se ve lo de antes, y si un curso no vende porque no lo ven o porque no convence.',
+    perfiles: {
+      superadmin: ['+ Publicidad › Google Analytics'],
+      admin: ['+ Publicidad › Google Analytics'],
+      soporte: ['+ Publicidad › Google Analytics'],
+      project_manager: ['+ Publicidad › Google Analytics'],
+      'gestora+admin': ['+ Publicidad › Google Analytics'],
+    },
+    rutas: {
+      'Publicidad › Google Analytics': 'GET /api/google-analytics/estado',
+    },
+    aprobadoPor: 'Pendiente de Diego (CRM#55)',
+  },
+  {
+    id: 'menu-trafico-organico-36',
+    que: '«Publicidad › Tráfico orgánico»: clics, impresiones, CTR y posición de Google comparados con el periodo anterior, las búsquedas, las páginas con muchas impresiones y CTR bajo y las páginas de formación sin indexar (CRM#36). La ve quien tiene `search_console.view`, clave nueva: admin, soporte y project manager de serie, cada uno en sus campus. Sincronizar a mano, `search_console.edit` (admin y soporte).',
+    motivo: 'CRM#36 (tarea 222 de Carlos): hacer el análisis SEO desde el CRM sin entrar en Search Console. Sustituye a «Campañas › Tráfico orgánico», que decía «Aún no conectado» y había salido del menú (#534).',
+    perfiles: {
+      superadmin: ['+ Publicidad › Tráfico orgánico'],
+      admin: ['+ Publicidad › Tráfico orgánico'],
+      soporte: ['+ Publicidad › Tráfico orgánico'],
+      project_manager: ['+ Publicidad › Tráfico orgánico'],
+      'gestora+admin': ['+ Publicidad › Tráfico orgánico'],
+    },
+    rutas: {
+      'Publicidad › Tráfico orgánico': 'GET /api/search-console/estado',
+    },
+    aprobadoPor: 'Pendiente de Diego (CRM#36)',
+  },
+  {
     id: 'menu-apostillas',
     que: 'Clientes › Apostillas (el trámite de la Apostilla de La Haya) sale a todos los que entran al CRM: admin, gestoras, líder, soporte y project manager. Tutores y colaboradores, no.',
     motivo: 'CRM#1130 / CRM-ISEIE#786 (Diego, 25/11/2026): «lo ven todos», un producto propio que tiene que poder medirse. Es una pantalla nueva con su permiso `apostillas.view` y su ruta nueva: nadie pierde nada.',
@@ -696,36 +739,28 @@ export const CAMBIOS_DE_MENU = [
     aprobadoPor: 'Diego, 25/11',
   },
   {
-    id: 'menu-google-analytics-55',
-    que: '«Publicidad › Google Analytics»: visitas de la web por día, por canal y por página de entrada, cruzadas con prospectos y ventas (CRM#55). La ve quien tiene `google_analytics.view`, clave nueva: admin, soporte y project manager de serie, cada uno en sus campus. Sincronizar a mano, `google_analytics.edit` (admin y soporte).',
-    motivo: 'CRM#55: el embudo empezaba cuando alguien deja su teléfono; con GA4 se ve lo de antes, y si un curso no vende porque no lo ven o porque no convence.',
+    id: 'menu-google-ads-54',
+    que: '«Publicidad › Google Ads»: campañas, grupos y anuncios de Google con su gasto, y los prospectos, ventas y coste por venta que han traído al CRM (CRM#54). La ve quien tiene `google_ads.view`, clave nueva: admin, soporte y project manager de serie, cada uno en sus campus. Sincronizar a mano y asociar una campaña a otro campus, `google_ads.edit` (admin y soporte).',
+    motivo: 'CRM#54: el CRM no sabía nada de Google Ads; ni gasto, ni campañas. Sustituye a «Campañas › Google Ads», que enseñaba «Aún no conectado» (#216).',
     perfiles: {
-      superadmin: ['+ Publicidad › Google Analytics'],
-      admin: ['+ Publicidad › Google Analytics'],
-      soporte: ['+ Publicidad › Google Analytics'],
-      project_manager: ['+ Publicidad › Google Analytics'],
-      'gestora+admin': ['+ Publicidad › Google Analytics'],
+      superadmin: ['+ Publicidad › Google Ads'],
+      admin: ['+ Publicidad › Google Ads'],
+      soporte: ['+ Publicidad › Google Ads'],
+      project_manager: ['+ Publicidad › Google Ads'],
+      'gestora+admin': ['+ Publicidad › Google Ads'],
     },
     rutas: {
-      'Publicidad › Google Analytics': 'GET /api/google-analytics/estado',
+      'Publicidad › Google Ads': 'GET /api/google-ads/estado',
     },
-    aprobadoPor: 'Pendiente de Diego (CRM#55)',
+    aprobadoPor: 'Diego, 27/11',
   },
   {
-    id: 'menu-trafico-organico-36',
-    que: '«Publicidad › Tráfico orgánico»: clics, impresiones, CTR y posición de Google comparados con el periodo anterior, las búsquedas, las páginas con muchas impresiones y CTR bajo y las páginas de formación sin indexar (CRM#36). La ve quien tiene `search_console.view`, clave nueva: admin, soporte y project manager de serie, cada uno en sus campus. Sincronizar a mano, `search_console.edit` (admin y soporte).',
-    motivo: 'CRM#36 (tarea 222 de Carlos): hacer el análisis SEO desde el CRM sin entrar en Search Console. Sustituye a «Campañas › Tráfico orgánico», que decía «Aún no conectado» y había salido del menú (#534).',
-    perfiles: {
-      superadmin: ['+ Publicidad › Tráfico orgánico'],
-      admin: ['+ Publicidad › Tráfico orgánico'],
-      soporte: ['+ Publicidad › Tráfico orgánico'],
-      project_manager: ['+ Publicidad › Tráfico orgánico'],
-      'gestora+admin': ['+ Publicidad › Tráfico orgánico'],
-    },
-    rutas: {
-      'Publicidad › Tráfico orgánico': 'GET /api/search-console/estado',
-    },
-    aprobadoPor: 'Pendiente de Diego (CRM#36)',
+    id: 'menu-tareas-programadas',
+    que: '«Sistema › Módulos y tareas programadas», nueva: cada tarea programada con su encendido, su ritmo y su hora, cuándo corrió y cómo le fue. Solo el super admin (`tareas_programadas.view`, clave nueva).',
+    motivo: 'CRM#1276 (Diego, 28/11): «una pantalla Módulos y tareas programadas en Configuración, solo para superadmin». Es una pantalla nueva con su permiso y su ruta nuevos: nadie pierde nada.',
+    perfiles: { superadmin: ['+ Sistema › Módulos y tareas programadas'] },
+    rutas: { 'Sistema › Módulos y tareas programadas': 'GET /api/tareas-programadas/' },
+    aprobadoPor: 'Diego, 28/11',
   },
 ];
 

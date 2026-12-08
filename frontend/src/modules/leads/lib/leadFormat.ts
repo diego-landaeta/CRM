@@ -13,10 +13,8 @@ import { nombreDelPais } from '@/shared/lib/paises';
 // por este nombre.
 export { formatFecha, formatRelative };
 
-export function getInitials(name: string | null | undefined): string {
-  if (!name) return '??';
-  return name.split(' ').map((w) => w[0]).join('').toUpperCase().slice(0, 2);
-}
+// Una sola forma de sacar las iniciales en todo el CRM: la de shared/lib/ui (QA, 07/12).
+export { getInitials } from '@/shared/lib/ui';
 
 export function getAvatarColor(id: number): string {
   return avatarColorFor(id);
@@ -64,6 +62,9 @@ export function getLeadExportColumns(): ExportColumn<Lead>[] {
     { key: 'estado', label: 'Estado', type: 'string', value: (l) => STATUS_LABELS_ES[l.estado] || l.estado || '' },
     { key: 'canal', label: 'Canal', type: 'string', value: (l) => l.canal || l.canal_detectado || '' },
     { key: 'origen', label: 'Origen', type: 'string', value: (l) => l.origen || '' },
+    // El clic de Google Ads y el de TikTok Ads que trajo al entrar (#1271). Vacíos si no hay.
+    { key: 'gclid', label: 'Clic de Google (gclid)', type: 'string', value: (l) => l.gclid || '' },
+    { key: 'ttclid', label: 'Clic de TikTok (ttclid)', type: 'string', value: (l) => l.ttclid || '' },
     { key: 'responsable', label: 'Responsable', type: 'string', value: (l) => l.responsable_nombre || '' },
     { key: 'producto_interes', label: 'Producto interés', type: 'string', value: (l) => l.producto_interes || '' },
     { key: 'pais', label: 'País', type: 'string', value: (l) => l.pais || '' },
