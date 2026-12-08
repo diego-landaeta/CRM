@@ -522,7 +522,7 @@ export default function IncomePage({ title = 'Ingresos', subtitlePrefix = 'Todas
               : (activeProject?.id === -1 || !activeProject?.id) ? 'all'
               : `proj:${activeProject.id}`;
             return (
-              <>
+              <span className="inline-flex flex-wrap items-center gap-2">
                 <label className="text-xs font-semibold text-muted-foreground" htmlFor="ingresos-ambito">Empresa o proyecto:</label>
                 <select
                   id="ingresos-ambito"
@@ -561,11 +561,11 @@ export default function IncomePage({ title = 'Ingresos', subtitlePrefix = 'Todas
                     </optgroup>
                   )}
                 </select>
-              </>
+              </span>
             );
           })()}
           {isAdmin && gestores.length > 0 && (
-            <>
+            <span className="inline-flex flex-wrap items-center gap-2">
               <label className="text-xs font-semibold text-muted-foreground" htmlFor="ingresos-gestora">Ver ventas de:</label>
               <select
                 id="ingresos-gestora"
@@ -580,10 +580,10 @@ export default function IncomePage({ title = 'Ingresos', subtitlePrefix = 'Todas
                   </option>
                 ))}
               </select>
-            </>
+            </span>
           )}
           {cursos.length > 1 && (
-            <>
+            <span className="inline-flex flex-wrap items-center gap-2">
               <label className="text-xs font-semibold text-muted-foreground" htmlFor="ingresos-curso">Curso:</label>
               <select
                 id="ingresos-curso"
@@ -594,7 +594,7 @@ export default function IncomePage({ title = 'Ingresos', subtitlePrefix = 'Todas
                 <option value="all">— Todos los cursos —</option>
                 {cursos.map((c) => <option key={c} value={c}>{decodificarEntidades(c)}</option>)}
               </select>
-            </>
+            </span>
           )}
           {/* Etiqueta y desplegable juntos (UX 28/11, #1269): sueltos, al
               partirse la fila «Reparto:» se quedaba al final de una y el
@@ -615,12 +615,19 @@ export default function IncomePage({ title = 'Ingresos', subtitlePrefix = 'Todas
           {/* Aqui habia OTRO RangoRapido, ademas del de la fila «Rápido:»: salian
               dos filas de «Hoy · Ayer · …» en Ingresos y en Ventas, que es esta
               misma pantalla (#223, #234). Queda el de su fila. */}
-          <label className="text-xs font-semibold text-muted-foreground" htmlFor="ingresos-desde">Desde:</label>
-          <input id="ingresos-desde" type="date" value={rango.from} onChange={(e) => setRango({ ...rango, from: e.target.value })}
-            className="h-9 px-2 rounded-md border border-border bg-card text-sm" />
-          <label className="text-xs font-semibold text-muted-foreground" htmlFor="ingresos-hasta">Hasta:</label>
-          <input id="ingresos-hasta" type="date" value={rango.to} onChange={(e) => setRango({ ...rango, to: e.target.value })}
-            className="h-9 px-2 rounded-md border border-border bg-card text-sm" />
+          {/* Igual que «Reparto:» (#1269): cada etiqueta con su control. Sueltas, en
+              el móvil «Ver ventas de:» y «Desde:» se quedaban al final de una fila
+              y su desplegable o su fecha saltaban a la siguiente (QA de #1240). */}
+          <span className="inline-flex items-center gap-2">
+            <label className="text-xs font-semibold text-muted-foreground" htmlFor="ingresos-desde">Desde:</label>
+            <input id="ingresos-desde" type="date" value={rango.from} onChange={(e) => setRango({ ...rango, from: e.target.value })}
+              className="h-9 px-2 rounded-md border border-border bg-card text-sm" />
+          </span>
+          <span className="inline-flex items-center gap-2">
+            <label className="text-xs font-semibold text-muted-foreground" htmlFor="ingresos-hasta">Hasta:</label>
+            <input id="ingresos-hasta" type="date" value={rango.to} onChange={(e) => setRango({ ...rango, to: e.target.value })}
+              className="h-9 px-2 rounded-md border border-border bg-card text-sm" />
+          </span>
           {(viewUserId !== 'all' || filterCurso !== 'all' || filterCompartidas !== 'todas' || rango.from !== rangoPorDefecto.from || rango.to !== rangoPorDefecto.to) && (
             // Limpia también la dirección (el campus no: ese se cambia arriba).
             <button type="button" onClick={() => setFiltros.reset()} className="text-[11px] text-primary hover:underline">
