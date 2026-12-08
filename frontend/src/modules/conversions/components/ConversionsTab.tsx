@@ -46,6 +46,13 @@ export default function ConversionsTab({ lead, projectId, canManage, porQueNo, p
   const [editDialogConv, setEditDialogConv] = useState<Conversion | null>(null);
   // CRM#1455: «Dar de baja» desde la ficha del cliente, en cada compra.
   const [bajaConv, setBajaConv] = useState<Conversion | null>(null);
+  // Escape cierra el diálogo de la baja, como el resto de capas.
+  useEffect(() => {
+    if (!bajaConv) return undefined;
+    const alPulsar = (e: KeyboardEvent) => { if (e.key === 'Escape') setBajaConv(null); };
+    window.addEventListener('keydown', alPulsar);
+    return () => window.removeEventListener('keydown', alPulsar);
+  }, [bajaConv]);
   const [pendingPayment, setPendingPayment] = useState<number | null>(null);
   const [pendingConversion, setPendingConversion] = useState<number | null>(null);
   const [deleteReason, setDeleteReason] = useState<string>('duplicada');
@@ -552,8 +559,7 @@ export default function ConversionsTab({ lead, projectId, canManage, porQueNo, p
               className="absolute right-2 top-2 z-10 p-1.5 rounded-md text-muted-foreground hover:bg-muted">
               <X size={16} weight="bold" />
             </button>
-            <p className="sr-only">{bajaConv.producto_contratado}</p>
-            <BajaAlumnoCard conversionId={bajaConv.id} onCambio={() => load()} />
+            <BajaAlumnoCard conversionId={bajaConv.id} producto={bajaConv.producto_contratado} onCambio={() => load()} />
           </div>
         </div>
       )}
