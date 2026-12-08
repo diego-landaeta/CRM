@@ -47,8 +47,10 @@ interface Props {
    *
    * Antes esto vivia en un boton «Refrescar» aparte, arriba: dos botones de
    * recargar en la misma pantalla, que es lo que Diego marco (#125). El aviso
-   * no se pierde —es lo unico que aquel hacia de mas—, se muda aqui.
-   */
+   * no se pierde —es lo unico que aquel hacia de mas—, se muda aqui.
+
+   */
+
   nuevos?: number;
   /** Píldoras de lo que está filtrado ahora mismo, debajo de la fila. */
   activos?: ReactNode;
@@ -85,7 +87,8 @@ export default function BarraFiltros({
   return (
     <Card padding="sm" className={cn('space-y-3', className)}>
       <div>
-        <div className={cn('grid gap-3', REJILLA)}>
+        {/* items-start: si los botones bajan de línea, la lupa no se descuelga del buscador. */}
+        <div className={cn('grid items-start gap-3', REJILLA)}>
           <label className="relative min-w-0">
             <span className="sr-only">{placeholder}</span>
             <MagnifyingGlass size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" />
@@ -114,9 +117,10 @@ export default function BarraFiltros({
             </select>
           ))}
 
-          {/* Con `extra`, los botones bajan a su propia fila: tres desplegables más
-              otro filtro no caben en una (Soporte a 1280 px cortaba «Actualizar»).
-              `flex-wrap`: en el móvil, si no caben juntos, bajan en vez de salirse. */}
+          {/* flex-wrap: con tres desplegables y un `extra` (Soporte, como admin) la fila
+              no cabía a 1280 px con el menú abierto y la página se salía 82 px (QA, 07/12).
+              Y con `extra`, los botones bajan a su propia fila: así «Actualizar» se ve entero
+              aunque el `extra` sea ancho (revisión de Novedades, 04/12). */}
           <div className={cn('flex flex-wrap items-center justify-end gap-2', extra && 'xl:col-span-full')}>
             {extra}
             {onLimpiar && hayFiltros && (

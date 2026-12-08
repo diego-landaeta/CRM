@@ -92,7 +92,7 @@ export const ROUTE_TITLES = {
   '/mensajes': 'Mensajes',
   '/manual': 'Manual',
   '/configuracion': 'Configuración',
-  '/perfil': 'Mi perfil',
+  '/perfil': 'Mi cuenta',
   '/dev/components': 'Las 22 primitivas',
   '/prueba_ui': 'Laboratorio UI',
   '/prueba_ui_leads': 'Prueba UI Prospectos',
