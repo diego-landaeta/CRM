@@ -616,13 +616,13 @@ export async function rectificar(req, res, next) {
       throw new AppError('Solo puedes emitir abonos de tus propias facturas.', 403, 'FORBIDDEN');
     }
     const { motivo, parcial, issuerId } = req.body || {};
-    const rect = await model.createRectificativa(id, {
+    const { abono, factura } = await model.rectificarConAutoAnulacion(id, {
       motivo,
       parcial: parcial != null && parcial !== '' ? Number(parcial) : null,
       overrideIssuerId: issuerId ? Number(issuerId) : null,
       userId: req.user?.userId,
     });
-    res.json({ success: true, data: rect });
+    res.json({ success: true, data: { ...abono, anulada_automaticamente: !!factura } });
   } catch (e) {
     logger.error({ e: e.message }, 'rectificar invoice failed');
     next(e);
@@ -797,6 +797,34 @@ export async function ventasSinFactura(req, res, next) {
   } catch (e) { next(e); }
 }
 
+
+
+// GET /pendientes-de-anular — CRM#1434. Facturas con abono por el
+// total pero sin marcar anuladas (el hueco histórico), para revisar y marcar.
+export async function pendientesDeAnular(req, res, next) {
+  try {
+    const pid = projectId(req);
+    res.json({ success: true, data: await model.listFacturasConAbonoTotalSinAnular(pid) });
+  } catch (e) { next(e); }
+}
+
+// POST /:id/marcar-anulada-por-abono — CRM#1434. Marca a mano una de
+// la lista de arriba, tras revalidar en el servidor que sigue cumpliendo.
+export async function marcarAnuladaPorAbono(req, res, next) {
+  try {
+    const id = Number(req.params.id);
+    if (!(await model.esFacturaQueGestiona(req.user.userId, req.user.role, id))) {
+      throw new AppError('Solo puedes anular tus propias facturas.', 403, 'FORBIDDEN');
+    }
+    const factura = await model.marcarAnuladaPorAbono(id, req.user?.userId);
+    res.json({ success: true, data: factura });
+  } catch (e) {
+    logger.error({ e: e.message }, 'marcar anulada por abono failed');
+    next(e);
+  }
+}
+
+
 export async function listSequences(req, res, next) {
   try {
     const pid = projectId(req);
@@ -888,6 +916,8 @@ export async function generarDeCola(req, res, next) {
       personas: await alcanceDeLider(req.user),
       // «Emitir igualmente» tras el aviso de posible duplicada (CRM#819).
       confirmarDuplicada: req.body?.confirmar_duplicada === true,
+      // «Emitir con la fecha del cobro» (CRM#1336/#950), en vez de con la de hoy.
+      emitirConFechaDelCobro: req.body?.emitir_con_fecha_del_cobro === true,
     });
     res.json({ success: true, data: inv });
   } catch (err) { next(err); }
@@ -919,7 +949,9 @@ export async function emitirColaHasta(req, res, next) {
     if (await alcanceDeLider(req.user)) {
       throw new AppError('Emitir la cola entera es de administración sin equipo: emite tus cobros uno a uno.', 403, 'FUERA_DE_TU_EQUIPO');
     }
-    res.json({ success: true, data: await service.emitirColaHasta(projectId, hasta, req.user.userId) });
+    res.json({ success: true, data: await service.emitirColaHasta(projectId, hasta, req.user.userId, {
+      emitirConFechaDelCobro: req.body?.emitir_con_fecha_del_cobro === true,
+    }) });
   } catch (err) { next(err); }
 }
 
