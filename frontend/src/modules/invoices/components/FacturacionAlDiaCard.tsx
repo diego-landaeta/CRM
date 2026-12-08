@@ -378,9 +378,9 @@ export default function FacturacionAlDiaCard({ projectId, titulo, ocultarSiVacia
             <Receipt size={16} weight="bold" /> Cola de facturación{titulo ? ` · ${titulo}` : ''}
           </h3>
           <p className="text-[11px] text-muted-foreground mt-1 max-w-[52ch]">
-            Todo cobro sin factura sale aquí por orden de fecha, venga de Stripe o
-            lo registre una gestora. Se emiten en orden para que la numeración no
-            se descoloque.
+            Todo cobro sin factura sale aquí por orden de fecha y, dentro del día,
+            por la hora del cargo en Stripe, venga de Stripe o lo registre una
+            gestora. Se emiten en orden para que la numeración no se descoloque.
           </p>
         </div>
       </div>
@@ -485,13 +485,13 @@ export default function FacturacionAlDiaCard({ projectId, titulo, ocultarSiVacia
                       )}
                       {c.se_adelanta && (
                         <span data-recorrido="cola-se-adelanta" title={c.se_adelanta.texto}
-                          className="block w-fit mt-0.5 px-1.5 rounded bg-info-soft text-info-soft-foreground text-[10px] font-semibold">
+                          className="block w-fit max-w-full whitespace-normal mt-0.5 px-1.5 rounded bg-info-soft text-info-soft-foreground text-[10px] font-semibold">
                           Va antes: en Stripe es anterior
                         </span>
                       )}
                       {c.factura_posterior && (
                         <span data-recorrido="cola-llego-tarde" title={c.factura_posterior.texto}
-                          className="block w-fit mt-0.5 px-1.5 rounded bg-warning-soft text-warning-soft-foreground text-[10px] font-semibold">
+                          className="block w-fit max-w-full whitespace-normal mt-0.5 px-1.5 rounded bg-warning-soft text-warning-soft-foreground text-[10px] font-semibold">
                           Llegó tarde: la {c.factura_posterior.numero} ya salió
                         </span>
                       )}
