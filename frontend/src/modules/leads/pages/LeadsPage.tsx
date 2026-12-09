@@ -991,8 +991,10 @@ export default function LeadsPage() {
           los otros siete. Un solo sitio donde mirar; lo que haya puesto lo
           canta el número del botón y las píldoras de al lado. */}
       {/* El buscador y el resto de filtros, juntos: son un solo paso del recorrido (#928). */}
-      <div data-recorrido="prospectos-filtros" className="space-y-2">
+      {/* Rediseño #1441: una fila; «Filtros» y lo filtrado a la izquierda, el buscador a la derecha. */}
+      <div data-recorrido="prospectos-filtros" className="flex flex-col gap-2 lg:flex-row lg:items-start">
       <BarraFiltros
+        className="lg:order-2 lg:w-[26rem] lg:flex-shrink-0"
         busqueda={search}
         onBusqueda={setSearch}
         placeholder="Buscar por nombre, email o teléfono"
@@ -1017,6 +1019,7 @@ export default function LeadsPage() {
 
       {/* Lo que no cabe arriba: el resto de filtros, las píldoras de lo que está
           puesto ahora mismo, y «Asignar pendientes». */}
+      <div className="min-w-0 flex-1 lg:order-1">
       <LeadsFiltersBar
         activeProject={activeProject}
         projects={campusDelAmbito}
@@ -1062,6 +1065,7 @@ export default function LeadsPage() {
           }
         }}
       />
+      </div>
       </div>
 
       {/* Error state */}
