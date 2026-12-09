@@ -32,12 +32,12 @@ export default function SubNav({ tabs, sectionLabel, sectionIcon: Icon, hueco }:
     <nav
       className={cn(
         // Los margenes negativos deshacen el relleno del contenido (AppLayout:
-        // p-4 lg:p-6 xl:p-8). Sin esto la barra sale metida hacia dentro y su
+        // p-4 lg:p-6; rediseño #1441, sin el 8 de las pantallas anchas). Sin esto la barra sale metida hacia dentro y su
         // borde inferior corta por la mitad de la pantalla.
-        '-mx-4 -mt-4 mb-4 lg:-mx-6 lg:-mt-6 lg:mb-6 xl:-mx-8 xl:-mt-8',
+        '-mx-4 -mt-4 mb-4 lg:-mx-6 lg:-mt-6 lg:mb-5',
         // Rediseño #1441: pestañas subrayadas, pegadas a la línea de abajo.
         'flex items-end gap-1 overflow-x-auto border-b border-border',
-        'bg-background px-4 lg:px-6 xl:px-8',
+        'bg-background px-4 lg:px-6',
       )}
     >
       {sectionLabel && (

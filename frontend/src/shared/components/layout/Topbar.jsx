@@ -47,7 +47,7 @@ export default function Topbar({ onAbrirMenu, className }) {
           todo el ancho, el título y los botones de la pantalla. En una sola
           fila no cabían a 390 px: el selector se montaba encima de «Nuevo» y
           el título se quedaba en una letra (visto en la prueba de la #106). */}
-      <div className="flex min-h-14 flex-wrap items-center gap-x-3 gap-y-2 px-4 py-2 sm:flex-nowrap lg:px-6 xl:px-8">
+      <div className="flex min-h-14 flex-wrap items-center gap-x-3 gap-y-2 px-4 py-2 sm:flex-nowrap lg:px-6">
         {/* En movil el menu se abre desde aqui: es donde se busca. */}
         <button
           type="button"

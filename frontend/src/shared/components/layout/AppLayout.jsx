@@ -736,7 +736,7 @@ export default function AppLayout() {
           role="main"
           aria-label="Contenido principal"
           tabIndex={-1}
-          className="p-4 lg:p-6 xl:p-8 focus:outline-none"
+          className="p-4 lg:p-6 focus:outline-none"
         >
         {/* El aviso de la facturación pausada (#765). Fuera del `key` de la ruta:
             no parpadea al cambiar de pantalla. Sin permiso o apagada, no pinta nada. */}
