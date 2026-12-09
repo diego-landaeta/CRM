@@ -993,16 +993,16 @@ function NavGroup({ icon: Icon, label, children, defaultOpen, role, modules, pro
       <button
         onClick={() => setOpen(!open)}
         className={cn(
-          'w-full flex items-center gap-2.5 px-3 py-1.5 rounded-md text-[13px] transition-all',
-          hasActiveChild ? 'text-foreground font-bold' : 'text-muted-foreground hover:bg-secondary/60 hover:text-foreground'
+          'w-full flex items-center gap-2.5 px-2.5 h-8 rounded-md text-[13px] font-medium transition-all',
+          hasActiveChild ? 'text-foreground' : 'text-muted-foreground hover:bg-card/70 hover:text-foreground'
         )}
       >
-        <Icon size={18} weight={hasActiveChild ? 'duotone' : 'regular'} />
+        <Icon size={16} weight="regular" />
         {displayLabel}
         <CaretRight size={12} weight="bold" className={cn('ml-auto transition-transform', open && 'rotate-90')} />
       </button>
       {open && (
-        <div className="ml-4 mt-0.5 pl-4 border-l border-border space-y-0.5">
+        <div className="ml-[18px] mt-px pl-3 border-l border-border space-y-px">
           {visible.map((child) => (
             child.comingSoon ? (
               <EntradaProximamente key={child.to} label={applyLabel(child.label, labelOverrides)} compacta />
@@ -1018,10 +1018,10 @@ function NavGroup({ icon: Icon, label, children, defaultOpen, role, modules, pro
                 onClick={onNavigate}
                 className={({ isActive }) =>
                   cn(
-                    'block px-3 py-1.5 rounded-lg text-[12px] transition-all',
+                    'flex items-center px-2.5 h-7 rounded-md text-[13px] transition-all',
                     isActive
-                      ? 'bg-primary/10 text-primary font-semibold'
-                      : 'text-muted-foreground hover:bg-secondary/60 hover:text-foreground'
+                      ? 'bg-card text-foreground font-medium shadow-sm ring-1 ring-border'
+                      : 'text-muted-foreground font-medium hover:bg-card/70 hover:text-foreground'
                   )
                 }
               >
@@ -1060,7 +1060,7 @@ function ExternalPanelItem({ panel, collapsed, onClick }) {
         aria-label={collapsed ? panel.label : panel.label}
         className={cn(
           'relative flex items-center rounded-md text-[13px] transition-all text-muted-foreground hover:bg-secondary/60 hover:text-foreground',
-          collapsed ? 'justify-center h-9' : 'gap-2.5 px-3 py-1.5',
+          collapsed ? 'justify-center h-9' : 'gap-2.5 px-2.5 h-8',
         )}
       >
         <Icon size={18} weight="regular" />
@@ -1083,7 +1083,7 @@ function ExternalPanelItem({ panel, collapsed, onClick }) {
       className={({ isActive }) =>
         cn(
           'relative flex items-center rounded-md text-[13px] transition-all',
-          collapsed ? 'justify-center h-9' : 'gap-2.5 px-3 py-1.5',
+          collapsed ? 'justify-center h-9' : 'gap-2.5 px-2.5 h-8',
           isActive
             ? 'bg-primary/10 text-primary font-bold shadow-sm'
             : 'text-muted-foreground hover:bg-secondary/60 hover:text-foreground'
@@ -1093,9 +1093,9 @@ function ExternalPanelItem({ panel, collapsed, onClick }) {
       {({ isActive }) => (
         <>
           {isActive && !collapsed && (
-            <span aria-hidden="true" className="absolute left-0 top-1.5 bottom-1.5 w-1 rounded-r-full bg-primary" />
+            <span aria-hidden="true" className="hidden" />
           )}
-          <Icon size={18} weight={isActive ? 'duotone' : 'regular'} />
+          <Icon size={16} weight="regular" className={isActive ? 'text-foreground' : 'text-muted-foreground'} />
           {!collapsed && <span className="truncate">{panel.label}</span>}
         </>
       )}
@@ -1115,7 +1115,9 @@ function ExternalPanelItem({ panel, collapsed, onClick }) {
  * No se BORRAN --son de Fabian y estan bien--: se quedan visibles en testeo
  * hasta que Diego los vea y diga. Quitar la bandera es una linea.
  */
-const MOSTRAR_SUBTITULOS = import.meta.env.MODE !== 'production';
+// Rediseño #1441: una línea por entrada, como en la maqueta aprobada. El
+// subtítulo sigue declarado en cada entrada (lo usa el buscador Ctrl K).
+const MOSTRAR_SUBTITULOS = false;
 
 // Exportada para la prueba del menú (#226): una entrada marcada no puede ser un enlace.
 export function NavItem({ to, href, icon: Icon, label, detail, badge, labelOverrides, onClick, collapsed, featured, comingSoon: marcadaProximamente }) {
@@ -1146,24 +1148,24 @@ export function NavItem({ to, href, icon: Icon, label, detail, badge, labelOverr
           'relative flex items-center rounded-md text-[13px] transition-all',
           collapsed
             ? 'justify-center h-9'
-            : 'gap-2.5 px-3 py-1.5',
+            : 'gap-2.5 px-2.5 h-8',
           isActive
             ? featured
               ? 'bg-primary text-primary-foreground font-bold shadow-sm'
-              : 'bg-primary/10 text-primary font-bold shadow-sm'
+              : 'bg-card text-foreground font-medium shadow-sm ring-1 ring-border'
             : featured
               ? 'border border-primary/20 bg-primary/5 text-primary font-bold hover:bg-primary/10'
-              : 'text-muted-foreground hover:bg-secondary/60 hover:text-foreground'
+              : 'text-muted-foreground font-medium hover:bg-card/70 hover:text-foreground'
         )}
       >
         {isActive && !collapsed && (
           <span
             aria-hidden="true"
-            className="absolute left-0 top-1.5 bottom-1.5 w-1 rounded-r-full bg-primary"
+            className="hidden"
           />
         )}
         <span className="relative">
-          <Icon size={18} weight={isActive ? 'duotone' : 'regular'} />
+          <Icon size={16} weight="regular" className={isActive ? 'text-foreground' : 'text-muted-foreground'} />
           {collapsed && badge && (
             <span className="absolute -top-1 -right-1.5 min-w-[14px] h-3.5 px-1 rounded-full bg-primary text-primary-foreground text-[8px] font-bold flex items-center justify-center">
               {badge > 9 ? '9+' : badge}
@@ -1203,14 +1205,14 @@ export function NavItem({ to, href, icon: Icon, label, detail, badge, labelOverr
           'relative flex items-center rounded-md text-[13px] transition-all',
           collapsed
             ? 'justify-center h-9'
-            : 'gap-2.5 px-3 py-1.5',
+            : 'gap-2.5 px-2.5 h-8',
           isActive
             ? featured
               ? 'bg-primary text-primary-foreground font-bold shadow-sm'
-              : 'bg-primary/10 text-primary font-bold shadow-sm'
+              : 'bg-card text-foreground font-medium shadow-sm ring-1 ring-border'
             : featured
               ? 'border border-primary/20 bg-primary/5 text-primary font-bold hover:bg-primary/10'
-              : 'text-muted-foreground hover:bg-secondary/60 hover:text-foreground'
+              : 'text-muted-foreground font-medium hover:bg-card/70 hover:text-foreground'
         )
       }
     >
@@ -1219,11 +1221,11 @@ export function NavItem({ to, href, icon: Icon, label, detail, badge, labelOverr
           {isActive && !collapsed && (
             <span
               aria-hidden="true"
-              className="absolute left-0 top-1.5 bottom-1.5 w-1 rounded-r-full bg-primary"
+              className="hidden"
             />
           )}
           <span className="relative">
-            <Icon size={18} weight={isActive ? 'duotone' : 'regular'} />
+            <Icon size={16} weight="regular" className={isActive ? 'text-foreground' : 'text-muted-foreground'} />
             {collapsed && badge && (
               <span className="absolute -top-1 -right-1.5 min-w-[14px] h-3.5 px-1 rounded-full bg-primary text-primary-foreground text-[8px] font-bold flex items-center justify-center">
                 {badge > 9 ? '9+' : badge}
@@ -1549,93 +1551,71 @@ export default function Sidebar({ onNavigate, collapsed = false, onToggleCollaps
       role="navigation"
       aria-label="Menu principal"
       className={cn(
-        'border-r bg-card h-screen fixed left-0 top-0 flex flex-col z-40 transition-[width] duration-200',
-        collapsed ? 'w-16 p-2' : 'w-60 lg:w-64 p-4'
+        'border-r bg-muted/60 h-screen fixed left-0 top-0 flex flex-col z-40 transition-[width] duration-200',
+        collapsed ? 'w-16 p-2' : 'w-60 lg:w-64 px-3 py-3'
       )}
     >
-      {/* La cabecera: el logo grande arriba y los textos debajo.
-          En una linea no cabia: con el logo, «MultiCRM» y la chapa de la versión en
-          240 pixeles, el nombre acababa cortado en «Multi…». Apilado, el logo
-          se ve de verdad —es lo que dice en que marca estas— y el texto cabe
-          entero. */}
-      <div className={cn('mb-6', collapsed ? 'flex flex-col items-center gap-2' : 'px-2')}>
-        <div className={cn('flex', collapsed ? 'flex-col items-center gap-2' : 'items-start justify-between gap-2')}>
-          {/* Con una EMPRESA elegida, la marca de la empresa (11/11): su logo o
-              su nombre corto. Antes caía en el primer campus (Fono Aprende). */}
-          {activeIssuer ? (
-            <EmpresaAvatar empresa={activeIssuer} size={collapsed ? 'md' : 'lg'} />
-          ) : activeProject && activeProject.id !== -1 ? (
-            <ProjectAvatar project={activeProject} size={collapsed ? 'md' : 'lg'} />
-          ) : (
-            <div className={cn(
-              'rounded-lg bg-primary flex items-center justify-center text-primary-foreground shadow-sm flex-shrink-0',
-              collapsed ? 'w-8 h-8' : 'w-12 h-12',
-            )}>
-              <Package size={collapsed ? 16 : 22} weight="bold" />
-            </div>
-          )}
-          {onToggleCollapsed && (
-            <button
-              type="button"
-              onClick={onToggleCollapsed}
-              aria-label={collapsed ? 'Expandir barra lateral' : 'Contraer barra lateral'}
-              title={collapsed ? 'Expandir (Ctrl+B)' : 'Contraer (Ctrl+B)'}
-              className="hidden lg:flex w-7 h-7 rounded-md items-center justify-center text-muted-foreground hover:bg-muted hover:text-foreground transition-colors flex-shrink-0"
-            >
-              {collapsed ? <CaretRight size={14} weight="bold" /> : <CaretLeft size={14} weight="bold" />}
-            </button>
-          )}
-        </div>
-
-        {!collapsed && (
-          <div className="mt-2 min-w-0">
-            <div className="flex items-center gap-1.5 min-w-0">
-              <span className="font-semibold text-sm text-foreground truncate">{MARCA}</span>
-              {/* La versión, la de Novedades (25/11): antes «BETA 1.0.0». */}
-              {ETIQUETA_VERSION && (
-                <span
-                  title={`Versión ${VERSION_APP}`}
-                  className="text-[10px] font-mono font-semibold tabular-nums bg-muted text-muted-foreground px-1.5 py-0.5 rounded flex-shrink-0"
-                >
-                  {ETIQUETA_VERSION}
-                </span>
-              )}
-            </div>
-            {/* Aqui salia el nombre de la marca. Se ha quitado: salia TRES veces
-                en la misma pantalla —aqui, en el selector de abajo y en la
-                cabecera— y con eso no se sabe cual manda (#79, punto 2). Ahora
-                vive solo en la cabecera, y ademas desde alli se cambia. */}
+      {/* La cabecera, en una fila (rediseño #1441): el logo pequeño, la marca y
+          su versión, y a la derecha configurar la marca y plegar el menú. Antes
+          eran tres bloques apilados (logo grande, nombre, «Configurar esta
+          marca»): media pantalla antes de la primera entrada. Configurar sigue
+          igual, para los mismos (admin y superadmin), ahora como icono. */}
+      <div className={cn('mb-3', collapsed ? 'flex flex-col items-center gap-2' : 'flex items-center gap-2 px-1')}>
+        {activeIssuer ? (
+          <EmpresaAvatar empresa={activeIssuer} size="sm" />
+        ) : activeProject && activeProject.id !== -1 ? (
+          <ProjectAvatar project={activeProject} size="sm" />
+        ) : (
+          <div className="w-7 h-7 rounded-md bg-foreground flex items-center justify-center text-background flex-shrink-0">
+            <Package size={14} weight="bold" />
           </div>
         )}
-      </div>
-
-      {/* Aqui vivia el selector de proyecto. Se ha ido a la cabecera (#79,
-          punto 2): el nombre de la marca salia tres veces en la misma pantalla
-          y para cambiarla habia que bajar hasta aqui. El engranaje de
-          configurar la marca se queda, pero suelto: es cosa de administradores
-          y no hace falta tenerlo al lado del selector. */}
-      {(user?.role === 'admin' || user?.role === 'superadmin') && activeProject && !activeProject.isAll && !collapsed && (
-        <div className="mb-6 px-1">
+        {!collapsed && (
+          <div className="flex min-w-0 flex-1 items-center gap-1.5">
+            <span className="font-semibold text-sm text-foreground truncate">{MARCA}</span>
+            {/* La versión, la de Novedades (25/11): antes «BETA 1.0.0». */}
+            {ETIQUETA_VERSION && (
+              <span
+                title={`Versión ${VERSION_APP}`}
+                className="text-[10px] font-mono tabular-nums text-muted-foreground flex-shrink-0"
+              >
+                {ETIQUETA_VERSION}
+              </span>
+            )}
+          </div>
+        )}
+        {(user?.role === 'admin' || user?.role === 'superadmin') && activeProject && !activeProject.isAll && !collapsed && (
           <button
+            type="button"
             onClick={() => setConfigOpen(true)}
-            className="flex h-9 w-full items-center gap-2 rounded-md border border-border bg-secondary px-2 text-normal text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+            className="w-7 h-7 rounded-md flex items-center justify-center text-muted-foreground hover:bg-card hover:text-foreground transition-colors flex-shrink-0"
             title={`Configurar ${activeProject.nombre}`}
             aria-label="Configurar proyecto activo"
           >
-            <Gear size={14} weight="bold" />
-            Configurar esta marca
+            <Gear size={15} />
           </button>
-        </div>
-      )}
+        )}
+        {onToggleCollapsed && (
+          <button
+            type="button"
+            onClick={onToggleCollapsed}
+            aria-label={collapsed ? 'Expandir barra lateral' : 'Contraer barra lateral'}
+            title={collapsed ? 'Expandir (Ctrl+B)' : 'Contraer (Ctrl+B)'}
+            className="hidden lg:flex w-7 h-7 rounded-md items-center justify-center text-muted-foreground hover:bg-card hover:text-foreground transition-colors flex-shrink-0"
+          >
+            {collapsed ? <CaretRight size={14} weight="bold" /> : <CaretLeft size={14} weight="bold" />}
+          </button>
+        )}
+      </div>
 
       {/* Buscador (oculto en collapsed; sigue accesible via Ctrl+K) */}
       {!collapsed && (
-        <div className="mb-4 space-y-2">
+        <div className="mb-3 space-y-2">
           <button
             type="button"
             data-recorrido="menu-buscar"
             onClick={() => window.dispatchEvent(new Event('crm:open-palette'))}
-            className="w-full h-9 px-3 rounded-lg border border-border bg-muted/40 hover:bg-muted text-muted-foreground hover:text-foreground transition-colors group flex items-center gap-2"
+            className="w-full h-8 px-2.5 rounded-md border border-border bg-card hover:border-input text-muted-foreground hover:text-foreground transition-colors group flex items-center gap-2"
             aria-label="Abrir buscador (Cmd+K)"
           >
             <MagnifyingGlass size={14} weight="bold" className="flex-shrink-0" />
@@ -1729,7 +1709,7 @@ export default function Sidebar({ onNavigate, collapsed = false, onToggleCollaps
                     className="flex h-6 items-center justify-center text-muted-foreground/50"
                     title={sectionLabel}
                   >
-                    <SectionIcon size={18} weight="regular" />
+                    <SectionIcon size={16} weight="regular" />
                   </div>
                 )}
                 {renderItems()}
@@ -1748,10 +1728,10 @@ export default function Sidebar({ onNavigate, collapsed = false, onToggleCollaps
                 type="button"
                 onClick={() => toggleSection(section.label)}
                 aria-expanded={isOpen}
-                className="w-full flex items-center justify-between px-3 py-1.5 rounded-md text-[10px] font-bold uppercase tracking-wider text-muted-foreground/60 hover:text-foreground hover:bg-secondary/40 transition-colors select-none"
+                className="w-full flex items-center justify-between px-2.5 pt-3 pb-1 rounded-md text-xs font-medium text-muted-foreground hover:text-foreground transition-colors select-none"
               >
                 <span className="flex min-w-0 items-center gap-2">
-                  {SectionIcon && <SectionIcon size={18} weight="regular" className="shrink-0" />}
+                  {SectionIcon && <SectionIcon size={16} weight="regular" className="shrink-0 opacity-70" />}
                   <span className="truncate">{sectionLabel}</span>
                 </span>
                 <CaretDown
@@ -1761,7 +1741,7 @@ export default function Sidebar({ onNavigate, collapsed = false, onToggleCollaps
                 />
               </button>
               {isOpen && (
-                <div className="space-y-0.5 mt-0.5 ml-1 pl-2 border-l border-border/50">
+                <div className="space-y-px mt-0.5">
                   {renderItems()}
                 </div>
               )}
@@ -1808,20 +1788,20 @@ export default function Sidebar({ onNavigate, collapsed = false, onToggleCollaps
             'rounded-lg transition-colors flex items-center',
             collapsed
               ? 'w-10 h-10 justify-center'
-              : 'flex-1 min-w-0 gap-3 p-2',
-            userMenuOpen ? 'bg-secondary' : 'hover:bg-secondary/60'
+              : 'flex-1 min-w-0 gap-2.5 px-1.5 py-1.5',
+            userMenuOpen ? 'bg-card' : 'hover:bg-card/70'
           )}
         >
-          <div className="w-9 h-9 rounded-full bg-primary/10 flex items-center justify-center text-primary font-semibold text-xs flex-shrink-0 overflow-hidden">
+          <div className="w-7 h-7 rounded-full bg-secondary ring-1 ring-border flex items-center justify-center text-muted-foreground font-semibold text-[11px] flex-shrink-0 overflow-hidden">
             {user?.avatar_url ? (
-              <img src={`${(import.meta.env.BASE_URL || '/crm/').replace(/\/$/, '')}/api/users/${user.id}/avatar`} alt="" width={36} height={36} loading="lazy" decoding="async" className="w-full h-full object-cover" />
+              <img src={`${(import.meta.env.BASE_URL || '/crm/').replace(/\/$/, '')}/api/users/${user.id}/avatar`} alt="" width={28} height={28} loading="lazy" decoding="async" className="w-full h-full object-cover" />
             ) : initials}
           </div>
           {!collapsed && (
             <>
               <div className="flex-1 min-w-0 text-left">
-                <p className="text-xs font-bold text-foreground truncate">{user?.nombre}</p>
-                <p className="text-[10px] text-muted-foreground">{rolLabel}</p>
+                <p className="text-[13px] font-medium text-foreground truncate">{user?.nombre}</p>
+                <p className="text-[11px] text-muted-foreground truncate">{rolLabel}</p>
               </div>
               <CaretUp size={12} weight="bold" className={cn('text-muted-foreground transition-transform flex-shrink-0', !userMenuOpen && 'rotate-180')} />
             </>
