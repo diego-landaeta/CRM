@@ -132,10 +132,10 @@ export default function SelectorProyecto({ compacto = false, className }) {
         aria-label={`Selector de proyecto. Ahora: ${etiquetaCompleta}`}
         title={etiquetaCompleta}
         className={cn(
-          'flex items-center rounded-md border border-border bg-card text-normal font-medium',
+          'flex items-center rounded-md border border-border bg-card text-[13px] font-medium',
           'outline-none transition-colors hover:bg-muted',
           'focus:border-ring focus:ring-2 focus:ring-ring/20',
-          compacto ? 'h-9 w-9 justify-center' : 'min-h-9 min-w-0 gap-2 py-1 pl-1.5 pr-2',
+          compacto ? 'h-8 w-8 justify-center' : 'min-h-8 min-w-0 gap-2 py-0.5 pl-1 pr-2',
         )}
       >
         <ProjectAvatar project={activeProject} size="sm" />

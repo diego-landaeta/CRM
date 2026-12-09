@@ -777,7 +777,7 @@ export default function LeadsPage() {
                 className="h-8 inline-flex items-center gap-1.5 px-2.5 rounded-md text-[13px] font-medium text-muted-foreground hover:bg-muted hover:text-foreground transition-colors focus:outline-none focus:ring-2 focus:ring-primary/40"
               >
                 <DownloadSimple size={14} weight="bold" />
-                <span className="hidden md:inline">{exportLoading ? 'Preparando…' : 'Exportar'}</span>
+                <span className="hidden 2xl:inline">{exportLoading ? 'Preparando…' : 'Exportar'}</span>
               </button>
             )}
             {/* Y aqui un «Reportes», que llevaba al mismo sitio que el acceso
@@ -789,7 +789,7 @@ export default function LeadsPage() {
               className="h-8 inline-flex items-center gap-1.5 px-2.5 rounded-md text-[13px] font-medium text-muted-foreground hover:bg-muted hover:text-foreground transition-colors focus:outline-none focus:ring-2 focus:ring-primary/40"
             >
               <WhatsappLogo size={14} weight="bold" />
-              <span className="hidden md:inline">Wasapi</span>
+              <span className="hidden 2xl:inline">Wasapi</span>
             </button>
             {(user?.role === 'admin' || user?.role === 'superadmin') && (
               <div className="relative" ref={moreRef}>
@@ -1114,7 +1114,9 @@ export default function LeadsPage() {
                   key={lead.id}
                   onClick={() => setDrawerLeadId(lead.id)}
                   title={isPorContactar ? 'Por contactar — pendiente de primer contacto' : `Prioridad: ${pStyle.label}`}
-                  className={`border-b last:border-0 border-l-4 ${pStyle.borderClass} ${pStyle.rowBgClass} hover:bg-muted/50 transition-colors cursor-pointer ${isPorContactar ? 'bg-warning-soft ring-1 ring-warning/40 dark:ring-warning/40' : ''}`}
+                  // Rediseño #1441: la franja, fina y solo si pide acción (vencido o urgente); el
+                  // resto lo dice ya el estado. «Por contactar» sigue marcada, en suave.
+                  className={`border-b last:border-0 border-l-2 ${priority === 'overdue' || priority === 'urgent' ? pStyle.borderClass : 'border-l-transparent'} ${pStyle.rowBgClass} hover:bg-muted/50 transition-colors cursor-pointer ${isPorContactar ? 'bg-warning-soft/60' : ''}`}
                 >
                   <td className="px-3 py-2">
                     <div className="flex items-center gap-2.5">
@@ -1167,7 +1169,7 @@ export default function LeadsPage() {
                         );
                       })()
                     ) : (
-                      <span className="text-muted-foreground italic">Por definir</span>
+                      <span className="whitespace-nowrap text-muted-foreground italic">Por definir</span>
                     )}
                   </td>
                   <td className="px-3 py-2">
@@ -1179,10 +1181,10 @@ export default function LeadsPage() {
                   </td>
                   <td className="px-3 py-2 text-xs">
                     {lead.created_at ? (
-                      <div className="flex flex-col leading-tight">
-                        <span className="whitespace-nowrap text-foreground">{new Date(lead.created_at).toLocaleDateString('es-ES', { day: '2-digit', month: 'short', year: '2-digit' })}</span>
-                        <span className="text-muted-foreground text-[11px]">{new Date(lead.created_at).toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit' })}</span>
-                      </div>
+                      // Rediseño #1441: una línea; la hora, al pasar el ratón.
+                      <span className="whitespace-nowrap text-foreground" title={new Date(lead.created_at).toLocaleString('es-ES', { dateStyle: 'medium', timeStyle: 'short' })}>
+                        {new Date(lead.created_at).toLocaleDateString('es-ES', { day: '2-digit', month: 'short', year: '2-digit' })}
+                      </span>
                     ) : <span className="text-muted-foreground/60">—</span>}
                   </td>
                   <td className="px-3 py-2 text-xs">

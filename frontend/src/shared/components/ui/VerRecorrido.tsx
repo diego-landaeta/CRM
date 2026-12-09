@@ -93,9 +93,12 @@ export default function VerRecorrido({ id, compacto = false, dentroDe }: {
         data-ver-recorrido={id}
         className={compacto
           ? 'inline-flex items-center gap-1 h-7 px-2.5 rounded-md border border-border bg-card text-xs font-medium hover:bg-muted'
-          : 'inline-flex items-center gap-1.5 h-8 px-3 rounded-md border border-border bg-card text-[13px] font-medium hover:bg-muted'}
+          : 'inline-flex items-center gap-1.5 h-8 px-2 2xl:px-3 rounded-md border border-border bg-card text-[13px] font-medium hover:bg-muted'}
       >
-        <Compass size={compacto ? 13 : 14} weight="bold" aria-hidden="true" /> Ver recorrido
+        {/* Rediseño #1441: en la cabecera, solo la brújula salvo en pantallas anchas
+            (el nombre sigue en el aria-label y al pasar el ratón). */}
+        <Compass size={compacto ? 13 : 14} weight="bold" aria-hidden="true" />{' '}
+        <span className={compacto ? undefined : 'hidden 2xl:inline'}>Ver recorrido</span>
       </button>
       {/* En el `body`, no aquí: el botón suele ir en la cabecera, que se pinta
           dentro de la barra de arriba, y su `backdrop-blur` encierra lo `fixed`.
