@@ -148,7 +148,7 @@ export default function SelectorProyecto({ compacto = false, className }) {
             <span className="min-w-0 max-w-[12rem] flex-1 text-left leading-tight">
               <span className="block truncate">{etiquetaActual}</span>
               {activeIssuer && (
-                <span className="block text-secundario font-bold uppercase tracking-wide text-info-soft-foreground">
+                <span className="block text-secundario font-medium text-info-soft-foreground">
                   {activeIssuer.campus.length} campus
                 </span>
               )}
@@ -206,7 +206,7 @@ export default function SelectorProyecto({ compacto = false, className }) {
                             activeIssuer?.id === Number(p.sociedad_emisora_id) && 'bg-secondary',
                           )}
                         >
-                          <span title={soc} className="min-w-0 flex-1 truncate text-tabla uppercase text-muted-foreground/60">
+                          <span title={soc} className="min-w-0 flex-1 truncate text-xs text-muted-foreground/70">
                             {soc}
                           </span>
                           <span className="shrink-0 rounded bg-muted px-1.5 py-0.5 text-secundario font-semibold text-muted-foreground">
@@ -216,7 +216,7 @@ export default function SelectorProyecto({ compacto = false, className }) {
                       </li>
                     ) : (
                       // «Sin sociedad» no es una sociedad: no hay nada que sumar.
-                      <div className="select-none px-2 pb-0.5 pt-2 text-tabla uppercase text-muted-foreground/60">
+                      <div className="select-none px-2 pb-0.5 pt-2 text-xs text-muted-foreground/70">
                         {soc || 'Sin sociedad'}
                       </div>
                     )

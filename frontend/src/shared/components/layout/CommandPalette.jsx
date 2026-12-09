@@ -785,7 +785,7 @@ export default function CommandPalette() {
           ) : (
             groups.map((group) => (
               <div key={group.label} className="mb-1">
-                <p className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground/60 px-3 py-1.5">
+                <p className="text-xs font-medium text-muted-foreground/60 px-3 py-1.5">
                   {group.label}
                 </p>
                 {group.items.map((item) => {

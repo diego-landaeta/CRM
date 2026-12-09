@@ -945,7 +945,7 @@ export function EntradaProximamente({ label, icon: Icon, collapsed = false, comp
       {!collapsed && (
         <>
           <span className="truncate">{label}</span>
-          <span className="ml-auto text-[9px] uppercase tracking-wider bg-muted/60 text-muted-foreground/70 px-1.5 py-0.5 rounded">Próximamente</span>
+          <span className="ml-auto text-[11px] bg-muted/60 text-muted-foreground/70 px-1.5 py-0.5 rounded">Próximamente</span>
         </>
       )}
     </div>
@@ -1610,12 +1610,12 @@ export default function Sidebar({ onNavigate, collapsed = false, onToggleCollaps
 
       {/* Buscador (oculto en collapsed; sigue accesible via Ctrl+K) */}
       {!collapsed && (
-        <div className="mb-3 space-y-2">
+        <div className="mb-3 flex items-center gap-1.5">
           <button
             type="button"
             data-recorrido="menu-buscar"
             onClick={() => window.dispatchEvent(new Event('crm:open-palette'))}
-            className="w-full h-8 px-2.5 rounded-md border border-border bg-card hover:border-input text-muted-foreground hover:text-foreground transition-colors group flex items-center gap-2"
+            className="min-w-0 flex-1 h-8 px-2.5 rounded-md border border-border bg-card hover:border-input text-muted-foreground hover:text-foreground transition-colors group flex items-center gap-2"
             aria-label="Abrir buscador (Cmd+K)"
           >
             <MagnifyingGlass size={14} weight="bold" className="flex-shrink-0" />
@@ -1624,8 +1624,9 @@ export default function Sidebar({ onNavigate, collapsed = false, onToggleCollaps
               {typeof navigator !== 'undefined' && /Mac/.test(navigator.platform) ? '⌘' : 'Ctrl'} K
             </kbd>
           </button>
-          {/* El recorrido del menú por bloques (#928): solo con el botón (CRM#1012). */}
-          {conRecorrido && <VerRecorrido id="menu-bloques" compacto />}
+          {/* El recorrido del menú por bloques (#928): solo con el botón (CRM#1012).
+              Rediseño #1441: la brújula, al lado del buscador. */}
+          {conRecorrido && <VerRecorrido id="menu-bloques" soloIcono />}
         </div>
       )}
 
@@ -1763,7 +1764,7 @@ export default function Sidebar({ onNavigate, collapsed = false, onToggleCollaps
         {Array.isArray(activeProject?.external_panels) && activeProject.external_panels.length > 0 && (
           <div className={cn(collapsed ? 'space-y-1' : 'space-y-0.5')}>
             {!collapsed ? (
-              <p className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground/60 px-3 mb-1.5">
+              <p className="text-xs font-medium text-muted-foreground/60 px-3 mb-1.5">
                 Externos
               </p>
             ) : (
@@ -1892,7 +1893,7 @@ export default function Sidebar({ onNavigate, collapsed = false, onToggleCollaps
                 <button
                   type="button"
                   onClick={() => setUserMenuView('main')}
-                  className="w-full flex items-center gap-2 px-4 py-2 text-xs font-bold uppercase tracking-wider text-muted-foreground hover:text-foreground transition-colors"
+                  className="w-full flex items-center gap-2 px-4 py-2 text-xs font-medium text-muted-foreground hover:text-foreground transition-colors"
                 >
                   <CaretLeft size={12} weight="bold" /> Volver
                 </button>

@@ -244,7 +244,7 @@
   .markdown-body a  { @apply text-primary underline underline-offset-2 hover:no-underline; }
   .markdown-body table { @apply w-full text-sm my-4 border-collapse; }
   .markdown-body th, .markdown-body td { @apply border border-border px-3 py-2 text-left; }
-  .markdown-body th { @apply bg-muted/60 font-semibold text-xs uppercase text-muted-foreground; }
+  .markdown-body th { @apply bg-muted/60 font-medium text-xs text-muted-foreground; }
   .markdown-body tbody tr:nth-child(even) { @apply bg-muted/20; }
   .markdown-body img { @apply max-w-full rounded-md my-3; }
 

@@ -193,7 +193,7 @@ export default function BotonRecorrido({ className }: { className?: string }) {
           onKeyDown={alTeclear}
           className="absolute right-0 top-full z-50 mt-1.5 w-[min(20rem,calc(100vw-2rem))] rounded-lg border border-border bg-card p-1.5 shadow-xl"
         >
-          <p className="px-3 pb-1 pt-1.5 text-[10px] font-bold uppercase tracking-wider text-muted-foreground" id="recorrido-de-esta-pantalla">
+          <p className="px-3 pb-1 pt-1.5 text-xs font-medium text-muted-foreground" id="recorrido-de-esta-pantalla">
             Recorrido de esta pantalla
           </p>
           <div role="group" aria-labelledby="recorrido-de-esta-pantalla">
@@ -207,7 +207,7 @@ export default function BotonRecorrido({ className }: { className?: string }) {
             ))}
           </div>
           <div className="my-1.5 border-t border-border" aria-hidden="true" />
-          <p className="px-3 pb-1 pt-0.5 text-[10px] font-bold uppercase tracking-wider text-muted-foreground" id="recorrido-general-titulo">
+          <p className="px-3 pb-1 pt-0.5 text-xs font-medium text-muted-foreground" id="recorrido-general-titulo">
             Recorrido general
           </p>
           <div role="group" aria-labelledby="recorrido-general-titulo">
