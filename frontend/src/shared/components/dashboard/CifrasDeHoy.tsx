@@ -112,7 +112,8 @@ export default function CifrasDeHoy({ stats, today }: CifrasDeHoyProps) {
   return (
     // `data-recorrido`: los sitios que señala el recorrido de «Hoy» (#928).
     // Rediseño #1441: una franja; el fondo de borde asoma por el hueco de 1 px entre celdas.
-    <section aria-label="Las cifras de hoy" data-recorrido="hoy-cifras" className="grid grid-cols-2 gap-px overflow-hidden rounded-lg border border-border bg-border lg:grid-flow-col lg:auto-cols-fr lg:grid-cols-none">
+    // En el móvil van de dos en dos: si la última cifra queda sola, ocupa la fila entera.
+    <section aria-label="Las cifras de hoy" data-recorrido="hoy-cifras" className="grid grid-cols-2 gap-px overflow-hidden rounded-lg border border-border bg-border max-lg:[&>*:nth-last-child(2):nth-child(odd)]:col-span-2 lg:grid-flow-col lg:auto-cols-fr lg:grid-cols-none">
       {mes && (
         <Tarjeta
           titulo="Cobrado"
