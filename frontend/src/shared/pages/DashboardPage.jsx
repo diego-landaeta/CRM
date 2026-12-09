@@ -253,12 +253,13 @@ export default function DashboardPage() {
       {/* Rediseño #1441: debajo de las cifras, dos columnas. A la izquierda lo que
           espera a alguien (Necesita tu atención) y lo que toca de la cola; a la
           derecha el equipo hoy y «Cómo voy», que sigue arriba y a la vista. */}
-      <div className="grid items-start gap-4 xl:grid-cols-[minmax(0,1fr)_minmax(0,380px)]">
-        <div className="min-w-0 space-y-4">
+      <div className="flex flex-col gap-4 xl:flex-row xl:items-start">
+        <div className="min-w-0 flex-1 space-y-4">
           <NecesitaTuAtencion />
           <ParaHoyYManana projectId={proyectoReal} projectIds={campusCsv} />
         </div>
-        <div className="min-w-0 space-y-4">
+        {/* Sin equipo ni ranking que enseñar, la columna se va (`empty:`) y la izquierda ocupa todo. */}
+        <div className="min-w-0 space-y-4 empty:hidden xl:w-[380px] xl:flex-shrink-0">
           <EquipoHoy projectId={proyectoReal} projectIds={campusCsv} />
           {/* CÓMO VOY, ARRIBA Y A LA VISTA (Diego, 24/11/2026: «no pueden ver su posición de
               ranking como estaba en la versión anterior; eso no se tocaba»). Hasta la 2.9.8

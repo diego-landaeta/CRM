@@ -20,10 +20,12 @@ describe('KpiCard', () => {
     expect(screen.queryByText('--')).toBeNull();
   });
 
-  it('aplica iconBg custom', () => {
+  // Rediseño #1441: el icono va pequeño junto a la etiqueta, sin cuadrado de color.
+  // `iconBg` se sigue aceptando (las pantallas lo pasan) pero ya no pinta nada.
+  it('el icono sale junto a la etiqueta, sin el cuadrado de color de iconBg', () => {
     const { container } = render(<KpiCard icon={Users} label="X" value="1" iconBg="bg-emerald-100 text-emerald-700" />);
-    const iconWrapper = container.querySelector('.bg-emerald-100');
-    expect(iconWrapper).toBeTruthy();
+    expect(container.querySelector('.bg-emerald-100')).toBeNull();
+    expect(container.querySelector('svg')).toBeTruthy();
   });
 
   it('valor tiene tabular-nums (alinea numeros)', () => {
