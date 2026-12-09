@@ -1722,7 +1722,17 @@ export default function Sidebar({ onNavigate, collapsed = false, onToggleCollaps
               className="space-y-0.5"
               // Los bloques que señala el recorrido del menú (#928). Un bloque
               // que esa persona no tiene no se pinta, y su paso se salta.
-              data-recorrido={anclaDelBloque(section.label)}
+              // Los bloques que señala el recorrido del menú (#928), escritos tal cual
+              // para que la prueba de anclajes los encuentre en el código. El resto,
+              // con la misma regla (`anclaDelBloque`). Un bloque que esa persona no
+              // tiene no se pinta, y su paso se salta.
+              data-recorrido={section.label === 'Hoy' ? 'menu-hoy'
+                : section.label === 'Comercial' ? 'menu-comercial'
+                  : section.label === 'Alumnos y campus' ? 'menu-alumnos-y-campus'
+                    : section.label === 'Dinero' ? 'menu-dinero'
+                      : section.label === 'Catálogo' ? 'menu-catalogo'
+                        : section.label === 'Configuración' ? 'menu-configuracion'
+                          : anclaDelBloque(section.label)}
             >
               <button
                 type="button"

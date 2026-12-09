@@ -16,9 +16,11 @@ interface Props {
   tabs: Tab[];
   sectionLabel?: string;
   sectionIcon?: any;
+  /** Un sitio al principio de la fila para pestañas que pone la propia pantalla (Prospectos: Lista / Equipo). */
+  hueco?: (el: HTMLElement | null) => void;
 }
 
-export default function SubNav({ tabs, sectionLabel, sectionIcon: Icon }: Props) {
+export default function SubNav({ tabs, sectionLabel, sectionIcon: Icon, hueco }: Props) {
   // Una pestaña que lleva a una pantalla sin permiso no se enseña (#631): con la
   // misma regla que el menú y la ruta. Antes Finanzas enseñaba a todos Nóminas,
   // Integraciones o Por cobrar, y al pulsar llegaba el 403. Sin el mapa de
@@ -45,6 +47,7 @@ export default function SubNav({ tabs, sectionLabel, sectionIcon: Icon }: Props)
           {sectionLabel}
         </span>
       )}
+      {hueco && <span ref={hueco} className="flex items-end" />}
       {visibles.map((tab) => (
         <NavLink
           key={tab.to}

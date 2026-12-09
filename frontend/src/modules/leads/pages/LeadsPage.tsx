@@ -5,7 +5,9 @@ import AccesosClave from '@/shared/components/ui/AccesosClave';
 import BarraFiltros from '@/shared/components/ui/BarraFiltros';
 import PageHeader from '@/shared/components/ui/PageHeader';
 import ComoVoy from '@/modules/reports/components/ComoVoy';
-import { useState, useEffect, useMemo, useRef, lazy, Suspense } from 'react';
+import { useState, useEffect, useMemo, useRef, useContext, lazy, Suspense } from 'react';
+import { createPortal } from 'react-dom';
+import { HuecoPestanas } from '../lib/huecoPestanas';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useLeads } from '../hooks/useLeads';
 import { useWhatsappTemplates } from '../hooks/useWhatsappTemplates';
@@ -317,6 +319,7 @@ export default function LeadsPage() {
   const [, setBulkAction] = useState(null); // null | 'reassign' | 'status' | 'export'
   const [bulkLoading, setBulkLoading] = useState(false);
   const [searchParams, setSearchParams] = useSearchParams();
+  const huecoPestanas = useContext(HuecoPestanas);
   const [quickFilter, setQuickFilterState] = useState(searchParams.get('qf') || ''); // '' | 'urgent' | 'overdue' | 'today' | 'no-contact'
 
   // Filtros rápidos que YA filtran por estado internamente → no se combinan
@@ -849,16 +852,20 @@ export default function LeadsPage() {
         )}
       />
 
-      {/* Lista / Equipo (#534, parte 4). La lista, primero y sin nada delante. */}
-      <div className="flex gap-1 border-b border-border" role="tablist" aria-label="Vista de prospectos" data-recorrido="prospectos-vistas">
+      {/* Lista / Equipo (#534, parte 4). La lista, primero y sin nada delante.
+          Rediseño #1441: van en la fila de pestañas de arriba (Pipeline,
+          Audiencias); si esa fila no está, aquí debajo, como antes. */}
+      {(() => { const pestanas = (
+      <div className={'flex gap-1' + (huecoPestanas ? '' : ' border-b border-border')} role="tablist" aria-label="Vista de prospectos" data-recorrido="prospectos-vistas">
         {([['lista', 'Lista'], ['equipo', 'Equipo']] as const).map(([v, texto]) => (
           <button key={v} type="button" role="tab" aria-selected={vista === v} onClick={() => setVista(v)}
-            className={'-mb-px border-b-2 px-2.5 py-2 text-[13px] font-medium transition-colors '
+            className={'-mb-px border-b-2 px-2.5 py-2.5 text-[13px] font-medium whitespace-nowrap transition-colors '
               + (vista === v ? 'border-foreground text-foreground' : 'border-transparent text-muted-foreground hover:text-foreground')}>
             {texto}
           </button>
         ))}
       </div>
+      ); return huecoPestanas ? createPortal(pestanas, huecoPestanas) : pestanas; })()}
 
       {vista === 'equipo' && (
         <div className="space-y-6" role="tabpanel" aria-label="Equipo">
@@ -942,6 +949,43 @@ export default function LeadsPage() {
           página, la selección ni los filtros al volver. */}
       <div hidden={vista !== 'lista'} className="space-y-3" role="tabpanel" aria-label="Lista">
 
+      {/* LOS TRAMOS, A LA VISTA.
+          Estos cuatro botones existían, pero vivían dentro del panel «Filtros»,
+          plegado. Diego, 24/09: «esto debe funcionar directamente, tuve que
+          tocarlo para verlo [...] sí o sí mostrar todos y atrasados, con
+          filtros hoy, mañana, vencidos». Un filtro que hay que descubrir no lo
+          usa nadie, y este es el que ordena la mañana. Siguen estando también
+          dentro del panel, con el resto: aquí se sacan los que se pulsan a
+          diario, no se mudan. */}
+      <div id="lista-de-prospectos" className="flex flex-wrap items-center gap-1.5">
+        <span className="text-xs text-muted-foreground mr-1">
+          Cuándo toca
+        </span>
+        {([
+          ['', 'Todos', undefined],
+          ['overdue', 'Vencidos', quickCounts?.overdue],
+          ['today', 'Hoy', quickCounts?.today],
+          ['tomorrow', 'Mañana', quickCounts?.tomorrow],
+        ] as Array<[string, string, number | undefined]>).map(([valor, texto, cuantos]) => (
+          <button
+            key={valor || 'todos'}
+            type="button"
+            onClick={() => setQuickFilter(valor)}
+            aria-pressed={quickFilter === valor}
+            className={'inline-flex h-7 items-center gap-1.5 rounded-md border px-2.5 text-xs font-medium transition-colors '
+              + (quickFilter === valor
+                ? 'border-primary/40 bg-info-soft text-primary'
+                : 'border-border bg-card text-muted-foreground hover:text-foreground')}
+          >
+            {texto}
+            {typeof cuantos === 'number' && cuantos > 0 && (
+              <span className={'tabular-nums text-[11px] ' + (quickFilter === valor ? '' : 'text-muted-foreground/80')}>
+                {cuantos}
+              </span>
+            )}
+          </button>
+        ))}
+      </div>
       {/* Arriba solo el buscador. Estado, canal y orden se han ido DENTRO del
           desplegable «Filtros» —Diego, 23/09: «mete esos filtros allí»—, con
           los otros siete. Un solo sitio donde mirar; lo que haya puesto lo
@@ -1028,43 +1072,6 @@ export default function LeadsPage() {
         </div>
       )}
 
-      {/* LOS TRAMOS, A LA VISTA.
-          Estos cuatro botones existían, pero vivían dentro del panel «Filtros»,
-          plegado. Diego, 24/09: «esto debe funcionar directamente, tuve que
-          tocarlo para verlo [...] sí o sí mostrar todos y atrasados, con
-          filtros hoy, mañana, vencidos». Un filtro que hay que descubrir no lo
-          usa nadie, y este es el que ordena la mañana. Siguen estando también
-          dentro del panel, con el resto: aquí se sacan los que se pulsan a
-          diario, no se mudan. */}
-      <div id="lista-de-prospectos" className="flex flex-wrap items-center gap-1.5">
-        <span className="text-xs text-muted-foreground mr-1">
-          Cuándo toca
-        </span>
-        {([
-          ['', 'Todos', undefined],
-          ['overdue', 'Vencidos', quickCounts?.overdue],
-          ['today', 'Hoy', quickCounts?.today],
-          ['tomorrow', 'Mañana', quickCounts?.tomorrow],
-        ] as Array<[string, string, number | undefined]>).map(([valor, texto, cuantos]) => (
-          <button
-            key={valor || 'todos'}
-            type="button"
-            onClick={() => setQuickFilter(valor)}
-            aria-pressed={quickFilter === valor}
-            className={'inline-flex h-7 items-center gap-1.5 rounded-md border px-2.5 text-xs font-medium transition-colors '
-              + (quickFilter === valor
-                ? 'border-primary/40 bg-info-soft text-primary'
-                : 'border-border bg-card text-muted-foreground hover:text-foreground')}
-          >
-            {texto}
-            {typeof cuantos === 'number' && cuantos > 0 && (
-              <span className={'tabular-nums text-[11px] ' + (quickFilter === valor ? '' : 'text-muted-foreground/80')}>
-                {cuantos}
-              </span>
-            )}
-          </button>
-        ))}
-      </div>
 
       {/* Table */}
       <div data-recorrido="prospectos-lista" className="bg-card rounded-lg border border-border">
