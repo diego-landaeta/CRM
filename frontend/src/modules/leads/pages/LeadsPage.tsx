@@ -1308,16 +1308,16 @@ export default function LeadsPage() {
         {total > 0 && (
           // En el móvil la fila no cabe (con muchas páginas se salía 22 px a 375): salta de
           // línea y «Anterior»/«Siguiente» se quedan en la flecha. Gemela de CRM-ISEIE#678.
-          <div className="px-5 py-3 border-t flex flex-wrap items-center justify-between gap-x-4 gap-y-2 text-[13px] text-muted-foreground">
+          <div className="px-3 py-2 border-t flex flex-wrap items-center justify-between gap-x-4 gap-y-2 text-[13px] text-muted-foreground">
             <span>
-              Mostrando <strong className="text-foreground">{Math.min((page - 1) * 20 + 1, total)}&ndash;{Math.min(page * 20, total)}</strong> de {total}
+              <span className="tabular-nums text-foreground">{Math.min((page - 1) * 20 + 1, total)}&ndash;{Math.min(page * 20, total)}</span> de <span className="tabular-nums">{total}</span>
             </span>
             <div className="flex items-center gap-1">
               <button
                 onClick={() => setPage(Math.max(1, page - 1))}
                 disabled={page === 1}
                 aria-label="Página anterior"
-                className="flex items-center gap-1 px-3 py-1.5 rounded-lg border border-border bg-card text-xs font-medium hover:bg-muted transition-colors disabled:opacity-40 disabled:pointer-events-none"
+                className="flex h-7 items-center gap-1 px-2.5 rounded-md border border-border bg-card text-xs font-medium hover:bg-muted transition-colors disabled:opacity-40 disabled:pointer-events-none"
               >
                 <CaretLeft size={12} weight="bold" /> <span className="hidden sm:inline">Anterior</span>
               </button>
@@ -1325,10 +1325,11 @@ export default function LeadsPage() {
                 <button
                   key={p}
                   onClick={() => setPage(p)}
-                  className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-colors ${
+                  aria-current={p === page ? 'page' : undefined}
+                  className={`h-7 min-w-7 px-2 rounded-md text-xs font-medium tabular-nums transition-colors ${
                     p === page
-                      ? 'bg-primary text-primary-foreground shadow-sm'
-                      : 'border border-border bg-card hover:bg-muted'
+                      ? 'bg-muted text-foreground ring-1 ring-border'
+                      : 'text-muted-foreground hover:bg-muted hover:text-foreground'
                   }`}
                 >
                   {p}
@@ -1338,7 +1339,7 @@ export default function LeadsPage() {
                 onClick={() => setPage(Math.min(totalPages, page + 1))}
                 disabled={page === totalPages}
                 aria-label="Página siguiente"
-                className="flex items-center gap-1 px-3 py-1.5 rounded-lg border border-border bg-card text-xs font-medium hover:bg-muted transition-colors disabled:opacity-40 disabled:pointer-events-none"
+                className="flex h-7 items-center gap-1 px-2.5 rounded-md border border-border bg-card text-xs font-medium hover:bg-muted transition-colors disabled:opacity-40 disabled:pointer-events-none"
               >
                 <span className="hidden sm:inline">Siguiente</span> <CaretRight size={12} weight="bold" />
               </button>
