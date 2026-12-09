@@ -269,7 +269,7 @@ describe('quién ve qué', () => {
     await abrir('menu-bloques');
     await screen.findByRole('dialog', { name: 'El menú, por bloques' }, { timeout: 3000 });
     const vistos = recorrer(8);
-    expect(vistos).not.toContain('Finanzas');
+    expect(vistos).not.toContain('Dinero');
     expect(vistos).not.toContain('Configuración');
     expect(vistos).toContain('El bloque Hoy');
     expect(vistos.at(-1)).toBe('Y listo');

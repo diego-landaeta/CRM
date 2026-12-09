@@ -74,20 +74,20 @@ export const RECORRIDOS_NOVEDADES: Record<IdRecorridoNovedades, RecorridoNovedad
         texto: 'Prospectos, Ventas, Links de pago, Clientes y los duplicados. Ventas ya no está en Finanzas: está aquí.',
       },
       {
-        donde: anclaje('menu-academico'),
-        titulo: 'Académico',
-        texto: 'El catálogo y los tutores: productos, formaciones y quién imparte qué.',
+        // Rediseño #1441: Académico y Moodle, juntos.
+        donde: anclaje('menu-alumnos-y-campus'),
+        titulo: 'Alumnos y campus',
+        texto: 'Los tutores y todo lo de Moodle, junto: Mi campus, Consultas, los tutores, los cursos y alumnos de cada campus, los cursos pendientes, los diplomas y la conexión del campus.',
       },
       {
-        // Diego, 25/11: apartado Moodle.
-        donde: anclaje('menu-moodle'),
-        titulo: 'Moodle',
-        texto: 'Todo lo de Moodle, junto: Mi campus, Consultas, los cursos y alumnos de cada campus, el curso de cada producto, los cursos pendientes, los diplomas y la conexión del campus.',
+        donde: anclaje('menu-dinero'),
+        titulo: 'Dinero',
+        texto: 'Lo que antes era Finanzas: cobros, facturas (también «Mi factura»), egresos y comisiones, también las de los tutores. Los informes siguen en Análisis.',
       },
       {
-        donde: anclaje('menu-finanzas'),
-        titulo: 'Finanzas',
-        texto: 'Cobros, facturas, egresos y comisiones, también las de los tutores. Los informes siguen en Análisis.',
+        donde: anclaje('menu-catalogo'),
+        titulo: 'Catálogo',
+        texto: 'Los productos, sus categorías y la tienda.',
       },
       {
         donde: anclaje('menu-configuracion'),

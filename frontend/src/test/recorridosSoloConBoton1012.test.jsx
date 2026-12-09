@@ -173,28 +173,28 @@ describe('el botón «Recorrido» de la cabecera', () => {
 });
 
 describe('el recorrido general, según el rol', () => {
-  it('una gestora solo ve los bloques que tiene: ni Finanzas ni Configuración', () => {
+  it('una gestora solo ve los bloques que tiene: ni Dinero ni Configuración', () => {
     yo.current = { id: 50, role: 'gestor', nombre: 'Ana' };
     for (const k of ['leads.view', 'ventas.view', 'proceso.view']) permisos.add(k);
     const bloques = bloquesQueVe(yo.current, (k) => permisos.has(k), proyecto.current);
     const nombres = bloques.map((b) => b.label);
     expect(nombres).toContain('Comercial');
-    expect(nombres).not.toContain('Finanzas');
+    expect(nombres).not.toContain('Dinero');
     expect(nombres).not.toContain('Configuración');
     const pasos = pasosDelRecorridoGeneral({ roles: ['gestor'], bloques, nombre: 'Ana' });
     expect(pasos[0].titulo).toBe('Tu CRM, como Gestora');
-    expect(pasos.map((p) => p.titulo)).not.toContain('Finanzas');
+    expect(pasos.map((p) => p.titulo)).not.toContain('Dinero');
     expect(pasos.find((p) => p.titulo === 'Lo de cada día').texto).toMatch(/La cola del día/);
   });
 
-  it('una admin con Finanzas lo ve, con sus entradas', () => {
+  it('una admin con Dinero lo ve, con sus entradas', () => {
     for (const k of ['leads.view', 'ventas.view', 'accounting.view', 'facturas.view']) permisos.add(k);
     const bloques = bloquesQueVe(yo.current, (k) => permisos.has(k), proyecto.current);
-    const finanzas = bloques.find((b) => b.label === 'Finanzas');
+    const finanzas = bloques.find((b) => b.label === 'Dinero');
     expect(finanzas).toBeTruthy();
-    expect(finanzas.ancla).toBe('menu-finanzas');
-    const paso = pasosDelRecorridoGeneral({ roles: ['admin'], bloques }).find((p) => p.titulo === 'Finanzas');
-    expect(paso.donde).toBe('[data-recorrido="menu-finanzas"]');
+    expect(finanzas.ancla).toBe('menu-dinero');
+    const paso = pasosDelRecorridoGeneral({ roles: ['admin'], bloques }).find((p) => p.titulo === 'Dinero');
+    expect(paso.donde).toBe('[data-recorrido="menu-dinero"]');
     expect(paso.texto).toMatch(/Tienes: /);
   });
 

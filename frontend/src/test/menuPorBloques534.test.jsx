@@ -96,8 +96,9 @@ describe('el menú por bloques (#534, parte 3): solo cambia el sitio', () => {
 describe('los bloques', () => {
   it('son los de la maqueta, en su orden, con el equipo de desarrollo al final', () => {
     const nombres = NAV_SECTIONS.map((s) => s.label).filter((n) => !['Testeo', 'Proyecto IA'].includes(n));
-    // Diego, 25/11: apartado Moodle, detrás de Académico.
-    expect(nombres).toEqual(['Hoy', 'Comercial', 'Captación y publicidad', 'Académico', 'Moodle', 'Finanzas', 'Análisis', 'Configuración', 'Sistema', 'Equipo de Desarrollo']);
+    // Rediseño #1441: las tareas detrás de Comercial; Académico y Moodle, en
+    // «Alumnos y campus»; Finanzas pasa a «Dinero»; el Catálogo, bloque propio.
+    expect(nombres).toEqual(['Hoy', 'Comercial', 'Equipo de Desarrollo', 'Alumnos y campus', 'Dinero', 'Captación y publicidad', 'Catálogo', 'Análisis', 'Configuración', 'Sistema']);
   });
 
   it('cada reubicación encaja con alguna entrada de antes (no hay ninguna muerta)', () => {
@@ -132,8 +133,8 @@ describe('los bloques', () => {
     expect(cola.salvoTipo).toEqual(['ia']);
   });
 
-  it('las comisiones, juntas en Finanzas: las de los tutores justo detrás de las del equipo', () => {
-    const finanzas = NAV_SECTIONS.find((s) => s.label === 'Finanzas').items.map((i) => i.label);
+  it('las comisiones, juntas en Dinero: las de los tutores justo detrás de las del equipo', () => {
+    const finanzas = NAV_SECTIONS.find((s) => s.label === 'Dinero').items.map((i) => i.label);
     expect(finanzas.indexOf('Comisiones de tutores')).toBe(finanzas.indexOf('Comisiones') + 1);
     expect(finanzas[0]).toBe('Dashboard');
   });

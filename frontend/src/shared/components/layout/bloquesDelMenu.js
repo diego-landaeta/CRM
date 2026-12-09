@@ -56,15 +56,34 @@ export const APARTADO_MOODLE = {
   aprobadoPor: 'Diego, 25/11',
 };
 
+/**
+ * El menú por áreas del rediseño (#1441, fase 2). Mismo principio que los dos
+ * de arriba: SOLO CAMBIA EL SITIO. Tres cambios sobre el reparto de #534:
+ *   · «Académico» y «Moodle» se juntan en «Alumnos y campus»: los tutores, su
+ *     campus, las consultas, los cursos y los diplomas son el mismo trabajo, y
+ *     la gestora y la administración los buscaban en dos sitios;
+ *   · «Finanzas» pasa a llamarse «Dinero», y «Mi factura» (la que sube cada
+ *     colaborador) va ahí, junto a las demás facturas;
+ *   · el catálogo vuelve a ser un bloque propio («Catálogo»), y el tablero de
+ *     tareas sube detrás de Comercial: es trabajo de cada día.
+ */
+export const MENU_POR_AREAS = {
+  id: 'menu-por-areas-1441',
+  que: 'El menú por áreas: «Alumnos y campus» junta Académico y Moodle, «Finanzas» pasa a «Dinero» (con «Mi factura»), «Catálogo» vuelve a ser un bloque y las tareas suben detrás de Comercial, sin cambiar quién ve qué.',
+  aprobadoPor: 'Rediseño #1441, 09/12',
+};
+
 export const REUBICACIONES = [
   // MOODLE (Diego, 25/11: apartado Moodle). Van PRIMERO: gana la primera regla que
   // encaja, y «Tutores», «Catálogo», «Clientes» y «Conexión» se mueven enteros más abajo.
-  ['Tutores › Mi campus', 'Moodle › Mi campus'],
-  ['Tutores › Consultas', 'Moodle › Consultas'],
-  ['Conexión › Moodle', 'Moodle › Cursos y alumnos'],
-  ['Catálogo › Cursos de Moodle', 'Moodle › Cursos de Moodle'],
-  ['Catálogo › Cursos pendientes', 'Moodle › Cursos pendientes'],
-  ['Clientes › Diplomas', 'Moodle › Diplomas'],
+  ['Tutores › Mi campus', 'Alumnos y campus › Mi campus'],
+  ['Tutores › Consultas', 'Alumnos y campus › Consultas'],
+  ['Conexión › Moodle', 'Alumnos y campus › Cursos y alumnos'],
+  ['Catálogo › Cursos de Moodle', 'Alumnos y campus › Cursos de Moodle'],
+  ['Catálogo › Cursos pendientes', 'Alumnos y campus › Cursos pendientes'],
+  ['Clientes › Diplomas', 'Alumnos y campus › Diplomas'],
+  // El bloque «Moodle» de antes (su «Conexión del campus»), entero a Alumnos y campus.
+  ['Moodle', 'Alumnos y campus'],
   // HOY: lo de cada mañana.
   ['Principal › Dashboard', 'Hoy › Dashboard'],
   ['Principal › Prospectos › La cola del día', 'Hoy › La cola del día'],
@@ -87,13 +106,16 @@ export const REUBICACIONES = [
   // CAPTACIÓN Y PUBLICIDAD.
   ['Captación', 'Captación y publicidad'],
   ['Publicidad', 'Captación y publicidad'],
-  // ACADÉMICO: el catálogo y los tutores.
-  ['Catálogo', 'Académico'],
+  // El catálogo es un bloque propio (#1441): no se mueve.
   // Las comisiones, en Finanzas: las de los tutores junto a las del equipo.
-  ['Tutores › Comisiones', 'Finanzas › Comisiones de tutores', { despuesDe: 'Comisiones' }],
-  ['Tutores', 'Académico'],
+  ['Tutores › Comisiones', 'Dinero › Comisiones de tutores', { despuesDe: 'Comisiones' }],
+  // ALUMNOS Y CAMPUS (#1441): los tutores, junto a su campus.
+  ['Tutores', 'Alumnos y campus'],
   // CONFIGURACIÓN: integraciones y conexiones juntas, y lo de administrar.
   ['Finanzas › Integraciones', 'Configuración › Integraciones'],
+  // DINERO (#1441): Finanzas cambia de nombre, y «Mi factura» va con las demás facturas.
+  ['Finanzas', 'Dinero'],
+  ['Equipo de Desarrollo › Mi factura', 'Dinero › Mi factura', { despuesDe: 'Facturas de colaboradores' }],
   ['Conexión', 'Configuración'],
   ['Sistema › Claves y variables', 'Configuración › Claves y variables'],
   ['Sistema › Registro', 'Configuración › Registro'],
@@ -103,8 +125,8 @@ export const REUBICACIONES = [
 
 /** El orden de los bloques. Los que no estén aquí van al final, en su orden. */
 export const ORDEN_DE_LOS_BLOQUES = [
-  'Testeo', 'Hoy', 'Comercial', 'Proyecto IA', 'Captación y publicidad', 'Académico', 'Moodle',
-  'Finanzas', 'Análisis', 'Configuración', 'Sistema', 'Equipo de Desarrollo',
+  'Testeo', 'Hoy', 'Comercial', 'Equipo de Desarrollo', 'Proyecto IA', 'Alumnos y campus', 'Dinero',
+  'Captación y publicidad', 'Catálogo', 'Análisis', 'Configuración', 'Sistema',
 ];
 
 /**
@@ -116,7 +138,8 @@ export const ORDEN_DE_LOS_BLOQUES = [
  */
 export const ORDEN_DENTRO_DEL_BLOQUE = {
   // «Mis cursos» solo está en el menú de CRM-ISEIE (en el 360 es una pestaña de Mi campus).
-  Moodle: ['Mi campus', 'Mis cursos', 'Consultas', 'Cursos y alumnos', 'Cursos de Moodle', 'Cursos pendientes', 'Diplomas', 'Conexión del campus'],
+  // Primero lo de cada día (el campus y las consultas), luego los tutores, los cursos y, al final, la conexión.
+  'Alumnos y campus': ['Mi campus', 'Mis cursos', 'Consultas', 'Tutores', 'Sin tutor', 'Cursos y alumnos', 'Cursos de Moodle', 'Cursos pendientes', 'Diplomas', 'Conexión del campus'],
 };
 
 const SEP = ' › ';

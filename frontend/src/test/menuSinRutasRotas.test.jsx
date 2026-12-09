@@ -112,8 +112,8 @@ describe('el menú de MultiCRM no lleva a «Página no encontrada»', () => {
     expect(repetidas).toEqual([]);
   });
 
-  it('el Dashboard de Finanzas lleva al dashboard de finanzas, no a Ventas', () => {
-    const finanzas = NAV_SECTIONS.find((s) => s.label === 'Finanzas');
+  it('el Dashboard de Dinero (antes Finanzas) lleva al dashboard de finanzas, no a Ventas', () => {
+    const finanzas = NAV_SECTIONS.find((s) => s.label === 'Dinero');
     const dashboard = finanzas.items.find((e) => e.label === 'Dashboard');
     expect(dashboard.to).toBe('/finanzas');
     expect(destino('/finanzas')).toBe('/finanzas');

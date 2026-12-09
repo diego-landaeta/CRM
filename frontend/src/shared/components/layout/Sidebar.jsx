@@ -551,7 +551,9 @@ export const NAV_SECTIONS = reagruparMenu(SECCIONES_DE_ANTES, {
   Hoy: { icon: House },
   Comercial: { icon: UsersThree },
   'Captación y publicidad': { icon: Funnel },
-  Académico: { icon: ChalkboardTeacher },
+  // Rediseño #1441: los tutores y su campus, juntos; y Finanzas pasa a «Dinero».
+  'Alumnos y campus': { icon: ChalkboardTeacher },
+  Dinero: { icon: Bank },
   Configuración: { icon: SlidersHorizontal },
 });
 
@@ -899,6 +901,12 @@ export function esSoloColaboraciones(user) {
  * filtran luego en `NavGroup`, con `canSeeItem`.
  */
 export function entradasDeSeccion(section, { user, can, modules, projectType, soloColab }) {
+  // Una sección que no es de este tipo de proyecto no da ninguna entrada
+  // (`salvoTipo: ['ia']`: en un proyecto IA no hay catálogo). El menú lateral ya
+  // la escondía entera; esto lo asegura para todo el que pida las entradas (el
+  // buscador, los recorridos), también cuando una sección conserva su nombre y
+  // el `salvoTipo` no ha bajado a cada entrada (#1441, «Catálogo»).
+  if (Array.isArray(section.salvoTipo) && section.salvoTipo.includes(projectType)) return [];
   return section.items
     .filter((item) => !item.permiso || [].concat(item.permiso).some((p) => pasaPermisoDeRoles({ permiso: p }, can)))
     .filter((item) => canSeeItem(item, rolesDe(user), modules, projectType, soloColab, user, can))
@@ -1734,12 +1742,7 @@ export default function Sidebar({ onNavigate, collapsed = false, onToggleCollaps
               className="space-y-0.5"
               // Los bloques que señala el recorrido del menú (#928). Un bloque
               // que esa persona no tiene no se pinta, y su paso se salta.
-              data-recorrido={section.label === 'Hoy' ? 'menu-hoy'
-                : section.label === 'Comercial' ? 'menu-comercial'
-                  : section.label === 'Académico' ? 'menu-academico'
-                    : section.label === 'Finanzas' ? 'menu-finanzas'
-                      : section.label === 'Configuración' ? 'menu-configuracion'
-                        : section.label === 'Moodle' ? 'menu-moodle' : anclaDelBloque(section.label)}
+              data-recorrido={anclaDelBloque(section.label)}
             >
               <button
                 type="button"

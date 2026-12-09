@@ -65,8 +65,8 @@ describe('getSidebarLabelCatalog', () => {
     const sections = catalog.map((s) => s.section);
     // Estas secciones existen en NAV_SECTIONS y no deben desaparecer sin querer
     expect(sections).toEqual(expect.arrayContaining([
-      // Los bloques de uso (#534, parte 3).
-      'Hoy', 'Comercial', 'Captación y publicidad', 'Académico', 'Finanzas', 'Análisis', 'Configuración', 'Sistema',
+      // Los bloques de uso (#534, parte 3), con las áreas del rediseño (#1441).
+      'Hoy', 'Comercial', 'Captación y publicidad', 'Alumnos y campus', 'Dinero', 'Catálogo', 'Análisis', 'Configuración', 'Sistema',
     ]));
   });
 

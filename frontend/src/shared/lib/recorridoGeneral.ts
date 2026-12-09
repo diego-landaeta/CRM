@@ -42,10 +42,10 @@ export const PARA_QUE_SIRVE: Record<string, string> = {
   Comercial: 'Lo que se vende y a quién: prospectos, ventas, links de pago, clientes y duplicados.',
   'Proyecto IA': 'Las cifras de los proyectos de IA: suscripciones, pagos y bajas.',
   'Captación y publicidad': 'De dónde llegan los prospectos: formularios, widget de WhatsApp, correos y Meta Ads.',
-  Académico: 'El catálogo de cursos y los tutores: productos, formaciones y quién imparte qué.',
-  // Diego, 25/11: apartado Moodle.
-  Moodle: 'Todo lo de Moodle: Mi campus, las consultas de los alumnos, los cursos y alumnos de cada campus, el curso de cada producto, los cursos pendientes, los diplomas y la conexión del campus.',
-  Finanzas: 'El dinero: ventas cobradas, facturas, Stripe, gastos, comisiones y conciliación.',
+  // Rediseño #1441: Académico y Moodle, juntos; Finanzas pasa a «Dinero»; el catálogo, aparte.
+  'Alumnos y campus': 'Los tutores y todo lo de Moodle: Mi campus, las consultas de los alumnos, quién imparte qué, los cursos y alumnos de cada campus, el curso de cada producto, los cursos pendientes, los diplomas y la conexión del campus.',
+  Dinero: 'El dinero: ventas cobradas, facturas (también «Mi factura»), Stripe, gastos, comisiones y conciliación.',
+  Catálogo: 'Los cursos a la venta: productos, sus categorías y la tienda.',
   Análisis: 'Informes para decidir: reportes, feedback de los alumnos y cifras del equipo.',
   Configuración: 'Usuarios, roles, integraciones (Stripe, Brevo, MCP, webhooks) y las reglas del CRM.',
   Sistema: 'Lo técnico: registro de lo que pasa, correos enviados, estado del servidor y novedades.',
@@ -54,8 +54,8 @@ export const PARA_QUE_SIRVE: Record<string, string> = {
 
 /** Dónde está lo de cada día, por rol (el principal manda). */
 export const CADA_DIA: Record<string, string> = {
-  superadmin: 'Cada día: «Hoy» para las cifras y las alertas, Comercial para el equipo y Finanzas para la cola de facturación y los cobros de Stripe. Solo tú creas y desactivas usuarios y cambias los roles (Configuración).',
-  admin: 'Cada día: «Hoy» para las cifras y las alertas de tus campus, Comercial para los prospectos y las ventas del equipo, y Finanzas para facturar y revisar los cobros. Las integraciones, en Configuración.',
+  superadmin: 'Cada día: «Hoy» para las cifras y las alertas, Comercial para el equipo y Dinero para la cola de facturación y los cobros de Stripe. Solo tú creas y desactivas usuarios y cambias los roles (Configuración).',
+  admin: 'Cada día: «Hoy» para las cifras y las alertas de tus campus, Comercial para los prospectos y las ventas del equipo, y Dinero para facturar y revisar los cobros. Las integraciones, en Configuración.',
   gestor: 'Cada mañana: «Hoy», y en él «La cola del día» con los prospectos que te tocan (un paso por contacto y día). Cuando alguien compra, registra la venta y mándale el link de pago desde «Links de pago» o desde su ficha.',
   // CRM#1105: una gestora que además lleva un equipo comercial.
   lider_equipo: 'Cada mañana, como una gestora: «Hoy» y «La cola del día» con lo tuyo. Además, lo de tu equipo: en Prospectos y en la cola eliges a una de tus gestoras, «Cómo voy» enseña el ranking de tu equipo con tu puesto, y en Reportes y Ventas ves sus cifras.',
