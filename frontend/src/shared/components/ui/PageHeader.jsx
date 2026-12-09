@@ -86,7 +86,7 @@ export default function PageHeader({
           // se reparten en dos líneas a la derecha (Reportes, 18/11: a 1440 px los
           // atajos, las fechas y CSV/PDF sacaban la cabecera 470 px de la pantalla).
           // El título se queda con 8rem como poco y los botones con el resto.
-          <div className="flex flex-shrink-0 flex-wrap items-center justify-end gap-2 max-sm:max-w-full max-sm:justify-start sm:min-w-0 sm:flex-shrink">
+          <div className="flex flex-shrink-0 flex-wrap items-center justify-end gap-1 max-sm:max-w-full max-sm:justify-start sm:min-w-0 sm:flex-shrink">
             {actions}
           </div>
         )}

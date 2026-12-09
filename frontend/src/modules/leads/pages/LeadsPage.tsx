@@ -1071,22 +1071,22 @@ export default function LeadsPage() {
         {/* Desktop table */}
         <div className="hidden md:block overflow-x-auto">
           <table className="w-full text-[13px]">
-            <thead className="bg-muted/80 backdrop-blur supports-[backdrop-filter]:bg-muted/60 border-b sticky top-0 z-10">
+            <thead className="bg-card border-b sticky top-0 z-10">
               <tr>
-                <th className="px-5 py-2.5 text-left text-xs text-muted-foreground">Nombre</th>
-                <th className="px-5 py-2.5 text-left text-xs text-muted-foreground">Teléfono</th>
-                <th className="px-5 py-2.5 text-left text-xs text-muted-foreground">Programa</th>
-                <th className="px-5 py-2.5 text-left text-xs text-muted-foreground">Valor</th>
+                <th className="px-3 py-2 text-left text-xs font-medium text-muted-foreground whitespace-nowrap">Nombre</th>
+                <th className="px-3 py-2 text-left text-xs font-medium text-muted-foreground whitespace-nowrap">Estado</th>
+                <th className="px-3 py-2 text-left text-xs font-medium text-muted-foreground whitespace-nowrap">Programa</th>
+                <th className="px-3 py-2 text-left text-xs font-medium text-muted-foreground whitespace-nowrap">Origen</th>
+                <th className="px-3 py-2 text-left text-xs font-medium text-muted-foreground whitespace-nowrap">Entró</th>
+                <th className="px-3 py-2 text-left text-xs font-medium text-muted-foreground whitespace-nowrap">Siguiente paso</th>
+                <th className="px-3 py-2 text-left text-xs font-medium text-muted-foreground whitespace-nowrap hidden 2xl:table-cell">Teléfono</th>
+                <th className="px-3 py-2 text-left text-xs font-medium text-muted-foreground whitespace-nowrap hidden 2xl:table-cell">Valor</th>
                 {showProjectColumn && (
-                  <th className="px-5 py-2.5 text-left text-xs text-muted-foreground">Proyecto</th>
+                  <th className="px-3 py-2 text-left text-xs font-medium text-muted-foreground whitespace-nowrap hidden 2xl:table-cell">Proyecto</th>
                 )}
-                <th className="px-5 py-2.5 text-left text-xs text-muted-foreground">Origen</th>
-                <th className="px-5 py-2.5 text-left text-xs text-muted-foreground">Estado</th>
-                <th className="px-5 py-2.5 text-left text-xs text-muted-foreground">Recibido</th>
-                <th className="px-5 py-2.5 text-left text-xs text-muted-foreground">Último contacto</th>
-                <th className="px-5 py-2.5 text-left text-xs text-muted-foreground">Próximo</th>
-                <th className="px-5 py-2.5 text-left text-xs text-muted-foreground">Gestor</th>
-                <th className="px-5 py-2.5 text-right text-xs text-muted-foreground pr-3">Acciones</th>
+                <th className="px-3 py-2 text-left text-xs font-medium text-muted-foreground whitespace-nowrap hidden 2xl:table-cell">Último contacto</th>
+                <th className="px-3 py-2 text-left text-xs font-medium text-muted-foreground whitespace-nowrap">Gestor</th>
+                <th className="px-3 py-2 text-left text-xs font-medium text-muted-foreground whitespace-nowrap text-right pr-3"><span className="sr-only">Acciones</span></th>
               </tr>
             </thead>
             <tbody>
@@ -1111,10 +1111,10 @@ export default function LeadsPage() {
                 >
                   <td className="px-3 py-2">
                     <div className="flex items-center gap-2.5">
-                      <div className={`w-7 h-7 rounded-full flex items-center justify-center text-[10px] font-semibold flex-shrink-0 ${getAvatarColor(lead.id)}`}>
+                      <div className={`w-6 h-6 rounded-full flex items-center justify-center text-[10px] font-semibold flex-shrink-0 ${getAvatarColor(lead.id)}`}>
                         {getInitials(lead.nombre)}
                       </div>
-                      <span className="font-semibold">{lead.nombre}</span>
+                      <span className="font-medium whitespace-nowrap">{lead.nombre}</span>
                       {lead.reincidente && <LeadFlagBadge kind="reincidente" />}
                       {lead.es_propuesto && <LeadFlagBadge kind="propuesto" />}
                       {lead.has_pending_spam_report && user?.role === 'superadmin' && <LeadFlagBadge kind="spam_pending" />}
@@ -1128,10 +1128,17 @@ export default function LeadsPage() {
                       )}
                     </div>
                   </td>
-                  <td className="px-3 py-2 text-muted-foreground whitespace-nowrap">{lead.telefono || <span className="text-muted-foreground/50">—</span>}</td>
+                  <td className="px-3 py-2">
+                    <QuickStatusChange
+                      leadId={lead.id}
+                      currentStatus={lead.estado}
+                      responsableId={lead.responsable_id}
+                      onChanged={() => refetch?.()}
+                    />
+                  </td>
                   <td className="px-3 py-2 text-xs">
                     {lead.producto_interes ? (
-                      <span className="inline-block px-2 py-1 bg-primary/10 text-primary rounded font-medium max-w-[260px] whitespace-normal leading-snug" title={lead.producto_interes}>
+                      <span className="block max-w-[240px] truncate text-foreground" title={lead.producto_interes}>
                         {lead.producto_interes.length > 90 ? lead.producto_interes.slice(0, 88) + '…' : lead.producto_interes}
                       </span>
                     ) : lead.landing_url ? (
@@ -1147,7 +1154,7 @@ export default function LeadsPage() {
                         } catch { /* mantener fallback */ }
 
   return (
-                          <span className="inline-block px-2 py-0.5 bg-muted text-muted-foreground rounded font-medium italic" title={lead.landing_url}>
+                          <span className="block max-w-[240px] truncate text-muted-foreground italic" title={lead.landing_url}>
                             {label.length > 40 ? label.slice(0, 38) + '…' : label}
                           </span>
                         );
@@ -1156,7 +1163,30 @@ export default function LeadsPage() {
                       <span className="text-muted-foreground italic">Por definir</span>
                     )}
                   </td>
+                  <td className="px-3 py-2">
+                    <ChannelBadge channel={lead.origen} />
+                    {/* Con un solo campus no hay columna de campus: el país va aquí (#221). */}
+                    {!showProjectColumn && lead.pais_origen && (
+                      <span className="block mt-0.5 text-secundario text-muted-foreground">{nombreDelPais(lead.pais_origen)}</span>
+                    )}
+                  </td>
                   <td className="px-3 py-2 text-xs">
+                    {lead.created_at ? (
+                      <div className="flex flex-col leading-tight">
+                        <span className="whitespace-nowrap text-foreground">{new Date(lead.created_at).toLocaleDateString('es-ES', { day: '2-digit', month: 'short', year: '2-digit' })}</span>
+                        <span className="text-muted-foreground text-[11px]">{new Date(lead.created_at).toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit' })}</span>
+                      </div>
+                    ) : <span className="text-muted-foreground/60">—</span>}
+                  </td>
+                  <td className="px-3 py-2 text-xs">
+                    {lead.next_reminder_at ? (
+                      <span className={yaPaso(lead.next_reminder_at) ? 'text-destructive font-medium' : 'text-foreground'}>
+                        {formatRelative(lead.next_reminder_at, { future: true })}
+                      </span>
+                    ) : <span className="text-muted-foreground/60">—</span>}
+                  </td>
+                  <td className="hidden 2xl:table-cell px-3 py-2 text-muted-foreground whitespace-nowrap">{lead.telefono || <span className="text-muted-foreground/50">—</span>}</td>
+                  <td className="hidden 2xl:table-cell px-3 py-2 text-xs">
                     {lead.valor_oportunidad === 'alto' && (
                       <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded font-semibold bg-success-soft text-success-soft-foreground" title="Producto de valor alto">
                         <span className="w-1.5 h-1.5 rounded-full bg-success" />Alto
@@ -1175,42 +1205,12 @@ export default function LeadsPage() {
                     {!lead.valor_oportunidad && <span className="text-muted-foreground/60">—</span>}
                   </td>
                   {showProjectColumn && (
-                    <td className="px-3 py-2 text-xs text-muted-foreground">{etiquetaCampusPais(lead.proyecto_nombre, lead.pais_origen) || '—'}</td>
+                    <td className="hidden 2xl:table-cell px-3 py-2 text-xs text-muted-foreground">{etiquetaCampusPais(lead.proyecto_nombre, lead.pais_origen) || '—'}</td>
                   )}
-                  <td className="px-3 py-2">
-                    <ChannelBadge channel={lead.origen} />
-                    {/* Con un solo campus no hay columna de campus: el país va aquí (#221). */}
-                    {!showProjectColumn && lead.pais_origen && (
-                      <span className="block mt-0.5 text-secundario text-muted-foreground">{nombreDelPais(lead.pais_origen)}</span>
-                    )}
-                  </td>
-                  <td className="px-3 py-2">
-                    <QuickStatusChange
-                      leadId={lead.id}
-                      currentStatus={lead.estado}
-                      responsableId={lead.responsable_id}
-                      onChanged={() => refetch?.()}
-                    />
-                  </td>
-                  <td className="px-3 py-2 text-xs">
-                    {lead.created_at ? (
-                      <div className="flex flex-col leading-tight">
-                        <span className="whitespace-nowrap text-foreground">{new Date(lead.created_at).toLocaleDateString('es-ES', { day: '2-digit', month: 'short', year: '2-digit' })}</span>
-                        <span className="text-muted-foreground text-[11px]">{new Date(lead.created_at).toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit' })}</span>
-                      </div>
-                    ) : <span className="text-muted-foreground/60">—</span>}
-                  </td>
-                  <td className="px-3 py-2 text-muted-foreground text-xs">
+                  <td className="hidden 2xl:table-cell px-3 py-2 text-muted-foreground text-xs">
                     {lead.last_interaction_at ? formatFecha(lead.last_interaction_at) : <span className="text-muted-foreground/60">Sin contacto</span>}
                   </td>
-                  <td className="px-3 py-2 text-xs">
-                    {lead.next_reminder_at ? (
-                      <span className={yaPaso(lead.next_reminder_at) ? 'text-destructive font-medium' : 'text-foreground'}>
-                        {formatRelative(lead.next_reminder_at, { future: true })}
-                      </span>
-                    ) : <span className="text-muted-foreground/60">—</span>}
-                  </td>
-                  <td className="px-3 py-2 text-muted-foreground">{lead.responsable_nombre || lead.gestor || 'Sin asignar'}</td>
+                  <td className="px-3 py-2 text-muted-foreground whitespace-nowrap">{lead.responsable_nombre || lead.gestor || 'Sin asignar'}</td>
                   <td className="px-3 py-2 text-right pr-3">
                     <div className="flex items-center justify-end gap-1.5">
                     <AtajosDeFicha leadId={lead.id} nombre={lead.nombre} onFichaRapida={() => setDrawerLeadId(lead.id)} />
