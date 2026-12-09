@@ -74,10 +74,10 @@ export default function PageHeader({
               {breadcrumbs}
             </div>
           )}
-          <h1 className="truncate text-seccion leading-tight">{title}</h1>
-          {subtitle && (
-            <p className="truncate text-secundario leading-tight text-muted-foreground">{subtitle}</p>
-          )}
+          {/* Rediseño #1441: en la barra, solo el título; el subtítulo, al pasar
+              el ratón y para lectores de pantalla (la barra no se parte en dos). */}
+          <h1 className="truncate text-[15px] font-semibold leading-tight" title={typeof subtitle === 'string' ? subtitle : undefined}>{title}</h1>
+          {subtitle && <p className="sr-only">{subtitle}</p>}
         </div>
         {actions && (
           // En el móvil, si no caben junto al título bajan debajo y se reparten en

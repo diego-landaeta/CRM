@@ -133,15 +133,15 @@ function QuickChip({ active, onClick, label, count, tone = 'default' }: { active
 function SkeletonRow() {
   return (
     <tr className="border-b animate-pulse">
-      <td className="px-5 py-3.5"><div className="flex items-center gap-2.5"><div className="w-7 h-7 rounded-full bg-muted" /><div className="w-24 h-4 bg-muted rounded" /></div></td>
-      <td className="px-5 py-3.5"><div className="w-32 h-4 bg-muted rounded" /></td>
-      <td className="px-5 py-3.5"><div className="w-24 h-4 bg-muted rounded" /></td>
-      <td className="px-5 py-3.5"><div className="w-16 h-4 bg-muted rounded" /></td>
-      <td className="px-5 py-3.5"><div className="w-20 h-5 bg-muted rounded" /></td>
-      <td className="px-5 py-3.5"><div className="w-16 h-4 bg-muted rounded" /></td>
-      <td className="px-5 py-3.5"><div className="w-16 h-4 bg-muted rounded" /></td>
-      <td className="px-5 py-3.5"><div className="w-20 h-4 bg-muted rounded" /></td>
-      <td className="px-5 py-3.5"><div className="ml-auto w-24 h-6 bg-muted rounded" /></td>
+      <td className="px-3 py-2"><div className="flex items-center gap-2.5"><div className="w-7 h-7 rounded-full bg-muted" /><div className="w-24 h-4 bg-muted rounded" /></div></td>
+      <td className="px-3 py-2"><div className="w-32 h-4 bg-muted rounded" /></td>
+      <td className="px-3 py-2"><div className="w-24 h-4 bg-muted rounded" /></td>
+      <td className="px-3 py-2"><div className="w-16 h-4 bg-muted rounded" /></td>
+      <td className="px-3 py-2"><div className="w-20 h-5 bg-muted rounded" /></td>
+      <td className="px-3 py-2"><div className="w-16 h-4 bg-muted rounded" /></td>
+      <td className="px-3 py-2"><div className="w-16 h-4 bg-muted rounded" /></td>
+      <td className="px-3 py-2"><div className="w-20 h-4 bg-muted rounded" /></td>
+      <td className="px-3 py-2"><div className="ml-auto w-24 h-6 bg-muted rounded" /></td>
     </tr>
   );
 }
@@ -760,11 +760,85 @@ export default function LeadsPage() {
           <>
           {/* Es el recorrido de la lista: en «Equipo» sus partes están escondidas. */}
           {vista === 'lista' && <VerRecorrido id="prospectos" listo={!loading} />}
+          {/* Rediseño #1441: Exportar, Wasapi y Configurar, aquí arriba con el resto
+              de acciones (antes, una fila propia encima de la lista). Mismos
+              permisos y mismo comportamiento. */}
+          {vista === 'lista' && (
+          <>
+            {filteredLeads.length > 0 && can('leads.export') && (
+              <button
+                onClick={abrirExport}
+                disabled={exportLoading}
+                title="Exportar (Excel/CSV/JSON) — todos los resultados filtrados"
+                aria-label="Exportar"
+                className="h-8 inline-flex items-center gap-1.5 px-2.5 rounded-md text-[13px] font-medium text-muted-foreground hover:bg-muted hover:text-foreground transition-colors focus:outline-none focus:ring-2 focus:ring-primary/40"
+              >
+                <DownloadSimple size={14} weight="bold" />
+                <span className="hidden md:inline">{exportLoading ? 'Preparando…' : 'Exportar'}</span>
+              </button>
+            )}
+            {/* Y aqui un «Reportes», que llevaba al mismo sitio que el acceso
+                «Reportes» del bloque de arriba. Se queda el del bloque. */}
+            <button
+              onClick={() => setWasapiOpen(true)}
+              title="Descargar plantilla Wasapi (CSV bulk WhatsApp)"
+              aria-label="Wasapi"
+              className="h-8 inline-flex items-center gap-1.5 px-2.5 rounded-md text-[13px] font-medium text-muted-foreground hover:bg-muted hover:text-foreground transition-colors focus:outline-none focus:ring-2 focus:ring-primary/40"
+            >
+              <WhatsappLogo size={14} weight="bold" />
+              <span className="hidden md:inline">Wasapi</span>
+            </button>
+            {(user?.role === 'admin' || user?.role === 'superadmin') && (
+              <div className="relative" ref={moreRef}>
+                <button
+                  onClick={() => setMoreOpen(!moreOpen)}
+                  className="h-8 inline-flex items-center gap-1.5 px-2.5 rounded-md text-[13px] font-medium text-muted-foreground hover:bg-muted hover:text-foreground transition-colors focus:outline-none focus:ring-2 focus:ring-primary/40"
+                  aria-expanded={moreOpen}
+                >
+                  <span className="hidden md:inline">Configurar</span>
+                  <span className="md:hidden">Más</span>
+                  <CaretDown size={11} weight="bold" />
+                </button>
+                {moreOpen && (
+                  <div className="absolute right-0 top-full mt-1 bg-card border border-border rounded-lg shadow-popover z-30 w-max py-1">
+                    {can('leads.create') && (
+                    <button
+                      onClick={() => { setCsvImportOpen(true); setMoreOpen(false); }}
+                      className="w-full text-left px-3 py-1.5 text-sm hover:bg-muted flex items-center gap-2 whitespace-nowrap"
+                    >
+                      <UploadSimple size={13} weight="regular" className="flex-shrink-0" /> Importar desde CSV
+                    </button>
+                    )}
+                    <div className="my-1 border-t border-border" />
+                    <button
+                      onClick={() => { setConfigTab('campos'); setMoreOpen(false); }}
+                      className="w-full text-left px-3 py-1.5 text-sm hover:bg-muted flex items-center gap-2 whitespace-nowrap"
+                    >
+                      <Notepad size={13} weight="regular" className="flex-shrink-0" /> Campos personalizados de prospectos
+                    </button>
+                    <button
+                      onClick={() => { setConfigTab('webhook'); setMoreOpen(false); }}
+                      className="w-full text-left px-3 py-1.5 text-sm hover:bg-muted flex items-center gap-2 whitespace-nowrap"
+                    >
+                      <PlugsConnected size={13} weight="regular" className="flex-shrink-0" /> Webhook de captura
+                    </button>
+                    <button
+                      onClick={() => { navigate('/whatsapp/plantillas'); setMoreOpen(false); }}
+                      className="w-full text-left px-3 py-1.5 text-sm hover:bg-muted flex items-center gap-2 whitespace-nowrap"
+                    >
+                      <ChatCircleText size={13} weight="regular" className="flex-shrink-0" /> Plantillas de WhatsApp
+                    </button>
+                  </div>
+                )}
+              </div>
+            )}
+            </>
+          )}
           {can('leads.create') && (
           <button
             data-recorrido="prospectos-nuevo"
             onClick={() => setFormOpen(true)}
-            className="h-9 inline-flex items-center gap-1.5 px-3 rounded-md bg-primary text-primary-foreground text-xs sm:text-sm font-semibold hover:bg-primary/90 transition-colors whitespace-nowrap focus:outline-none focus:ring-2 focus:ring-primary/40 focus:ring-offset-2"
+            className="h-8 inline-flex items-center gap-1.5 px-3 rounded-md bg-primary text-primary-foreground text-[13px] font-medium hover:bg-primary/90 transition-colors whitespace-nowrap focus:outline-none focus:ring-2 focus:ring-primary/40 focus:ring-offset-2"
           >
             <Plus size={14} weight="bold" />
             <span className="hidden sm:inline">Nuevo prospecto</span>
@@ -776,11 +850,11 @@ export default function LeadsPage() {
       />
 
       {/* Lista / Equipo (#534, parte 4). La lista, primero y sin nada delante. */}
-      <div className="inline-flex rounded-md border border-border overflow-hidden" role="tablist" aria-label="Vista de prospectos" data-recorrido="prospectos-vistas">
+      <div className="flex gap-1 border-b border-border" role="tablist" aria-label="Vista de prospectos" data-recorrido="prospectos-vistas">
         {([['lista', 'Lista'], ['equipo', 'Equipo']] as const).map(([v, texto]) => (
           <button key={v} type="button" role="tab" aria-selected={vista === v} onClick={() => setVista(v)}
-            className={'px-4 py-1.5 text-sm font-medium transition-colors '
-              + (vista === v ? 'bg-primary text-primary-foreground' : 'hover:bg-muted')}>
+            className={'-mb-px border-b-2 px-2.5 py-2 text-[13px] font-medium transition-colors '
+              + (vista === v ? 'border-foreground text-foreground' : 'border-transparent text-muted-foreground hover:text-foreground')}>
             {texto}
           </button>
         ))}
@@ -866,93 +940,14 @@ export default function LeadsPage() {
 
       {/* LA LISTA. Se esconde (no se desmonta) en «Equipo», para no perder la
           página, la selección ni los filtros al volver. */}
-      <div hidden={vista !== 'lista'} className="space-y-6" role="tabpanel" aria-label="Lista">
-
-      {/* Barra de herramientas de la pantalla. El titulo ya no vive aqui: esta
-          arriba, en la cabecera del marco, igual que en todas las demas. */}
-      <div className="flex flex-wrap items-center gap-1.5">
-          {/* Aqui habia un «Refrescar». Hacia lo mismo que el «Actualizar» de
-              la fila de filtros —dos botones de recargar en la misma pantalla,
-              #125— y lo unico que aportaba de mas, el aviso de cuantos han
-              entrado, se ha mudado alli. */}
-          {/* Aqui habia un «Lista / Kanban» y un «Audiencias» que llevaban a
-              las mismas tres pantallas que las pestanas de arriba. Dos sitios
-              para lo mismo, uno encima del otro. */}
-          {filteredLeads.length > 0 && can('leads.export') && (
-            <button
-              onClick={abrirExport}
-              disabled={exportLoading}
-              title="Exportar (Excel/CSV/JSON) — todos los resultados filtrados"
-              aria-label="Exportar"
-              className="h-9 inline-flex items-center gap-1.5 px-2.5 sm:px-3 rounded-md border border-border bg-card text-xs sm:text-sm font-medium hover:bg-muted transition-colors focus:outline-none focus:ring-2 focus:ring-primary/40"
-            >
-              <DownloadSimple size={14} weight="bold" />
-              <span className="hidden md:inline">{exportLoading ? 'Preparando…' : 'Exportar'}</span>
-            </button>
-          )}
-          {/* Y aqui un «Reportes», que llevaba al mismo sitio que el acceso
-              «Reportes» del bloque de arriba. Se queda el del bloque. */}
-          <button
-            onClick={() => setWasapiOpen(true)}
-            title="Descargar plantilla Wasapi (CSV bulk WhatsApp)"
-            aria-label="Wasapi"
-            className="h-9 inline-flex items-center gap-1.5 px-2.5 sm:px-3 rounded-md border border-border bg-card text-xs sm:text-sm font-medium hover:bg-muted transition-colors focus:outline-none focus:ring-2 focus:ring-primary/40"
-          >
-            <WhatsappLogo size={14} weight="bold" />
-            <span className="hidden md:inline">Wasapi</span>
-          </button>
-          {(user?.role === 'admin' || user?.role === 'superadmin') && (
-            <div className="relative" ref={moreRef}>
-              <button
-                onClick={() => setMoreOpen(!moreOpen)}
-                className="h-9 inline-flex items-center gap-1.5 px-2.5 sm:px-3 rounded-md border border-border bg-card text-xs sm:text-sm font-medium hover:bg-muted transition-colors focus:outline-none focus:ring-2 focus:ring-primary/40"
-                aria-expanded={moreOpen}
-              >
-                <span className="hidden md:inline">Configurar</span>
-                <span className="md:hidden">Más</span>
-                <CaretDown size={11} weight="bold" />
-              </button>
-              {moreOpen && (
-                <div className="absolute right-0 top-full mt-1 bg-card border border-border rounded-lg shadow-popover z-30 w-max py-1">
-                  {can('leads.create') && (
-                  <button
-                    onClick={() => { setCsvImportOpen(true); setMoreOpen(false); }}
-                    className="w-full text-left px-3 py-1.5 text-sm hover:bg-muted flex items-center gap-2 whitespace-nowrap"
-                  >
-                    <UploadSimple size={13} weight="regular" className="flex-shrink-0" /> Importar desde CSV
-                  </button>
-                  )}
-                  <div className="my-1 border-t border-border" />
-                  <button
-                    onClick={() => { setConfigTab('campos'); setMoreOpen(false); }}
-                    className="w-full text-left px-3 py-1.5 text-sm hover:bg-muted flex items-center gap-2 whitespace-nowrap"
-                  >
-                    <Notepad size={13} weight="regular" className="flex-shrink-0" /> Campos personalizados de prospectos
-                  </button>
-                  <button
-                    onClick={() => { setConfigTab('webhook'); setMoreOpen(false); }}
-                    className="w-full text-left px-3 py-1.5 text-sm hover:bg-muted flex items-center gap-2 whitespace-nowrap"
-                  >
-                    <PlugsConnected size={13} weight="regular" className="flex-shrink-0" /> Webhook de captura
-                  </button>
-                  <button
-                    onClick={() => { navigate('/whatsapp/plantillas'); setMoreOpen(false); }}
-                    className="w-full text-left px-3 py-1.5 text-sm hover:bg-muted flex items-center gap-2 whitespace-nowrap"
-                  >
-                    <ChatCircleText size={13} weight="regular" className="flex-shrink-0" /> Plantillas de WhatsApp
-                  </button>
-                </div>
-              )}
-            </div>
-          )}
-      </div>
+      <div hidden={vista !== 'lista'} className="space-y-3" role="tabpanel" aria-label="Lista">
 
       {/* Arriba solo el buscador. Estado, canal y orden se han ido DENTRO del
           desplegable «Filtros» —Diego, 23/09: «mete esos filtros allí»—, con
           los otros siete. Un solo sitio donde mirar; lo que haya puesto lo
           canta el número del botón y las píldoras de al lado. */}
       {/* El buscador y el resto de filtros, juntos: son un solo paso del recorrido (#928). */}
-      <div data-recorrido="prospectos-filtros" className="space-y-6">
+      <div data-recorrido="prospectos-filtros" className="space-y-2">
       <BarraFiltros
         busqueda={search}
         onBusqueda={setSearch}
@@ -1042,7 +1037,7 @@ export default function LeadsPage() {
           dentro del panel, con el resto: aquí se sacan los que se pulsan a
           diario, no se mudan. */}
       <div id="lista-de-prospectos" className="flex flex-wrap items-center gap-1.5">
-        <span className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground mr-1">
+        <span className="text-xs text-muted-foreground mr-1">
           Cuándo toca
         </span>
         {([
@@ -1056,14 +1051,14 @@ export default function LeadsPage() {
             type="button"
             onClick={() => setQuickFilter(valor)}
             aria-pressed={quickFilter === valor}
-            className={'inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-[12px] font-medium transition-colors '
+            className={'inline-flex h-7 items-center gap-1.5 rounded-md border px-2.5 text-xs font-medium transition-colors '
               + (quickFilter === valor
-                ? 'border-primary bg-primary text-primary-foreground'
-                : 'border-border bg-card hover:bg-muted')}
+                ? 'border-primary/40 bg-info-soft text-primary'
+                : 'border-border bg-card text-muted-foreground hover:text-foreground')}
           >
             {texto}
             {typeof cuantos === 'number' && cuantos > 0 && (
-              <span className={'tabular-nums text-[11px] ' + (quickFilter === valor ? 'opacity-80' : 'text-muted-foreground')}>
+              <span className={'tabular-nums text-[11px] ' + (quickFilter === valor ? '' : 'text-muted-foreground/80')}>
                 {cuantos}
               </span>
             )}
@@ -1114,7 +1109,7 @@ export default function LeadsPage() {
                   title={isPorContactar ? 'Por contactar — pendiente de primer contacto' : `Prioridad: ${pStyle.label}`}
                   className={`border-b last:border-0 border-l-4 ${pStyle.borderClass} ${pStyle.rowBgClass} hover:bg-muted/50 transition-colors cursor-pointer ${isPorContactar ? 'bg-warning-soft ring-1 ring-warning/40 dark:ring-warning/40' : ''}`}
                 >
-                  <td className="px-5 py-3.5">
+                  <td className="px-3 py-2">
                     <div className="flex items-center gap-2.5">
                       <div className={`w-7 h-7 rounded-full flex items-center justify-center text-[10px] font-semibold flex-shrink-0 ${getAvatarColor(lead.id)}`}>
                         {getInitials(lead.nombre)}
@@ -1133,8 +1128,8 @@ export default function LeadsPage() {
                       )}
                     </div>
                   </td>
-                  <td className="px-5 py-3.5 text-muted-foreground whitespace-nowrap">{lead.telefono || <span className="text-muted-foreground/50">—</span>}</td>
-                  <td className="px-5 py-3.5 text-xs">
+                  <td className="px-3 py-2 text-muted-foreground whitespace-nowrap">{lead.telefono || <span className="text-muted-foreground/50">—</span>}</td>
+                  <td className="px-3 py-2 text-xs">
                     {lead.producto_interes ? (
                       <span className="inline-block px-2 py-1 bg-primary/10 text-primary rounded font-medium max-w-[260px] whitespace-normal leading-snug" title={lead.producto_interes}>
                         {lead.producto_interes.length > 90 ? lead.producto_interes.slice(0, 88) + '…' : lead.producto_interes}
@@ -1161,7 +1156,7 @@ export default function LeadsPage() {
                       <span className="text-muted-foreground italic">Por definir</span>
                     )}
                   </td>
-                  <td className="px-5 py-3.5 text-xs">
+                  <td className="px-3 py-2 text-xs">
                     {lead.valor_oportunidad === 'alto' && (
                       <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded font-semibold bg-success-soft text-success-soft-foreground" title="Producto de valor alto">
                         <span className="w-1.5 h-1.5 rounded-full bg-success" />Alto
@@ -1180,16 +1175,16 @@ export default function LeadsPage() {
                     {!lead.valor_oportunidad && <span className="text-muted-foreground/60">—</span>}
                   </td>
                   {showProjectColumn && (
-                    <td className="px-5 py-3.5 text-xs text-muted-foreground">{etiquetaCampusPais(lead.proyecto_nombre, lead.pais_origen) || '—'}</td>
+                    <td className="px-3 py-2 text-xs text-muted-foreground">{etiquetaCampusPais(lead.proyecto_nombre, lead.pais_origen) || '—'}</td>
                   )}
-                  <td className="px-5 py-3.5">
+                  <td className="px-3 py-2">
                     <ChannelBadge channel={lead.origen} />
                     {/* Con un solo campus no hay columna de campus: el país va aquí (#221). */}
                     {!showProjectColumn && lead.pais_origen && (
                       <span className="block mt-0.5 text-secundario text-muted-foreground">{nombreDelPais(lead.pais_origen)}</span>
                     )}
                   </td>
-                  <td className="px-5 py-3.5">
+                  <td className="px-3 py-2">
                     <QuickStatusChange
                       leadId={lead.id}
                       currentStatus={lead.estado}
@@ -1197,7 +1192,7 @@ export default function LeadsPage() {
                       onChanged={() => refetch?.()}
                     />
                   </td>
-                  <td className="px-5 py-3.5 text-xs">
+                  <td className="px-3 py-2 text-xs">
                     {lead.created_at ? (
                       <div className="flex flex-col leading-tight">
                         <span className="whitespace-nowrap text-foreground">{new Date(lead.created_at).toLocaleDateString('es-ES', { day: '2-digit', month: 'short', year: '2-digit' })}</span>
@@ -1205,18 +1200,18 @@ export default function LeadsPage() {
                       </div>
                     ) : <span className="text-muted-foreground/60">—</span>}
                   </td>
-                  <td className="px-5 py-3.5 text-muted-foreground text-xs">
+                  <td className="px-3 py-2 text-muted-foreground text-xs">
                     {lead.last_interaction_at ? formatFecha(lead.last_interaction_at) : <span className="text-muted-foreground/60">Sin contacto</span>}
                   </td>
-                  <td className="px-5 py-3.5 text-xs">
+                  <td className="px-3 py-2 text-xs">
                     {lead.next_reminder_at ? (
                       <span className={yaPaso(lead.next_reminder_at) ? 'text-destructive font-medium' : 'text-foreground'}>
                         {formatRelative(lead.next_reminder_at, { future: true })}
                       </span>
                     ) : <span className="text-muted-foreground/60">—</span>}
                   </td>
-                  <td className="px-5 py-3.5 text-muted-foreground">{lead.responsable_nombre || lead.gestor || 'Sin asignar'}</td>
-                  <td className="px-5 py-3.5 text-right pr-3">
+                  <td className="px-3 py-2 text-muted-foreground">{lead.responsable_nombre || lead.gestor || 'Sin asignar'}</td>
+                  <td className="px-3 py-2 text-right pr-3">
                     <div className="flex items-center justify-end gap-1.5">
                     <AtajosDeFicha leadId={lead.id} nombre={lead.nombre} onFichaRapida={() => setDrawerLeadId(lead.id)} />
                     <QuickActions lead={lead} onMarkContacted={handleMarkContacted} onConvert={handleConvert} onLogInteraction={handleLogInteraction} onCreateReminder={handleCreateReminder} onEnrollSequence={(l) => setEnrollLeadId(l.id)} onSoftDelete={puedeEliminar(lead) ? (l) => setDeletingLead(l) : undefined} motivoNoEliminar={puedeEliminar(lead) ? undefined : (lead.motivo_no_eliminar || porQueNo('leads.delete', 'borrar prospectos') || undefined)} onReportSpam={(user?.role === 'superadmin' || user?.role === 'admin') ? (l) => setReportingSpamLead(l) : undefined} templates={waTemplates} projectName={activeProject?.nombre} onEditTemplates={() => navigate('/whatsapp/plantillas')} />

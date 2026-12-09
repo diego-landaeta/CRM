@@ -155,7 +155,7 @@ export default function BotonRecorrido({ className }: { className?: string }) {
   const item = 'w-full text-left px-3 py-2 rounded-md text-sm hover:bg-muted focus:bg-muted focus:outline-none';
   return (
     <div className={cn('relative flex-shrink-0', className)}>
-      <div className="inline-flex h-9 items-stretch rounded-md border border-border bg-card" data-recorrido="cabecera-recorrido">
+      <div className="inline-flex h-8 items-stretch rounded-md border border-border bg-card" data-recorrido="cabecera-recorrido">
         <button
           ref={boton}
           type="button"
@@ -165,7 +165,7 @@ export default function BotonRecorrido({ className }: { className?: string }) {
           aria-expanded={deLaPantalla.length > 1 ? abierto : undefined}
           title={`Abre ${queAbre}`}
           data-abre={deLaPantalla.length === 1 ? 'pantalla' : deLaPantalla.length === 0 ? 'general' : 'menu'}
-          className="inline-flex items-center gap-1.5 rounded-l-md px-2.5 text-sm font-semibold hover:bg-muted"
+          className="inline-flex items-center gap-1.5 rounded-l-md px-2.5 text-[13px] font-medium hover:bg-muted"
         >
           <Compass size={16} weight="bold" aria-hidden="true" />
           <span className="hidden sm:inline">Recorrido</span>
