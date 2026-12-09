@@ -82,6 +82,8 @@ export default {
       textColor: {
         warning: { DEFAULT: 'hsl(var(--warning-soft-foreground))' },
         destructive: { DEFAULT: 'hsl(var(--destructive-text))' },
+        // El azul de la acción como letra (enlaces): en oscuro, más claro (#1441).
+        primary: { DEFAULT: 'hsl(var(--primary-text))' },
       },
       borderRadius: {
         '2xl': 'calc(var(--radius) + 4px)',
