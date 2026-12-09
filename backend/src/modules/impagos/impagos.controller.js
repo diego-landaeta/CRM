@@ -7,7 +7,7 @@ import { hoyEnMadrid } from '../../shared/utils/diaDeMadrid.js';
 import { logger } from '../../shared/utils/logger.js';
 import * as model from './impagos.model.js';
 import * as service from './impagos.service.js';
-import { acuerdoValido, MODOS } from './impagos.reglas.js';
+import { acuerdoValido, MODOS, fechaLarga } from './impagos.reglas.js';
 
 /*
   IMPAGO (CRM#1439): lo que se ve y se toca desde la pantalla.
@@ -107,7 +107,7 @@ export async function acordar(req, res, next) {
     await model.guardarAcuerdo(c.id, p.data, req.user.userId);
     await model.evento({
       projectId: c.project_id, leadId: c.lead_id, conversionId: c.conversion_id, installmentId: c.id,
-      tipo: 'acuerdo', detalle: `Nueva fecha: ${p.data.fecha}${p.data.nota ? ` · ${p.data.nota}` : ''}`, userId: req.user.userId,
+      tipo: 'acuerdo', detalle: `Nueva fecha: ${fechaLarga(p.data.fecha)}${p.data.nota ? ` · ${p.data.nota}` : ''}`, userId: req.user.userId,
     });
     // Si estaba suspendido por esta cuota, que no espere a la vuelta de la hora.
     service.revisarAlumno(c.project_id, c.lead_id).catch((err) => logger.warn({ err: err.message }, 'Impago: revisar tras el acuerdo'));
@@ -122,7 +122,7 @@ export async function quitarAcuerdo(req, res, next) {
     await model.quitarAcuerdo(c.id);
     await model.evento({
       projectId: c.project_id, leadId: c.lead_id, conversionId: c.conversion_id, installmentId: c.id,
-      tipo: 'acuerdo_quitado', detalle: `Quitado el acuerdo del ${c.acuerdo_fecha}`, userId: req.user.userId,
+      tipo: 'acuerdo_quitado', detalle: `Quitado el acuerdo del ${fechaLarga(c.acuerdo_fecha)}`, userId: req.user.userId,
     });
     res.json({ success: true, data: await model.ficha(c.lead_id) });
   } catch (err) { next(err); }

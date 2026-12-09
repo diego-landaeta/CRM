@@ -20,6 +20,7 @@ import {
 */
 
 const MODO_TEXTO: Record<Modo, string> = { apagado: 'Apagado', avisos: 'Solo avisos', suspender: 'Suspender en Moodle' };
+const MODO_CORTO: Record<Modo, string> = { apagado: 'apagado', avisos: 'solo avisos', suspender: 'suspende en Moodle' };
 const FORMA_CORREO = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 function Seccion({ titulo, icono, n, vacio, children, id }: { titulo: string; icono: React.ReactNode; n: number; vacio: string; children: React.ReactNode; id: string }) {
@@ -85,7 +86,7 @@ function AjusteFila({ a, puedeCambiar, onGuardado }: { a: AjusteCampus; puedeCam
       const r = await impagosApi.guardarAjustes(a.project_id, { modo, diasGracia: nDias, topeDiario: nTope, correoFacturacion: correo.trim() });
       if (r.success) {
         onGuardado(r.data as AjusteCampus);
-        toast({ title: 'Guardado', description: `${a.campus}: ${MODO_TEXTO[modo].toLowerCase()}.` });
+        toast({ title: 'Guardado', description: `${a.campus}: ${MODO_CORTO[modo]}.` });
       }
     } catch (e) {
       toast({ title: 'No se pudo guardar', description: errorDe(e, ''), variant: 'destructive' });
@@ -211,7 +212,7 @@ export default function ImpagosPage() {
             <h2 id="impagos-ajustes" className="font-semibold text-sm flex items-center gap-2"><GearSix size={16} /> Campus</h2>
             <span className="text-xs text-muted-foreground">
               {encendidos.length
-                ? encendidos.map((a) => `${a.campus}: ${MODO_TEXTO[a.modo].toLowerCase()}`).join(' · ')
+                ? encendidos.map((a) => `${a.campus}: ${MODO_CORTO[a.modo]}`).join(' · ')
                 : 'Ningún campus encendido: no se avisa ni se suspende a nadie.'}
             </span>
             <button type="button" onClick={() => setVerAjustes((v) => !v)} aria-expanded={verAjustes}
