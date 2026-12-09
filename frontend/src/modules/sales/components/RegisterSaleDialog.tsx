@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { Link } from 'react-router-dom';
 import { hoyEnMadrid, sumarMeses } from '@/shared/lib/fechas';
 import { Receipt, X, MagnifyingGlass, UserCheck, UserPlus, UserMinus, Warning, GitMerge } from '@phosphor-icons/react';
 import MergeLeadDialog from '@/modules/leads/components/MergeLeadDialog';
@@ -535,7 +536,7 @@ export default function RegisterSaleDialog({ open, onClose, project, onSaved, mo
           <div className="fixed inset-0 bg-black/60 backdrop-blur-sm" onClick={cerrarAvisoFichaParecida} />
           <div role="alertdialog" aria-modal="true" className="relative bg-card rounded-lg border border-border w-full max-w-md p-5 space-y-3">
             <div className="flex items-start gap-3">
-              <div className="w-9 h-9 rounded-md bg-amber-100 dark:bg-amber-950/40 text-amber-700 dark:text-amber-400 flex items-center justify-center flex-shrink-0">
+              <div className="w-9 h-9 rounded-md bg-warning-soft text-warning-soft-foreground flex items-center justify-center flex-shrink-0">
                 <Warning size={18} weight="fill" />
               </div>
               <div className="min-w-0 flex-1">
@@ -547,18 +548,18 @@ export default function RegisterSaleDialog({ open, onClose, project, onSaved, mo
             </div>
             <div className="space-y-2 max-h-56 overflow-y-auto">
               {fichasParecidas.map((f) => (
-                <div key={f.id} className="rounded-md border border-amber-300/60 bg-amber-50 dark:border-amber-800/50 dark:bg-amber-950/30 p-3 space-y-1.5">
-                  <p className="text-sm font-semibold truncate">{f.nombre || '— sin nombre —'}</p>
+                <div key={f.id} className="rounded-md border border-warning/30 bg-warning-soft p-3 space-y-1.5">
+                  <p className="text-sm font-semibold truncate">{f.nombre || 'Sin nombre'}</p>
                   <p className="text-xs text-muted-foreground truncate">{f.email || '—'} {f.telefono ? `· ${f.telefono}` : ''}</p>
-                  <p className="text-xs text-amber-800 dark:text-amber-200">
+                  <p className="text-xs text-warning-soft-foreground">
                     {ETIQUETA_MOTIVO[f.motivo]} · ya tiene {[f.tiene_venta && 'venta', f.tiene_cobro && 'cobro'].filter(Boolean).join(' y ')}
                   </p>
                   <div className="flex items-center gap-3 pt-0.5">
-                    <a href={`/leads/${f.id}`} target="_blank" rel="noreferrer" className="text-xs text-primary font-semibold hover:underline">
+                    <Link to={`/prospectos/${f.id}`} target="_blank" rel="noreferrer" className="text-xs text-primary font-semibold hover:underline">
                       Ver ficha
-                    </a>
+                    </Link>
                     <button type="button" onClick={() => setFusionarCon(f)}
-                      className="text-xs font-semibold text-amber-800 dark:text-amber-200 hover:underline inline-flex items-center gap-1">
+                      className="text-xs font-semibold text-warning-soft-foreground hover:underline inline-flex items-center gap-1">
                       <GitMerge size={13} weight="bold" /> Fusionar fichas
                     </button>
                   </div>

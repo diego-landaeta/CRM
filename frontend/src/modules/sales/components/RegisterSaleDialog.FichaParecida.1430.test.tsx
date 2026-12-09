@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { render, screen, cleanup, fireEvent, waitFor } from '@testing-library/react';
+import { MemoryRouter } from 'react-router-dom';
 
 /*
   CRM#1430 (gemela CRM-ISEIE#1021) · El panel de «ficha parecida con venta o
@@ -83,7 +84,7 @@ describe('#1430/#1021 · aviso de ficha parecida al registrar una venta', () => 
   it('sin fichas parecidas: cierra el diálogo como siempre', async () => {
     post.mockResolvedValue({ data: { sale_id: 1, lead_id: 10, retroactiva: false, duplicado: false, fichas_parecidas: [] } });
     const onClose = vi.fn();
-    render(<RegisterSaleDialog open onClose={onClose} project={{ id: 1 }} modoInicial="new" />);
+      render(<MemoryRouter><RegisterSaleDialog open onClose={onClose} project={{ id: 1 }} modoInicial="new" /></MemoryRouter>);
     await rellenarYRegistrar();
     await waitFor(() => expect(onClose).toHaveBeenCalled());
     expect(screen.queryByText(/ficha parecida/)).toBeNull();
@@ -97,7 +98,7 @@ describe('#1430/#1021 · aviso de ficha parecida al registrar una venta', () => 
       },
     });
     const onClose = vi.fn();
-    render(<RegisterSaleDialog open onClose={onClose} project={{ id: 1 }} modoInicial="new" />);
+        render(<MemoryRouter><RegisterSaleDialog open onClose={onClose} project={{ id: 1 }} modoInicial="new" /></MemoryRouter>);
     await rellenarYRegistrar();
     expect(await screen.findByText(/revisa esta ficha parecida/)).toBeTruthy();
     expect(screen.getByText('Ana García')).toBeTruthy();
@@ -114,7 +115,7 @@ describe('#1430/#1021 · aviso de ficha parecida al registrar una venta', () => 
         fichas_parecidas: [{ id: 77, nombre: 'Pedro Ramírez', email: 'pedro@prueba.test', tiene_venta: false, tiene_cobro: true, motivo: 'correo' }],
       },
     });
-    render(<RegisterSaleDialog open onClose={vi.fn()} project={{ id: 1 }} modoInicial="new" />);
+       render(<MemoryRouter><RegisterSaleDialog open onClose={vi.fn()} project={{ id: 1 }} modoInicial="new" /></MemoryRouter>);
     await rellenarYRegistrar();
     expect(await screen.findByText(/revisa esta ficha parecida/)).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: /Fusionar fichas/ }));
