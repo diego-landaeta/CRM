@@ -9,6 +9,8 @@ import { TarjetaActividad } from '@/modules/reports/components/ActividadPorComer
 import { ambitoComoObjeto } from '@/shared/lib/ambitoInforme';
 import ParaHoyYManana from '@/shared/components/dashboard/ParaHoyYManana';
 import CifrasDeHoy from '@/shared/components/dashboard/CifrasDeHoy';
+import NecesitaTuAtencion from '@/shared/components/dashboard/NecesitaTuAtencion';
+import EquipoHoy from '@/shared/components/dashboard/EquipoHoy';
 import BloquePlegable from '@/shared/components/ui/BloquePlegable';
 import VerRecorrido from '@/shared/components/ui/VerRecorrido';
 import { useStripeMonitor } from '@/modules/ia-dashboard/hooks/useStripeMonitor';
@@ -242,20 +244,30 @@ export default function DashboardPage() {
           del formulario de crear una factura. */}
       <AvisoHuecosFacturas projectId={proyectoReal} />
 
-      {/* CÓMO VOY, ARRIBA Y A LA VISTA (Diego, 24/11/2026: «no pueden ver su posición de
-          ranking como estaba en la versión anterior; eso no se tocaba»). Hasta la 2.9.8
-          iba aquí, justo bajo la cabecera; la 3.0.0 lo había metido en el plegable
-          «El equipo este mes». Su puesto (y, a quien dirige, el podio y el ranking de
-          gestoras), por lo cobrado (Diego, 12/11). */}
-      <ComoVoy />
-
       {/* LAS CIFRAS DE HOY (#534, parte 5): cuatro cifras con su nombre y su
           recuento, y las dos alertas, que llevan a Prospectos ya filtrado. */}
       <CifrasDeHoy stats={stats} today={today} />
 
       {/* Lo que toca, de la cola del proceso (#130). Va ANTES del resumen: lo
           primero de la mañana es que hay que hacer, no que paso ayer. */}
-      <ParaHoyYManana projectId={proyectoReal} projectIds={campusCsv} />
+      {/* Rediseño #1441: debajo de las cifras, dos columnas. A la izquierda lo que
+          espera a alguien (Necesita tu atención) y lo que toca de la cola; a la
+          derecha el equipo hoy y «Cómo voy», que sigue arriba y a la vista. */}
+      <div className="grid items-start gap-4 xl:grid-cols-[minmax(0,1fr)_minmax(0,380px)]">
+        <div className="min-w-0 space-y-4">
+          <NecesitaTuAtencion />
+          <ParaHoyYManana projectId={proyectoReal} projectIds={campusCsv} />
+        </div>
+        <div className="min-w-0 space-y-4">
+          <EquipoHoy projectId={proyectoReal} projectIds={campusCsv} />
+          {/* CÓMO VOY, ARRIBA Y A LA VISTA (Diego, 24/11/2026: «no pueden ver su posición de
+              ranking como estaba en la versión anterior; eso no se tocaba»). Hasta la 2.9.8
+              iba aquí, justo bajo la cabecera; la 3.0.0 lo había metido en el plegable
+              «El equipo este mes». Su puesto (y, a quien dirige, el podio y el ranking de
+              gestoras), por lo cobrado (Diego, 12/11). */}
+          <ComoVoy />
+        </div>
+      </div>
 
       {/* TODO LO DEMÁS, PLEGADO (#534, parte 5). Arriba queda lo que se mira
           cada mañana; esto se abre cuando hace falta y cada bloque recuerda

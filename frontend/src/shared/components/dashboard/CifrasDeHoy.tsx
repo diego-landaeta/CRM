@@ -44,10 +44,11 @@ const cuantos = (n: number, uno: string, varios: string) => `${numero(n)} ${Numb
 
 function Tarjeta({ titulo, cifra, detalle, ayuda }: { titulo: string; cifra: string; detalle: string; ayuda: string }) {
   return (
-    <div className="rounded-lg border border-border bg-card p-3" title={ayuda}>
-      <p className="text-xs font-medium text-muted-foreground">{titulo}</p>
-      <p className="text-2xl font-semibold tabular-nums">{cifra}</p>
-      <p className="text-[11px] text-muted-foreground">{detalle}</p>
+    // Rediseño #1441: una celda de la franja (sin borde propio; las líneas las pone la franja).
+    <div className="bg-card px-4 py-3" title={ayuda}>
+      <p className="text-[13px] text-muted-foreground">{titulo}</p>
+      <p className="mt-0.5 text-2xl font-semibold tabular-nums leading-tight">{cifra}</p>
+      <p className="mt-0.5 text-xs text-muted-foreground">{detalle}</p>
     </div>
   );
 }
@@ -62,15 +63,13 @@ function Alerta({ icono: Icono, cifra, texto, ayuda, onClick }: {
       onClick={onClick}
       title={ayuda}
       className={cn(
-        'flex w-full items-center gap-2 rounded-md border px-2.5 py-1.5 text-left transition-colors',
-        hay
-          ? 'border-warning/40 bg-warning-soft/40 hover:bg-warning-soft/70'
-          : 'border-border bg-card hover:bg-muted',
+        'flex w-full items-center gap-2 rounded-md px-2 py-1 text-left transition-colors',
+        hay ? 'bg-warning-soft/50 hover:bg-warning-soft' : 'hover:bg-muted',
       )}
     >
-      <Icono size={16} weight="bold" className={hay ? 'text-warning' : 'text-muted-foreground'} />
-      <span className="tabular-nums text-base font-semibold">{numero(cifra)}</span>
-      <span className="text-[11px] leading-tight text-muted-foreground">{texto}</span>
+      <Icono size={15} className={hay ? 'text-warning' : 'text-muted-foreground'} />
+      <span className="tabular-nums text-sm font-semibold">{numero(cifra)}</span>
+      <span className="text-xs leading-tight text-muted-foreground">{texto}</span>
     </button>
   );
 }
@@ -112,7 +111,8 @@ export default function CifrasDeHoy({ stats, today }: CifrasDeHoyProps) {
 
   return (
     // `data-recorrido`: los sitios que señala el recorrido de «Hoy» (#928).
-    <section aria-label="Las cifras de hoy" data-recorrido="hoy-cifras" className="grid grid-cols-2 gap-3 lg:grid-cols-5">
+    // Rediseño #1441: una franja; el fondo de borde asoma por el hueco de 1 px entre celdas.
+    <section aria-label="Las cifras de hoy" data-recorrido="hoy-cifras" className="grid grid-cols-2 gap-px overflow-hidden rounded-lg border border-border bg-border lg:grid-flow-col lg:auto-cols-fr lg:grid-cols-none">
       {mes && (
         <Tarjeta
           titulo="Cobrado"
@@ -143,7 +143,7 @@ export default function CifrasDeHoy({ stats, today }: CifrasDeHoyProps) {
         detalle={`este mes · ${numero(today?.nuevos_hoy || 0)} hoy`}
         ayuda="Prospectos entrados este mes, por su fecha de solicitud."
       />
-      <div data-recorrido="hoy-alertas" className="col-span-2 flex flex-col justify-center gap-2 lg:col-span-1">
+      <div data-recorrido="hoy-alertas" className="col-span-2 flex flex-col justify-center gap-1 bg-card px-2 py-2 lg:col-span-1">
         <Alerta
           icono={UserMinus}
           cifra={Number(stats?.sin_asignar || 0)}
