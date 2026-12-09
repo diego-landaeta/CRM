@@ -16,8 +16,10 @@ import { cn } from '@/shared/lib/utils';
  * pendiente, la fila tampoco sale; si una ruta falla (un campus sin banco, una
  * empresa sin Stripe), esa fila se calla y el resto sigue.
  *
- *   · Diplomas por aprobar: `/certifex/diplomas/resumen` → pendientes.
- *   · Banco por conciliar: `/cobros-externos/banco/movimientos` → porEstado.a_revisar.
+ *   · Diplomas por aprobar: `/certifex/diplomas/resumen` → pendientes (si
+ *     `/certifex/emisiones/estado` dice que está conectado).
+ *   · Banco por conciliar: `/cobros-externos/banco/movimientos` → porEstado.a_revisar
+ *     (si `/cobros-externos/estado` dice que el banco está encendido).
  *   · Disputas abiertas: `/stripe-payments/disputas` → resumen.abiertas.
  *   · Consultas sin responder: `/consultas?estado=pendientes` → total.
  *   · Ventas sin factura: `/invoices/ventas-sin-factura` → cuántas.
@@ -51,6 +53,10 @@ export default function NecesitaTuAtencion() {
 
     if (can('diplomas.view') || can('diplomas.emit')) {
       peticiones.push(['diplomas', async () => {
+        // Primero, si Certifex está conectado (esa ruta nunca falla); si no, el
+        // resumen contesta 503 y no hay nada que aprobar.
+        const e: any = await client.get('/certifex/emisiones/estado');
+        if (!e?.data?.conectado) return null;
         const r: any = await client.get('/certifex/diplomas/resumen');
         const n = Number(r?.data?.pendientes || 0);
         return n > 0 ? {
@@ -63,6 +69,9 @@ export default function NecesitaTuAtencion() {
     }
     if (can('cobros_externos.view')) {
       peticiones.push(['banco', async () => {
+        // Con el banco apagado, sus rutas contestan 404: primero, si está encendido.
+        const e: any = await client.get('/cobros-externos/estado');
+        if (!e?.data?.santander) return null;
         const p = ambito(); p.set('estado', 'a_revisar'); p.set('limit', '1');
         const r: any = await client.get(`/cobros-externos/banco/movimientos?${p.toString()}`);
         const n = Number(r?.porEstado?.a_revisar ?? r?.data?.porEstado?.a_revisar ?? 0);
