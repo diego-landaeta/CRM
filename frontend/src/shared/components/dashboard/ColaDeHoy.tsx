@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { ChatCircle, CreditCard, Phone, EnvelopeSimple } from '@phosphor-icons/react';
+import { ChatCircle, CreditCard, Phone, EnvelopeSimple, Clock, Check } from '@phosphor-icons/react';
+import { toast } from '@/shared/hooks/useToast';
 import { useProjectContext } from '@/contexts/ProjectContext';
 import usePermission from '@/shared/hooks/usePermission';
 import { ambitoComoObjeto } from '@/shared/lib/ambitoInforme';
@@ -10,7 +11,7 @@ import { Button } from '@/shared/components/ui/button';
 import { Badge } from '@/shared/components/ui/badge';
 import Pestanas from '@/shared/components/ui/Pestanas';
 import { getActividad } from '@/modules/reports/api/actividadComercial.api';
-import { traerCola, type PasoEnCola } from '@/modules/proceso/api/agenda.api';
+import { traerCola, ajustarPaso, type PasoEnCola } from '@/modules/proceso/api/agenda.api';
 import { accountingApi } from '@/modules/accounting/api/accounting.api';
 import { chatApi, type ChatWhatsapp } from '@/modules/whatsapp/api/whatsapp.api';
 import CrearLinkAsistente from '@/modules/links-pago/components/CrearLinkAsistente';
@@ -47,6 +48,8 @@ export interface TareaDeHoy {
   cuando: string;
   conversionId?: number | null;
   conversacionId?: number | null;
+  /** El paso de la cola (`lead_steps.id`): «Posponer» lo pasa a mañana y «Hecho» lo cierra. */
+  pasoId?: number | null;
 }
 
 type Filtro = 'todo' | 'llamadas' | 'cobros' | 'mensajes';
@@ -60,6 +63,30 @@ const ICONO_TIPO = { llamada: Phone, cobro: CreditCard, mensaje: ChatCircle } as
 function hoyISO() {
   const d = new Date();
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+}
+
+function mananaISO() {
+  const d = new Date();
+  d.setDate(d.getDate() + 1);
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+}
+
+/**
+ * Lo que se quitó hoy de la lista en este navegador. Un cobro o un WhatsApp no son
+ * pasos del proceso: «Posponer» y «Hecho» solo los apartan hasta mañana. Los pasos
+ * de la cola sí se guardan en el servidor (mañana / hecho).
+ */
+const APARTADAS = 'crm_hoy_apartadas';
+type Apartadas = { dia: string; pospuestas: string[]; hechas: string[] };
+function leerApartadas(): Apartadas {
+  const vacio = { dia: hoyISO(), pospuestas: [], hechas: [] };
+  try {
+    const a = JSON.parse(localStorage.getItem(APARTADAS) || 'null');
+    return a && a.dia === hoyISO() ? { ...vacio, ...a } : vacio;
+  } catch { return vacio; }
+}
+function guardarApartadas(a: Apartadas) {
+  try { localStorage.setItem(APARTADAS, JSON.stringify(a)); } catch { /* sin almacenamiento: solo esta vez */ }
 }
 
 function iniciales(nombre: string | null) {
@@ -103,6 +130,7 @@ function deLaCola(f: PasoEnCola): TareaDeHoy {
     canal,
     detalle: [f.paso_nombre, f.producto].filter(Boolean).join(' · ') || 'Le toca hoy',
     cuando: cuandoDias(Number(f.dias_de_retraso || 0)),
+    pasoId: f.paso_id ?? null,
   };
 }
 
@@ -184,6 +212,8 @@ export default function ColaDeHoy({ projectId = null, projectIds = null, onAbrir
   const [filtro, setFiltro] = useState<Filtro>('todo');
   const [elegida, setElegida] = useState<string | null>(null);
   const [linkPara, setLinkPara] = useState<TareaDeHoy | null>(null);
+  const [apartadas, setApartadas] = useState<Apartadas>(leerApartadas);
+  const trabaja = can('proceso.trabajar');
 
   useEffect(() => {
     if (!puede) return undefined;
@@ -248,8 +278,13 @@ export default function ColaDeHoy({ projectId = null, projectIds = null, onAbrir
   }, [conActividad, llevaEquipo, activeProject?.id, activeIssuerId]);
 
   // Primero lo que espera dinero, luego quien ha escrito, luego la cola (en su orden).
-  const todas = useMemo(() => [...cobros, ...mensajes, ...(cola || [])], [cobros, mensajes, cola]);
-  const total = totalCola + cobros.length + mensajes.length;
+  const fuera = useMemo(() => new Set([...apartadas.pospuestas, ...apartadas.hechas]), [apartadas]);
+  const todas = useMemo(
+    () => [...cobros, ...mensajes, ...(cola || [])].filter((t) => !fuera.has(t.clave)),
+    [cobros, mensajes, cola, fuera],
+  );
+  const apartadasAqui = [...cobros, ...mensajes, ...(cola || [])].filter((t) => fuera.has(t.clave)).length;
+  const total = totalCola + cobros.length + mensajes.length - apartadasAqui;
 
   useEffect(() => {
     if (cola) onResumen?.({ pendientes: total, hechas });
@@ -257,13 +292,11 @@ export default function ColaDeHoy({ projectId = null, projectIds = null, onAbrir
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [cola, total, hechas]);
 
-  const cuentas = useMemo(() => {
-    const l = cola || [];
-    return {
-      llamadas: l.filter((t) => t.tipo === 'llamada').length,
-      mensajes: l.filter((t) => t.tipo === 'mensaje').length + mensajes.length,
-    };
-  }, [cola, mensajes]);
+  const cuentas = useMemo(() => ({
+    llamadas: todas.filter((t) => t.tipo === 'llamada').length,
+    cobros: todas.filter((t) => t.tipo === 'cobro').length,
+    mensajes: todas.filter((t) => t.tipo === 'mensaje').length,
+  }), [todas]);
 
   const vistas = useMemo(() => {
     if (filtro === 'llamadas') return todas.filter((t) => t.tipo === 'llamada');
@@ -286,10 +319,25 @@ export default function ColaDeHoy({ projectId = null, projectIds = null, onAbrir
   const pestanas = [
     { clave: 'todo' as const, texto: 'Todo', cuenta: total },
     { clave: 'llamadas' as const, texto: 'Llamadas', cuenta: cuentas.llamadas },
-    ...(veCobros ? [{ clave: 'cobros' as const, texto: 'Cobros', cuenta: cobros.length }] : []),
+    ...(veCobros ? [{ clave: 'cobros' as const, texto: 'Cobros', cuenta: cuentas.cobros }] : []),
     { clave: 'mensajes' as const, texto: 'Mensajes', cuenta: cuentas.mensajes },
   ];
   const quedan = (filtro === 'todo' ? total : vistas.length) - mostradas.length;
+
+  /** Quitarla de hoy: un paso de la cola se guarda (mañana o hecho); lo demás se aparta aquí. */
+  async function apartar(t: TareaDeHoy, como: 'pospuestas' | 'hechas') {
+    if (t.pasoId) {
+      const ok = await ajustarPaso(t.pasoId, como === 'hechas' ? { estado: 'hecho' } : { fecha_prevista: mananaISO() }).catch(() => null);
+      if (!ok) {
+        toast({ title: 'No se pudo guardar', description: 'Vuelve a intentarlo.', variant: 'destructive' });
+        return;
+      }
+    }
+    const siguiente = { ...apartadas, [como]: [...apartadas[como], t.clave] };
+    guardarApartadas(siguiente);
+    setApartadas(siguiente);
+    toast({ title: como === 'hechas' ? `${t.nombre}: hecho` : `${t.nombre}: para mañana` });
+  }
 
   /** Lo que hace el botón de la fila y cómo se llama. */
   function accion(t: TareaDeHoy): { texto: string; hacer: () => void } {
@@ -309,6 +357,9 @@ export default function ColaDeHoy({ projectId = null, projectIds = null, onAbrir
       {/* Escritorio: pestañas subrayadas a 24 px del borde y, a la derecha, lo hecho hoy. */}
       <div className="flex items-stretch border-b border-border px-6 max-lg:hidden">
         <Pestanas etiqueta="Qué ver de la cola" pestanas={pestanas} activa={filtro} onCambiar={(k) => setFiltro(k as Filtro)} className="min-w-0 flex-1 border-b-0" />
+        <span className="flex items-center gap-1.5 whitespace-nowrap px-2.5 text-sm font-medium text-muted-foreground" title="Lo que has dejado para mañana hoy">
+          Pospuestas <span className="font-medium tabular-nums text-tenue">{apartadas.pospuestas.length}</span>
+        </span>
         {hechas != null && (
           <span className="flex items-center gap-1.5 whitespace-nowrap px-2.5 text-sm font-medium text-muted-foreground" title="Personas atendidas hoy">
             Hechas <span className="font-medium tabular-nums text-tenue">{hechas}</span>
@@ -385,6 +436,14 @@ export default function ColaDeHoy({ projectId = null, projectIds = null, onAbrir
                   <Button type="button" size="sm" variant={esLaElegida ? 'default' : 'outline'} onClick={(e) => { e.stopPropagation(); hacer(); }}>
                     {texto}
                   </Button>
+                  {esLaElegida && (t.pasoId ? trabaja : true) && (<>
+                    <Button type="button" size="sm" variant="ghost" className="w-7 px-0" title="Posponer a mañana" aria-label={`Posponer a mañana: ${t.nombre}`} onClick={(e) => { e.stopPropagation(); apartar(t, 'pospuestas'); }}>
+                      <Clock size={16} aria-hidden="true" />
+                    </Button>
+                    <Button type="button" size="sm" variant="ghost" className="w-7 px-0" title="Hecho" aria-label={`Hecho: ${t.nombre}`} onClick={(e) => { e.stopPropagation(); apartar(t, 'hechas'); }}>
+                      <Check size={16} aria-hidden="true" />
+                    </Button>
+                  </>)}
                   <span className="w-[62px] text-right text-xs tabular-nums text-tenue">{t.cuando}</span>
                 </div>
               </li>
