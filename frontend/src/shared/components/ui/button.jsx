@@ -14,7 +14,8 @@ const buttonVariants = cva(
         // El secundario de siempre: blanco con borde fino (en oscuro, la tarjeta).
         outline: 'border border-border bg-card hover:bg-accent hover:text-accent-foreground',
         secondary: 'bg-secondary text-secondary-foreground hover:bg-secondary/80',
-        ghost: 'hover:bg-accent hover:text-accent-foreground',
+        // El discreto: sin borde y en el gris secundario (Importar, Exportar, Anterior).
+        ghost: 'text-muted-foreground hover:bg-accent hover:text-accent-foreground',
         link: 'text-primary underline-offset-4 hover:underline',
       },
       size: {

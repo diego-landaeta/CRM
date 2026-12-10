@@ -250,12 +250,12 @@ export const RECORRIDOS_NOVEDADES_B: Record<IdRecorridoNovedadesB, RecorridoNove
       {
         donde: anclaje('prospectos-filtros'),
         titulo: 'Buscar y filtrar',
-        texto: 'Busca por nombre, correo o teléfono. «Filtros» trae el resto: estado, paso, origen, país, gestora, programa y fechas. Lo puesto sale en píldoras.',
+        texto: 'Busca por nombre, correo o teléfono. Gestora, estado, programa, canal y seguimiento van a la vista, y lo puesto se quita con la «×». «Más filtros» trae el resto: proyecto, paso, país, fechas y el orden.',
       },
       {
         donde: anclaje('prospectos-campus'),
         titulo: 'El filtro de campus',
-        texto: 'Dentro de «Filtros», «Proyecto» enseña solo los campus de la empresa elegida arriba. Con «Todos», sin los campus de pruebas.',
+        texto: 'Dentro de «Más filtros», «Proyecto» enseña solo los campus de la empresa elegida arriba. Con «Todos», sin los campus de pruebas.',
       },
       {
         donde: anclaje('prospectos-lista'),

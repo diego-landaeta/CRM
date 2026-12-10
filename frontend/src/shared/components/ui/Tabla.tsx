@@ -12,8 +12,8 @@ import { cn } from '@/shared/lib/utils';
  *
  * La cabecera (tamaño, color, fondo, sin mayúsculas) la pone la regla de
  * `index.css` para TODAS las tablas del contenido, también las antiguas; aquí
- * solo van las medidas: cabecera de 36 px, filas de 40 px, 14 px de margen a
- * los lados y 16 px en la primera columna. Con `numero`, a la derecha y con
+ * solo van las medidas: letra de 13,5, cabecera de 36 px, filas de 40 px, 14 px de margen a
+ * los lados y 24 px en la primera columna (la del borde de la pantalla). Con `numero`, a la derecha y con
  * cifras de ancho fijo, para comparar entre filas.
  *
  * `envolver={false}` si la tabla ya vive dentro de algo con su propio scroll.
@@ -25,7 +25,7 @@ interface TablaProps extends HTMLAttributes<HTMLTableElement> {
 
 export function Tabla({ className, envolver = true, children, ...resto }: TablaProps) {
   const tabla = (
-    <table className={cn('w-full border-collapse text-[13px]', className)} {...resto}>
+    <table className={cn('w-full border-collapse text-[13.5px]', className)} {...resto}>
       {children}
     </table>
   );
@@ -40,7 +40,7 @@ export function Th({ className, numero = false, scope = 'col', ...resto }: ThPro
   return (
     <th
       scope={scope}
-      className={cn('h-9 whitespace-nowrap px-3.5 text-left first:pl-4', numero && 'text-right', className)}
+      className={cn('h-9 whitespace-nowrap px-3.5 text-left first:pl-6', numero && 'text-right', className)}
       {...resto}
     />
   );
@@ -53,7 +53,7 @@ interface TdProps extends TdHTMLAttributes<HTMLTableCellElement> {
 export function Td({ className, numero = false, ...resto }: TdProps) {
   return (
     <td
-      className={cn('h-10 border-b border-border/60 px-3.5 first:pl-4', numero && 'text-right tabular-nums', className)}
+      className={cn('h-10 whitespace-nowrap border-b border-border/60 px-3.5 first:pl-6', numero && 'text-right tabular-nums', className)}
       {...resto}
     />
   );

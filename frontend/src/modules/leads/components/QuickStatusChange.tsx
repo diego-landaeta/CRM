@@ -123,12 +123,12 @@ export default function QuickStatusChange({ leadId, currentStatus, responsableId
           disabled={saving}
           title={aviso ? `${aviso.texto} · estado: ${STATUS_LABELS[currentStatus] || currentStatus}. Pulsa para cambiar el estado` : 'Cambiar estado'}
           aria-label={aviso ? `${aviso.texto}. Estado: ${STATUS_LABELS[currentStatus] || currentStatus}. Cambiar estado` : undefined}
-          className={aviso
-            ? `inline-flex items-center whitespace-nowrap rounded-full px-2 py-px text-xs font-medium cursor-pointer transition-all hover:ring-2 hover:ring-primary/40 ${aviso.clase} ${saving ? 'opacity-50' : ''}`
-            : `inline-flex items-center gap-1 whitespace-nowrap px-2 py-0.5 rounded text-xs font-medium cursor-pointer transition-all hover:ring-2 hover:ring-primary/40 ${STATUS_STYLES[currentStatus] || 'bg-muted text-muted-foreground'} ${saving ? 'opacity-50' : ''}`}
+          // La píldora de estado (rediseño #1441): 12 px, peso medio, 1×8 y radio de 10; la flecha, solo al pasar.
+          // Con `aviso` (la ficha), dice lo que hay que resolver en vez del estado.
+          className={`group inline-flex items-center gap-1 whitespace-nowrap px-2 py-px rounded-[10px] text-xs font-medium cursor-pointer transition-all hover:ring-2 hover:ring-primary/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 ${aviso ? aviso.clase : STATUS_STYLES[currentStatus] || 'bg-muted text-muted-foreground'} ${saving ? 'opacity-50' : ''}`}
         >
           {aviso ? aviso.texto : STATUS_LABELS[currentStatus] || currentStatus}
-          {!aviso && <CaretDown size={10} weight="bold" className="opacity-70" />}
+          <CaretDown size={10} weight="bold" aria-hidden="true" className="hidden opacity-70 group-hover:inline group-focus-visible:inline" />
         </button>
 
         {open && menuPos && createPortal(
