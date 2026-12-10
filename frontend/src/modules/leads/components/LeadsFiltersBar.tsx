@@ -8,9 +8,9 @@
 // Cualquier modificación de filtros se notifica al padre vía los setters; este
 // componente NO mantiene estado propio (salvo el panel abierto o cerrado).
 
-import { useEffect, useState, type ReactNode } from 'react';
+import { useEffect, useState, type ReactNode, type SelectHTMLAttributes } from 'react';
 import {
-  MagnifyingGlass, X, WarningCircle, Users, Sliders, ArrowClockwise,
+  MagnifyingGlass, X, WarningCircle, Users, Sliders, ArrowClockwise, CaretDown,
 } from '@phosphor-icons/react';
 import SearchableSelect from '@/shared/components/ui/SearchableSelect';
 import DateRangeFilter from './DateRangeFilter';
@@ -109,8 +109,20 @@ interface Props {
   actualizando?: boolean;
 }
 
-// Los campos del panel: 32 px, como los botones.
-const CAMPO = 'h-8 w-full rounded-[7px] border border-border bg-card px-2.5 text-[13px] text-foreground outline-none focus:border-ring focus:ring-2 focus:ring-ring/20 disabled:cursor-not-allowed disabled:opacity-60';
+// Los campos del panel: 32 px, como los botones, con la flecha propia a la derecha
+// (la del navegador cambia en cada sistema). Sin nada elegido, el texto va apagado.
+const CAMPO = 'h-8 w-full appearance-none rounded-[7px] border border-border bg-card pl-2.5 pr-8 text-[13px] outline-none focus:border-ring focus:ring-2 focus:ring-ring/20 disabled:cursor-not-allowed disabled:opacity-60';
+
+function Seleccion({ value, children, ...resto }: SelectHTMLAttributes<HTMLSelectElement>) {
+  return (
+    <div className="relative">
+      <select value={value} {...resto} className={`${CAMPO} ${value ? 'text-foreground' : 'text-tenue'}`}>
+        {children}
+      </select>
+      <CaretDown size={16} aria-hidden="true" className="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 text-tenue" />
+    </div>
+  );
+}
 
 export default function LeadsFiltersBar(props: Props) {
   const {
@@ -355,6 +367,7 @@ export default function LeadsFiltersBar(props: Props) {
                         allLabel="Todos los gestores"
                         ariaLabel="Gestor"
                         maxWidth="100%"
+                        campo
                       />
                     </Fila>
                   )}
@@ -373,12 +386,12 @@ export default function LeadsFiltersBar(props: Props) {
 
               <Grupo titulo="En qué punto está">
                 <Fila etiqueta="Estado">
-                  <select value={filterEstado} onChange={(e) => setFilterEstado(e.target.value)} className={CAMPO} aria-label="Estado">
+                  <Seleccion value={filterEstado} onChange={(e) => setFilterEstado(e.target.value)} aria-label="Estado">
                     <option value="">Todos los estados</option>
                     {Object.entries(STATUS_LABELS).map(([v, l]) => (
                       <option key={v} value={v}>{l}</option>
                     ))}
-                  </select>
+                  </Seleccion>
                 </Fila>
                 {/* «Necesitan acción hoy» y «Sin contacto» ya filtran por estado:
                     con los dos puestos se contradicen. */}
@@ -391,23 +404,23 @@ export default function LeadsFiltersBar(props: Props) {
                     verdad —no una lista fija— porque cada campus puede renombrarlos. */}
                 {pasosDelProceso.length > 0 && (
                   <Fila etiqueta="Proceso de ventas">
-                    <select value={filterPaso} onChange={(e) => setFilterPaso(e.target.value)} className={CAMPO} aria-label="Paso del proceso comercial">
+                    <Seleccion value={filterPaso} onChange={(e) => setFilterPaso(e.target.value)} aria-label="Paso del proceso comercial">
                       <option value="">Cualquier paso</option>
                       {pasosDelProceso.map((p) => (
                         <option key={p.clave} value={p.clave}>
                           {p.orden}. {p.nombre}
                         </option>
                       ))}
-                    </select>
+                    </Seleccion>
                   </Fila>
                 )}
                 {/* El seguimiento cuelga del estado «En seguimiento»: solo ahí
                     significa algo. Con otro estado, se ve apagado y lo dice. */}
                 <Fila etiqueta="Seguimiento">
-                  <select
+                  <Seleccion
                     value={filterSeguimiento}
                     onChange={(e) => setFilterSeguimiento(e.target.value)}
-                    className={CAMPO}
+                   
                     aria-label="Por qué seguimiento va"
                     disabled={filterEstado !== 'en_seguimiento' && !filterSeguimiento}
                     title={filterEstado !== 'en_seguimiento' ? 'Con el estado «En seguimiento»' : undefined}
@@ -418,7 +431,7 @@ export default function LeadsFiltersBar(props: Props) {
                     <option value="3">Seguimiento 3</option>
                     <option value="4">Seguimiento 4</option>
                     <option value="5">Seguimiento 5 o más</option>
-                  </select>
+                  </Seleccion>
                 </Fila>
                 <Fila etiqueta="Programa">
                   {programasDisponibles ? (
@@ -430,6 +443,7 @@ export default function LeadsFiltersBar(props: Props) {
                       allLabel="Todos los programas"
                       ariaLabel="Programa"
                       maxWidth="100%"
+                      campo
                     />
                   ) : (
                     <p className="py-1 text-xs text-tenue">
@@ -441,18 +455,18 @@ export default function LeadsFiltersBar(props: Props) {
 
               <Grupo titulo="De dónde viene">
                 <Fila etiqueta="Canal">
-                  <select value={filterOrigen} onChange={(e) => setFilterOrigen(e.target.value)} className={CAMPO} aria-label="Canal de entrada">
+                  <Seleccion value={filterOrigen} onChange={(e) => setFilterOrigen(e.target.value)} aria-label="Canal de entrada">
                     <option value="">Todos los orígenes</option>
                     {Object.entries(ORIGEN_LABELS).map(([v, l]) => (
                       <option key={v} value={v}>{l}</option>
                     ))}
-                  </select>
+                  </Seleccion>
                 </Fila>
                 {/* País de entrada (#221): solo si algún campus de la vista
                     separa por país (o si ya viene puesto en la dirección). */}
                 {(opcionesPais.length > 0 || filterPais) && (
                   <Fila etiqueta="País">
-                    <select value={filterPais} onChange={(e) => setFilterPais(e.target.value)} className={CAMPO} aria-label="País de entrada">
+                    <Seleccion value={filterPais} onChange={(e) => setFilterPais(e.target.value)} aria-label="País de entrada">
                       <option value="">Todos los países</option>
                       {opcionesPais.map((o) => (
                         <option key={o.valor} value={o.valor}>{o.etiqueta}</option>
@@ -460,14 +474,14 @@ export default function LeadsFiltersBar(props: Props) {
                       {filterPais && !opcionesPais.some((o) => o.valor === filterPais) && (
                         <option value={filterPais}>{nombreDelPais(filterPais)}</option>
                       )}
-                    </select>
+                    </Seleccion>
                   </Fila>
                 )}
               </Grupo>
 
               <Grupo titulo="Cuándo entró">
                 <Fila etiqueta="Fechas">
-                  <DateRangeFilter from={dateFrom} to={dateTo} onChange={(f, t) => setDateRange(f, t)} />
+                  <DateRangeFilter campo from={dateFrom} to={dateTo} onChange={(f, t) => setDateRange(f, t)} />
                 </Fila>
               </Grupo>
 
@@ -480,22 +494,22 @@ export default function LeadsFiltersBar(props: Props) {
 
               <Grupo titulo="Orden">
                 <Fila etiqueta="Ordenar por">
-                  <select
+                  <Seleccion
                     value={sortMode}
                     onChange={(e) => setSortMode(e.target.value as 'value' | 'recent' | 'urgency' | 'recent_value')}
-                    className={CAMPO}
+                   
                     aria-label="Orden de la lista"
                   >
                     {Object.entries(SORT_LABELS).map(([v, l]) => (
                       <option key={v} value={v}>{l}</option>
                     ))}
-                  </select>
+                  </Seleccion>
                 </Fila>
                 <Fila etiqueta="Dirección">
-                  <select value={sortDir} onChange={(e) => setSortDir(e.target.value as 'asc' | 'desc')} className={CAMPO} aria-label="Dirección del orden">
+                  <Seleccion value={sortDir} onChange={(e) => setSortDir(e.target.value as 'asc' | 'desc')} aria-label="Dirección del orden">
                     <option value="desc">Primero lo más reciente</option>
                     <option value="asc">Primero lo más antiguo</option>
-                  </select>
+                  </Seleccion>
                 </Fila>
               </Grupo>
             </div>
