@@ -74,7 +74,7 @@ export default function PersonaDeHoy({ tarea }: { tarea: TareaDeHoy | null }) {
     : null;
 
   return (
-    <section aria-label="La persona elegida" className="border-b border-border">
+    <section aria-label="La persona elegida" className="border-b border-border text-sm">
       <div className={cn(BLOQUE, 'flex items-center gap-3')}>
         <span className="grid h-10 w-10 flex-none place-items-center rounded-full bg-muted text-sm font-semibold text-muted-foreground">
           {iniciales(tarea.nombre)}
@@ -90,7 +90,7 @@ export default function PersonaDeHoy({ tarea }: { tarea: TareaDeHoy | null }) {
         </Button>
       </div>
 
-      <div className={cn(BLOQUE, 'flex flex-wrap gap-1.5')}>
+      <div className={cn(BLOQUE, 'flex flex-wrap gap-1.5 xl:flex-nowrap')}>
         {contacto.puedeWhatsapp && (
           <Button type="button" size="sm" variant="outline" onClick={contacto.abrirWhatsapp} disabled={contacto.abriendoWa}>
             <ChatCircle size={16} aria-hidden="true" /> {contacto.abriendoWa ? 'Abriendo…' : 'WhatsApp'}

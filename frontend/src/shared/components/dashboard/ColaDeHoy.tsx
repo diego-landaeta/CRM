@@ -52,7 +52,7 @@ export interface TareaDeHoy {
 type Filtro = 'todo' | 'llamadas' | 'cobros' | 'mensajes';
 
 /** Lo que se ve; el resto, en la cola entera. */
-const MAX_FILAS = 8;
+const MAX_FILAS = 7;
 
 const NOMBRE_TIPO: Record<TipoDeTarea, string> = { llamada: 'Llamada', cobro: 'Cobro', mensaje: 'Mensaje' };
 const ICONO_TIPO = { llamada: Phone, cobro: CreditCard, mensaje: ChatCircle } as const;
@@ -298,7 +298,7 @@ export default function ColaDeHoy({ projectId = null, projectIds = null, onAbrir
   }
 
   return (
-    <section aria-label="La cola de hoy" className="bg-card">
+    <section aria-label="La cola de hoy" className="bg-card text-sm">
       {/* Escritorio: pestañas subrayadas a 24 px del borde y, a la derecha, lo hecho hoy. */}
       <div className="flex items-stretch border-b border-border px-6 max-lg:hidden">
         <Pestanas etiqueta="Qué ver de la cola" pestanas={pestanas} activa={filtro} onCambiar={(k) => setFiltro(k as Filtro)} className="min-w-0 flex-1 border-b-0" />

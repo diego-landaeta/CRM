@@ -63,9 +63,9 @@ describe('la cola de hoy (#1441)', () => {
     expect(await screen.findByText('Jorge Pérez')).toBeInTheDocument();
     expect(screen.getAllByText('Primer contacto · Máster en Psicología').length).toBeGreaterThan(0);
     expect(screen.getByText('Hace 3 d')).toBeInTheDocument();
-    // Se ven 8; el resto, en la cola entera.
+    // Se ven 7; el resto, en la cola entera.
     expect(screen.getByRole('link', { name: 'Ver todas' })).toHaveAttribute('href', '/prospectos/cola');
-    expect(screen.getByText(/4 más/)).toBeInTheDocument();
+    expect(screen.getByText(/5 más/)).toBeInTheDocument();
     await waitFor(() => expect(onResumen).toHaveBeenLastCalledWith({ pendientes: 12, hechas: 11 }));
   });
 
