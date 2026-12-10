@@ -16,14 +16,11 @@ export default function ProspectosLayout() {
   // la pestaña «Lista» lleva de vuelta.
   const { pathname } = useLocation();
   const enLaLista = /\/prospectos\/?$/.test(pathname);
-  // La ficha de una persona va sin las pestañas de la lista: su cabecera ya lleva
-  // la vuelta y sus propias pestañas (Todo, Notas, Llamadas…).
-  const enUnaFicha = /\/prospectos\/\d+/.test(pathname);
   const [hueco, setHueco] = useState<HTMLElement | null>(null);
   return (
     <HuecoPestanas.Provider value={enLaLista ? hueco : null}>
       <div className="flex flex-col h-full">
-        {!enUnaFicha && <SubNav
+        <SubNav
           tabs={enLaLista ? TABS.slice(1) : TABS}
           sectionLabel="Prospectos"
           sectionIcon={Users}
@@ -32,7 +29,7 @@ export default function ProspectosLayout() {
           // comercial, Convocatorias…). En la lista, la suya la pone la pantalla.
           conMenu
           omitir={enLaLista ? ['/prospectos'] : []}
-        />}
+        />
         <div className="flex-1 overflow-y-auto">
           <Outlet />
         </div>
