@@ -173,14 +173,14 @@ describe('el botón «Recorrido» de la cabecera', () => {
 });
 
 describe('el recorrido general, según el rol', () => {
-  it('una gestora solo ve los bloques que tiene: ni Dinero ni Configuración', () => {
+  it('una gestora solo ve los bloques que tiene: ni Dinero ni Más', () => {
     yo.current = { id: 50, role: 'gestor', nombre: 'Ana' };
     for (const k of ['leads.view', 'ventas.view', 'proceso.view']) permisos.add(k);
     const bloques = bloquesQueVe(yo.current, (k) => permisos.has(k), proyecto.current);
     const nombres = bloques.map((b) => b.label);
     expect(nombres).toContain('Comercial');
     expect(nombres).not.toContain('Dinero');
-    expect(nombres).not.toContain('Configuración');
+    expect(nombres).not.toContain('Más');
     const pasos = pasosDelRecorridoGeneral({ roles: ['gestor'], bloques, nombre: 'Ana' });
     expect(pasos[0].titulo).toBe('Tu CRM, como Gestora');
     expect(pasos.map((p) => p.titulo)).not.toContain('Dinero');

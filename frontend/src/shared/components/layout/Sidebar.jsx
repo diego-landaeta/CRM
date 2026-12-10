@@ -1,5 +1,5 @@
 import { useState, useEffect, useRef } from 'react';
-import { NavLink, useNavigate, useLocation } from 'react-router-dom';
+import { Link, NavLink, useNavigate, useLocation } from 'react-router-dom';
 import {
   CalendarCheck,
   Stamp,
@@ -36,7 +36,6 @@ import {
   ClipboardText,
   FilePdf,
   UserCircle,
-  CaretUp,
   Wrench,
   Clock,
   EyeSlash,
@@ -66,6 +65,8 @@ import {
   // que una de sus filas, deja de ordenar y pasa a confundir.
   Flask, House, Funnel, Books, ChalkboardTeacher, Bank, Shuffle, ChartPieSlice, EnvelopeSimple, LinkSimple,
   Bell, Sliders, MoneyWavy, SidebarSimple, Question,
+  // Las entradas y los bloques del menú corto (#1441).
+  Tray, CheckSquare, DotsThreeCircle, Info,
 } from '@phosphor-icons/react';
 import { linksPagoEncendidos } from '@/shared/lib/linksPago';
 import { funcionEncendida } from '@/shared/lib/funcionesDelServidor';
@@ -156,7 +157,8 @@ export const SECCIONES_DE_ANTES = [
     label: 'Principal',
     icon: House,
     items: [
-      { label: 'Dashboard', to: '/', detail: 'Cómo va hoy', icon: SquaresFour },
+      // `pestana`: el nombre corto que lleva en la barra de pestañas de su entrada (#1441).
+      { label: 'Dashboard', pestana: 'Hoy', to: '/', detail: 'Cómo va hoy', icon: SquaresFour },
       // Prospectos cuelga de si mismo, como WhatsApp: la lista, la cola del dia
       // y el proceso son el mismo sitio. La cola dice a quien le toca hoy y el
       // proceso es lo que la cola aplica; de «Sistema» o «Configuracion» no lo
@@ -175,11 +177,16 @@ export const SECCIONES_DE_ANTES = [
         icon: Users,
         module: 'leads',
         defaultOpen: true,
+        // Las vistas de la lista que no son entradas del menú, también como pestañas.
+        pestanasExtra: [
+          { label: 'Pipeline', to: '/prospectos/pipeline' },
+          { label: 'Audiencias', to: '/prospectos/audiencias' },
+        ],
         children: [
           // `end` porque si no, estando en la cola o en el proceso este
           // tambien se marcaria activo: el resaltado diria que estas en dos
           // sitios a la vez.
-          { label: 'Lista de prospectos', to: '/prospectos', detail: 'Lista, pipeline y más', icon: Users, end: true, permiso: 'leads.view' },
+          { label: 'Lista de prospectos', pestana: 'Lista', to: '/prospectos', detail: 'Lista, pipeline y más', icon: Users, end: true, permiso: 'leads.view' },
           { label: 'La cola del día', to: '/prospectos/cola', detail: 'A quién le toca hoy', icon: CalendarCheck, permiso: 'proceso.view' },
           // El quinto paso no cabe en la cola del dia: es toda la base que no
           // compro, y se repasa cuando se puede, no cada mañana.
@@ -197,6 +204,10 @@ export const SECCIONES_DE_ANTES = [
         icon: WhatsappLogo,
         module: 'whatsapp',
         apagable: 'whatsapp',
+        // Rediseño #1441: una sola entrada, al chat, y sin barra de pestañas. Plantillas
+        // y el banco van en la cabecera del chat y la conexión en su rueda; lo de
+        // dentro sigue aquí para los permisos, la ruta y el buscador (Ctrl K).
+        sinPestanas: true,
         children: [
           // Un solo sitio: el Chat. «Mi WhatsApp» y el panel del equipo eran del
           // metodo viejo —cada gestora en un navegador remoto— y tener los dos a la
@@ -204,7 +215,8 @@ export const SECCIONES_DE_ANTES = [
           // Abierto a todo el equipo por decision del owner. El aviso previo —lo
           // que puede pasarle a su numero— ya esta, con su casilla y su registro
           // de quien lo acepto (tarea #45).
-          { label: 'Chat', to: '/whatsapp/chat', detail: 'Conversaciones', icon: ChatText, permiso: 'whatsapp.usar' },
+          // `irA`: la entrada lleva a `/whatsapp`, que es el mismo chat.
+          { label: 'Chat', to: '/whatsapp/chat', irA: '/whatsapp', detail: 'Conversaciones', icon: ChatText, permiso: 'whatsapp.usar' },
           { label: 'Plantillas', to: '/whatsapp/plantillas', detail: 'Mensajes preparados', icon: ChatText, permiso: 'whatsapp.plantillas' },
           // El banco de mensajes (#101). Va aqui y no dentro del chat porque no
           // es el chat: uno sirve para conversar y este para buscar, auditar y
@@ -372,14 +384,14 @@ export const SECCIONES_DE_ANTES = [
     salvoTipo: ['ia'],
     icon: Bank,
     items: [
-      { label: 'Dashboard', to: '/finanzas', detail: 'Caja del mes', icon: ChartBar, roles: ['superadmin', 'admin'], statusTag: 'Pruebas', permiso: 'accounting.view' },
+      { label: 'Dashboard', pestana: 'Resumen', to: '/finanzas', detail: 'Caja del mes', icon: ChartBar, roles: ['superadmin', 'admin'], statusTag: 'Pruebas', permiso: 'accounting.view' },
       { label: 'Ventas', to: '/finanzas/ventas', detail: 'Registrar y consultar', icon: Receipt, module: 'conversions', statusTag: 'Pruebas', permiso: 'ventas.view' },
       { label: 'Ingresos', seguirPorRol: true, to: '/finanzas/ingresos', detail: 'Entradas de dinero', icon: TrendUp, roles: ['superadmin', 'admin'], module: 'accounting_income', statusTag: 'Pruebas', permiso: 'conversions.view' },
       { label: 'Conversiones', seguirPorRol: true, to: '/finanzas/conversiones', detail: 'Los que compraron', icon: CurrencyEur, roles: ['superadmin', 'admin'], module: 'conversions', statusTag: 'Pruebas', permiso: 'conversions.view' },
       { label: 'Egresos', to: '/finanzas/egresos', detail: 'Gastos y salidas', icon: TrendDown, roles: ['superadmin', 'admin'], module: 'accounting_expenses', statusTag: 'Pruebas', permiso: 'expenses.view' },
-      { label: 'Cuentas por cobrar', to: '/finanzas/por-cobrar', detail: 'Pendiente de cobro', icon: Wallet, roles: ['superadmin', 'admin', 'soporte', ...ROLES_DE_GESTORA], permiso: 'accounting.por_cobrar' },
+      { label: 'Cuentas por cobrar', pestana: 'Cuotas', to: '/finanzas/por-cobrar', detail: 'Pendiente de cobro', icon: Wallet, roles: ['superadmin', 'admin', 'soporte', ...ROLES_DE_GESTORA], permiso: 'accounting.por_cobrar' },
       // CRM#1439: vencen hoy, se suspenden mañana, suspendidos por impago y reactivados.
-      { label: 'Impagos y suspensiones', to: '/finanzas/impagos', detail: 'Vencidas y acceso al campus', icon: Prohibit, roles: ['superadmin', 'admin', 'soporte', ...ROLES_DE_GESTORA], permiso: 'impagos.view' },
+      { label: 'Impagos y suspensiones', pestana: 'Impagos', to: '/finanzas/impagos', detail: 'Vencidas y acceso al campus', icon: Prohibit, roles: ['superadmin', 'admin', 'soporte', ...ROLES_DE_GESTORA], permiso: 'impagos.view' },
       { label: 'Cuentas por pagar', to: '/finanzas/por-pagar', detail: 'Pendiente de pago', icon: MoneyWavy, roles: ['superadmin', 'admin'], module: 'accounting_payable', statusTag: 'Pruebas', permiso: 'accounts_payable.view' },
       { label: 'Comisiones', salvoTipo: ['ia'], to: '/finanzas/comisiones', detail: 'Del equipo comercial', icon: HandCoins, roles: ['superadmin', 'admin'], module: 'commissions', statusTag: 'Pruebas', permiso: 'commissions.view' },
       { label: 'Nóminas', salvoTipo: ['ia'], to: '/finanzas/nominas', detail: 'Pagos al equipo', icon: Calculator, roles: ['superadmin', 'admin'], module: 'payroll', statusTag: 'Pruebas', permiso: 'payroll.view' },
@@ -391,7 +403,7 @@ export const SECCIONES_DE_ANTES = [
         ? [{ label: 'PayPal y banco', to: '/finanzas/cobros-externos', detail: 'Cobros de PayPal y extractos', icon: Wallet, roles: ['superadmin', 'admin'], statusTag: 'Pruebas', permiso: 'cobros_externos.view' }]
         : []),
       // Disputas de Stripe (#396): solo admin y super admin, cada uno las de sus campus.
-      { label: 'Disputas de Stripe', to: '/finanzas/disputas', detail: 'Abiertas, por empresa y campus', icon: Warning, roles: ['superadmin', 'admin'], statusTag: 'Pruebas', permiso: 'stripe.edit' },
+      { label: 'Disputas de Stripe', pestana: 'Disputas', to: '/finanzas/disputas', detail: 'Abiertas, por empresa y campus', icon: Warning, roles: ['superadmin', 'admin'], statusTag: 'Pruebas', permiso: 'stripe.edit' },
       // Conciliación (#905): facturas sin cobro y cobros sin factura, y enlazarlos.
       // Es de administración: admin y super admin, cada uno en sus campus. Sus
       // pestañas, cada una con su permiso en `SIN_ENTRADA`; la entrada, con el de
@@ -550,15 +562,57 @@ export function anclaDelBloque(label) {
   return `menu-${String(label).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '')}`;
 }
 
+// El menú corto (#1441, `MENU_CORTO` en bloquesDelMenu.js): los bloques y, como
+// «Bloque › Entrada», las entradas nuevas que recogen varias de antes. Cada una con
+// su icono y, si las tiene, sus pestañas que no son entradas (`pestanasExtra`) o
+// las rutas que la encienden sin ser pestaña (`rutasExtra`).
 export const NAV_SECTIONS = reagruparMenu(SECCIONES_DE_ANTES, {
   Hoy: { icon: House },
   Comercial: { icon: UsersThree },
-  'Captación y publicidad': { icon: Funnel },
-  // Rediseño #1441: los tutores y su campus, juntos; y Finanzas pasa a «Dinero».
+  Captación: { icon: Funnel },
   'Alumnos y campus': { icon: ChalkboardTeacher },
   Dinero: { icon: Bank },
-  Configuración: { icon: SlidersHorizontal },
+  Más: { icon: DotsThreeCircle },
+  Ajustes: { icon: Gear },
+  'Avisos y ayuda': { icon: Info },
+  'Hoy › Hoy': { icon: Tray },
+  'Hoy › Tareas': { icon: CheckSquare },
+  // El análisis de ventas y las ventas sin formación son botones de la cabecera de Ventas.
+  'Comercial › Ventas': { icon: ChartLineUp, rutasExtra: ['/finanzas/ventas-analisis', '/finanzas/ventas-sin-formacion'] },
+  'Comercial › Clientes': { icon: UserCheck },
+  'Captación › Campañas': { icon: Envelope },
+  'Captación › Formularios y web': { icon: Globe },
+  'Captación › Anuncios': { icon: Megaphone },
+  'Alumnos y campus › Tutores': { icon: GraduationCap },
+  'Alumnos y campus › Mi campus': { icon: ClipboardText },
+  'Alumnos y campus › Cursos de Moodle': { icon: Books },
+  'Dinero › Resumen': { icon: ChartBar },
+  'Dinero › Cobros': { icon: CreditCard },
+  'Dinero › Facturación': { icon: Receipt },
+  'Dinero › Pagos y equipo': { icon: HandCoins },
+  'Más › Productos': { icon: Package, pestanasExtra: [{ label: 'Formaciones', to: '/productos/formaciones' }] },
+  'Más › Informes': { icon: ChartLineUp },
+  'Ajustes › Conexiones': { icon: PlugsConnected },
+  'Ajustes › Reparto de prospectos': { icon: Shuffle },
+  'Ajustes › Sistema': { icon: Wrench },
+  'Ajustes › Mi cuenta': { icon: UserCircle },
+  'Avisos y ayuda › Avisos': { icon: Bell },
+  'Avisos y ayuda › Ayuda': { icon: Question },
 });
+
+/**
+ * Los bloques que no van en la lista del menú del PC (#1441): «Ajustes» se abre
+ * desde la rueda del pie, y «Avisos y ayuda» es la campana y la ayuda (el «?» del
+ * pie). En el «Más» del móvil sí salen, como un bloque más.
+ */
+export const BLOQUE_EN_LA_RUEDA = 'Ajustes';
+export const BLOQUE_FUERA_DEL_PC = 'Avisos y ayuda';
+/** Los bloques que arrancan plegados (cada uno recuerda luego cómo lo dejaste). */
+export const BLOQUES_PLEGADOS = ['Captación', 'Más', 'Testeo'];
+/** El bloque de arriba no lleva rótulo: Hoy, WhatsApp y Tareas, siempre a la vista. */
+export const BLOQUE_SIN_ROTULO = 'Hoy';
+/** Hasta cuántas entradas (fuera de las de arriba) van juntas bajo «Registros». */
+export const MAXIMO_PARA_REGISTROS = 6;
 
 /**
  * Cuál de las entradas está encendida. Gana la más concreta (#131).
@@ -900,8 +954,8 @@ export function esSoloColaboraciones(user) {
 
 /**
  * Las entradas de una sección que ve alguien (#423: sacado del componente para
- * poder probar qué menú ve cada perfil sin montarlo). Los hijos de un grupo se
- * filtran luego en `NavGroup`, con `canSeeItem`.
+ * poder probar qué menú ve cada perfil sin montarlo). Lo de dentro de una entrada
+ * (sus pestañas) se filtra luego con `canSeeItem` (`paginasDeLaEntrada`).
  */
 export function entradasDeSeccion(section, { user, can, modules, projectType, soloColab }) {
   // Una sección que no es de este tipo de proyecto no da ninguna entrada
@@ -910,9 +964,12 @@ export function entradasDeSeccion(section, { user, can, modules, projectType, so
   // buscador, los recorridos), también cuando una sección conserva su nombre y
   // el `salvoTipo` no ha bajado a cada entrada (#1441, «Catálogo»).
   if (Array.isArray(section.salvoTipo) && section.salvoTipo.includes(projectType)) return [];
+  const ve = (item) => canSeeItem(item, rolesDe(user), modules, projectType, soloColab, user, can);
   return section.items
     .filter((item) => !item.permiso || [].concat(item.permiso).some((p) => pasaPermisoDeRoles({ permiso: p }, can)))
-    .filter((item) => canSeeItem(item, rolesDe(user), modules, projectType, soloColab, user, can))
+    // Una entrada nueva que recoge varias (#1441, `agrupa`) no tiene permiso ni rol
+    // propios: se ve si se ve alguna de las suyas, cada una con lo suyo de siempre.
+    .filter((item) => (item.agrupa ? item.children.some(ve) : ve(item)))
     // Quien solo supervisa tutores (UX 28/11, CRM#1266): en «Mi campus» no hay nada
     // suyo por corregir, así que el detalle dice lo que sí encuentra. La regla es la
     // misma con la que la pantalla le abre la pestaña «Supervisión de tutores».
@@ -934,6 +991,91 @@ export function entradasVisiblesDelMenu({ user, can, activeProject }) {
       ? item.children.filter((c) => canSeeItem(c, rolesDe(user), modules, projectType, soloColab, user, can))
       : [item]))
     .filter(sePuedeAbrir);
+}
+
+/**
+ * Las pantallas de una entrada que ve alguien, en su orden: las de dentro que
+ * puede abrir (sus pestañas), o la propia entrada si no tiene nada dentro.
+ */
+export function paginasDeLaEntrada(item, { user, can, modules, projectType, soloColab }) {
+  if (!item.children) return [item];
+  return item.children.filter((c) => canSeeItem(c, rolesDe(user), modules, projectType, soloColab, user, can));
+}
+
+/**
+ * Cada entrada del menú que ve alguien, con su bloque y sus pantallas
+ * (`paginasDeLaEntrada`). Una entrada sin ninguna pantalla que abrir no sale.
+ */
+export function entradasDelMenu(ctx) {
+  return NAV_SECTIONS.flatMap((seccion) => entradasDeSeccion(seccion, ctx)
+    .map((item) => ({ seccion, item, paginas: paginasDeLaEntrada(item, ctx) }))
+    .filter((e) => e.paginas.length > 0));
+}
+
+/** Adónde lleva una entrada: a su primera pantalla que se puede abrir. */
+export function destinoDeLaEntrada(paginas) {
+  const p = paginas.find((x) => x.to && !x.comingSoon && isBetaAllowed(x.to)) || paginas[0];
+  return p?.irA || p?.to;
+}
+
+/**
+ * De qué entrada es una ruta, entre las que ve esa persona (#1441): la que tiene
+ * la pantalla que encaja más de cerca, como en `hayRutaMasConcreta`. Cuentan sus
+ * pestañas, las de más (`pestanasExtra`) y las rutas que la encienden
+ * (`rutasExtra`): la ficha de un prospecto (`/prospectos/12`) es de Prospectos, y
+ * la cola (`/prospectos/cola`), de Hoy. El `end` de una pantalla es para su
+ * pestaña, no para esto: la ficha `/prospectos/12` sigue siendo de Prospectos.
+ */
+export function entradaDeLaRuta(pathname, entradas) {
+  const ruta = String(pathname || '').replace(/\/+$/, '') || '/';
+  let mejor = null;
+  let largo = -1;
+  for (const e of entradas) {
+    const rutas = [
+      ...e.paginas.flatMap((p) => [
+        p.to && { to: p.to, exacta: p.to === '/' },
+        p.irA && { to: p.irA, exacta: true },
+      ]),
+      ...(e.item.pestanasExtra || []).map((t) => ({ to: t.to })),
+      ...(e.item.rutasExtra || []).map((to) => ({ to })),
+    ].filter(Boolean);
+    for (const r of rutas) {
+      const ok = r.exacta ? ruta === r.to : encaja(ruta, r.to);
+      if (ok && r.to.length > largo) { mejor = e; largo = r.to.length; }
+    }
+  }
+  return mejor;
+}
+
+/**
+ * Las pestañas de la entrada en la que se está (#1441): sus pantallas, con su
+ * nombre corto (`pestana`) si lo tiene, y las de más que puede abrir. Una
+ * pestaña se marca solo en su ruta exacta si otra de la fila cuelga de ella
+ * (`/finanzas` y `/finanzas/ingresos`); si no, también en lo que cuelga de ella.
+ *
+ * `null` si la ruta no es de ninguna entrada; `esGrupo: false` si su entrada no
+ * lleva pestañas (no tiene nada dentro, o es WhatsApp: `sinPestanas`).
+ */
+export function pestanasDeLaRuta(pathname, ctx) {
+  const e = entradaDeLaRuta(pathname, entradasDelMenu(ctx));
+  if (!e) return null;
+  if (!e.item.children || e.item.sinPestanas) return { entrada: e.item, esGrupo: false, pestanas: [] };
+  const pestanas = [
+    ...e.paginas
+      .filter((p) => p.to && !p.href && !p.comingSoon && isBetaAllowed(p.to))
+      .map((p) => ({ label: p.pestana || p.label, to: p.to, exacta: !!p.end })),
+    ...(e.item.pestanasExtra || [])
+      .filter((t) => rutaPermitida(t.to, ctx.can))
+      .map((t) => ({ label: t.label, to: t.to, exacta: false })),
+  ];
+  return {
+    entrada: e.item,
+    esGrupo: true,
+    pestanas: pestanas.map(({ exacta, ...t }) => ({
+      ...t,
+      end: exacta || t.to === '/' || pestanas.some((o) => o !== t && o.to.startsWith(`${t.to}/`)),
+    })),
+  };
 }
 
 /**
@@ -967,118 +1109,6 @@ export function EntradaProximamente({ label, icon: Icon, collapsed = false, comp
           <span className="truncate">{label}</span>
           <span className="ml-auto text-[11px] bg-muted/60 text-muted-foreground/70 px-1.5 py-0.5 rounded">Próximamente</span>
         </>
-      )}
-    </div>
-  );
-}
-
-function NavGroup({ icon: Icon, label, children, defaultOpen, role, modules, projectType, soloColab, permisos, can, labelOverrides, onNavigate, collapsed, onExpandSidebar, movil = false }) {
-  const visible = children
-    .filter((c) => canSeeItem(c, role, modules, projectType, soloColab, permisos, can))  // `role` ya llega como lista
-    // Lo marcado en el propio menú cuenta, no solo la lista de la beta (#226).
-    .map((c) => ({ ...c, comingSoon: c.comingSoon || !isBetaAllowed(c.to) }));
-  const location = useLocation();
-  const hasActiveChild = visible.some((c) => !c.comingSoon && (location.pathname === c.to || location.pathname.startsWith(c.to + '/')));
-  // En BETA: si TODO el grupo está coming-soon lo mantenemos visible (deshabilitado)
-  const allComingSoon = visible.length > 0 && visible.every((c) => c.comingSoon);
-  const [open, setOpen] = useState(hasActiveChild || !!defaultOpen);
-  // Si se llega a una pantalla de dentro desde fuera (un enlace, la barra de
-  // direcciones), el grupo se abre solo: si no, el apartado marcado como activo
-  // quedaria escondido. Cerrarlo a mano se respeta.
-  useEffect(() => { if (hasActiveChild) setOpen(true); }, [hasActiveChild]);
-  if (!visible.length) return null;
-  const displayLabel = applyLabel(label, labelOverrides);
-
-  // En modo collapsed: el grupo se renderiza como un boton compacto.
-  // Click → expande el sidebar y abre el grupo. Tooltip nativo via title.
-  if (collapsed) {
-    return (
-      <button
-        type="button"
-        onClick={() => { onExpandSidebar?.(); setOpen(true); }}
-        title={displayLabel}
-        aria-label={displayLabel}
-        className={cn(
-          'w-full flex items-center justify-center h-9 rounded-md transition-colors',
-          hasActiveChild ? 'bg-primary/10 text-primary' : 'text-muted-foreground hover:bg-secondary/60 hover:text-foreground'
-        )}
-      >
-        <Icon size={18} weight={hasActiveChild ? 'duotone' : 'regular'} />
-      </button>
-    );
-  }
-
-  // Móvil: una fila más del «Más», con la flecha a la derecha; los hijos, filas
-  // de 44 px sangradas a la altura del nombre.
-  if (movil) {
-    return (
-      <div>
-        <button type="button" onClick={() => setOpen(!open)} aria-expanded={open} className={cn(FILA_MOVIL, 'w-full text-left')}>
-          <Icon size={16} weight="regular" className="text-muted-foreground" />
-          <span className="truncate">{displayLabel}</span>
-          <CaretRight size={16} weight="regular" aria-hidden="true" className={cn('ml-auto text-muted-foreground transition-transform', open && 'rotate-90')} />
-        </button>
-        {open && visible.map((child) => (
-          child.comingSoon ? (
-            <EntradaProximamente key={child.to} label={applyLabel(child.label, labelOverrides)} compacta movil />
-          ) : (
-            <NavLink
-              key={child.to}
-              to={child.to}
-              end={child.end ?? (child.to === '/accounting' || hayRutaMasConcreta(location.pathname, child.to))}
-              onClick={onNavigate}
-              className={({ isActive }) => cn(FILA_MOVIL, 'pl-11', isActive ? 'bg-muted' : 'text-muted-foreground')}
-            >
-              <span className="truncate">{applyLabel(child.label, labelOverrides)}</span>
-            </NavLink>
-          )
-        ))}
-      </div>
-    );
-  }
-
-  return (
-    <div>
-      <button
-        onClick={() => setOpen(!open)}
-        className={cn(
-          'w-full flex items-center gap-[9px] px-2 h-8 rounded-[6px] text-sm font-medium transition-colors',
-          hasActiveChild ? 'text-foreground' : 'text-muted-foreground hover:bg-lienzo/70 hover:text-foreground'
-        )}
-      >
-        <Icon size={16} weight="regular" className={hasActiveChild ? 'text-foreground' : 'text-tenue'} />
-        {displayLabel}
-        <CaretRight size={12} weight="bold" className={cn('ml-auto text-tenue transition-transform', open && 'rotate-90')} />
-      </button>
-      {open && (
-        <div className="ml-4 mt-0.5 space-y-0.5 border-l border-border pl-2">
-          {visible.map((child) => (
-            child.comingSoon ? (
-              <EntradaProximamente key={child.to} label={applyLabel(child.label, labelOverrides)} compacta />
-            ) : (
-              <NavLink
-                key={child.to}
-                to={child.to}
-                // El `end` explicito del menu manda —lo lleva «Lista de
-                // prospectos»—; donde no lo hay, se deduce. Ver
-                // `hayRutaMasConcreta`: es lo que impedia que Conectores se
-                // encendiera al abrirlo.
-                end={child.end ?? (child.to === '/accounting' || hayRutaMasConcreta(location.pathname, child.to))}
-                onClick={onNavigate}
-                className={({ isActive }) =>
-                  cn(
-                    'flex items-center px-2 h-8 rounded-[6px] text-sm font-medium transition-colors',
-                    isActive
-                      ? ITEM_PC_ON
-                      : ITEM_PC_OFF
-                  )
-                }
-              >
-                {applyLabel(child.label, labelOverrides)}
-              </NavLink>
-            )
-          ))}
-        </div>
       )}
     </div>
   );
@@ -1177,12 +1207,14 @@ const ITEM_PC = 'relative flex items-center rounded-[6px] text-sm font-medium tr
 const ITEM_PC_ABIERTO = 'gap-[9px] px-2 h-8';
 const ITEM_PC_ON = 'bg-lienzo text-foreground shadow-sm ring-1 ring-border';
 const ITEM_PC_OFF = 'text-muted-foreground hover:bg-lienzo/70 hover:text-foreground';
+// La cuenta, tenue; en azul cuando pide hacer algo (Hoy, WhatsApp sin leer, consultas por contestar).
 const CUENTA_PC = 'ml-auto text-xs font-semibold tabular-nums text-primary-text';
+const CUENTA_PC_TENUE = 'ml-auto text-xs font-medium tabular-nums text-tenue';
 const FILA_MOVIL = 'relative flex items-center gap-3 h-11 px-4 text-sm font-medium text-foreground transition-colors active:bg-muted';
 const CUENTA_MOVIL = 'ml-auto text-sm font-normal tabular-nums text-muted-foreground';
 
 // Exportada para la prueba del menú (#226): una entrada marcada no puede ser un enlace.
-export function NavItem({ to, href, icon: Icon, label, detail, badge, labelOverrides, onClick, collapsed, featured, comingSoon: marcadaProximamente, movil = false }) {
+export function NavItem({ to, href, icon: Icon, label, detail, badge, cuentaDeAccion = false, activa, labelOverrides, onClick, collapsed, featured, comingSoon: marcadaProximamente, movil = false }) {
   const displayLabel = applyLabel(label, labelOverrides);
   const location = useLocation();
   // La marca del propio menú (`comingSoon: true`) o la lista de la beta. Antes
@@ -1253,6 +1285,58 @@ export function NavItem({ to, href, icon: Icon, label, detail, badge, labelOverr
       </a>
     );
   }
+  // Las entradas del menú corto (#1441) dicen ellas si están encendidas (`activa`):
+  // una entrada recoge varias pantallas y el router solo sabe de una. Sin `activa`,
+  // como siempre: la ruta exacta o lo que cuelga de ella (`hayRutaMasConcreta`).
+  const pintar = (isActive) => (
+    <>
+      <span className="relative">
+        <Icon size={16} weight="regular" className={isActive && !movil ? 'text-foreground' : movil ? 'text-muted-foreground' : 'text-tenue'} />
+        {collapsed && badge && (
+          <span className="absolute -top-1 -right-1.5 min-w-[14px] h-3.5 px-1 rounded-full bg-primary text-primary-foreground text-[8px] font-bold flex items-center justify-center">
+            {badge > 9 ? '9+' : badge}
+          </span>
+        )}
+      </span>
+      {!collapsed && (
+        <span className="min-w-0 flex-1">
+          <span className="block truncate">{displayLabel}</span>
+          {/* Que hay dentro, en pequeño. Es lo que pide la maqueta: el nombre
+              de una pantalla no dice si es la que buscas —«Captacion» puede
+              ser cuatro cosas—, y la segunda linea lo resuelve sin abrir. */}
+          {MOSTRAR_SUBTITULOS && detail && (
+            <span className="block truncate text-[11px] leading-tight opacity-70">{detail}</span>
+          )}
+        </span>
+      )}
+      {!collapsed && badge && (
+        <span className={movil ? CUENTA_MOVIL : cuentaDeAccion ? CUENTA_PC : CUENTA_PC_TENUE}>
+          {badge}
+        </span>
+      )}
+    </>
+  );
+  const clases = (isActive) => (movil ? cn(FILA_MOVIL, isActive && 'bg-muted') : cn(
+    ITEM_PC,
+    collapsed ? 'justify-center h-9' : ITEM_PC_ABIERTO,
+    isActive
+      ? featured ? 'bg-primary text-primary-foreground font-bold shadow-sm' : ITEM_PC_ON
+      : featured ? 'border border-primary/20 bg-primary/5 text-primary font-bold hover:bg-primary/10' : ITEM_PC_OFF,
+  ));
+  if (activa !== undefined) {
+    return (
+      <Link
+        to={to}
+        aria-current={activa ? 'page' : undefined}
+        onClick={onClick}
+        title={collapsed ? displayLabel : undefined}
+        aria-label={collapsed ? displayLabel : undefined}
+        className={clases(activa)}
+      >
+        {pintar(activa)}
+      </Link>
+    );
+  }
   return (
     <NavLink
       to={to}
@@ -1262,56 +1346,9 @@ export function NavItem({ to, href, icon: Icon, label, detail, badge, labelOverr
       onClick={onClick}
       title={collapsed ? displayLabel : undefined}
       aria-label={collapsed ? displayLabel : undefined}
-      className={({ isActive }) => movil ? cn(FILA_MOVIL, isActive && 'bg-muted') :
-        cn(
-          ITEM_PC,
-          collapsed
-            ? 'justify-center h-9'
-            : ITEM_PC_ABIERTO,
-          isActive
-            ? featured
-              ? 'bg-primary text-primary-foreground font-bold shadow-sm'
-              : ITEM_PC_ON
-            : featured
-              ? 'border border-primary/20 bg-primary/5 text-primary font-bold hover:bg-primary/10'
-              : ITEM_PC_OFF
-        )
-      }
+      className={({ isActive }) => clases(isActive)}
     >
-      {({ isActive }) => (
-        <>
-          {isActive && !collapsed && (
-            <span
-              aria-hidden="true"
-              className="hidden"
-            />
-          )}
-          <span className="relative">
-            <Icon size={16} weight="regular" className={isActive && !movil ? 'text-foreground' : movil ? 'text-muted-foreground' : 'text-tenue'} />
-            {collapsed && badge && (
-              <span className="absolute -top-1 -right-1.5 min-w-[14px] h-3.5 px-1 rounded-full bg-primary text-primary-foreground text-[8px] font-bold flex items-center justify-center">
-                {badge > 9 ? '9+' : badge}
-              </span>
-            )}
-          </span>
-          {!collapsed && (
-          <span className="min-w-0 flex-1">
-            <span className="block truncate">{displayLabel}</span>
-            {/* Que hay dentro, en pequeño. Es lo que pide la maqueta: el nombre
-                de una pantalla no dice si es la que buscas —«Captacion» puede
-                ser cuatro cosas—, y la segunda linea lo resuelve sin abrir. */}
-            {MOSTRAR_SUBTITULOS && detail && (
-              <span className="block truncate text-[11px] leading-tight opacity-70">{detail}</span>
-            )}
-          </span>
-        )}
-          {!collapsed && badge && (
-            <span className={movil ? CUENTA_MOVIL : CUENTA_PC}>
-              {badge}
-            </span>
-          )}
-        </>
-      )}
+      {({ isActive }) => pintar(isActive)}
     </NavLink>
   );
 }
@@ -1351,46 +1388,33 @@ export default function Sidebar({ onNavigate, collapsed = false, onToggleCollaps
   const veConsultas = can('consultas.view');
   const [consultasBadge, setConsultasBadge] = useState(0);
 
-  // Estado de secciones colapsadas (Captación, Catálogo, Finanzas, etc.).
-  // Persistido en localStorage. Por defecto, abierto: Principal + la sección
-  // de la ruta activa. El resto cerradas para reducir ruido visual.
+  // Las entradas que ve esta persona y cuál está encendida (#1441). Una entrada
+  // recoge varias pantallas: se enciende en cualquiera de ellas.
   const location = useLocation();
-  const SECTIONS_KEY = 'crm-sidebar-sections-v1';
+  const soloColab = esSoloColaboraciones(user);
+  const ctxMenu = { user, can, modules: activeProject?.modules, projectType: tipoDelMenu(activeProject?.type), soloColab };
+  const entradasMenu = entradasDelMenu(ctxMenu);
+  const entradaEncendida = entradaDeLaRuta(location.pathname, entradasMenu);
+  const bloqueEncendido = entradaEncendida?.seccion.label;
+
+  // Qué bloques están abiertos. Persistido en localStorage. Por defecto, todos
+  // menos los que arrancan plegados (Captación, Más, Testeo); el de la ruta
+  // activa, siempre abierto.
+  const SECTIONS_KEY = 'crm-sidebar-sections-v2';
   const [openSections, setOpenSections] = useState(() => {
-    function autoOpen() {
-      const out = {};
-      for (const s of NAV_SECTIONS) {
-        const has = s.items.some((it) => {
-          if (location.pathname === it.to) return true;
-          if (it.children?.some((c) => location.pathname === c.to || location.pathname.startsWith((c.to || '') + '/'))) return true;
-          return it.to && it.to !== '/' && location.pathname.startsWith(it.to + '/');
-        });
-        // Abiertos de entrada, lo de cada día: Hoy y Comercial (#534, parte 3).
-        out[s.label] = s.label === 'Hoy' || s.label === 'Comercial' || s.label === 'Testeo' || has;
-      }
-      return out;
-    }
+    const out = {};
+    for (const s of NAV_SECTIONS) out[s.label] = !BLOQUES_PLEGADOS.includes(s.label) || s.label === bloqueEncendido;
     try {
       const stored = localStorage.getItem(SECTIONS_KEY);
-      if (stored) return { ...autoOpen(), ...JSON.parse(stored) };
+      if (stored) return { ...out, ...JSON.parse(stored), ...(bloqueEncendido ? { [bloqueEncendido]: true } : {}) };
     } catch { /* ignore */ }
-    return autoOpen();
+    return out;
   });
-  // Al navegar, abrir automáticamente la sección de la nueva ruta si estaba cerrada.
+  // Al navegar, abrir el bloque de la nueva ruta si estaba plegado.
   useEffect(() => {
-    setOpenSections((prev) => {
-      const next = { ...prev };
-      for (const s of NAV_SECTIONS) {
-        const has = s.items.some((it) => {
-          if (location.pathname === it.to) return true;
-          if (it.children?.some((c) => location.pathname === c.to || location.pathname.startsWith((c.to || '') + '/'))) return true;
-          return it.to && it.to !== '/' && location.pathname.startsWith(it.to + '/');
-        });
-        if (has && !next[s.label]) next[s.label] = true;
-      }
-      return next;
-    });
-  }, [location.pathname]);
+    if (!bloqueEncendido) return;
+    setOpenSections((prev) => (prev[bloqueEncendido] ? prev : { ...prev, [bloqueEncendido]: true }));
+  }, [bloqueEncendido]);
   function toggleSection(label) {
     setOpenSections((prev) => {
       const next = { ...prev, [label]: !prev[label] };
@@ -1578,10 +1602,75 @@ export default function Sidebar({ onNavigate, collapsed = false, onToggleCollaps
     return () => { cancelled = true; clearInterval(interval); };
   }, [user, usaMensajes]);
 
-  const initials = user?.nombre?.split(' ').map((w) => w[0]).join('').toUpperCase().slice(0, 2) || '??';
-  // Vanessa y quien lleve las colaboraciones: solo tutores, nada mas.
-  // Un admin con la casilla NO se recorta: ya lo ve todo por su rol.
-  const soloColab = esSoloColaboraciones(user);
+  // Las cuentas de arriba (#1441): Hoy, lo que queda en la cola del día; WhatsApp,
+  // los chats por contestar (sin leer y con lo último del cliente). Solo si esa
+  // persona tiene la pantalla en el menú: así nadie pide lo que el servidor le niega.
+  const [hoyBadge, setHoyBadge] = useState(0);
+  const [waBadge, setWaBadge] = useState(0);
+  const tieneRuta = (ruta) => entradasMenu.some((e) => e.paginas.some((p) => p.to === ruta));
+  const veCola = tieneRuta('/prospectos/cola');
+  const veChats = tieneRuta('/whatsapp/chat');
+  const idProyecto = activeProject?.id;
+  useEffect(() => {
+    if (!veCola && !veChats) { setHoyBadge(0); setWaBadge(0); return undefined; }
+    let cancelled = false;
+    let interval = null;
+    const ambito = idProyecto > 0 ? `projectId=${idProyecto}` : (idsDelAmbitoCsv ? `projectIds=${idsDelAmbitoCsv}` : '');
+    async function contar() {
+      if (typeof document !== 'undefined' && document.hidden) return;
+      if (veCola) {
+        try {
+          const res = await client.get(`/proceso/cola?${ambito ? `${ambito}&` : ''}limite=1`);
+          if (!cancelled && res?.success) setHoyBadge(Number(res.pagination?.total ?? 0) || 0);
+        } catch { /* sin cuenta, el menú sigue */ }
+      }
+      if (veChats) {
+        try {
+          const res = await client.get(`/whatsapp/chats${idProyecto > 0 ? `?projectId=${idProyecto}` : ''}`);
+          if (!cancelled && res?.success && Array.isArray(res.data)) {
+            setWaBadge(res.data.filter((c) => Number(c?.no_leidos) > 0 && c?.ultimo_direccion !== 'saliente').length);
+          }
+        } catch { /* sin cuenta, el menú sigue */ }
+      }
+    }
+    function start() { stop(); contar(); interval = setInterval(contar, 2 * 60 * 1000); }
+    function stop() { if (interval) { clearInterval(interval); interval = null; } }
+    function alVolver() { if (document.hidden) stop(); else start(); }
+    if (typeof document === 'undefined' || !document.hidden) start();
+    if (typeof document !== 'undefined') document.addEventListener('visibilitychange', alVolver);
+    return () => {
+      cancelled = true;
+      stop();
+      if (typeof document !== 'undefined') document.removeEventListener('visibilitychange', alVolver);
+    };
+  }, [veCola, veChats, idProyecto, idsDelAmbitoCsv]);
+
+  // La rueda del pie (#1441): los Ajustes que ve esa persona, en una lista que se
+  // abre hacia arriba. En el «Más» del móvil son un bloque más.
+  const entradasDeAjustes = entradasMenu.filter((e) => e.seccion.label === BLOQUE_EN_LA_RUEDA);
+  const [ajustesOpen, setAjustesOpen] = useState(false);
+  const [ajustesPos, setAjustesPos] = useState(null);
+  const ajustesBtnRef = useRef(null);
+  const ajustesMenuRef = useRef(null);
+  useEffect(() => {
+    if (!ajustesOpen || !ajustesBtnRef.current) return undefined;
+    const rect = ajustesBtnRef.current.getBoundingClientRect();
+    setAjustesPos({ bottom: window.innerHeight - rect.top + 8, left: Math.max(8, rect.left - 180) });
+    function fuera(e) {
+      if (ajustesBtnRef.current?.contains(e.target) || ajustesMenuRef.current?.contains(e.target)) return;
+      setAjustesOpen(false);
+    }
+    function tecla(e) { if (e.key === 'Escape') setAjustesOpen(false); }
+    document.addEventListener('mousedown', fuera);
+    document.addEventListener('keydown', tecla);
+    return () => {
+      document.removeEventListener('mousedown', fuera);
+      document.removeEventListener('keydown', tecla);
+    };
+  }, [ajustesOpen]);
+  useEffect(() => { setAjustesOpen(false); }, [location.pathname]);
+
+  const initials =user?.nombre?.split(' ').map((w) => w[0]).join('').toUpperCase().slice(0, 2) || '??';
 
   // Quien lleva las colaboraciones no es una gestora: se la llama por su trabajo,
   // que es dar de alta profesores y ajustarles el porcentaje.
@@ -1596,143 +1685,185 @@ export default function Sidebar({ onNavigate, collapsed = false, onToggleCollaps
 
   // Las secciones y sus entradas, ya filtradas por permisos: las mismas en el menú
   // del PC y en el «Más» del móvil, para que nadie vea en uno lo que no puede abrir.
+  // Cada entrada es UNA fila (#1441): lo que recoge son pestañas dentro de su
+  // página (`pestanasDeLaRuta`), no hijas que se despliegan en el menú.
+  const cuentaDeLaEntrada = ({ item, paginas }) => {
+    const rutas = paginas.map((p) => p.to);
+    if (item.label === 'Hoy' && rutas.includes('/')) return { n: hoyBadge, accion: true };
+    if (item.sinPestanas && rutas.some((r) => r?.startsWith('/whatsapp'))) return { n: waBadge, accion: true };
+    if (rutas.includes('/prospectos')) return { n: newLeadsBadge, accion: false };
+    if (rutas.includes('/consultas')) return { n: consultasBadge, accion: true };
+    const avisos = (rutas.includes('/notificaciones') ? spamReportsBadge : 0) + (rutas.includes('/mensajes') ? msgUnreadBadge : 0);
+    if (avisos) return { n: avisos, accion: false };
+    return { n: 0, accion: false };
+  };
+  const pintarEntrada = (e) => {
+    const { n, accion } = cuentaDeLaEntrada(e);
+    const destino = destinoDeLaEntrada(e.paginas);
+    // Una entrada de una sola pantalla que lleva a otra compilación (Testeo).
+    const unica = !e.item.children ? e.item : null;
+    return (
+      <NavItem
+        key={`${e.seccion.label}›${e.item.label}`}
+        to={destino}
+        href={unica?.href}
+        icon={e.item.icon || e.paginas[0]?.icon}
+        label={e.item.label}
+        detail={unica?.detail}
+        featured={unica?.featured}
+        comingSoon={unica?.comingSoon}
+        badge={n > 0 ? n : undefined}
+        cuentaDeAccion={accion}
+        activa={unica?.href ? undefined : entradaEncendida === e}
+        labelOverrides={activeProject?.sidebar_labels}
+        onClick={onNavigate}
+        collapsed={collapsed}
+        movil={movil}
+      />
+    );
+  };
+
+  // Los bloques que se pintan, cada uno con sus entradas. En el PC, Ajustes va en la
+  // rueda del pie y Avisos y ayuda son la campana y el «?»; plegado el menú, la
+  // campana y el «?» no están, así que Avisos y ayuda sigue en la lista.
+  const bloquesAPintar = NAV_SECTIONS
+    .map((section) => ({ section, entradas: entradasMenu.filter((e) => e.seccion === section) }))
+    .filter(({ section, entradas }) => entradas.length > 0
+      && (movil || section.label !== BLOQUE_EN_LA_RUEDA)
+      && (movil || collapsed || section.label !== BLOQUE_FUERA_DEL_PC));
+  // Con pocas entradas (la gestora: Prospectos, Ventas, Clientes y Cobros), los
+  // bloques sobran: van juntas bajo «Registros». Es por número, no por rol.
+  const FIJOS = [BLOQUE_SIN_ROTULO, BLOQUE_EN_LA_RUEDA, BLOQUE_FUERA_DEL_PC];
+  const registrables = bloquesAPintar.filter((b) => !FIJOS.includes(b.section.label));
+  const enRegistros = registrables.length > 1
+    && registrables.reduce((t, b) => t + b.entradas.length, 0) <= MAXIMO_PARA_REGISTROS;
+
+  // Cada bloque conserva su anclaje del recorrido (#928, CRM#1012), también dentro
+  // de «Registros». Los que señala el recorrido del menú, escritos tal cual para que
+  // la prueba de anclajes los encuentre en el código; el resto, con la misma regla.
+  const anclaDe = (label) => (label === 'Hoy' ? 'menu-hoy'
+    : label === 'Comercial' ? 'menu-comercial'
+      : label === 'Alumnos y campus' ? 'menu-alumnos-y-campus'
+        : label === 'Dinero' ? 'menu-dinero'
+          : label === 'Más' ? 'menu-mas'
+            : anclaDelBloque(label));
+
+  const pintarBloque = ({ section, entradas }, sIdx, { sinRotulo = false, nombre } = {}) => {
+    const sectionLabel = nombre || applyLabel(nombreDeSeccion(section, user), activeProject?.sidebar_labels);
+    // Móvil: cada bloque, un grupo con su nombre y todas sus entradas a la vista
+    // (no se pliega: en el dedo, abrir y cerrar bloques es un paso de más).
+    if (movil) {
+      return (
+        <div key={section.label} className="border-b border-border py-2" data-recorrido={anclaDelBloque(section.label)}>
+          <p className="px-4 pb-0.5 pt-2 text-xs font-medium text-muted-foreground">{sectionLabel}</p>
+          {entradas.map(pintarEntrada)}
+        </div>
+      );
+    }
+    // Modo colapsado (sidebar mini): solo iconos, separados por una raya y el
+    // icono del bloque, que al pasar por encima da su nombre.
+    if (collapsed) {
+      const SectionIcon = section.icon;
+      return (
+        // Plegado también lleva su anclaje: el recorrido general (CRM#1012) lo señala.
+        <div key={section.label} className="space-y-1" data-recorrido={anclaDelBloque(section.label)}>
+          {sIdx > 0 && <div className="mx-2 mt-2 border-t border-border" aria-hidden="true" />}
+          {SectionIcon && sIdx > 0 && (
+            <div className="flex h-6 items-center justify-center text-muted-foreground/50" title={sectionLabel}>
+              <SectionIcon size={16} weight="regular" />
+            </div>
+          )}
+          {entradas.map(pintarEntrada)}
+        </div>
+      );
+    }
+    if (sinRotulo) {
+      return (
+        <div key={section.label} className="space-y-0.5" data-recorrido={anclaDe(section.label)}>
+          {entradas.map(pintarEntrada)}
+        </div>
+      );
+    }
+    const isOpen = !!openSections[section.label];
+    return (
+      <div key={section.label} className="space-y-0.5" data-recorrido={anclaDe(section.label)}>
+        <button
+          type="button"
+          onClick={() => toggleSection(section.label)}
+          aria-expanded={isOpen}
+          className="group flex w-full select-none items-center gap-1.5 rounded-md px-2 pb-1 pt-3.5 text-xs font-medium text-tenue transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        >
+          <CaretDown size={12} weight="bold" className={cn('shrink-0 transition-transform duration-150', !isOpen && '-rotate-90')} />
+          <span className="truncate">{sectionLabel}</span>
+          {/* Plegado, cuántas entradas guarda: se sabe qué hay sin abrirlo. */}
+          {!isOpen && <span className="ml-auto tabular-nums">{entradas.length}</span>}
+        </button>
+        {isOpen && entradas.map(pintarEntrada)}
+      </div>
+    );
+  };
+
   const contenidoDelMenu = (
     <>
-      {NAV_SECTIONS.map((section, sIdx) => {
-        // Filtrar items que el usuario puede ver
-        // Una seccion entera puede no aplicar a un tipo de proyecto (en IA no hay
-        // campañas, ni catalogo, ni tutores).
-        const seccionAplica = !(Array.isArray(section.salvoTipo)
-          && section.salvoTipo.includes(tipoDelMenu(activeProject?.type)));
-        const visibleItems = seccionAplica
-          ? entradasDeSeccion(section, { user, can, modules: activeProject?.modules, projectType: tipoDelMenu(activeProject?.type), soloColab })
-          : [];
-        if (visibleItems.length === 0) return null;
-        const sectionLabel = applyLabel(nombreDeSeccion(section, user), activeProject?.sidebar_labels);
-        const isOpen = !!openSections[section.label];
-        // El icono del encabezado (#105). Mismo tamano y peso que los de las
-        // entradas —18 y `regular`—: la idea es que ordenen, no que compitan.
-        const SectionIcon = section.icon;
-        const renderItems = () => visibleItems.map((item) =>
-          item.children ? (
-            <NavGroup
-              key={item.label}
-              {...item}
-              // Todos sus roles, no solo el principal: desde que se puede
-              // tener mas de uno, el menu tiene que sumar lo de cada uno.
-              role={rolesDe(user)}
-              modules={activeProject?.modules}
-              projectType={tipoDelMenu(activeProject?.type)}
-              soloColab={soloColab}
-              permisos={user}
-              can={can}
-              labelOverrides={activeProject?.sidebar_labels}
-              onNavigate={onNavigate}
-              collapsed={collapsed}
-              onExpandSidebar={onToggleCollapsed}
-              movil={movil}
-            />
-          ) : (
-            <NavItem
-              key={item.to}
-              {...item}
-              badge={
-                item.to === '/prospectos' && newLeadsBadge > 0 ? newLeadsBadge
-                : item.to === '/notificaciones' && spamReportsBadge > 0 ? spamReportsBadge
-                : item.to === '/mensajes' && msgUnreadBadge > 0 ? msgUnreadBadge
-                : item.to === '/consultas' && consultasBadge > 0 ? consultasBadge
-                : undefined
-              }
-              labelOverrides={activeProject?.sidebar_labels}
-              onClick={onNavigate}
-              collapsed={collapsed}
-              movil={movil}
-            />
-          )
-        );
-        // Móvil: cada bloque, un grupo con su nombre y todas sus entradas a la vista
-        // (no se pliega: en el dedo, abrir y cerrar bloques es un paso de más).
-        if (movil) {
-          return (
-            <div key={section.label} className="border-b border-border py-2" data-recorrido={anclaDelBloque(section.label)}>
-              <p className="px-4 pb-0.5 pt-2 text-xs font-medium text-muted-foreground">{sectionLabel}</p>
-              {renderItems()}
-            </div>
-          );
+      {(() => {
+        if (!enRegistros) {
+          return bloquesAPintar.map((b, i) => pintarBloque(b, i, { sinRotulo: !movil && b.section.label === BLOQUE_SIN_ROTULO }));
         }
-        // Modo colapsado (sidebar mini): nunca colapsamos por sección — solo
-        // iconos verticales separados por divisores.
-        if (collapsed) {
-          return (
-            // Plegado también lleva su anclaje: el recorrido general (CRM#1012) lo señala.
-            <div key={section.label} className="space-y-1" data-recorrido={anclaDelBloque(section.label)}>
-              {sIdx > 0 && <div className="mx-2 mt-2 border-t border-border" aria-hidden="true" />}
-              {/* Plegado solo habia una raya: se veia que empezaba otra cosa,
-                  pero no cual. El icono lo dice, y al pasar por encima da el
-                  nombre. No es pulsable: una seccion no lleva a ningun sitio,
-                  y fingirlo aqui seria peor que no ponerlo. */}
-              {SectionIcon && (
-                <div
-                  className="flex h-6 items-center justify-center text-muted-foreground/50"
-                  title={sectionLabel}
-                >
-                  <SectionIcon size={16} weight="regular" />
-                </div>
-              )}
-              {renderItems()}
-            </div>
-          );
-        }
+        const fijosArriba = bloquesAPintar.filter((b) => b.section.label === BLOQUE_SIN_ROTULO);
+        const fijosAbajo = bloquesAPintar.filter((b) => FIJOS.includes(b.section.label) && b.section.label !== BLOQUE_SIN_ROTULO);
+        const isOpen = openSections.Registros !== false;
+        const todas = registrables.flatMap((b) => b.entradas);
+        // Cada bloque de antes, en su caja sin rótulo: así el recorrido sigue
+        // encontrando «Comercial» o «Dinero» aunque se lean juntos.
+        const cajas = registrables.map((b) => (
+          <div key={b.section.label} className={movil ? undefined : 'space-y-0.5'} data-recorrido={anclaDe(b.section.label)}>
+            {b.entradas.map(pintarEntrada)}
+          </div>
+        ));
         return (
-          <div
-            key={section.label}
-            className="space-y-0.5"
-            // Los bloques que señala el recorrido del menú (#928). Un bloque
-            // que esa persona no tiene no se pinta, y su paso se salta.
-            // Los bloques que señala el recorrido del menú (#928), escritos tal cual
-            // para que la prueba de anclajes los encuentre en el código. El resto,
-            // con la misma regla (`anclaDelBloque`). Un bloque que esa persona no
-            // tiene no se pinta, y su paso se salta.
-            data-recorrido={section.label === 'Hoy' ? 'menu-hoy'
-              : section.label === 'Comercial' ? 'menu-comercial'
-                : section.label === 'Alumnos y campus' ? 'menu-alumnos-y-campus'
-                  : section.label === 'Dinero' ? 'menu-dinero'
-                    : section.label === 'Catálogo' ? 'menu-catalogo'
-                      : section.label === 'Configuración' ? 'menu-configuracion'
-                        : anclaDelBloque(section.label)}
-          >
-            <button
-              type="button"
-              onClick={() => toggleSection(section.label)}
-              aria-expanded={isOpen}
-              className="group w-full flex items-center justify-between px-2 pt-3.5 pb-1 rounded-md text-xs font-medium text-tenue hover:text-foreground transition-colors select-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-            >
-              <span className="flex min-w-0 items-center gap-1.5">
-                {SectionIcon && <SectionIcon size={16} weight="regular" className="shrink-0" />}
-                <span className="truncate">{sectionLabel}</span>
-              </span>
-              <CaretDown
-                size={10}
-                weight="bold"
-                className={cn('opacity-0 transition-[transform,opacity] duration-150 group-hover:opacity-100 group-focus-visible:opacity-100', isOpen ? '' : '-rotate-90 opacity-100')}
-              />
-            </button>
-            {isOpen && (
+          <>
+            {fijosArriba.map((b, i) => pintarBloque(b, i, { sinRotulo: !movil }))}
+            {movil ? (
+              <div className="border-b border-border py-2">
+                <p className="px-4 pb-0.5 pt-2 text-xs font-medium text-muted-foreground">Registros</p>
+                {cajas}
+              </div>
+            ) : collapsed ? (
+              <div className="space-y-1">
+                <div className="mx-2 mt-2 border-t border-border" aria-hidden="true" />
+                {cajas}
+              </div>
+            ) : (
               <div className="space-y-0.5">
-                {renderItems()}
+                <button
+                  type="button"
+                  onClick={() => setOpenSections((prev) => {
+                    const next = { ...prev, Registros: !isOpen };
+                    try { localStorage.setItem(SECTIONS_KEY, JSON.stringify(next)); } catch { /* ignore */ }
+                    return next;
+                  })}
+                  aria-expanded={isOpen}
+                  className="group flex w-full select-none items-center gap-1.5 rounded-md px-2 pb-1 pt-3.5 text-xs font-medium text-tenue transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                >
+                  <CaretDown size={12} weight="bold" className={cn('shrink-0 transition-transform duration-150', !isOpen && '-rotate-90')} />
+                  <span className="truncate">Registros</span>
+                  {!isOpen && <span className="ml-auto tabular-nums">{todas.length}</span>}
+                </button>
+                {isOpen && cajas}
               </div>
             )}
-          </div>
+            {fijosAbajo.map((b, i) => pintarBloque(b, i + 2))}
+          </>
         );
-      })}
-      
+      })()}
+
       {/* Paneles externos por proyecto (CRM-155) */}
       {Array.isArray(activeProject?.external_panels) && activeProject.external_panels.length > 0 && (
         <div className={movil ? 'border-b border-border py-2' : cn(collapsed ? 'space-y-1' : 'space-y-0.5')}>
           {movil ? (
             <p className="px-4 pb-0.5 pt-2 text-xs font-medium text-muted-foreground">Externos</p>
           ) : !collapsed ? (
-            <p className="text-xs font-medium text-muted-foreground/60 px-3 mb-1.5">
+            <p className="px-2 pb-1 pt-3.5 text-xs font-medium text-tenue">
               Externos
             </p>
           ) : (
@@ -1813,6 +1944,27 @@ export default function Sidebar({ onNavigate, collapsed = false, onToggleCollaps
       </aside>
     );
   }
+
+  // La rueda (#1441): Conexiones, Reparto de prospectos, Sistema y Mi cuenta. Lleva
+  // el anclaje del recorrido del menú (#928) que antes tenía el bloque Configuración.
+  const botonAjustes = entradasDeAjustes.length > 0 ? (
+    <button
+      ref={ajustesBtnRef}
+      type="button"
+      data-recorrido="menu-ajustes"
+      onClick={() => setAjustesOpen((v) => !v)}
+      aria-haspopup="menu"
+      aria-expanded={ajustesOpen}
+      aria-label="Ajustes"
+      title="Ajustes"
+      className={cn(
+        'grid h-7 w-7 place-items-center rounded-md text-tenue transition-colors hover:bg-lienzo hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
+        (ajustesOpen || entradaEncendida?.seccion.label === BLOQUE_EN_LA_RUEDA) && 'bg-lienzo text-foreground',
+      )}
+    >
+      <Gear size={16} weight="regular" />
+    </button>
+  ) : null;
 
   return (
     <aside
@@ -1930,10 +2082,12 @@ export default function Sidebar({ onNavigate, collapsed = false, onToggleCollaps
             </div>
           )}
         </button>
+        {collapsed && botonAjustes}
         {!collapsed && (
           <span className="flex flex-shrink-0 items-center gap-0.5 text-tenue">
             {/* «Recorrido» (CRM#1012): en el PC, aquí; en el móvil, en la barra de arriba. */}
             {esPC && !onNavigate && <BotonRecorrido lateral extraGeneral={conRecorrido ? <VerRecorrido id="menu-bloques" comoOpcion /> : null} />}
+            {botonAjustes}
             <button
               type="button"
               onClick={() => { navigate('/manual'); onNavigate?.(); }}
@@ -1946,6 +2100,31 @@ export default function Sidebar({ onNavigate, collapsed = false, onToggleCollaps
           </span>
         )}
       </div>
+
+      {ajustesOpen && ajustesPos && (
+        <Portal>
+          <div
+            ref={ajustesMenuRef}
+            role="menu"
+            aria-label="Ajustes"
+            style={{ position: 'fixed', bottom: ajustesPos.bottom, left: ajustesPos.left }}
+            className="w-56 space-y-0.5 rounded-lg border border-border bg-card p-1.5 shadow-dialog ring-1 ring-black/5 dark:ring-white/5 z-[60] animate-in fade-in zoom-in-95 slide-in-from-bottom-1 duration-150"
+          >
+            <p className="px-2 pb-1 pt-1 text-xs font-medium text-tenue">Ajustes</p>
+            {entradasDeAjustes.map((e) => (
+              <NavItem
+                key={e.item.label}
+                to={destinoDeLaEntrada(e.paginas)}
+                icon={e.item.icon || e.paginas[0]?.icon}
+                label={e.item.label}
+                activa={entradaEncendida === e}
+                labelOverrides={activeProject?.sidebar_labels}
+                onClick={() => { setAjustesOpen(false); onNavigate?.(); }}
+              />
+            ))}
+          </div>
+        </Portal>
+      )}
 
       {/* User menu (Portal — escapa del sidebar) */}
       {userMenuOpen && userMenuPos && (

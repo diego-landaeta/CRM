@@ -31,7 +31,8 @@ export default function ProductosLayout() {
     : TABS;
   return (
     <div className="flex flex-col h-full">
-      <SubNav tabs={tabs} sectionLabel="Productos" sectionIcon={Package} />
+      {/* `conMenu` (#1441): las pestañas de la entrada del menú en la que se está (Productos o Cursos de Moodle). */}
+      <SubNav tabs={tabs} sectionLabel="Productos" sectionIcon={Package} conMenu />
       <div className="flex-1 overflow-y-auto">
         <Outlet />
       </div>
