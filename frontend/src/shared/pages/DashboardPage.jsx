@@ -12,6 +12,7 @@ import CifrasDeHoy from '@/shared/components/dashboard/CifrasDeHoy';
 import NecesitaTuAtencion from '@/shared/components/dashboard/NecesitaTuAtencion';
 import EquipoHoy from '@/shared/components/dashboard/EquipoHoy';
 import ColaDeHoy from '@/shared/components/dashboard/ColaDeHoy';
+import PersonaDeHoy from '@/shared/components/dashboard/PersonaDeHoy';
 import usePermission from '@/shared/hooks/usePermission';
 import BloquePlegable from '@/shared/components/ui/BloquePlegable';
 import VerRecorrido from '@/shared/components/ui/VerRecorrido';
@@ -32,7 +33,9 @@ import {
   ArrowUp as ArrowUpIcon,
   ArrowDown as ArrowDownIcon,
   CreditCard,
+  Plus,
 } from '@phosphor-icons/react';
+import { Button } from '@/shared/components/ui/button';
 import {
   BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer,
   Cell,
@@ -180,6 +183,8 @@ export default function DashboardPage() {
   const llevaEquipo = can('ventas.view_equipo');
   // «9 de 20» en el móvil: lo que le queda de lo que tenía hoy.
   const [resumenCola, setResumenCola] = useState(null);
+  // La fila elegida de la cola, que se ve entera a la derecha en el PC (#1441).
+  const [elegida, setElegida] = useState(null);
 
   if (loading) {
     return (
@@ -264,7 +269,17 @@ export default function DashboardPage() {
           ? `${activeIssuer.nombre} · ${activeIssuer.campus.length} campus`
           : (activeProject?.nombre || 'Sin proyecto')}`}
         // El recorrido guiado de «Hoy» (#928): solo con el botón (CRM#1012).
-        actions={<VerRecorrido id="hoy-dashboard" />}
+        actions={(
+          <>
+            <VerRecorrido id="hoy-dashboard" />
+            {/* «Crear» (#1441): un prospecto nuevo, con el mismo formulario que Prospectos. */}
+            {can('leads.create') && (
+              <Button type="button" onClick={() => navigate('/prospectos?new=1')}>
+                <Plus size={16} aria-hidden="true" /> Crear
+              </Button>
+            )}
+          </>
+        )}
       />
 
       {/* Si falta algun numero en la serie de facturas, se avisa arriba del
@@ -303,10 +318,14 @@ export default function DashboardPage() {
         // cifras del mes y los tramos de la cola. Nada de lo que había se ha quitado.
         <div className="grid lg:grid-cols-[minmax(0,1fr)_420px]">
           <div className="min-w-0">
-            <ColaDeHoy projectId={proyectoReal} projectIds={campusCsv} onAbrir={setDrawerLeadId} onResumen={setResumenCola} />
+            <ColaDeHoy projectId={proyectoReal} projectIds={campusCsv} onAbrir={setDrawerLeadId} onResumen={setResumenCola} onElegir={setElegida} />
             <NecesitaTuAtencion />
           </div>
           <aside aria-label="Tu mes" className="min-w-0 border-border max-lg:border-t lg:border-l">
+            {/* Arriba, la persona elegida de la cola; debajo, lo de siempre. */}
+            <div className="max-lg:hidden">
+              <PersonaDeHoy tarea={elegida} />
+            </div>
             <div className={COMO_VOY_EN_COLUMNA}>
               <ComoVoy />
             </div>

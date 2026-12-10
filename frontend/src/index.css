@@ -84,6 +84,7 @@
     --info: 221 83% 53%;                    /* blue-600 · blanco encima 5,2:1 */
     --info-foreground: 0 0% 100%;
     --info-soft: 224 79% 96%;               /* #eef2fd */
+    --seleccion: 227 82% 98%;               /* #f5f7fe: la fila elegida (#1441) */
     --info-soft-foreground: 225 71% 45%;
 
     /* Índigo: el de «Datos validados» en Matrículas (#199). Sin cambios. */
@@ -142,6 +143,7 @@
     --info: 213 94% 68%;                    /* blue-400 · texto oscuro encima */
     --info-foreground: 226 57% 21%;
     --info-soft: 227 40% 18%;               /* #1c2442 */
+    --seleccion: 228 32% 15%;               /* #1a1f33 */
     --info-soft-foreground: 227 100% 79%;   /* #93aaff */
 
     --indigo: 234 89% 74%;

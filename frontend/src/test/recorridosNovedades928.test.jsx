@@ -60,6 +60,7 @@ const { default: DashboardPage } = await import('@/shared/pages/DashboardPage');
 const { default: SalesPage } = await import('@/modules/sales/pages/SalesPage');
 const { default: SaleDetailPage } = await import('@/modules/sales/pages/SaleDetailPage');
 const { default: Sidebar } = await import('@/shared/components/layout/Sidebar');
+const { default: BarraInferior } = await import('@/shared/components/layout/BarraInferior');
 
 const SRC = path.resolve(__dirname, '..');
 
@@ -98,9 +99,10 @@ const responder = async (url) => RESPUESTAS[String(url).split('?')[0]] ?? { succ
 
 const PANTALLAS = {
   'menu-bloques': {
-    // En jsdom no hay `matchMedia`: el menú que se ve es el del cajón (`onNavigate`).
-    pintar: () => <MemoryRouter><Sidebar onNavigate={() => {}} /></MemoryRouter>,
-    cargada: 'Buscar…',
+    // En jsdom no hay `matchMedia`: el menú que se ve es el del móvil, «Más» (#1441),
+    // con la barra de abajo, que es donde vive «Buscar» en el móvil.
+    pintar: () => <MemoryRouter><Sidebar movil onNavigate={() => {}} /><BarraInferior masAbierto /></MemoryRouter>,
+    cargada: 'Más',
     permisos: ['leads.view', 'ventas.view', 'products.view', 'accounting.view', 'integrations.view', 'proceso.view'],
   },
   'hoy-dashboard': {
@@ -265,7 +267,7 @@ describe('quién ve qué', () => {
     yo.current = { id: 41, role: 'gestor', nombre: 'Marta' };
     for (const p of ['leads.view', 'ventas.view', 'proceso.view']) permisos.add(p);
     render(PANTALLAS['menu-bloques'].pintar());
-    await screen.findAllByText('Buscar…', {}, { timeout: 5000 });
+    await screen.findAllByText('Más', {}, { timeout: 5000 });
     await abrir('menu-bloques');
     await screen.findByRole('dialog', { name: 'El menú, por bloques' }, { timeout: 3000 });
     const vistos = recorrer(8);

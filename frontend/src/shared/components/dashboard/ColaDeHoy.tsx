@@ -1,34 +1,61 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
+import { ChatCircle, CreditCard, Phone, EnvelopeSimple } from '@phosphor-icons/react';
 import { useProjectContext } from '@/contexts/ProjectContext';
 import usePermission from '@/shared/hooks/usePermission';
 import { ambitoComoObjeto } from '@/shared/lib/ambitoInforme';
+import { useLinksPagoEncendidos } from '@/shared/lib/linksPago';
 import { cn } from '@/shared/lib/utils';
 import { Button } from '@/shared/components/ui/button';
 import { Badge } from '@/shared/components/ui/badge';
 import Pestanas from '@/shared/components/ui/Pestanas';
 import { getActividad } from '@/modules/reports/api/actividadComercial.api';
 import { traerCola, type PasoEnCola } from '@/modules/proceso/api/agenda.api';
-import { iconoDeCanal } from '@/modules/proceso/lib/canales';
+import { accountingApi } from '@/modules/accounting/api/accounting.api';
+import { chatApi, type ChatWhatsapp } from '@/modules/whatsapp/api/whatsapp.api';
+import CrearLinkAsistente from '@/modules/links-pago/components/CrearLinkAsistente';
+import { diaYMes, euros } from '@/modules/leads/components/lead-detail/fechasDeLaFicha';
 
 /**
- * LA COLA DE HOY (rediseño #1441). Lo primero que ve una gestora: las personas a
- * las que le toca hablar hoy (y las atrasadas), una por fila, con el botón de lo
- * que hay que hacer.
+ * LA COLA DE HOY (rediseño #1441). Lo primero que ve una gestora: con quién le toca
+ * hablar hoy, una persona por fila y con el botón de lo que hay que hacer. Junta
+ * tres cosas que antes estaban en tres pantallas:
  *
- * No cuenta nada aquí: es la misma lista que la cola del día (`/proceso/cola`, sin
- * tramo = atrasado y hoy) y la recorta el servidor. «Hechas» es `personas` de la
- * actividad de hoy, la misma cifra que «El equipo hoy».
+ *  - Las llamadas y mensajes de la cola del día (`/proceso/cola`, atrasado y hoy).
+ *  - Los cobros: las cuotas (o pagos únicos) suyos que ya vencieron, uno por persona.
+ *  - Los WhatsApp sin leer de sus prospectos.
  *
- * El botón abre la ficha de la persona (donde se llama, se escribe y se apunta el
- * contacto). Marcar hecho o posponer desde aquí no existe: el paso se cierra solo
- * con el contacto apuntado, como en la cola del día.
+ * No cuenta nada por su cuenta: cada fila sale de la misma consulta que su pantalla,
+ * con el mismo permiso. «Hechas» es `personas` de la actividad de hoy, la misma cifra
+ * que «El equipo hoy».
+ *
+ * En el PC, la fila elegida se ve a la derecha (`onElegir`, «La persona»). Marcar
+ * hecho o posponer desde aquí no existe: el paso se cierra solo con el contacto
+ * apuntado, como en la cola del día.
  */
 
-type Filtro = 'todo' | 'llamadas' | 'mensajes';
+export type TipoDeTarea = 'llamada' | 'cobro' | 'mensaje';
+
+export interface TareaDeHoy {
+  clave: string;
+  leadId: number;
+  nombre: string;
+  tipo: TipoDeTarea;
+  /** El canal del paso de la cola (llamada, whatsapp, email…), si viene de ahí. */
+  canal: string | null;
+  detalle: string;
+  cuando: string;
+  conversionId?: number | null;
+  conversacionId?: number | null;
+}
+
+type Filtro = 'todo' | 'llamadas' | 'cobros' | 'mensajes';
 
 /** Lo que se ve; el resto, en la cola entera. */
 const MAX_FILAS = 8;
+
+const NOMBRE_TIPO: Record<TipoDeTarea, string> = { llamada: 'Llamada', cobro: 'Cobro', mensaje: 'Mensaje' };
+const ICONO_TIPO = { llamada: Phone, cobro: CreditCard, mensaje: ChatCircle } as const;
 
 function hoyISO() {
   const d = new Date();
@@ -39,55 +66,164 @@ function iniciales(nombre: string | null) {
   return (nombre || '?').split(/\s+/).filter(Boolean).slice(0, 2).map((p) => p[0]?.toUpperCase()).join('');
 }
 
-/** Por dónde se empieza: el primer canal del paso (el orden lo decide el proceso). */
-function canalDe(f: PasoEnCola) {
-  return f.canales?.[0] || null;
+/** Días desde una fecha (AAAA-MM-DD o ISO) hasta hoy; 0 si es hoy. */
+function diasDesde(iso: string | null | undefined) {
+  if (!iso) return 0;
+  const d = new Date(String(iso).slice(0, 10) + 'T00:00:00');
+  const hoy = new Date(hoyISO() + 'T00:00:00');
+  return Math.round((hoy.getTime() - d.getTime()) / 86400000);
 }
 
-function esLlamada(f: PasoEnCola) {
-  return canalDe(f) === 'llamada';
+function haceDias(iso: string | null | undefined) {
+  const d = diasDesde(iso);
+  if (d <= 0) return 'hoy';
+  return d === 1 ? 'ayer' : `hace ${d} días`;
 }
 
-const NOMBRE_TIPO: Record<string, string> = { llamada: 'Llamada', whatsapp: 'Mensaje', wasapi: 'Mensaje', email: 'Correo' };
-const BOTON: Record<string, string> = { llamada: 'Llamar', whatsapp: 'Escribir', wasapi: 'Escribir', email: 'Escribir' };
-
-function cuando(f: PasoEnCola) {
-  const d = Number(f.dias_de_retraso || 0);
+function cuandoDias(d: number) {
   if (d <= 0) return 'Hoy';
   return d === 1 ? 'Ayer' : `Hace ${d} d`;
 }
 
-function detalle(f: PasoEnCola) {
-  return [f.paso_nombre, f.producto].filter(Boolean).join(' · ') || 'Le toca hoy';
+/** La hora si fue hoy; si no, cuántos días hace. */
+function cuandoHora(iso: string | null | undefined) {
+  if (!iso) return '';
+  const d = diasDesde(iso);
+  if (d > 0) return cuandoDias(d);
+  return new Date(iso).toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit' });
+}
+
+function deLaCola(f: PasoEnCola): TareaDeHoy {
+  const canal = f.canales?.[0] || null;
+  return {
+    clave: `cola-${f.lead_id}-${f.paso_id ?? f.clave}`,
+    leadId: f.lead_id,
+    nombre: f.lead_nombre || 'Sin nombre',
+    tipo: canal === 'llamada' ? 'llamada' : 'mensaje',
+    canal,
+    detalle: [f.paso_nombre, f.producto].filter(Boolean).join(' · ') || 'Le toca hoy',
+    cuando: cuandoDias(Number(f.dias_de_retraso || 0)),
+  };
+}
+
+interface FilaPorCobrar {
+  tipo: 'cuota' | 'venta';
+  ref_id: number;
+  conversion_id: number;
+  lead_id: number | null;
+  cliente: string | null;
+  cuota_numero: number | null;
+  cuotas_total?: number | null;
+  importe: number;
+  vence: string | null;
+  vencido: boolean;
+}
+
+function deCobro(r: FilaPorCobrar): TareaDeHoy {
+  const que = r.tipo === 'cuota' && r.cuota_numero
+    ? `Cuota ${r.cuota_numero}${r.cuotas_total ? ` de ${r.cuotas_total}` : ''} vencida`
+    : 'Pago pendiente, vencido';
+  return {
+    clave: `cobro-${r.tipo}-${r.ref_id}`,
+    leadId: Number(r.lead_id),
+    nombre: r.cliente || 'Sin nombre',
+    tipo: 'cobro',
+    canal: null,
+    detalle: `${que} ${haceDias(r.vence)} · ${euros(r.importe)}`,
+    cuando: diaYMes(r.vence),
+    conversionId: r.conversion_id,
+  };
+}
+
+function deWhatsapp(c: ChatWhatsapp): TareaDeHoy {
+  const texto = (c.ultimo_texto || '').trim();
+  return {
+    clave: `wa-${c.id}`,
+    leadId: Number(c.lead_id),
+    nombre: c.lead_nombre || c.nombre_push || c.telefono,
+    tipo: 'mensaje',
+    canal: 'whatsapp',
+    detalle: texto ? `Escribió por WhatsApp: «${texto}»` : 'Te ha escrito por WhatsApp',
+    cuando: cuandoHora(c.ultimo_at),
+    conversacionId: c.id,
+  };
 }
 
 export interface ResumenDeLaCola { pendientes: number; hechas: number | null }
 
-export default function ColaDeHoy({ projectId = null, projectIds = null, onAbrir, onResumen }: {
+export default function ColaDeHoy({ projectId = null, projectIds = null, onAbrir, onResumen, onElegir }: {
   projectId?: number | null;
   projectIds?: string | null;
   /** Abre la ficha de esa persona. */
   onAbrir: (leadId: number) => void;
   /** Para la cabecera: «9 de 20» en el móvil. */
   onResumen?: (r: ResumenDeLaCola) => void;
+  /** La fila elegida, para enseñarla al lado en el PC. */
+  onElegir?: (t: TareaDeHoy | null) => void;
 }) {
+  const navigate = useNavigate();
   const { activeProject, activeIssuerId } = useProjectContext();
   const { can } = usePermission();
   const puede = can('proceso.view');
   const conActividad = can('reports.mis_informes');
-  const [filas, setFilas] = useState<PasoEnCola[] | null>(null);
-  const [total, setTotal] = useState(0);
+  const veCobros = can('accounting.por_cobrar');
+  const veWhatsapp = can('whatsapp.usar') || can('whatsapp.supervisar');
+  const linksEncendidos = useLinksPagoEncendidos();
+  const creaLinks = linksEncendidos && can('links_pago.crear');
+
+  const [cola, setCola] = useState<TareaDeHoy[] | null>(null);
+  const [totalCola, setTotalCola] = useState(0);
+  const [cobros, setCobros] = useState<TareaDeHoy[]>([]);
+  const [mensajes, setMensajes] = useState<TareaDeHoy[]>([]);
   const [hechas, setHechas] = useState<number | null>(null);
   const [filtro, setFiltro] = useState<Filtro>('todo');
+  const [elegida, setElegida] = useState<string | null>(null);
+  const [linkPara, setLinkPara] = useState<TareaDeHoy | null>(null);
 
   useEffect(() => {
     if (!puede) return undefined;
     let vivo = true;
     traerCola({ projectId, projectIds, limite: 100 })
-      .then((c) => { if (vivo) { setFilas(c.filas); setTotal(c.total); } })
-      .catch(() => { if (vivo) { setFilas([]); setTotal(0); } });
+      .then((c) => { if (vivo) { setCola(c.filas.map(deLaCola)); setTotalCola(c.total); } })
+      .catch(() => { if (vivo) { setCola([]); setTotalCola(0); } });
     return () => { vivo = false; };
   }, [puede, projectId, projectIds]);
+
+  // Los cobros vencidos: el servidor ya recorta a los suyos (a quien lleva equipo,
+  // los de su equipo). Uno por persona, el más antiguo.
+  useEffect(() => {
+    if (!puede || !veCobros) return undefined;
+    let vivo = true;
+    accountingApi.receivable({ projectId: projectId ?? undefined, projectIds: projectIds ?? undefined })
+      .then((r) => {
+        if (!vivo) return;
+        const vistos = new Set<number>();
+        const lista: TareaDeHoy[] = [];
+        for (const f of ((r?.data?.items || []) as FilaPorCobrar[])) {
+          if (!f.vencido || !f.lead_id || vistos.has(f.lead_id)) continue;
+          vistos.add(f.lead_id);
+          lista.push(deCobro(f));
+        }
+        setCobros(lista);
+      })
+      .catch(() => { if (vivo) setCobros([]); });
+    return () => { vivo = false; };
+  }, [puede, veCobros, projectId, projectIds]);
+
+  // Los WhatsApp sin leer de una persona que ya es prospecto.
+  useEffect(() => {
+    if (!puede || !veWhatsapp) return undefined;
+    let vivo = true;
+    chatApi.lista(projectId)
+      .then((r) => {
+        if (!vivo) return;
+        const chats = (Array.isArray(r?.data) ? r.data : [])
+          .filter((c) => c.lead_id && Number(c.no_leidos) > 0 && c.ultimo_direccion !== 'saliente');
+        setMensajes(chats.map(deWhatsapp));
+      })
+      .catch(() => { if (vivo) setMensajes([]); });
+    return () => { vivo = false; };
+  }, [puede, veWhatsapp, projectId]);
 
   useEffect(() => {
     if (!conActividad) return undefined;
@@ -105,33 +241,61 @@ export default function ColaDeHoy({ projectId = null, projectIds = null, onAbrir
     return () => { vivo = false; };
   }, [conActividad, activeProject?.id, activeIssuerId]);
 
+  // Primero lo que espera dinero, luego quien ha escrito, luego la cola (en su orden).
+  const todas = useMemo(() => [...cobros, ...mensajes, ...(cola || [])], [cobros, mensajes, cola]);
+  const total = totalCola + cobros.length + mensajes.length;
+
   useEffect(() => {
-    if (filas) onResumen?.({ pendientes: total, hechas });
+    if (cola) onResumen?.({ pendientes: total, hechas });
     // `onResumen` lo pasa el padre en cada render; lo que importa son los números.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [filas, total, hechas]);
+  }, [cola, total, hechas]);
 
   const cuentas = useMemo(() => {
-    const l = filas || [];
-    return { llamadas: l.filter(esLlamada).length, mensajes: l.filter((f) => !esLlamada(f)).length };
-  }, [filas]);
+    const l = cola || [];
+    return {
+      llamadas: l.filter((t) => t.tipo === 'llamada').length,
+      mensajes: l.filter((t) => t.tipo === 'mensaje').length + mensajes.length,
+    };
+  }, [cola, mensajes]);
 
   const vistas = useMemo(() => {
-    const l = filas || [];
-    if (filtro === 'llamadas') return l.filter(esLlamada);
-    if (filtro === 'mensajes') return l.filter((f) => !esLlamada(f));
-    return l;
-  }, [filas, filtro]);
+    if (filtro === 'llamadas') return todas.filter((t) => t.tipo === 'llamada');
+    if (filtro === 'cobros') return todas.filter((t) => t.tipo === 'cobro');
+    if (filtro === 'mensajes') return todas.filter((t) => t.tipo === 'mensaje');
+    return todas;
+  }, [todas, filtro]);
 
-  if (!puede || !filas) return null;
+  const mostradas = vistas.slice(0, MAX_FILAS);
+  // Si la elegida ya no se ve (otro filtro, otra carga), se elige la primera.
+  const actual = mostradas.find((t) => t.clave === elegida) || mostradas[0] || null;
+
+  useEffect(() => {
+    onElegir?.(actual);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [actual?.clave]);
+
+  if (!puede || !cola) return null;
 
   const pestanas = [
     { clave: 'todo' as const, texto: 'Todo', cuenta: total },
     { clave: 'llamadas' as const, texto: 'Llamadas', cuenta: cuentas.llamadas },
+    ...(veCobros ? [{ clave: 'cobros' as const, texto: 'Cobros', cuenta: cobros.length }] : []),
     { clave: 'mensajes' as const, texto: 'Mensajes', cuenta: cuentas.mensajes },
   ];
-  const mostradas = vistas.slice(0, MAX_FILAS);
   const quedan = (filtro === 'todo' ? total : vistas.length) - mostradas.length;
+
+  /** Lo que hace el botón de la fila y cómo se llama. */
+  function accion(t: TareaDeHoy): { texto: string; hacer: () => void } {
+    if (t.tipo === 'cobro') {
+      return creaLinks
+        ? { texto: 'Enviar link de pago', hacer: () => setLinkPara(t) }
+        : { texto: 'Cobrar', hacer: () => onAbrir(t.leadId) };
+    }
+    if (t.conversacionId) return { texto: 'Responder', hacer: () => navigate(`/whatsapp?conv=${t.conversacionId}`) };
+    if (t.tipo === 'llamada') return { texto: 'Llamar', hacer: () => onAbrir(t.leadId) };
+    return { texto: t.canal ? 'Escribir' : 'Abrir', hacer: () => onAbrir(t.leadId) };
+  }
 
   return (
     <section aria-label="La cola de hoy" className="bg-card">
@@ -168,46 +332,49 @@ export default function ColaDeHoy({ projectId = null, projectIds = null, onAbrir
 
       {mostradas.length === 0 ? (
         <p className="border-b border-border/60 px-4 py-3.5 text-[13px] text-muted-foreground lg:px-6">
-          Nada en la cola para hoy.
+          {filtro === 'todo' ? 'Nada en la cola para hoy.' : 'Nada de esto para hoy.'}
         </p>
       ) : (
         <ul>
-          {mostradas.map((f, i) => {
-            const canal = canalDe(f);
-            const Icono = canal ? iconoDeCanal(canal) : null;
-            const boton = (canal && BOTON[canal]) || 'Abrir';
+          {mostradas.map((t, i) => {
+            const Icono = t.tipo === 'mensaje' && t.canal === 'email' ? EnvelopeSimple : ICONO_TIPO[t.tipo];
+            const { texto, hacer } = accion(t);
+            const esLaElegida = actual?.clave === t.clave;
             return (
               <li
-                key={`${f.lead_id}-${f.paso_id ?? f.clave}`}
-                className="grid grid-cols-[36px_1fr] gap-3 border-b border-border/60 px-4 py-3.5 lg:grid-cols-[28px_1fr_auto] lg:items-center lg:px-6 lg:py-3"
+                key={t.clave}
+                // En el PC, pulsar la fila la enseña a la derecha; el botón hace lo suyo.
+                onClick={() => setElegida(t.clave)}
+                className={cn(
+                  'grid grid-cols-[36px_1fr] gap-3 border-b border-border/60 px-4 py-3.5 lg:cursor-pointer lg:grid-cols-[28px_1fr_auto] lg:items-center lg:px-6 lg:py-3',
+                  esLaElegida && 'lg:bg-seleccion',
+                )}
               >
                 <span className="grid h-9 w-9 place-items-center rounded-full bg-muted text-[11px] font-semibold text-muted-foreground lg:h-7 lg:w-7">
-                  {iniciales(f.lead_nombre)}
+                  {iniciales(t.nombre)}
                 </span>
                 <div className="min-w-0">
                   <div className="flex min-w-0 items-center gap-2">
-                    <span className="truncate font-semibold">{f.lead_nombre || 'Sin nombre'}</span>
-                    {canal && (
-                      <Badge variant="secondary" className="flex-shrink-0 max-lg:hidden">
-                        {Icono && <Icono size={12} aria-hidden="true" />}
-                        {NOMBRE_TIPO[canal] || canal}
-                      </Badge>
-                    )}
+                    <span className="truncate font-semibold">{t.nombre}</span>
+                    <Badge variant="secondary" className="flex-shrink-0 max-lg:hidden">
+                      <Icono size={12} aria-hidden="true" />
+                      {NOMBRE_TIPO[t.tipo]}
+                    </Badge>
                   </div>
-                  <p className="truncate text-[13px] text-muted-foreground">{detalle(f)}</p>
+                  <p className="truncate text-[13px] text-muted-foreground">{t.detalle}</p>
                   {/* En el móvil la acción baja debajo del texto, a 34 px de alto. */}
                   <div className="mt-2.5 flex gap-1.5 lg:hidden">
-                    <Button type="button" variant={i === 0 ? 'default' : 'outline'} className="h-[34px]" onClick={() => onAbrir(f.lead_id)}>
-                      {boton}
+                    <Button type="button" variant={i === 0 ? 'default' : 'outline'} className="h-[34px]" onClick={(e) => { e.stopPropagation(); hacer(); }}>
+                      {texto}
                     </Button>
                   </div>
                 </div>
                 <div className="flex items-center gap-1.5 max-lg:hidden">
-                  {/* Un solo botón azul por zona: el de la primera fila. */}
-                  <Button type="button" size="sm" variant={i === 0 ? 'default' : 'outline'} onClick={() => onAbrir(f.lead_id)}>
-                    {boton}
+                  {/* Un solo botón azul por zona: el de la fila elegida. */}
+                  <Button type="button" size="sm" variant={esLaElegida ? 'default' : 'outline'} onClick={(e) => { e.stopPropagation(); hacer(); }}>
+                    {texto}
                   </Button>
-                  <span className="w-[62px] text-right text-xs tabular-nums text-tenue">{cuando(f)}</span>
+                  <span className="w-[62px] text-right text-xs tabular-nums text-tenue">{t.cuando}</span>
                 </div>
               </li>
             );
@@ -218,6 +385,14 @@ export default function ColaDeHoy({ projectId = null, projectIds = null, onAbrir
         <p className="px-4 py-3.5 text-[13px] text-tenue lg:px-6">
           {quedan} más · <Link to="/prospectos/cola" className="text-primary hover:underline">Ver todas</Link>
         </p>
+      )}
+      {linkPara && (
+        <CrearLinkAsistente
+          leadId={linkPara.leadId}
+          conversionId={linkPara.conversionId}
+          onClose={() => setLinkPara(null)}
+          onCreado={(l) => window.dispatchEvent(new CustomEvent('links-pago:creado', { detail: l }))}
+        />
       )}
     </section>
   );

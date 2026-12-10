@@ -20,12 +20,12 @@ const TIPO: Record<Interaction['tipo'], { texto: string; icono: typeof Phone }> 
 };
 const ORIGEN: Record<string, typeof Phone> = { Sistema: ArrowsClockwise, 'Edición': PencilSimple, Proceso: Check };
 
-interface Suceso { id: string; icono: typeof Phone; titulo: ReactNode; detalle?: ReactNode; cuando: string; ts: number }
+export interface Suceso { id: string; icono: typeof Phone; titulo: ReactNode; detalle?: ReactNode; cuando: string; ts: number }
 
 const ts = (iso?: string | null) => (iso ? new Date(iso).getTime() || 0 : 0);
 
-/** Todo lo que ha pasado con la persona, en una lista y de lo más nuevo a lo más viejo. */
-function sucesosDeLaFicha(interacciones: Interaction[], timeline: TimelineItem[], resumen: ResumenDeLaFicha): Suceso[] {
+/** Todo lo que ha pasado con la persona, en una lista y de lo más nuevo a lo más viejo. También lo usa la persona elegida en Hoy. */
+export function sucesosDeLaFicha(interacciones: Interaction[], timeline: TimelineItem[], resumen: ResumenDeLaFicha): Suceso[] {
   const lista: Suceso[] = [];
   for (const it of interacciones) {
     const t = TIPO[it.tipo] || TIPO.nota;

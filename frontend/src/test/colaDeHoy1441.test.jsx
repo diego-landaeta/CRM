@@ -15,7 +15,7 @@ vi.mock('@/contexts/ProjectContext', () => ({
   useProjectContext: () => ({ activeProject: { id: 1 }, activeIssuerId: null }),
 }));
 
-const permisos = vi.hoisted(() => new Set(['proceso.view', 'reports.mis_informes']));
+const permisos = vi.hoisted(() => new Set(['proceso.view', 'reports.mis_informes', 'accounting.por_cobrar', 'whatsapp.usar', 'links_pago.crear']));
 vi.mock('@/shared/hooks/usePermission', () => ({
   default: () => ({ can: (p) => permisos.has(p) }),
 }));
@@ -26,6 +26,11 @@ const fila = (id, nombre, canal, retraso = 0) => ({
   paso_nota: null, fecha_prevista: '2026-12-10', dias_de_retraso: retraso, contactos: 0,
   producto: 'Máster en Psicología', producto_precio: null, avisa_plazas: false, project_id: 1, proyecto: 'Psiko',
 });
+
+vi.mock('@/shared/lib/linksPago', () => ({ useLinksPagoEncendidos: () => true }));
+vi.mock('@/modules/links-pago/components/CrearLinkAsistente', () => ({
+  default: ({ leadId, conversionId }) => <div role="dialog" aria-label="Crear link de pago">{leadId}-{conversionId}</div>,
+}));
 
 const api = vi.hoisted(() => ({ get: vi.fn() }));
 vi.mock('@/shared/api/client', () => ({ default: api }));
@@ -79,6 +84,41 @@ describe('la cola de hoy (#1441)', () => {
     await screen.findByText('Jorge Pérez');
     fireEvent.click(screen.getAllByRole('button', { name: 'Escribir' })[0]);
     expect(onAbrir).toHaveBeenCalledWith(2);
+  });
+
+  it('junta los cobros vencidos y los WhatsApp sin leer, con su botón', async () => {
+    const antes = api.get.getMockImplementation();
+    api.get.mockImplementation(async (url) => {
+      if (url.startsWith('/accounting/receivable')) {
+        return { success: true, data: { items: [
+          { tipo: 'cuota', ref_id: 91, conversion_id: 40, lead_id: 30, cliente: 'Jorge Pérez Lara', cuota_numero: 3, cuotas_total: 10, importe: 180, vence: '2026-11-15', vencido: true },
+          // La siguiente de la misma persona no sale: una fila por persona.
+          { tipo: 'cuota', ref_id: 92, conversion_id: 40, lead_id: 30, cliente: 'Jorge Pérez Lara', cuota_numero: 4, cuotas_total: 10, importe: 180, vence: '2026-11-20', vencido: true },
+          // Lo que aún no vence tampoco.
+          { tipo: 'cuota', ref_id: 93, conversion_id: 41, lead_id: 31, cliente: 'Otra', cuota_numero: 1, cuotas_total: 2, importe: 90, vence: '2099-01-01', vencido: false },
+        ] } };
+      }
+      if (url.startsWith('/whatsapp/chats')) {
+        return { success: true, data: [
+          { id: 7, lead_id: 32, lead_nombre: 'Ana López Sanz', telefono: '34600', nombre_push: null, no_leidos: 2, ultimo_texto: '¿cuándo empieza?', ultimo_at: new Date().toISOString(), ultimo_direccion: 'entrante' },
+          { id: 8, lead_id: 33, lead_nombre: 'Leída', telefono: '34601', nombre_push: null, no_leidos: 0, ultimo_texto: 'ok', ultimo_at: null, ultimo_direccion: 'entrante' },
+        ] };
+      }
+      return antes(url);
+    });
+    const onResumen = vi.fn();
+    render(<MemoryRouter><ColaDeHoy onAbrir={() => {}} onResumen={onResumen} /></MemoryRouter>);
+    expect(await screen.findByText('Jorge Pérez Lara')).toBeInTheDocument();
+    expect(screen.getByText(/^Cuota 3 de 10 vencida hace \d+ días · 180/)).toBeInTheDocument();
+    expect(await screen.findByText('Escribió por WhatsApp: «¿cuándo empieza?»')).toBeInTheDocument();
+    expect(screen.queryByText('Otra')).toBeNull();
+    expect(screen.queryByText('Leída')).toBeNull();
+    await waitFor(() => expect(onResumen).toHaveBeenLastCalledWith({ pendientes: 14, hechas: 11 }));
+    // «Cobros» deja solo el cobro; su botón abre el link de pago de esa venta.
+    fireEvent.click(screen.getAllByRole('tab', { name: /Cobros/ })[0]);
+    expect(screen.queryByText('Ana López Sanz')).toBeNull();
+    fireEvent.click(screen.getAllByRole('button', { name: 'Enviar link de pago' })[0]);
+    expect(screen.getByRole('dialog', { name: 'Crear link de pago' })).toHaveTextContent('30-40');
   });
 
   it('sin permiso para la cola, no sale ni se pide', async () => {
