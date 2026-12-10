@@ -6,7 +6,7 @@ import {
   MessageSeparator, InputToolbox,
 } from '@chatscope/chat-ui-kit-react';
 import '@chatscope/chat-ui-kit-styles/dist/default/styles.min.css';
-import { Info, Prohibit, PencilSimpleLine, X, MagnifyingGlass, Microphone, Stop, UsersThree, PlugsConnected, WarningCircle, ArrowBendUpLeft, ArrowsOut, ArrowsIn, CaretLeft, Question, PhoneX, PhoneCall, VideoCamera, Trash, PaperPlaneRight, FileText, ShareFat, Tag, DotsThreeVertical } from '@phosphor-icons/react';
+import { Info, Prohibit, PencilSimpleLine, X, MagnifyingGlass, Microphone, Stop, UsersThree, WarningCircle, ArrowBendUpLeft, ArrowsOut, ArrowsIn, CaretLeft, Question, PhoneX, PhoneCall, VideoCamera, Trash, PaperPlaneRight, FileText, ShareFat, Tag, DotsThreeVertical, GearSix, CaretRight, Phone, ChatText } from '@phosphor-icons/react';
 import { useProjectContext } from '@/contexts/ProjectContext';
 import usePermission from '@/shared/hooks/usePermission';
 import { useAuth } from '@/contexts/AuthContext';
@@ -32,6 +32,10 @@ import { altoDelMarco, rellenoDeAbajo, loQueHayEncima } from '../lib/altoDelMarc
 import './chat.css';
 import TextoDeWhatsapp from '../components/TextoDeWhatsapp';
 import { STATUS_LABELS } from '@/shared/components/ui/StatusBadge';
+import PageHeader from '@/shared/components/ui/PageHeader';
+import MenuAcciones, { OpcionMenu } from '@/shared/components/ui/MenuAcciones';
+import Chip from '@/shared/components/ui/Chip';
+import type { FichaProspecto as DatosDeLaFicha } from '../api/whatsapp.api';
 
 // El chat de WhatsApp dentro del CRM.
 //
@@ -407,6 +411,7 @@ export default function ChatPage() {
 }
 
 function ChatPageConWhatsapp() {
+  const { can } = usePermission();
   const { activeProject, activeIssuer, activeIssuerId } = useProjectContext() as {
     activeProject: { id: number; nombre?: string } | null;
     activeIssuer: { nombre?: string; campus: Array<{ id: number }> } | null;
@@ -561,6 +566,13 @@ function ChatPageConWhatsapp() {
   // hilo no tiene sitio para todas sus acciones: las que no son de cada momento
   // se van a un menu «Mas» (#128).
   const [enTelefono, setEnTelefono] = useState(() => window.innerWidth <= 640);
+  // Desde 1280 px cabe la tercera columna, la de la persona (rediseño #1441):
+  // 320 de lista y 300 de panel le dejan al hilo lo que tenía con dos. Por
+  // debajo, esas acciones siguen en la cabecera del hilo, como antes.
+  const [conPanel, setConPanel] = useState(() => window.innerWidth >= 1280);
+  // Programa y responsable, para el panel. La conversación no los trae: salen
+  // de la misma ficha que abre el botón, y solo se piden si hay panel.
+  const [datosPanel, setDatosPanel] = useState<DatosDeLaFicha | null>(null);
   const [masAbierto, setMasAbierto] = useState(false);
   const mas = useRef<HTMLDivElement>(null);
   const botonMas = useRef<HTMLButtonElement>(null);
@@ -702,7 +714,20 @@ function ChatPageConWhatsapp() {
   // fuera y con Escape. Escape devuelve el foco al boton, que es donde estaba
   // quien lo abrio con el teclado; y no sigue hacia la ventana, donde con la
   // pantalla completa puesta tambien la cerraria.
-  useEffect(() => { setMasAbierto(false); }, [abierto, enTelefono]);
+  useEffect(() => { setMasAbierto(false); }, [abierto, enTelefono, conPanel]);
+
+  // Los datos del panel de la persona: una petición al cambiar de chat, no en
+  // cada refresco del hilo. Si falla, el panel se queda con lo que ya sabe.
+  const leadDelPanel = conPanel ? conv?.lead_id ?? null : null;
+  useEffect(() => {
+    setDatosPanel(null);
+    if (!abierto || !leadDelPanel) return undefined;
+    let vivo = true;
+    chatApi.ficha(abierto, deQuien)
+      .then((r) => { if (vivo && r?.success) setDatosPanel(r.data?.prospecto ?? null); })
+      .catch(() => {});
+    return () => { vivo = false; };
+  }, [abierto, leadDelPanel, deQuien]);
   useEffect(() => {
     if (!masAbierto) return undefined;
     const alTocar = (e: PointerEvent) => {
@@ -754,6 +779,7 @@ function ChatPageConWhatsapp() {
     const mirarAncho = () => {
       setEstrecho(window.innerWidth < 900);
       setEnTelefono(window.innerWidth <= 640);
+      setConPanel(window.innerWidth >= 1280);
     };
     mirarAncho();
     window.addEventListener('resize', mirarAncho);
@@ -1544,86 +1570,111 @@ function ChatPageConWhatsapp() {
     />
   ) : null;
 
+  // La cuenta enlazada, como píldora junto al título (rediseño #1441). Si miras
+  // la sesión de otra persona, se dice de quién es: si no, parece la tuya.
+  const cuentaEnlazada = conexion?.nombre || (conexion?.numero ? `+${conexion.numero}` : conexion?.instancia) || '';
+  const estadoDeLaConexion = conexion?.conectado
+    ? <span className="wa-quien wa-pildora wa-pildora-ok"
+        title={`${sesion.esMia ? 'Tu WhatsApp' : `WhatsApp de ${sesion.nombre}`}: ${cuentaEnlazada}`}>
+        Conectado · {cuentaEnlazada}{sesion.esMia ? '' : ` · de ${sesion.nombre}`}
+      </span>
+    : <span className="wa-sin-enlazar wa-pildora wa-pildora-aviso">
+        {/* Si miras la sesion de otra persona, «no tienes WhatsApp
+            enlazado» es mentira: la que no lo tiene es ella. */}
+        {sesion.esMia
+          ? <>No tienes WhatsApp enlazado — <Link to="/whatsapp/conexion" className="underline">enlazar mi número</Link></>
+          : `El WhatsApp de ${sesion.nombre} no está enlazado`}
+      </span>;
+
+  // Las plantillas, también desde arriba: el otro botón está en la caja de
+  // escribir y esa caja no existe hasta que abres un chat.
+  const plantillasDeArriba = hayAmbito && (
+    <span className="wa-ancla-plantillas">
+      <button type="button" className="wa-btn-cabecera"
+        aria-label="Ver las plantillas"
+        title="Ver las plantillas del proceso"
+        aria-expanded={plantillasArriba}
+        onClick={() => {
+          setPlantillasArriba((v) => !v);
+          if (!plantillasArriba) traerDatosDePlantilla();
+        }}>
+        Plantillas
+      </button>
+      {plantillasArriba && (
+        <SelectorPlantillas
+          anclaje="abajo"
+          borrador={borrador}
+          usuarioId={deQuien}
+          nombreSesion={sesion.esMia ? null : sesion.nombre}
+          projectId={projectId}
+          issuerId={activeIssuerId}
+          datos={datosPlantilla}
+          nombreProyecto={nombreProyecto}
+          alElegir={elegirDesdeLaBarra}
+          alCerrar={() => setPlantillasArriba(false)}
+        />
+      )}
+    </span>
+  );
+  // La pantalla donde se enlaza o se desvincula el numero. Estaba solo en el
+  // menu lateral y desde el chat no habia forma de llegar.
+  const irAConexion = (
+    <Link to="/whatsapp/conexion" aria-label="Conexión" title="Conexión y actividad"
+      className="wa-btn-cabecera wa-btn-cabecera-icono">
+      <GearSix size={16} />
+    </Link>
+  );
+  const verBanco = (can('whatsapp.usar') || can('whatsapp.supervisar') || can('whatsapp.banco')) && (
+    // En el telefono no cabe junto al titulo: va en el «⋮» (abajo).
+    <Link to="/whatsapp/banco" className="wa-btn-cabecera max-sm:hidden">Banco de mensajes</Link>
+  );
+
   return (
-    <div className={`wa-pagina space-y-2 ${aPantalla ? 'wa-completa' : ''}`}>
-      <div className="wa-barra-superior flex items-center gap-2 text-xs bg-card border border-border rounded-lg px-3 py-1.5">
-        <span className={`wa-punto-estado w-2 h-2 rounded-full ${conexion?.conectado ? 'bg-success' : 'bg-warning'}`} />
-        {conexion?.conectado
-          ? <span className="wa-quien text-muted-foreground">
-              {sesion.esMia ? 'Tu WhatsApp' : `WhatsApp de ${sesion.nombre}`}: <strong className="text-foreground">
-                {conexion.nombre || (conexion.numero ? `+${conexion.numero}` : conexion.instancia)}
-              </strong>
-            </span>
-          : <span className="wa-sin-enlazar text-warning">
-              {/* Si miras la sesion de otra persona, «no tienes WhatsApp
-                  enlazado» es mentira: la que no lo tiene es ella. */}
-              {sesion.esMia
-                ? <>No tienes WhatsApp enlazado — <Link to="/whatsapp/conexion" className="underline">enlazar mi número</Link></>
-                : `El WhatsApp de ${sesion.nombre} no está enlazado`}
-            </span>}
-        {/* Las plantillas, también desde aquí: el otro botón está dentro de
-            la caja de escribir y esa caja no existe hasta que abres un chat. */}
-        {hayAmbito && (
-          <span className="wa-ancla-plantillas ml-auto">
-            <button type="button" className="wa-btn-plantillas"
-              aria-label="Ver las plantillas"
-              title="Ver las plantillas del proceso"
-              aria-expanded={plantillasArriba}
-              onClick={() => {
-                setPlantillasArriba((v) => !v);
-                if (!plantillasArriba) traerDatosDePlantilla();
-              }}>
-              <FileText size={14} weight="bold" />
-              <span className="font-medium">Plantillas</span>
-            </button>
-            {plantillasArriba && (
-              <SelectorPlantillas
-                anclaje="abajo"
-                borrador={borrador}
-                usuarioId={deQuien}
-                nombreSesion={sesion.esMia ? null : sesion.nombre}
-                projectId={projectId}
-                issuerId={activeIssuerId}
-                datos={datosPlantilla}
-                nombreProyecto={nombreProyecto}
-                alElegir={elegirDesdeLaBarra}
-                alCerrar={() => setPlantillasArriba(false)}
-              />
-            )}
-          </span>
-        )}
-        {/* La pantalla donde se enlaza o se desvincula el numero. Estaba solo en
-            el menu lateral y desde el chat no habia forma de llegar. */}
-        <button type="button" onClick={() => setAPantalla((v) => !v)}
-          aria-label={aPantalla ? 'Salir' : 'Ampliar'}
-          title={aPantalla ? 'Salir de pantalla completa (Esc)' : 'Ver solo el chat'}
-          /* El ml-auto lo lleva el primero del grupo de la derecha. Normalmente
-             es el de plantillas; si no hay ambito ese boton no sale y le toca
-             a este, o la barra entera se iria a la izquierda. */
-          className={`wa-btn-ampliar ${hayAmbito ? '' : 'ml-auto '}inline-flex items-center gap-1.5 px-2 py-1 rounded-md text-muted-foreground hover:bg-muted hover:text-foreground`}>
-          {aPantalla ? <ArrowsIn size={14} weight="bold" /> : <ArrowsOut size={14} weight="bold" />}
-          <span className="font-medium">{aPantalla ? 'Salir' : 'Ampliar'}</span>
-        </button>
-        {/* El recorrido, aqui y no en la cabecera del chat.
+    <div className={`wa-pagina ${aPantalla ? 'wa-completa' : '-m-4 lg:-m-6'}`}>
+      {/* La cabecera de la pantalla, en la barra de arriba como las demás. Con
+          pantalla completa esa barra queda tapada: va dentro, con «Salir». */}
+      <PageHeader title="WhatsApp" detalle={aPantalla ? null : estadoDeLaConexion}
+        actions={aPantalla ? null : (
+          <>
+            {plantillasDeArriba}
+            {verBanco}
+            {irAConexion}
+            {/* Lo que no tiene sitio a la vista: ampliar y el recorrido. El
+                recorrido, aqui y no en la cabecera del hilo: esa solo existe con
+                una conversacion abierta, y quien no tiene ninguna es justo quien
+                lo necesita. */}
+            <MenuAcciones etiqueta="Más acciones de WhatsApp" botonClassName="wa-btn-ampliar">
+              <OpcionMenu icono={<ArrowsOut size={16} />} onClick={() => setAPantalla(true)}
+                ariaLabel="Ampliar" title="Ver solo el chat">Ampliar</OpcionMenu>
+              <OpcionMenu icono={<Question size={16} />} onClick={() => setTour(true)}
+                ariaLabel="Ver el tutorial" title="Ver el recorrido por esta pantalla">Tutorial</OpcionMenu>
+              {verBanco && (
+                <OpcionMenu className="sm:hidden" icono={<ChatText size={16} />}
+                  onClick={() => irA('/whatsapp/banco')}>Banco de mensajes</OpcionMenu>
+              )}
+            </MenuAcciones>
+          </>
+        )} />
+      {aPantalla && (
+        <div className="wa-barra-superior">
+          <span className="wa-barra-titulo">WhatsApp</span>
+          {estadoDeLaConexion}
+          <span className="wa-hueco" />
+          {plantillasDeArriba}
+          <button type="button" onClick={() => setTour(true)} className="wa-btn-cabecera wa-btn-tour"
+            aria-label="Ver el tutorial" title="Ver el recorrido por esta pantalla">
+            <Question size={16} /> Tutorial
+          </button>
+          {irAConexion}
+          <button type="button" onClick={() => setAPantalla(false)}
+            aria-label="Salir" title="Salir de pantalla completa (Esc)"
+            className="wa-btn-cabecera wa-btn-ampliar">
+            <ArrowsIn size={16} /> Salir
+          </button>
+        </div>
+      )}
 
-            Estaba dentro de <ConversationHeader>, que solo se pinta cuando hay
-            una conversacion abierta. Quien acababa de llegar y no tenia ninguna
-            no podia volver a verlo de ninguna manera — y es exactamente quien lo
-            necesita, porque el recorrido salta solo una vez por navegador. */}
-        <button type="button" onClick={() => setTour(true)} className="wa-btn-tour"
-          aria-label="Ver el tutorial"
-          title="Ver el recorrido por esta pantalla">
-          <Question size={14} weight="bold" />
-          <span className="font-medium">Tutorial</span>
-        </button>
-        <Link to="/whatsapp/conexion" aria-label="Conexión" title="Conectar o desvincular el número"
-          className="inline-flex items-center gap-1.5 px-2 py-1 rounded-md text-muted-foreground hover:bg-muted hover:text-foreground">
-          <PlugsConnected size={14} weight="bold" />
-          <span className="font-medium">Conexión</span>
-        </Link>
-      </div>
-
-      <div ref={marco} className="wa-marco" style={{ height: alto }}
+      <div ref={marco} className={`wa-marco ${conv && !bloqueo && hayAmbito ? 'wa-con-plantillas' : ''}`} style={{ height: alto }}
         onPaste={pegarOSoltar}
         onDrop={pegarOSoltar}
         onDragOver={(e) => { if (e.dataTransfer?.types?.includes('Files')) e.preventDefault(); }}>
@@ -1652,20 +1703,18 @@ function ChatPageConWhatsapp() {
                 tope de 50 chats, filtrar lo ya cargado dejaria fuera justo lo
                 que se busca — el mismo fallo que tenia el buscador. */}
             <div className="wa-etiquetas" role="group" aria-label="Filtrar por estado">
+              {/* «Todos» es quitar los dos filtros: el de estado y el del móvil. */}
+              <Chip activo={!etiqueta && !etiquetaWa} aria-pressed={!etiqueta && !etiquetaWa}
+                onClick={() => { setEtiqueta(null); setEtiquetaWa(null); }}>Todos</Chip>
               {ETIQUETAS.map((e) => (
-                <button
+                <Chip
                   key={e}
-                  type="button"
+                  activo={etiqueta === e}
                   aria-pressed={etiqueta === e}
-                  onClick={() => setEtiqueta(etiqueta === e ? null : e)}
-                  className={`wa-etiqueta wa-et-${e} ${etiqueta === e ? "wa-etiqueta-puesta" : ""}`}>
+                  onClick={() => setEtiqueta(etiqueta === e ? null : e)}>
                   {e === ETIQUETA_GRUPOS ? 'Grupos' : (STATUS_LABELS[e] || e)}
-                </button>
+                </Chip>
               ))}
-              {(etiqueta || etiquetaWa) && (
-                <button type="button" onClick={() => { setEtiqueta(null); setEtiquetaWa(null); }}
-                  className="wa-etiqueta wa-etiqueta-quitar">Quitar filtro</button>
-              )}
             </div>
 
             {/* Las etiquetas DE WHATSAPP, en su propia fila (#128, #138).
@@ -1683,16 +1732,16 @@ function ChatPageConWhatsapp() {
                 aria-label="Filtrar por una etiqueta de tu WhatsApp">
                 <span className="wa-etiquetas-de">De tu WhatsApp</span>
                 {etiquetasWa.map((e) => (
-                  <button
+                  <Chip
                     key={e.wa_id}
-                    type="button"
+                    activo={etiquetaWa === e.wa_id}
                     aria-pressed={etiquetaWa === e.wa_id}
                     title={`Etiqueta de tu WhatsApp · en ${e.conversaciones} chat(s)`}
                     onClick={() => setEtiquetaWa(etiquetaWa === e.wa_id ? null : e.wa_id)}
-                    className={`wa-etiqueta wa-et-whatsapp ${etiquetaWa === e.wa_id ? 'wa-etiqueta-puesta' : ''}`}>
-                    <Tag size={11} weight={etiquetaWa === e.wa_id ? 'fill' : 'regular'} />
-                    {e.nombre}
-                  </button>
+                    icono={<Tag size={14} weight={etiquetaWa === e.wa_id ? 'fill' : 'regular'} />}
+                    className="max-w-[22ch]">
+                    <span className="truncate">{e.nombre}</span>
+                  </Chip>
                 ))}
               </div>
             )}
@@ -1710,14 +1759,18 @@ function ChatPageConWhatsapp() {
             <ConversationList>
               {visibles.map((c) => (
                 <Conversation key={c.id}
+                  className={c.no_leidos ? 'wa-sin-leer' : undefined}
                   active={abierto === c.id}
-                  unreadCnt={c.no_leidos || undefined}
                   onClick={() => setAbierto(c.id)}>
                   <Avatar name={nombreDe(c)}><Foto nombre={nombreDe(c)} url={c.avatar_url} grupo={c.es_grupo} /></Avatar>
                   {/* Con Conversation.Content y no con las props `name`/`info`:
                       hace falta meter la etiqueta AL LADO del nombre, y por prop
                       solo cabe texto plano. */}
                   <Conversation.Content>
+                    {/* Nombre y adelanto a la izquierda; la hora y los no leidos,
+                        en su columna a la derecha (rediseño #1441). */}
+                    <div className="wa-fila-cuerpo">
+                    <div className="wa-fila-texto">
                     <div className="wa-fila-nombre">
                       <span className="wa-fila-quien">{nombreDe(c)}</span>
                       {/* Un grupo se dice ANTES de mirar si es prospecto (#99,
@@ -1750,13 +1803,20 @@ function ChatPageConWhatsapp() {
                           +{(c.etiquetas_wa || []).length - 2}
                         </span>
                       )}
-                      <span className="wa-fila-cuando">{cuandoDe(c.ultimo_at)}</span>
                     </div>
                     <div className="wa-fila-adelanto">
                       {quienMandoDe(c) && (
                         <span className="wa-fila-autor">{quienMandoDe(c)}: </span>
                       )}
                       {adelantoDe(c)}
+                    </div>
+                    </div>
+                    <div className="wa-fila-lado">
+                      <span className="wa-fila-cuando">{cuandoDe(c.ultimo_at)}</span>
+                      {c.no_leidos > 0 && (
+                        <span className="wa-fila-no-leidos" title={`${c.no_leidos} sin leer`}>{c.no_leidos}</span>
+                      )}
+                    </div>
                     </div>
                   </Conversation.Content>
                 </Conversation>
@@ -1874,10 +1934,10 @@ function ChatPageConWhatsapp() {
                           : `${escribiendo.que}…`}
                       </span>
                     : conv.es_grupo ? miembrosDe(conv)
-                    : [telefonoVisible(conv), conv.lead_id ? 'prospecto' : 'sin prospecto']
+                    : [telefonoVisible(conv), conv.lead_id ? 'Prospecto' : 'Sin prospecto', datosPanel?.producto]
                         .filter(Boolean).join(' · ')} />
                 <ConversationHeader.Actions>
-                  {!enTelefono && estadoDelChat}
+                  {!enTelefono && !conPanel && estadoDelChat}
                   {/* La ficha, en un popup y SIN salir de aqui.
                       Antes era un enlace a /prospectos/:id que navegaba en esta
                       misma pestaña: al volver se recargaban las conversaciones,
@@ -1887,6 +1947,7 @@ function ChatPageConWhatsapp() {
 
                       Y sale SIEMPRE, no solo con prospecto: la conversacion sin
                       ficha es justo la que hay que poder convertir en una. */}
+                  {!conPanel && (
                   <button type="button" onClick={() => setFichaDe(conv.id)}
                     className="wa-btn-ficha"
                     aria-label={conv.lead_id ? 'Ver la ficha del prospecto' : 'Ver quién es'}
@@ -1900,21 +1961,24 @@ function ChatPageConWhatsapp() {
                         paso los tres van iguales. */}
                     <Info size={17} />
                   </button>
-                  {!enTelefono && etiquetasDelChat}
+                  )}
+                  {!enTelefono && !conPanel && etiquetasDelChat}
                   {/* Llamar. El CRM prepara, el telefono llama.
                       Solo cuando hay un numero de verdad al que llamar: a un
                       grupo no se puede, y de quien llega por «@lid» no tenemos
                       su movil — el boton abriria un dialogo con catorce cifras
                       que no marcan a nadie. Prometer eso es peor que no
                       ofrecerlo. */}
-                  {telefonoVisible(conv) && (
+                  {!conPanel && telefonoVisible(conv) && (
                     <button type="button" onClick={() => llamar(conv)} className="wa-btn-llamar"
                       aria-label={`Llamar a ${telefonoVisible(conv)} desde el móvil`}
                       title={`Llamar a ${telefonoVisible(conv)} desde el móvil`}>
                       <PhoneCall size={17} />
                     </button>
                   )}
-                  {enTelefono ? (
+                  {/* Con el panel de la persona, la cabecera solo guarda «No volver a
+                      escribir», en el «⋮»: lo demas esta en el panel. */}
+                  {enTelefono || conPanel ? (
                     /* En el telefono, el estado, las etiquetas y «no volver a
                        escribir» van aqui dentro (#128). Con todo en la fila, al
                        nombre le quedaban 0 px a 390; en dos filas cabia, pero la
@@ -1934,13 +1998,13 @@ function ChatPageConWhatsapp() {
                       </button>
                       {masAbierto && (
                         <div id="wa-mas-panel" className="wa-mas-panel" role="group" aria-label="Más acciones">
-                          {estadoDelChat && (
+                          {!conPanel && estadoDelChat && (
                             <div className="wa-mas-fila">
                               <span className="wa-mas-texto" aria-hidden="true">Estado</span>
                               {estadoDelChat}
                             </div>
                           )}
-                          {etiquetasDelChat}
+                          {!conPanel && etiquetasDelChat}
                           <button type="button" className="wa-mas-item wa-mas-peligro"
                             onClick={() => { setMasAbierto(false); setPidiendoMotivo(true); }}>
                             <Prohibit size={17} />
@@ -2295,25 +2359,9 @@ function ChatPageConWhatsapp() {
                     </button>
                   </>
                 ) : null}
-                {/* Las plantillas, AQUI. Estaban solo en su pantalla, asi que
-                    habia que salir del chat, copiar a mano y volver — con lo
-                    cual no ahorraban nada. */}
-                {!bloqueo && hayAmbito && (
-                  <button type="button" className="wa-btn-plantillas"
-                    aria-label="Usar una plantilla"
-                    title="Usar una plantilla"
-                    aria-expanded={plantillasAbiertas}
-                    onClick={() => {
-                      setPlantillasAbiertas((v) => !v);
-                      // Los datos para los huecos se piden al abrir, no antes.
-                      if (!plantillasAbiertas) traerDatosDePlantilla();
-                    }}>
-                    <FileText size={15} />
-                    <span>Plantillas</span>
-                  </button>
-                )}
-                {/* CRM#983: crear un link de pago y mandarlo aquí, con su mensaje. */}
-                {!bloqueo && (
+                {/* CRM#983: crear un link de pago y mandarlo aquí, con su mensaje.
+                    Con el panel de la persona va alli, como «Enviar link de pago». */}
+                {!bloqueo && !conPanel && (
                   <BotonLinkEnChat leadId={conv?.lead_id} conversacionId={abierto} usuarioId={deQuien}
                     onEnviado={() => { if (abierto) cargarHilo(abierto); cargarLista(); }} />
                 )}
@@ -2387,8 +2435,87 @@ function ChatPageConWhatsapp() {
               </MessageList>
             </ChatContainer>
           )}
+          {/* El panel de la persona (rediseño #1441): quién es, qué hacer con
+              ella y sus etiquetas, sin abrir la ficha. Solo desde 1280 px; por
+              debajo, lo mismo sigue en la cabecera del hilo. */}
+          {conv && conPanel && !estrecho && (
+            <Sidebar position="right" className="wa-persona">
+              <section className="wa-persona-bloque" aria-label="Quién es">
+                <h3 className="wa-persona-titulo">{nombreDe(conv)}</h3>
+                <dl className="wa-persona-datos">
+                  {conv.lead_id ? (
+                    <>
+                      <dt>Estado</dt><dd>{estadoDelChat}</dd>
+                      {/* Lo que no se sabe se dice con una raya: inventarlo no. */}
+                      <dt>Programa</dt><dd>{datosPanel?.producto || '—'}</dd>
+                      <dt>Asignada</dt><dd>{datosPanel?.responsable || '—'}</dd>
+                    </>
+                  ) : conv.es_grupo ? (
+                    <><dt>Grupo</dt><dd>{miembrosDe(conv) || '—'}</dd></>
+                  ) : (
+                    <>
+                      <dt>Teléfono</dt><dd className="tabular-nums">{telefonoVisible(conv) || '—'}</dd>
+                      <dt>Estado</dt><dd className="text-tenue">Sin prospecto</dd>
+                    </>
+                  )}
+                </dl>
+              </section>
+              <section className="wa-persona-bloque wa-persona-acciones" aria-label="Acciones">
+                {telefonoVisible(conv) && (
+                  <button type="button" onClick={() => llamar(conv)} className="wa-persona-boton wa-persona-llamar"
+                    title={`Llamar a ${telefonoVisible(conv)} desde el móvil`}>
+                    <Phone size={16} /> Llamar
+                  </button>
+                )}
+                {!bloqueo && (
+                  <BotonLinkEnChat className="wa-persona-boton" texto="Enviar link de pago"
+                    leadId={conv.lead_id} conversacionId={abierto} usuarioId={deQuien}
+                    onEnviado={() => { if (abierto) cargarHilo(abierto); cargarLista(); }} />
+                )}
+                <button type="button" onClick={() => setFichaDe(conv.id)} className="wa-persona-boton"
+                  title={conv.lead_id ? 'Ver la ficha del prospecto' : 'Ver quién es'}>
+                  <CaretRight size={16} /> {conv.lead_id ? 'Abrir ficha' : 'Ver quién es'}
+                </button>
+              </section>
+              <section className="wa-persona-bloque" aria-label="Etiquetas">
+                <h3 className="wa-persona-titulo">Etiquetas</h3>
+                <div className="wa-persona-etiquetas">
+                  {(conv.etiquetas_wa || []).map((e) => (
+                    <span key={e.waId} className="wa-pildora wa-pildora-neutra">{e.nombre}</span>
+                  ))}
+                  {!(conv.etiquetas_wa || []).length && <span className="text-[13px] text-tenue">Sin etiquetas</span>}
+                  {/* Poner o quitar: el mismo menu de la cabecera. Sin WhatsApp
+                      Business no hay etiquetas y no pinta nada. */}
+                  <EtiquetasDelChat
+                    conversacionId={conv.id}
+                    puestas={conv.etiquetas_wa || []}
+                    esGrupo={conv.es_grupo}
+                    deQuien={deQuien}
+                    alCambiar={() => { cargarHilo(conv.id); cargarLista(); }}
+                  />
+                </div>
+              </section>
+            </Sidebar>
+          )}
         </MainContainer>
 
+        {/* Las plantillas, AQUI. Estaban solo en su pantalla, asi que habia que
+            salir del chat, copiar a mano y volver — con lo cual no ahorraban
+            nada. Flotan junto al clip, en la misma fila que escribir (el kit no
+            deja meter botones propios en ella), como el microfono. */}
+        {conv && !bloqueo && hayAmbito && (
+          <button type="button" className="wa-btn-plantillas-caja"
+            aria-label="Usar una plantilla"
+            title="Usar una plantilla"
+            aria-expanded={plantillasAbiertas}
+            onClick={() => {
+              setPlantillasAbiertas((v) => !v);
+              // Los datos para los huecos se piden al abrir, no antes.
+              if (!plantillasAbiertas) traerDatosDePlantilla();
+            }}>
+            <FileText size={16} />
+          </button>
+        )}
         {/* El microfono va aparte: el kit no trae boton de nota de voz. */}
         {conv && !conv.no_escribir && (
           <button type="button" onClick={alternarGrabacion} disabled={enviando}
