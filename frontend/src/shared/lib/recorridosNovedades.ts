@@ -86,7 +86,7 @@ export const RECORRIDOS_NOVEDADES: Record<IdRecorridoNovedades, RecorridoNovedad
       },
       {
         donde: anclaje('menu-mas'),
-        titulo: 'Más',
+        titulo: 'El bloque Más',
         texto: 'Productos (con sus categorías y la tienda) e Informes. Arranca plegado: se usa menos.',
       },
       {

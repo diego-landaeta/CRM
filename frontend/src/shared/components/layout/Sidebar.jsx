@@ -1739,14 +1739,9 @@ export default function Sidebar({ onNavigate, collapsed = false, onToggleCollaps
     && registrables.reduce((t, b) => t + b.entradas.length, 0) <= MAXIMO_PARA_REGISTROS;
 
   // Cada bloque conserva su anclaje del recorrido (#928, CRM#1012), también dentro
-  // de «Registros». Los que señala el recorrido del menú, escritos tal cual para que
-  // la prueba de anclajes los encuentre en el código; el resto, con la misma regla.
-  const anclaDe = (label) => (label === 'Hoy' ? 'menu-hoy'
-    : label === 'Comercial' ? 'menu-comercial'
-      : label === 'Alumnos y campus' ? 'menu-alumnos-y-campus'
-        : label === 'Dinero' ? 'menu-dinero'
-          : label === 'Más' ? 'menu-mas'
-            : anclaDelBloque(label));
+  // de «Registros». Los que señala el recorrido del menú van escritos tal cual en el
+  // `data-recorrido` (la prueba de anclajes los busca en el código); el resto, con la
+  // misma regla (`anclaDelBloque`).
 
   const pintarBloque = ({ section, entradas }, sIdx, { sinRotulo = false, nombre } = {}) => {
     const sectionLabel = nombre || applyLabel(nombreDeSeccion(section, user), activeProject?.sidebar_labels);
@@ -1779,14 +1774,22 @@ export default function Sidebar({ onNavigate, collapsed = false, onToggleCollaps
     }
     if (sinRotulo) {
       return (
-        <div key={section.label} className="space-y-0.5" data-recorrido={anclaDe(section.label)}>
+        <div key={section.label} className="space-y-0.5" data-recorrido={section.label === 'Hoy' ? 'menu-hoy' : anclaDelBloque(section.label)}>
           {entradas.map(pintarEntrada)}
         </div>
       );
     }
     const isOpen = !!openSections[section.label];
     return (
-      <div key={section.label} className="space-y-0.5" data-recorrido={anclaDe(section.label)}>
+      <div
+        key={section.label}
+        className="space-y-0.5"
+        data-recorrido={section.label === 'Comercial' ? 'menu-comercial'
+          : section.label === 'Alumnos y campus' ? 'menu-alumnos-y-campus'
+            : section.label === 'Dinero' ? 'menu-dinero'
+              : section.label === 'Más' ? 'menu-mas'
+                : anclaDelBloque(section.label)}
+      >
         <button
           type="button"
           onClick={() => toggleSection(section.label)}
@@ -1816,7 +1819,7 @@ export default function Sidebar({ onNavigate, collapsed = false, onToggleCollaps
         // Cada bloque de antes, en su caja sin rótulo: así el recorrido sigue
         // encontrando «Comercial» o «Dinero» aunque se lean juntos.
         const cajas = registrables.map((b) => (
-          <div key={b.section.label} className={movil ? undefined : 'space-y-0.5'} data-recorrido={anclaDe(b.section.label)}>
+          <div key={b.section.label} className={movil ? undefined : 'space-y-0.5'} data-recorrido={anclaDelBloque(b.section.label)}>
             {b.entradas.map(pintarEntrada)}
           </div>
         ));
