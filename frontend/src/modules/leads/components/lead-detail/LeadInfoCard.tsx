@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { X, Check } from '@phosphor-icons/react';
 import { telefonoImposible } from '@/shared/lib/telefono';
 import { nombreDelPais } from '@/shared/lib/paises';
@@ -16,6 +16,8 @@ interface LeadInfoCardProps {
   onUpdate: (fields: Partial<Lead>) => Promise<unknown> | unknown;
   /** La campaña por la que entró (de sus UTM), para «Origen». */
   campana?: string | null;
+  /** El detalle del origen (todas sus UTM): se abre pulsando «Origen». */
+  detalleOrigen?: ReactNode;
 }
 
 const CANAL_OPTIONS = [
@@ -29,8 +31,9 @@ const CANAL_OPTIONS = [
   { value: 'chatgpt_ia', label: 'ChatGPT IA' },
 ];
 
-export default function LeadInfoCard({ lead, onUpdate, campana }: LeadInfoCardProps) {
+export default function LeadInfoCard({ lead, onUpdate, campana, detalleOrigen }: LeadInfoCardProps) {
   const [editMode, setEditMode] = useState(false);
+  const [verOrigen, setVerOrigen] = useState(false);
   const [nombre, setNombre] = useState('');
   const [email, setEmail] = useState('');
   const [telefono, setTelefono] = useState('');
@@ -123,7 +126,17 @@ export default function LeadInfoCard({ lead, onUpdate, campana }: LeadInfoCardPr
           // Sin correo, lo dice: antes el campo quedaba en blanco (QA, 07/12).
           ['Correo', lead.email || <span className="text-tenue">Sin correo</span>],
           ['País', nombreDelPais(lead.pais || lead.pais_origen) || <span className="text-tenue">Sin país</span>],
-          ['Origen', origen || <span className="text-tenue">Sin origen</span>],
+          // El origen se lee de un vistazo; las UTM completas, al pulsarlo.
+          ['Origen', detalleOrigen ? (
+            <>
+              <button type="button" onClick={() => setVerOrigen((v) => !v)} aria-expanded={verOrigen}
+                title={verOrigen ? 'Ocultar el detalle del origen' : 'Ver el detalle del origen (UTM)'}
+                className="text-left hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+                {origen || <span className="text-tenue">Sin origen</span>}
+              </button>
+              {verOrigen && <div className="mt-2">{detalleOrigen}</div>}
+            </>
+          ) : origen || <span className="text-tenue">Sin origen</span>],
           // Las etiquetas que la gestora tiene en SU WhatsApp (#138): no son el estado
           // del CRM, por eso van con borde y sin relleno, como en el chat.
           (lead.etiquetas_wa || []).length > 0 && ['WhatsApp', (

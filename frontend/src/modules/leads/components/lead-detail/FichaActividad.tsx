@@ -30,9 +30,16 @@ function sucesosDeLaFicha(interacciones: Interaction[], timeline: TimelineItem[]
   for (const it of interacciones) {
     const t = TIPO[it.tipo] || TIPO.nota;
     const autor = it.created_by_nombre ? ` · ${it.created_by_nombre}` : '';
+    const nota = (it.nota || '').trim();
+    // Una llamada o un WhatsApp se leen en el título («Llamada · no contesta»); la
+    // nota, entre comillas debajo. Si el texto es largo, va debajo también.
+    const corta = it.tipo !== 'nota' && nota && nota.length <= 48;
     lista.push({
-      id: `i-${it.id}`, icono: t.icono, titulo: t.texto,
-      detalle: it.tipo === 'nota' ? <>«{it.nota || 'Sin texto'}»{autor}</> : <>{it.nota || 'Sin nota'}{autor}</>,
+      id: `i-${it.id}`, icono: t.icono,
+      titulo: corta ? `${t.texto} · ${nota.charAt(0).toLowerCase()}${nota.slice(1)}` : t.texto,
+      detalle: it.tipo === 'nota'
+        ? <>«{nota || 'Sin texto'}»{autor}</>
+        : corta ? (it.created_by_nombre || undefined) : <>{nota || 'Sin nota'}{autor}</>,
       cuando: haceCuanto(it.fecha), ts: ts(it.fecha),
     });
   }
@@ -49,8 +56,10 @@ function sucesosDeLaFicha(interacciones: Interaction[], timeline: TimelineItem[]
       cuando: haceCuanto(v.fecha_conversion), ts: ts(v.fecha_conversion),
     });
     for (const p of v.payments || []) {
+      // Si el cobro es de una cuota, se dice cuál.
+      const cuota = resumen.cuotas.find((c) => c.payment_id === p.id);
       lista.push({
-        id: `p-${p.id}`, icono: Check, titulo: 'Pago recibido',
+        id: `p-${p.id}`, icono: Check, titulo: cuota ? `Cuota ${cuota.numero} pagada` : 'Pago recibido',
         detalle: `${euros(p.importe)}${p.notas ? ` · ${p.notas}` : ''}`,
         cuando: haceCuanto(p.fecha), ts: ts(p.fecha) + 1,
       });

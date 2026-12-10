@@ -30,9 +30,14 @@ interface Props {
   onChanged?: (newStatus: string) => void;
   /** En la ficha: «Convertido» lleva a registrar la venta, en vez de solo avisar. */
   alConvertir?: () => void;
+  /**
+   * En la cabecera de la ficha: si hay algo que resolver (una cuota vencida), la
+   * píldora dice eso en vez del estado, y sigue abriendo el cambio de estado.
+   */
+  aviso?: { texto: string; clase: string } | null;
 }
 
-export default function QuickStatusChange({ leadId, currentStatus, responsableId, onChanged, alConvertir }: Props) {
+export default function QuickStatusChange({ leadId, currentStatus, responsableId, onChanged, alConvertir, aviso }: Props) {
   const { user } = useAuth() as { user: { userId: number; role: string } | null };
   const [open, setOpen] = useState(false);
   // El menu se pinta en un portal con posicion fija: dentro de la tabla quedaba
@@ -116,11 +121,14 @@ export default function QuickStatusChange({ leadId, currentStatus, responsableId
           ref={btnRef}
           onClick={abrir}
           disabled={saving}
-          title="Cambiar estado"
-          className={`inline-flex items-center gap-1 whitespace-nowrap px-2 py-0.5 rounded text-xs font-medium cursor-pointer transition-all hover:ring-2 hover:ring-primary/40 ${STATUS_STYLES[currentStatus] || 'bg-muted text-muted-foreground'} ${saving ? 'opacity-50' : ''}`}
+          title={aviso ? `${aviso.texto} · estado: ${STATUS_LABELS[currentStatus] || currentStatus}. Pulsa para cambiar el estado` : 'Cambiar estado'}
+          aria-label={aviso ? `${aviso.texto}. Estado: ${STATUS_LABELS[currentStatus] || currentStatus}. Cambiar estado` : undefined}
+          className={aviso
+            ? `inline-flex items-center whitespace-nowrap rounded-full px-2 py-px text-xs font-medium cursor-pointer transition-all hover:ring-2 hover:ring-primary/40 ${aviso.clase} ${saving ? 'opacity-50' : ''}`
+            : `inline-flex items-center gap-1 whitespace-nowrap px-2 py-0.5 rounded text-xs font-medium cursor-pointer transition-all hover:ring-2 hover:ring-primary/40 ${STATUS_STYLES[currentStatus] || 'bg-muted text-muted-foreground'} ${saving ? 'opacity-50' : ''}`}
         >
-          {STATUS_LABELS[currentStatus] || currentStatus}
-          <CaretDown size={10} weight="bold" className="opacity-70" />
+          {aviso ? aviso.texto : STATUS_LABELS[currentStatus] || currentStatus}
+          {!aviso && <CaretDown size={10} weight="bold" className="opacity-70" />}
         </button>
 
         {open && menuPos && createPortal(

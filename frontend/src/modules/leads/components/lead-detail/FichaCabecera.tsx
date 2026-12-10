@@ -3,7 +3,7 @@ import { createPortal } from 'react-dom';
 import { useLocation, useNavigate } from 'react-router-dom';
 import {
   CaretLeft, NotePencil, WhatsappLogo, Phone, ChatCircle, FileText, GitMerge, CalendarCheck,
-  EnvelopeSimple, UserSwitch,
+  EnvelopeSimple, UserSwitch, BookmarkSimple,
 } from '@phosphor-icons/react';
 import { useCabecera } from '@/shared/components/layout/CabeceraContext';
 import MenuAcciones, { OpcionMenu, SeparadorMenu } from '@/shared/components/ui/MenuAcciones';
@@ -30,7 +30,7 @@ const BOTON = 'inline-flex h-8 items-center gap-[7px] whitespace-nowrap rounded-
  */
 export default function FichaCabecera({
   lead, isAdmin, onEstadoCambiado, onConvertir, onNota, onRecordatorio, onCorreo, onReasignar, onFusionar,
-  onLlamada, onWhatsapp,
+  onInteres, aviso, onLlamada, onWhatsapp,
 }: {
   lead: Lead;
   isAdmin: boolean;
@@ -42,6 +42,10 @@ export default function FichaCabecera({
   onCorreo: () => void;
   onReasignar: () => void;
   onFusionar: () => void;
+  /** Abre «Interés y becas» para añadir otro programa que le interesa. */
+  onInteres?: () => void;
+  /** Lo que hay que resolver ya (una cuota vencida): sale en la píldora del estado. */
+  aviso?: { texto: string; clase: string } | null;
   onLlamada?: (nota: string) => Promise<unknown> | unknown;
   onWhatsapp?: (nota: string) => Promise<unknown> | unknown;
 }) {
@@ -80,7 +84,7 @@ export default function FichaCabecera({
       <h1 className="min-w-0 truncate text-[15px] font-semibold">{lead.nombre}</h1>
       {/* El estado se cambia aquí mismo: el paso «Cambiar estado» del recorrido (#941). */}
       <span data-recorrido="ficha-estado" className="flex-none">
-        <QuickStatusChange leadId={lead.id} currentStatus={lead.estado} responsableId={lead.responsable_id} onChanged={onEstadoCambiado} alConvertir={onConvertir} />
+        <QuickStatusChange leadId={lead.id} currentStatus={lead.estado} responsableId={lead.responsable_id} onChanged={onEstadoCambiado} alConvertir={onConvertir} aviso={aviso} />
       </span>
       <span className="hidden min-w-0 truncate text-[13px] text-tenue md:inline">
         {campus}{campus && ' · '}
@@ -114,6 +118,7 @@ export default function FichaCabecera({
           {lead.email && <OpcionMenu icono={<EnvelopeSimple size={16} aria-hidden="true" />} onClick={onCorreo}>Enviar correo</OpcionMenu>}
           <OpcionMenu icono={<FileText size={16} aria-hidden="true" />} title="Emitir una proforma (presupuesto) para este prospecto, sin convertir"
             onClick={() => navigate(`/finanzas/facturas/nueva?tipo=proforma&leadId=${lead.id}`)}>Emitir proforma</OpcionMenu>
+          {onInteres && <OpcionMenu icono={<BookmarkSimple size={16} aria-hidden="true" />} onClick={onInteres}>Añadir programa de interés</OpcionMenu>}
           <SeparadorMenu />
           {reasigna && <OpcionMenu icono={<UserSwitch size={16} aria-hidden="true" />} onClick={onReasignar}>Reasignar</OpcionMenu>}
           {/* Por permiso, no por rol (#423): también la líder de equipo, dentro del suyo (CRM#1105). */}

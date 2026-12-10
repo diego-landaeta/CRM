@@ -14,7 +14,7 @@ import FichaActividad, { type PestanaFicha } from '../components/lead-detail/Fic
 import FichaColumnaDatos, { SinMarco } from '../components/lead-detail/FichaColumnaDatos';
 import SeccionPlegable from '@/shared/components/ui/SeccionPlegable';
 import AvanceMoodleBloque from '@/modules/clients/components/AvanceMoodle';
-import { useResumenDeLaFicha } from '../hooks/useResumenDeLaFicha';
+import { cuotaVencida, useResumenDeLaFicha } from '../hooks/useResumenDeLaFicha';
 import LeadInfoCard from '../components/lead-detail/LeadInfoCard';
 import LeadProductsCard from '../components/lead-detail/LeadProductsCard';
 // El proceso comercial de esta persona: que paso le toca y por donde va.
@@ -99,6 +99,14 @@ export default function LeadDetailPage() {
   // del proceso: escrito a pelo, la ventana sigue empezando en blanco.
   const [plantillaCorreo, setPlantillaCorreo] = useState<number | null>(null);
   const [emailRefreshKey, setEmailRefreshKey] = useState(0);
+  // Las secciones de abajo salen si tienen algo: cuántos programas y correos hay al cargar.
+  const [cuentaInteres, setCuentaInteres] = useState<number | null>(null);
+  const [cuentaCorreos, setCuentaCorreos] = useState<number | null>(null);
+  const [verInteres, setVerInteres] = useState(false);
+  // Desde el «⋮»: abre la sección y la trae a la vista, que está al final de la columna.
+  useEffect(() => {
+    if (verInteres) document.getElementById('ficha-interes')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }, [verInteres]);
 
   const isAdmin = user?.role === 'superadmin' || user?.role === 'admin';
 
@@ -158,17 +166,20 @@ export default function LeadDetailPage() {
 
   const extras = (
     <>
-      <SeccionPlegable titulo="Interés y becas" abierta={false}>
-        <SinMarco><LeadProductsCard leadId={lead.id} projectId={lead.project_id} isAdmin={isAdmin} /></SinMarco>
-      </SeccionPlegable>
-      <SeccionPlegable titulo="Origen" abierta={false}>
-        <SinMarco><LeadUtmsCard utms={utms} leadOrigen={lead.origen} /></SinMarco>
-      </SeccionPlegable>
-      <SeccionPlegable titulo={`Recordatorios${reminders.filter((x) => !x.completado).length ? ` · ${reminders.filter((x) => !x.completado).length}` : ''}`} abierta={false}>
-        <SinMarco><LeadRemindersCard reminders={reminders} onOpen={() => setReminderOpen(true)} onComplete={completeReminder} /></SinMarco>
-      </SeccionPlegable>
-      <SeccionPlegable titulo="Correos" abierta={false}>
-        <SinMarco><LeadEmailsCard leadId={lead.id} hasEmail={!!lead.email} onCompose={() => setEmailOpen(true)} refreshKey={emailRefreshKey} /></SinMarco>
+      {/* Montadas siempre (cargan solas), pero solo se ven si tienen algo. Añadir un
+          programa se pide desde el «⋮» de la cabecera; un correo, desde «Enviar correo». */}
+      <div id="ficha-interes" className={cuentaInteres || verInteres ? 'scroll-mt-40' : 'hidden'}>
+        <SeccionPlegable key={verInteres ? 'interes-abierto' : 'interes'} titulo="Interés y becas" abierta={verInteres}>
+          <SinMarco><LeadProductsCard leadId={lead.id} projectId={lead.project_id} isAdmin={isAdmin} alCargar={setCuentaInteres} /></SinMarco>
+        </SeccionPlegable>
+      </div>
+      {reminders.length > 0 && (
+        <SeccionPlegable titulo={`Recordatorios${reminders.filter((x) => !x.completado).length ? ` · ${reminders.filter((x) => !x.completado).length}` : ''}`} abierta={false}>
+          <SinMarco><LeadRemindersCard reminders={reminders} onOpen={() => setReminderOpen(true)} onComplete={completeReminder} /></SinMarco>
+        </SeccionPlegable>
+      )}
+      <SeccionPlegable titulo="Correos" abierta={false} className={cuentaCorreos ? undefined : 'hidden'}>
+        <SinMarco><LeadEmailsCard leadId={lead.id} hasEmail={!!lead.email} onCompose={() => setEmailOpen(true)} refreshKey={emailRefreshKey} alCargar={setCuentaCorreos} /></SinMarco>
       </SeccionPlegable>
     </>
   );
@@ -240,6 +251,9 @@ export default function LeadDetailPage() {
         onCorreo={() => setEmailOpen(true)}
         onReasignar={() => setReassignOpen(true)}
         onFusionar={() => setMergeOpen(true)}
+        onInteres={() => setVerInteres(true)}
+        // Lo que hay que resolver ya sale en la píldora, en vez del estado.
+        aviso={resumen.cuotas.some((c) => cuotaVencida(c)) ? { texto: 'Cuota vencida', clase: 'bg-destructive-soft text-destructive-soft-foreground' } : null}
         onLlamada={(nota) => addInteraction('llamada', nota)}
         onWhatsapp={(nota) => addInteraction('whatsapp', nota)}
       />
@@ -251,7 +265,7 @@ export default function LeadDetailPage() {
           <FichaColumnaDatos
             lead={lead}
             resumen={resumen}
-            contacto={<LeadInfoCard lead={lead} onUpdate={updateLead} campana={utms?.utm_campaign} />}
+            contacto={<LeadInfoCard lead={lead} onUpdate={updateLead} campana={utms?.utm_campaign} detalleOrigen={<LeadUtmsCard utms={utms} leadOrigen={lead.origen} />} />}
             proceso={(
               <AgendaDelProspecto
                 enSeccion

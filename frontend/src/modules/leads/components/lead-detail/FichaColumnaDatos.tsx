@@ -50,7 +50,8 @@ export default function FichaColumnaDatos({
           <ListaDatos filas={[
             ['Programa', venta.producto_contratado || 'Sin producto'],
             ['Importe', <span className="tabular-nums">{euros(venta.importe_total)}{cuotas.length > 1 ? ` en ${cuotas.length} cuotas` : ''}</span>],
-            ['Cobrado', <span className="tabular-nums">{euros(venta.importe_pagado)}</span>],
+            // Con cuotas, lo cobrado ya se lee en «Cuotas»; sin ellas, aquí.
+            cuotas.length === 0 && ['Cobrado', <span className="tabular-nums">{euros(venta.importe_pagado)}</span>],
             factura && ['Factura', `${factura.factura_codigo}${factura.factura_estado ? ` · ${factura.factura_estado}` : ''}`],
             resumen.ventas.length > 1 && ['Otras', <button type="button" onClick={onVerPagos} className={ENLACE}>{resumen.ventas.length - 1} venta{resumen.ventas.length > 2 ? 's' : ''} más</button>],
           ]} />
