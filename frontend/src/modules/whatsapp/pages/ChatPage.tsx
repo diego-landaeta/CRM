@@ -1448,16 +1448,16 @@ function ChatPageConWhatsapp() {
   // forma de saber quien lo habia mandado sin abrir el chat. WhatsApp escribe
   // «Dieguis: Sticker» y «Tu: Sticker», y eso es lo que se hace aqui.
   //
-  // Solo en grupos. En el chat de una persona el nombre ya esta arriba, y
-  // WhatsApp tampoco lo repite ahi.
+  // En el chat de una persona, solo «Tú» (rediseño #1441): su nombre ya está
+  // arriba, pero así se ve de un vistazo si falta contestarle.
   //
   // Nada si no hay nada que adelantar —no llegan mensajes— ni cuando el
   // adelanto no es un mensaje: «no escribir» es un aviso nuestro, no algo que
   // haya dicho nadie.
   const quienMandoDe = (c: ChatWhatsapp) => {
-    if (!c.es_grupo || c.no_escribir || !c.ultimo_direccion) return null;
+    if (c.no_escribir || !c.ultimo_direccion) return null;
     if (c.ultimo_direccion === 'saliente') return 'Tú';
-    return conTexto(c.ultimo_autor) || null;
+    return c.es_grupo ? conTexto(c.ultimo_autor) || null : null;
   };
   // Ya vienen filtrados del servidor. Antes se filtraba aqui, sobre las 50
   // cargadas, y por eso no aparecia nada de mas atras.

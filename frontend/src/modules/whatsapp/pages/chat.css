@@ -2205,3 +2205,7 @@
 /* El estado, del ancho de su texto: en la rejilla se estiraba a toda la fila. */
 .wa-persona .wa-persona-datos dd > * { justify-self: start; }
 .wa-persona .wa-persona-datos dd { display: grid; justify-items: start; }
+/* La librería deja 2,65em debajo del último mensaje para su «escribiendo…», que
+   aquí no se usa: el último mensaje queda pegado al relleno de la lista. */
+.wa-marco .cs-message-list__scroll-wrapper > .cs-message:nth-last-child(4),
+.wa-marco .cs-message-list__scroll-wrapper > .cs-message-group:nth-last-child(4) { margin-bottom: 0; }
