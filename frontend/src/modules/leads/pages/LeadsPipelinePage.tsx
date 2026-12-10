@@ -370,7 +370,7 @@ export default function LeadsPipelinePage() {
 
       {/* Filtros de próximo contacto */}
       <div className="flex items-center gap-2 flex-wrap bg-card border border-border rounded-lg p-2">
-        <span className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground px-2">
+        <span className="text-[11px] font-medium text-muted-foreground px-2">
           Próximo contacto:
         </span>
         {([

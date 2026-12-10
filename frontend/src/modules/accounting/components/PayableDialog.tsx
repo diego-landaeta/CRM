@@ -57,7 +57,7 @@ export default function PayableDialog({ projectId, onClose, onSaved }: Props) {
   return (
     <Portal>
       <div className="fixed inset-0 !m-0 z-[70] flex items-center justify-center sm:p-4">
-        <div className="fixed inset-0 !m-0 bg-black/50 backdrop-blur-sm" onClick={onClose} />
+        <div className="fixed inset-0 !m-0 bg-black/40" onClick={onClose} />
         <form onSubmit={handleSubmit} className="relative bg-card rounded-lg border border-border w-full max-w-lg mx-3 sm:mx-0 p-6 space-y-3 max-h-[90vh] overflow-y-auto">
           <div className="flex items-center justify-between">
             <h2 className="text-lg font-semibold">Nueva factura por pagar</h2>

@@ -493,7 +493,7 @@ function Registro({ configs, version, vista, proyectos }: { configs: ConfigAsign
       </div>
       <div className="overflow-x-auto rounded-md border border-border bg-card">
         <table className="w-full text-sm">
-          <thead className="bg-muted/50 text-left text-[11px] uppercase tracking-wide text-muted-foreground">
+          <thead className="bg-muted/50 text-left text-[11px] text-muted-foreground">
             <tr><th className="px-3 py-2">Cuándo</th><th className="px-3 py-2">Campus · formulario</th><th className="px-3 py-2">Escenario</th><th className="px-3 py-2">Gestora · por qué</th><th className="px-3 py-2">Envío</th></tr>
           </thead>
           <tbody>

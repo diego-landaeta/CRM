@@ -32,7 +32,7 @@ import PasoAPaso, { EnlaceFuera, Ruta } from '@/shared/components/ui/PasoAPaso';
 
 const CAMPO = 'mt-1 w-full h-9 px-3 rounded-md border border-border bg-muted/30 text-sm '
   + 'focus:outline-none focus:ring-2 focus:ring-primary/40 disabled:opacity-60';
-const ROTULO = 'text-xs font-bold uppercase text-muted-foreground';
+const ROTULO = 'text-xs font-medium text-muted-foreground';
 
 interface Empresa { id: number; razon_social: string; alias?: string | null; project_id: number | null }
 
@@ -126,7 +126,7 @@ export default function BuzonesDialog({ onCerrar, onCambio }: Props) {
 
   return (
     <Portal>
-      <div className="fixed inset-0 !m-0 z-[60] flex items-center justify-center sm:p-4 bg-black/50 backdrop-blur-sm"
+      <div className="fixed inset-0 !m-0 z-[60] flex items-center justify-center sm:p-4 bg-black/40"
         onClick={() => !ocupado && onCerrar()}>
         <div ref={ref} role="dialog" aria-modal="true" aria-labelledby={tituloId}
           onClick={(e) => e.stopPropagation()}

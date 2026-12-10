@@ -202,7 +202,7 @@ export default function InvoiceButton({ projectId, leadId, conversionId, items, 
       {/* Confirmación: proforma sin pago o factura cuando ya existe un cobro. */}
       {choiceOpen && (
         <div className="fixed inset-0 z-[85] flex items-center justify-center p-4" onClick={() => setChoiceOpen(false)}>
-          <div className="fixed inset-0 bg-black/60 backdrop-blur-sm" />
+          <div className="fixed inset-0 bg-black/40" />
           {/* `text-left` a proposito: este cuadro se pinta DENTRO de la celda de
               la tabla, que es `text-right`, y el alineado se hereda por el DOM
               aunque el modal flote encima. Se veia todo pegado a la derecha. */}

@@ -330,7 +330,7 @@ export default function AIChatPage() {
         {/* Las conversaciones de antes. Se guardan en el servidor desde
             siempre y no habia forma de volver a ellas. */}
         <aside className="hidden xl:flex flex-col min-h-0 rounded-lg border border-border bg-card shadow-sm p-3">
-          <p className="text-xs font-bold uppercase tracking-wide text-muted-foreground mb-2.5 px-1">
+          <p className="text-xs font-medium text-muted-foreground mb-2.5 px-1">
             Anteriores
           </p>
           {!conversaciones.length ? (

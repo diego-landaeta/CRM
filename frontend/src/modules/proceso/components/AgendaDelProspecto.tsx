@@ -170,7 +170,7 @@ export default function AgendaDelProspecto({
            ? 'border-destructive/30 bg-destructive-soft'
             : 'border-info/30 bg-info-soft')
         }>
-          <p className="text-[10px] font-bold uppercase tracking-wide text-muted-foreground">
+          <p className="text-[10px] font-medium text-muted-foreground">
             Ahora le toca
           </p>
           <p className="mt-0.5 text-sm font-semibold">

@@ -128,7 +128,7 @@ function Estado({ c }: { c: Conector }) {
 function QueNoEsEsto() {
   return (
     <div className="mx-auto max-w-xl space-y-2">
-      <p className="px-1 text-[11px] font-bold uppercase tracking-wider text-muted-foreground/60">
+      <p className="px-1 text-[11px] font-medium text-muted-foreground/60">
         Si buscabas otra cosa
       </p>
 

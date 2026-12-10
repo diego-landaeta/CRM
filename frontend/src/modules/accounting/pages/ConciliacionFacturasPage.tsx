@@ -76,7 +76,7 @@ const mensajeDe = (e: unknown) => {
 
 function Seguro() {
   return (
-    <span className="inline-flex items-center gap-1 text-[11px] font-semibold px-2 py-0.5 rounded-full bg-success-soft text-success-soft-foreground whitespace-nowrap">
+    <span className="inline-flex items-center gap-1 text-[11px] font-medium px-2 py-0.5 rounded-full bg-success-soft text-success-soft-foreground whitespace-nowrap">
       <CheckCircle size={12} weight="bold" /> Seguro
     </span>
   );
@@ -248,7 +248,7 @@ export default function ConciliacionFacturasPage() {
             ) : (
               <div className="relative overflow-x-auto">
                 <table className="w-full text-sm block sm:table">
-                  <thead className="hidden sm:table-header-group text-left text-[11px] uppercase tracking-wide text-muted-foreground">
+                  <thead className="hidden sm:table-header-group text-left text-[11px] text-muted-foreground">
                     <tr>
                       <th className="px-3 py-2 font-medium">Factura</th>
                       <th className="px-3 py-2 font-medium">Cliente</th>
@@ -309,7 +309,7 @@ export default function ConciliacionFacturasPage() {
             ) : (
               <div className="relative overflow-x-auto">
                 <table className="w-full text-sm block sm:table">
-                  <thead className="hidden sm:table-header-group text-left text-[11px] uppercase tracking-wide text-muted-foreground">
+                  <thead className="hidden sm:table-header-group text-left text-[11px] text-muted-foreground">
                     <tr>
                       <th className="px-3 py-2 font-medium">Cobro</th>
                       <th className="px-3 py-2 font-medium">Cliente</th>

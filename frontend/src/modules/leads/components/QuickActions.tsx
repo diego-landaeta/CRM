@@ -104,7 +104,7 @@ export default function QuickActions({
                 className="absolute right-0 top-full mt-1 bg-card border border-border rounded-md py-1 min-w-60 z-40"
                 style={{ boxShadow: '0 4px 12px rgba(0,0,0,0.12)' }}
               >
-                <div className="px-3 py-1.5 text-[10px] uppercase tracking-wide text-muted-foreground font-semibold">Plantillas</div>
+                <div className="px-3 py-1.5 text-[10px] text-muted-foreground font-medium">Plantillas</div>
                 <button
                   type="button"
                   onClick={() => openWhatsappWithTemplate(null)}

@@ -222,7 +222,7 @@ export default function DocumentsConfigPage() {
 
       {/* Counters por proyecto */}
       <section>
-        <h3 className="text-xs font-bold uppercase tracking-wider text-muted-foreground/70 mb-3 px-1">
+        <h3 className="text-xs font-medium text-muted-foreground/70 mb-3 px-1">
           Numeración por proyecto
         </h3>
         <div className="grid gap-3 md:grid-cols-2">
@@ -356,7 +356,7 @@ function EditCounterDialog({ row, value, onChange, saving, onCancel, onSave }: E
   const goingDown = Number.isFinite(v) && row.next != null && v < row.next;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm p-4" onClick={onCancel}>
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4" onClick={onCancel}>
       <div
         role="dialog"
         aria-modal="true"

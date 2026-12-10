@@ -250,7 +250,7 @@ function SequenceEditor({ seq, onSave, onClose }: SequenceEditorProps) {
           </FilaCampos>
 
           <div className="space-y-3 pt-2 border-t border-border">
-            <p className="px-1 text-tabla uppercase text-muted-foreground">Pasos</p>
+            <p className="px-1 text-tabla text-muted-foreground">Pasos</p>
             {s.steps.map((step, i) => {
               const usingTemplate = step.template_id != null && step.template_id > 0;
               return (

@@ -190,17 +190,17 @@ export default function CorregirTareaPage() {
     <form onSubmit={(e) => { e.preventDefault(); guardar(true); }} className="flex h-full flex-col">
       <div className="flex-1 space-y-5 p-4">
         <div>
-          <p className="text-tabla uppercase text-muted-foreground">Estado</p>
+          <p className="text-tabla text-muted-foreground">Estado</p>
           <p className="mt-1"><EstadoFila e={actual} max={max} /></p>
           {actual.entregadaAt && <p className="text-secundario text-muted-foreground">Entregada el {fecha(actual.entregadaAt)}</p>}
         </div>
         <div className="space-y-1.5">
-          <label htmlFor="nota" className="text-tabla uppercase text-muted-foreground">Nota</label>
+          <label htmlFor="nota" className="text-tabla text-muted-foreground">Nota</label>
           {campoNota('h-12')}
           {yaTieneNota}
         </div>
         <div className="space-y-1.5">
-          <label htmlFor="comentario" className="text-tabla uppercase text-muted-foreground">Comentario para el alumno</label>
+          <label htmlFor="comentario" className="text-tabla text-muted-foreground">Comentario para el alumno</label>
           {campoComentario(7)}
         </div>
       </div>
@@ -216,11 +216,11 @@ export default function CorregirTareaPage() {
     <form onSubmit={(e) => { e.preventDefault(); guardar(true); }} className="space-y-2 bg-muted/20 px-4 py-3 sm:px-6">
       <div className="grid gap-3 sm:grid-cols-[9rem_minmax(0,1fr)]">
         <div className="space-y-1">
-          <label htmlFor="nota" className="text-tabla uppercase text-muted-foreground">Nota</label>
+          <label htmlFor="nota" className="text-tabla text-muted-foreground">Nota</label>
           {campoNota('h-10')}
         </div>
         <div className="space-y-1">
-          <label htmlFor="comentario" className="text-tabla uppercase text-muted-foreground">Comentario para el alumno</label>
+          <label htmlFor="comentario" className="text-tabla text-muted-foreground">Comentario para el alumno</label>
           {campoComentario(2)}
         </div>
       </div>
@@ -352,7 +352,7 @@ export default function CorregirTareaPage() {
                         {actual.texto && <div className="whitespace-pre-wrap text-normal leading-7 text-foreground">{actual.texto}</div>}
                         {actual.archivos.length > 0 && (
                           <div>
-                            <p className="mb-2 text-tabla uppercase text-muted-foreground">Archivos · {actual.archivos.length}</p>
+                            <p className="mb-2 text-tabla text-muted-foreground">Archivos · {actual.archivos.length}</p>
                             <ul className="grid gap-2 [grid-template-columns:repeat(auto-fill,minmax(15rem,1fr))]">
                               {actual.archivos.map((a, i) => (
                                 <li key={`${i}-${a.nombre}`}>

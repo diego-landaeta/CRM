@@ -263,7 +263,7 @@ export default function FieldDefinitionsPage() {
       {/* Preview de los campos en un formulario */}
       {fields.length > 0 && (
         <section className="bg-card border border-border rounded-2xl p-4 space-y-3">
-          <h3 className="text-sm font-bold uppercase text-muted-foreground">Preview</h3>
+          <h3 className="text-sm font-medium text-muted-foreground">Preview</h3>
           <p className="text-xs text-muted-foreground">Así se verán al editar un {tabMeta?.label.toLowerCase().replace(/s$/, '') || 'registro'}.</p>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             {fields.map((f) => (
@@ -317,7 +317,7 @@ function FieldEditorDialog({ field, onChange, onSave, onClose, isEdit }: FieldEd
   }
 
   return (
-    <div className="fixed inset-0 z-[60] flex items-center justify-center p-4 bg-black/50 backdrop-blur-sm" onClick={onClose}>
+    <div className="fixed inset-0 z-[60] flex items-center justify-center p-4 bg-black/40" onClick={onClose}>
       <div className="bg-card rounded-2xl border border-border shadow-2xl max-w-md w-full max-h-[90vh] overflow-y-auto" onClick={(e) => e.stopPropagation()}>
         <header className="flex items-center justify-between p-5 border-b border-border">
           <h3 className="font-extrabold">{isEdit ? 'Editar campo' : 'Nuevo campo'}</h3>

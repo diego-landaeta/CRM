@@ -653,13 +653,13 @@ function DesgloseDeLaFactura({ d }: { d: DesgloseDeFactura }) {
       <div className="flex flex-wrap items-center justify-between gap-2 px-3 py-2 border-b border-border text-sm">
         <strong>{conLineas ? 'Importe y desglose' : 'Importe'}</strong>
         {d.cuadra === false && (
-          <span className="rounded-full px-2 py-0.5 text-xs font-semibold bg-warning-soft text-warning-soft-foreground">No cuadra</span>
+          <span className="rounded-full px-2 py-0.5 text-xs font-medium bg-warning-soft text-warning-soft-foreground">No cuadra</span>
         )}
         {d.cuadra === true && (
-          <span className="rounded-full px-2 py-0.5 text-xs font-semibold bg-success-soft text-success-soft-foreground">Cuadra con el PDF</span>
+          <span className="rounded-full px-2 py-0.5 text-xs font-medium bg-success-soft text-success-soft-foreground">Cuadra con el PDF</span>
         )}
         {d.cuadra === null && (
-          <span className="rounded-full px-2 py-0.5 text-xs font-semibold bg-muted text-muted-foreground">{d.es_pdf ? 'PDF sin leer' : 'Foto sin leer'}</span>
+          <span className="rounded-full px-2 py-0.5 text-xs font-medium bg-muted text-muted-foreground">{d.es_pdf ? 'PDF sin leer' : 'Foto sin leer'}</span>
         )}
       </div>
       <dl className={`grid grid-cols-2 gap-x-4 gap-y-0.5 px-3 py-2 text-sm tabular-nums ${conLineas ? 'border-b border-border' : ''}`}>
@@ -672,7 +672,7 @@ function DesgloseDeLaFactura({ d }: { d: DesgloseDeFactura }) {
       </dl>
       {conLineas && (<>
       <table className="w-full text-tabla">
-        <thead className="bg-muted/50 text-left text-xs uppercase tracking-wide text-muted-foreground">
+        <thead className="bg-muted/50 text-left text-xs text-muted-foreground">
           <tr>
             <th className="px-3 py-1.5">Encargo</th><th className="px-3 py-1.5">Campus</th>
             <th className="px-3 py-1.5 text-right">Horas</th><th className="px-3 py-1.5 text-right">Tarifa</th><th className="px-3 py-1.5 text-right">Importe</th>

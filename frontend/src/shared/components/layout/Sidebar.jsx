@@ -1184,7 +1184,7 @@ export function NavItem({ to, href, icon: Icon, label, detail, badge, labelOverr
           </span>
         )}
         {!collapsed && badge && (
-          <span className="ml-auto text-[10px] font-bold bg-primary/10 text-primary rounded-full px-2 py-0.5">
+          <span className="ml-auto text-[10px] font-medium bg-primary/10 text-primary rounded-full px-2 py-0.5">
             {badge}
           </span>
         )}
@@ -1244,7 +1244,7 @@ export function NavItem({ to, href, icon: Icon, label, detail, badge, labelOverr
           </span>
         )}
           {!collapsed && badge && (
-            <span className="ml-auto text-[10px] font-bold bg-primary/10 text-primary rounded-full px-2 py-0.5">
+            <span className="ml-auto text-[10px] font-medium bg-primary/10 text-primary rounded-full px-2 py-0.5">
               {badge}
             </span>
           )}

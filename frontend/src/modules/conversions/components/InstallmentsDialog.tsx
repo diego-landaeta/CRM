@@ -345,7 +345,7 @@ export default function InstallmentsDialog({ conversion, onClose, onSaved }: Pro
 
   return (
     <div className="fixed inset-0 !m-0 z-[80] flex items-center justify-center sm:p-4">
-      <div className="fixed inset-0 !m-0 bg-black/60 backdrop-blur-sm" onClick={onClose} />
+      <div className="fixed inset-0 !m-0 bg-black/40" onClick={onClose} />
       <div role="dialog" className="relative bg-card sm:rounded-lg border border-border w-full max-w-2xl flex flex-col max-h-[90vh]">
         <div className="px-5 py-4 border-b border-border flex items-start gap-3">
           <div className="w-9 h-9 rounded-md bg-primary/10 text-primary flex items-center justify-center flex-shrink-0">
@@ -612,7 +612,7 @@ export default function InstallmentsDialog({ conversion, onClose, onSaved }: Pro
       {/* Mini-modal cobro de cuota: importe + fecha (no se asume hoy) */}
       {payingInst && (
         <div className="fixed inset-0 !m-0 z-[90] flex items-center justify-center p-4" onClick={() => setPayingInst(null)}>
-          <div className="fixed inset-0 bg-black/60 backdrop-blur-sm" />
+          <div className="fixed inset-0 bg-black/40" />
           <div role="dialog" className="relative bg-card rounded-lg border border-border w-full max-w-sm p-5" onClick={(e) => e.stopPropagation()}>
             <h4 className="font-semibold text-base mb-1">
               {payMode === 'edit' ? 'Editar pago' : 'Cobrar cuota'} #{payingInst.numero}

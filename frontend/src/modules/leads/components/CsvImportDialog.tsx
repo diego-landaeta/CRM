@@ -183,7 +183,7 @@ export default function CsvImportDialog({ open, onClose, projectId, onImported }
   return (
     <Portal>
       <div className="fixed inset-0 !m-0 z-[80] flex items-center justify-center sm:p-4">
-        <div className="fixed inset-0 !m-0 bg-black/60 backdrop-blur-sm" onClick={step !== 3 ? onClose : undefined} />
+        <div className="fixed inset-0 !m-0 bg-black/40" onClick={step !== 3 ? onClose : undefined} />
         <div role="dialog" className="relative bg-card sm:rounded-lg border border-border w-full max-w-2xl flex flex-col h-full sm:h-auto sm:max-h-[88vh]">
           {/* Header */}
           <div className="flex items-center justify-between px-5 py-4 border-b border-border">

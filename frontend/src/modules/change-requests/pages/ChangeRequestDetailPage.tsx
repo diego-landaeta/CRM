@@ -344,7 +344,7 @@ export default function ChangeRequestDetailPage() {
               onChange={(v) => setField('recomendacion_justif', v as any)} />
           </div>
         </div>
-        <h4 className="text-xs font-bold uppercase tracking-wider text-muted-foreground mt-4 mb-2">Plan de implementación (si se aprueba)</h4>
+        <h4 className="text-xs font-medium text-muted-foreground mt-4 mb-2">Plan de implementación (si se aprueba)</h4>
         <TextArea label="Alcance / piloto" disabled={!canEditPM}
           value={(getField('plan_alcance') as string) || ''}
           onChange={(v) => setField('plan_alcance', v as any)} />
@@ -354,7 +354,7 @@ export default function ChangeRequestDetailPage() {
         <TextArea label="Responsables" disabled={!canEditPM}
           value={(getField('plan_responsables') as string) || ''}
           onChange={(v) => setField('plan_responsables', v as any)} />
-        <h4 className="text-xs font-bold uppercase tracking-wider text-muted-foreground mt-4 mb-2">Línea base de versiones</h4>
+        <h4 className="text-xs font-medium text-muted-foreground mt-4 mb-2">Línea base de versiones</h4>
         <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
           <Field label="Versión Alcance" disabled={!canEditPM}>
             <input type="text" disabled={!canEditPM} placeholder="ej. S-1.0"

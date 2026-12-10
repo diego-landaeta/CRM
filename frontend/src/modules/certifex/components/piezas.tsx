@@ -192,7 +192,7 @@ export function Pestana({ activa, onClick, children, cuenta }: { activa: boolean
     >
       {children}
       {cuenta !== undefined && (
-        <span className={cn('rounded-full px-1.5 text-[10px] font-semibold', activa ? 'bg-background/80 text-foreground' : 'bg-muted text-muted-foreground')}>
+        <span className={cn('rounded-full px-1.5 text-[10px] font-medium', activa ? 'bg-background/80 text-foreground' : 'bg-muted text-muted-foreground')}>
           {cuenta}
         </span>
       )}

@@ -58,7 +58,7 @@ export default function ConversationItem({ conversation: c, active, isOnline, on
             {preview || 'Sin mensajes'}
           </p>
           {hasUnread && (
-          <span className="bg-success text-success-foreground text-[10px] font-bold min-w-[18px] h-[18px] px-1 rounded-full flex items-center justify-center flex-shrink-0">
+          <span className="bg-success text-success-foreground text-[10px] font-medium min-w-[18px] h-[18px] px-1 rounded-full flex items-center justify-center flex-shrink-0">
               {c.unread_count}
             </span>
           )}

@@ -83,7 +83,7 @@ function Bloque({ titulo, texto }: { titulo: string; texto: string }) {
   return (
     <div className="space-y-1.5">
       <div className="flex items-center justify-between">
-        <p className="text-xs font-semibold text-muted-foreground uppercase">{titulo}</p>
+        <p className="text-xs font-medium text-muted-foreground">{titulo}</p>
         <button
           onClick={() => copiar(texto)}
           className="inline-flex items-center gap-1 text-xs font-semibold text-primary hover:underline"
@@ -329,7 +329,7 @@ Su URL no se borra: si le devuelves el acceso, volverá a funcionar sin que teng
             ) : (
               <table className="w-full text-sm">
                 <thead className="bg-muted/50">
-                  <tr className="text-[11px] uppercase text-muted-foreground">
+                  <tr className="text-[11px] text-muted-foreground">
                     <th className="text-left font-bold px-4 py-2.5">Nombre</th>
                     <th className="text-left font-bold px-4 py-2.5">URL</th>
                     <th className="text-left font-bold px-4 py-2.5">Creado</th>
@@ -436,7 +436,7 @@ Su URL no se borra: si le devuelves el acceso, volverá a funcionar sin que teng
           </div>
           <table className="w-full text-sm">
             <thead className="bg-muted/50">
-              <tr className="text-[11px] uppercase text-muted-foreground">
+              <tr className="text-[11px] text-muted-foreground">
                 <th className="text-left font-bold px-4 py-2.5">Persona</th>
                 <th className="text-left font-bold px-4 py-2.5">Rol</th>
                 <th className="text-left font-bold px-4 py-2.5">URLs activas</th>

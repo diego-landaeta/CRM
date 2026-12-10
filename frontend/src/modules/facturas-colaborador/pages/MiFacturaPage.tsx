@@ -75,12 +75,12 @@ export default function MiFacturaPage() {
                 </span>
                 {/* El pago, aparte del estado de la factura: «Pagada 05/10 · Transferencia» o «Por pagar». */}
                 {m.recibida && (m.pago ? (
-                  <span data-recorrido="mi-factura-pago" className="rounded-full px-2.5 py-0.5 text-xs font-semibold bg-success-soft text-success-soft-foreground">
+                  <span data-recorrido="mi-factura-pago" className="rounded-full px-2.5 py-0.5 text-xs font-medium bg-success-soft text-success-soft-foreground">
                     Pagada {diaDelPago(m.pago.pagada_at)}{m.pago.forma_pago ? ` · ${FORMA_PAGO_ES[m.pago.forma_pago]}` : ''}
                   </span>
                 ) : (
                   // Primero la empresa la revisa y la valida; después la paga (CRM#710).
-                  <span data-recorrido="mi-factura-pago" className="rounded-full px-2.5 py-0.5 text-xs font-semibold bg-warning-soft text-warning-soft-foreground"
+                  <span data-recorrido="mi-factura-pago" className="rounded-full px-2.5 py-0.5 text-xs font-medium bg-warning-soft text-warning-soft-foreground"
                     title={m.validada === false ? 'La empresa la está revisando. Cuando la valide, se paga.' : 'Validada por la empresa: se paga en cuanto se haga la transferencia.'}>
                     {m.validada === false ? 'En revisión' : 'Validada · por pagar'}
                   </span>

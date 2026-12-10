@@ -18,7 +18,7 @@ function Cifra({ icon: Icon, etiqueta, valor, pie }) {
     <div className="bg-card border border-border rounded-lg p-4">
       <div className="flex items-center gap-2 text-muted-foreground mb-1.5">
         <Icon size={15} weight="duotone" />
-        <span className="text-[11px] font-bold uppercase tracking-wide">{etiqueta}</span>
+        <span className="text-[11px] font-medium">{etiqueta}</span>
       </div>
       <div className="text-2xl font-semibold tabular-nums tracking-tight">{valor}</div>
       {pie ? <div className="text-xs text-muted-foreground mt-0.5">{pie}</div> : null}

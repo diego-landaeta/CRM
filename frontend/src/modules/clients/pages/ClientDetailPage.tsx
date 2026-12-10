@@ -247,7 +247,7 @@ export default function ClientDetailPage() {
         <div className="flex-[1_1_32rem] min-w-0">
           <div className="flex items-center gap-2.5 flex-wrap">
             <h2 className="text-xl font-bold">{lead.nombre}</h2>
-            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-bold bg-success-soft text-success-soft-foreground">
+            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-medium bg-success-soft text-success-soft-foreground">
               <CheckCircle size={11} weight="fill" /> Cliente
             </span>
             {lead.origen && <ChannelBadge channel={lead.origen} />}

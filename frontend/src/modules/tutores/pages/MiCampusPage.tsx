@@ -241,7 +241,7 @@ function Curso({ projectId, curso, abierto, alternar, mensajeria }: {
 
           {curso.tareas.length > 0 && (
             <div className="mt-2">
-              <h3 className="py-1.5 text-tabla uppercase text-muted-foreground">Tareas del curso</h3>
+              <h3 className="py-1.5 text-tabla text-muted-foreground">Tareas del curso</h3>
               <ul className="divide-y divide-border">
                 {curso.tareas.map((t) => (
                   <li key={t.id}>
@@ -279,9 +279,9 @@ function Curso({ projectId, curso, abierto, alternar, mensajeria }: {
               <table className="w-full">
                 <thead className="sr-only sm:not-sr-only">
                   <tr className="border-b border-border text-left">
-                    <th scope="col" className="py-1.5 text-tabla uppercase text-muted-foreground">Alumno</th>
-                    <th scope="col" className="hidden py-1.5 text-tabla uppercase text-muted-foreground sm:table-cell">Último acceso</th>
-                    <th scope="col" className="hidden py-1.5 text-tabla uppercase text-muted-foreground sm:table-cell">Hecho</th>
+                    <th scope="col" className="py-1.5 text-tabla text-muted-foreground">Alumno</th>
+                    <th scope="col" className="hidden py-1.5 text-tabla text-muted-foreground sm:table-cell">Último acceso</th>
+                    <th scope="col" className="hidden py-1.5 text-tabla text-muted-foreground sm:table-cell">Hecho</th>
                     <th scope="col" className="py-1.5"><span className="sr-only">Escribir</span></th>
                   </tr>
                 </thead>
@@ -735,7 +735,7 @@ export default function MiCampusPage() {
                   )}
                   {(c.sinResponderSinCurso?.length ?? 0) > 0 && (
                     <div className="border-t border-border px-4 py-1">
-                      <h3 className="py-1.5 text-tabla uppercase text-muted-foreground">Mensajes sin responder de quien no está en tus cursos</h3>
+                      <h3 className="py-1.5 text-tabla text-muted-foreground">Mensajes sin responder de quien no está en tus cursos</h3>
                       <ul className="divide-y divide-border">
                         {c.sinResponderSinCurso!.map((m) => <MensajeSinResponder key={`m-${m.conversacionId}`} mensaje={m} />)}
                       </ul>

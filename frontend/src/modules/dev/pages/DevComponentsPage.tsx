@@ -46,7 +46,7 @@ function Section({ title, description, children }: { title: string; description?
 function Demo({ label, children }: { label: string; children: ReactNode }) {
   return (
     <div className="space-y-2">
-      <p className="text-[11px] font-bold uppercase text-muted-foreground">{label}</p>
+      <p className="text-[11px] font-medium text-muted-foreground">{label}</p>
       <div>{children}</div>
     </div>
   );
@@ -248,14 +248,14 @@ export default function DevComponentsPage() {
       <Section title="Select y campos" description="Patrón canónico de formulario.">
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 max-w-xl">
           <label className="block">
-            <span className="text-xs font-bold uppercase text-muted-foreground">Nombre *</span>
+            <span className="text-xs font-medium text-muted-foreground">Nombre *</span>
             <input
               defaultValue="Juan Pérez"
               className="mt-1 w-full h-9 px-3 rounded-md border border-border bg-muted/30 text-sm focus:outline-none focus:ring-2 focus:ring-primary/40"
             />
           </label>
           <label className="block">
-            <span className="text-xs font-bold uppercase text-muted-foreground">Email *</span>
+            <span className="text-xs font-medium text-muted-foreground">Email *</span>
             <input
               type="email"
               defaultValue="juan@example.com"
@@ -263,7 +263,7 @@ export default function DevComponentsPage() {
             />
           </label>
           <label className="block">
-            <span className="text-xs font-bold uppercase text-muted-foreground">Status</span>
+            <span className="text-xs font-medium text-muted-foreground">Status</span>
             <div className="mt-1">
               <Select<string>
                 value={STATUS_KEYS[0]}
@@ -274,7 +274,7 @@ export default function DevComponentsPage() {
             </div>
           </label>
           <label className="block">
-            <span className="text-xs font-bold uppercase text-muted-foreground">Notas</span>
+            <span className="text-xs font-medium text-muted-foreground">Notas</span>
             <textarea
               rows={3}
               className="mt-1 w-full px-3 py-2 rounded-md border border-border bg-muted/30 text-sm focus:outline-none focus:ring-2 focus:ring-primary/40"
@@ -296,7 +296,7 @@ export default function DevComponentsPage() {
 
         {demoModalOpen && (
           <div
-            className="fixed inset-0 z-[60] flex items-center justify-center p-4 bg-black/50 backdrop-blur-sm"
+            className="fixed inset-0 z-[60] flex items-center justify-center p-4 bg-black/40"
             onClick={() => setDemoModalOpen(false)}
           >
             <div

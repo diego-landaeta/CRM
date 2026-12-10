@@ -191,7 +191,7 @@ function CredentialDialog({ open, onClose, service, projectId, existing, onSaved
   return (
     <Portal>
       <div className="fixed inset-0 !m-0 z-[80] flex items-center justify-center sm:p-4">
-        <div className="fixed inset-0 !m-0 bg-black/50 backdrop-blur-sm" onClick={onClose} />
+        <div className="fixed inset-0 !m-0 bg-black/40" onClick={onClose} />
         <div className="relative bg-card rounded-lg border border-border w-full max-w-md p-6">
           <div className="flex items-center justify-between mb-4">
             <div>

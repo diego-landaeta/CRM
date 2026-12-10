@@ -141,7 +141,7 @@ export default function DesglosePorCampus({
         <div className="mt-4 overflow-x-auto">
           <table className="w-full text-normal">
             <thead>
-              <tr className="border-b border-border text-tabla uppercase text-muted-foreground">
+              <tr className="border-b border-border text-tabla text-muted-foreground">
                 <th className="py-2 pr-3 text-left font-semibold">Campus</th>
                 <th className="py-2 px-3 text-right font-semibold">Prospectos</th>
                 <th className="py-2 px-3 text-right font-semibold">Ventas</th>

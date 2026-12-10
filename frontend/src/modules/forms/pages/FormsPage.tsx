@@ -215,20 +215,20 @@ function FormEditor({ form, onSave, onClose }: FormEditorProps) {
 
           <div className="grid grid-cols-2 gap-3">
             <label className="block text-xs">
-              <span className="font-bold uppercase text-muted-foreground">Texto del boton</span>
+              <span className="font-medium text-muted-foreground">Texto del boton</span>
               <input value={f.config.button_label || ''} onChange={e => setF({ ...f, config: { ...f.config, button_label: e.target.value } })} placeholder="Enviar" className="mt-1 w-full h-9 px-3 rounded-lg border border-border bg-muted/30 text-sm" />
             </label>
             <label className="block text-xs">
-              <span className="font-bold uppercase text-muted-foreground">Color principal</span>
+              <span className="font-medium text-muted-foreground">Color principal</span>
               <input type="color" value={f.config.color || '#4361ee'} onChange={e => setF({ ...f, config: { ...f.config, color: e.target.value } })} className="mt-1 w-full h-9 rounded-lg border border-border bg-muted/30" />
             </label>
           </div>
           <label className="block text-xs">
-            <span className="font-bold uppercase text-muted-foreground">Mensaje de exito</span>
+            <span className="font-medium text-muted-foreground">Mensaje de exito</span>
             <input value={f.config.success_msg || ''} onChange={e => setF({ ...f, config: { ...f.config, success_msg: e.target.value } })} placeholder="Gracias!" className="mt-1 w-full h-9 px-3 rounded-lg border border-border bg-muted/30 text-sm" />
           </label>
           <label className="block text-xs">
-            <span className="font-bold uppercase text-muted-foreground">URL de redireccion (opcional)</span>
+            <span className="font-medium text-muted-foreground">URL de redireccion (opcional)</span>
             <input value={f.config.redirect_url || ''} onChange={e => setF({ ...f, config: { ...f.config, redirect_url: e.target.value } })} placeholder="https://..." className="mt-1 w-full h-9 px-3 rounded-lg border border-border bg-muted/30 text-sm" />
           </label>
 
@@ -272,15 +272,15 @@ function EmbedDialog({ form, onClose }: EmbedDialogProps) {
         </div>
         <div className="p-5 space-y-3 text-xs">
           <div>
-            <p className="font-bold uppercase text-muted-foreground mb-1">URL API publico</p>
+            <p className="font-medium text-muted-foreground mb-1">URL API publico</p>
             <div className="flex gap-2"><code className="flex-1 p-2 bg-muted/40 rounded overflow-x-auto">{apiBase}</code><button onClick={() => copy(apiBase)} aria-label="Copiar URL API" className="p-2 rounded bg-muted"><Copy size={12} /></button></div>
           </div>
           <div>
-            <p className="font-bold uppercase text-muted-foreground mb-1">Iframe</p>
+            <p className="font-medium text-muted-foreground mb-1">Iframe</p>
             <div className="flex gap-2"><code className="flex-1 p-2 bg-muted/40 rounded overflow-x-auto whitespace-pre">{iframeHtml}</code><button onClick={() => copy(iframeHtml)} aria-label="Copiar iframe" className="p-2 rounded bg-muted"><Copy size={12} /></button></div>
           </div>
           <div>
-            <p className="font-bold uppercase text-muted-foreground mb-1">Script (Shadow DOM)</p>
+            <p className="font-medium text-muted-foreground mb-1">Script (Shadow DOM)</p>
             <div className="flex gap-2"><code className="flex-1 p-2 bg-muted/40 rounded overflow-x-auto whitespace-pre">{scriptHtml}</code><button onClick={() => copy(scriptHtml)} aria-label="Copiar script" className="p-2 rounded bg-muted"><Copy size={12} /></button></div>
           </div>
           <p className="text-muted-foreground italic">Embed JS y página iframe pendientes; el endpoint API ya funciona y puedes integrarlo desde JS propio.</p>

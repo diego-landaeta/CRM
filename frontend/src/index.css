@@ -97,6 +97,8 @@
     --destructive-text: var(--destructive);
     /* El azul como LETRA (enlaces, text-primary): en claro, el del botón. */
     --primary-text: var(--primary);
+    /* Rediseño #1441: el fondo de la cabecera de las tablas, un punto por debajo de la tarjeta. */
+    --tabla-cabecera: 240 5% 97.5%;
   }
 
   .dark {
@@ -147,6 +149,7 @@
     /* En oscuro el azul del botón como letra se queda en 3,8:1: la letra usa
        un azul más claro (#93aaff, 8,4:1) y el botón no cambia. */
     --primary-text: 227 100% 79%;
+    --tabla-cabecera: 240 5% 12%;
   }
 }
 
@@ -199,6 +202,42 @@
 */
 
 @layer components {
+  /*
+    TABLAS (rediseño #1441). Una sola regla para la cabecera de todas las tablas
+    del contenido y de los diálogos: texto pequeño, peso medio, gris, sin
+    mayúsculas, sobre un gris muy suave. Hay más de 100 tablas hechas a mano con
+    clases sueltas; esta regla gana a esas clases (lleva el id del contenido) y
+    deja a cada tabla sus márgenes y su alineación. Así una tabla nueva o vieja
+    se ve igual sin tocarla. Para salirse (una vista previa de factura en
+    papel, por ejemplo), la tabla lleva la clase `tabla-libre`. Código nuevo:
+    la pieza `Tabla` (shared/components/ui/Tabla.tsx).
+  */
+  /*
+    DIÁLOGOS (rediseño #1441). Los más de 100 diálogos del CRM se hacen igual:
+    un fondo y una tarjeta con role="dialog" y aria-modal. Esta regla les da a
+    todos la misma esquina y la misma sombra a partir de la tableta; en el
+    móvil siguen ocupando la pantalla, sin esquinas. No toca las hojas laterales
+    (border-l) ni los diálogos que ponen el role en el fondo (.fixed). El fondo es bg-black/40,
+    sin desenfoque.
+  */
+  @media (min-width: 640px) {
+    [role="dialog"][aria-modal="true"]:not(.fixed, .border-l, aside) {
+      border-radius: 0.75rem;
+      box-shadow: 0 24px 48px -16px rgb(0 0 0 / 0.28), 0 0 0 1px hsl(var(--border));
+    }
+  }
+
+  :is(#main-content, [role="dialog"]) table:not(.tabla-libre, .markdown-body table) > thead > tr > th {
+    font-size: 0.78rem;
+    font-weight: 500;
+    line-height: 1.25rem;
+    letter-spacing: normal;
+    text-transform: none;
+    color: hsl(var(--muted-foreground));
+    background-color: hsl(var(--tabla-cabecera));
+    border-bottom: 1px solid hsl(var(--border));
+  }
+
   /*
     Un código: número de factura, NIF, identificador, clave.
 

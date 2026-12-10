@@ -284,7 +284,7 @@ export default function ProductFormDialog({ open, onClose, product, onSubmit }) 
   return (
     <Portal>
     <div role="dialog" aria-label={isEdit ? `Editar ${productoLabel}` : `Nuevo ${productoLabel}`} className="fixed inset-0 !m-0 z-[70] flex items-center justify-center sm:p-4">
-      <div className="fixed inset-0 !m-0 bg-black/50 backdrop-blur-sm" onClick={onClose} />
+      <div className="fixed inset-0 !m-0 bg-black/40" onClick={onClose} />
       <div className="relative bg-card rounded-lg border border-border w-full max-w-2xl mx-4 p-4 sm:p-6 overflow-y-auto max-h-[90vh]">
         <div className="flex items-center justify-between mb-4">
           <div>
@@ -461,7 +461,7 @@ export default function ProductFormDialog({ open, onClose, product, onSubmit }) 
 
           {/* === Datos del programa (importados del scraper / WC) === */}
           <div className="p-3 bg-muted/20 rounded-md border border-border space-y-3">
-            <div className="text-tabla uppercase text-muted-foreground">
+            <div className="text-tabla text-muted-foreground">
               Datos del programa <span className="font-normal normal-case opacity-70">(importados de WP/WC, editables)</span>
             </div>
             <FilaCampos columnas={4}>
@@ -482,7 +482,7 @@ export default function ProductFormDialog({ open, onClose, product, onSubmit }) 
 
           {/* === Convocatoria: plazas y cierre (#86) === */}
           <div className="p-3 bg-muted/20 rounded-md border border-border space-y-3">
-            <div className="text-tabla uppercase text-muted-foreground">
+            <div className="text-tabla text-muted-foreground">
               Convocatoria <span className="font-normal normal-case opacity-70">(las plazas salen en las plantillas del proceso comercial)</span>
             </div>
             <FilaCampos columnas={3}>
@@ -543,7 +543,7 @@ export default function ProductFormDialog({ open, onClose, product, onSubmit }) 
 
           {/* === Secciones extraídas (texto) === */}
           <div className="p-3 bg-muted/20 rounded-md border border-border space-y-3">
-            <div className="text-tabla uppercase text-muted-foreground">
+            <div className="text-tabla text-muted-foreground">
               Contenido del programa <span className="font-normal normal-case opacity-70">(extraído del HTML público — se usa para diplomados/recibos)</span>
             </div>
             {[

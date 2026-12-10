@@ -119,7 +119,7 @@ export default function DateRangeFilter({ from, to, onChange, className = '' }: 
             <button type="button" onClick={() => pick('30d')} className="h-8 rounded text-xs font-medium border border-border bg-card hover:bg-muted">Últ. 30 días</button>
           </div>
           <div className="border-t border-border pt-2">
-            <p className="text-[10px] font-bold text-muted-foreground uppercase mb-1.5">Rango personalizado</p>
+            <p className="text-[10px] font-medium text-muted-foreground mb-1.5">Rango personalizado</p>
             <div className="grid grid-cols-2 gap-1.5">
               <input
                 type="date"

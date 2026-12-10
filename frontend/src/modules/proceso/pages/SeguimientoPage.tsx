@@ -60,7 +60,7 @@ function Contador({ etiqueta, valor, activo, onClick, tono = '' }: {
         + (activo ? 'border-primary bg-primary/5' : 'border-border bg-card hover:bg-muted/50')
       }
     >
-      <div className={'text-[11px] font-semibold uppercase tracking-wide ' + (tono || 'text-muted-foreground')}>
+      <div className={'text-[11px] font-medium' + (tono || 'text-muted-foreground')}>
         {etiqueta}
       </div>
       <div className="mt-1 text-2xl font-bold tabular-nums">{valor}</div>
@@ -653,7 +653,7 @@ export default function SeguimientoPage() {
                       entró {hace(p.dias_desde_entrada)}
                     </span>
                     <span className={
-                      'rounded px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wide '
+                      'rounded px-1.5 py-0.5 text-[10px] font-medium'
                       + (p.ultimo_contacto == null
                         ? 'bg-warning-soft text-warning-soft-foreground'
                         : 'bg-muted text-muted-foreground')

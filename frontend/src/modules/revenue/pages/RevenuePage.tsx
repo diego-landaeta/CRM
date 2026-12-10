@@ -126,7 +126,7 @@ export default function RevenuePage() {
         <div className="bg-card p-6 rounded-lg border border-border">
           <div className="flex items-center justify-between mb-4">
                         <div className="w-10 h-10 rounded-md bg-success-soft flex items-center justify-center text-success-soft-foreground"><CurrencyEur size={20} weight="regular" /></div>
-            <span className="text-[10px] font-bold bg-success-soft text-success-soft-foreground px-2 py-1 rounded-full flex items-center gap-1"><TrendUp size={12} weight="bold" />Este mes</span>
+            <span className="text-[10px] font-medium bg-success-soft text-success-soft-foreground px-2 py-1 rounded-full flex items-center gap-1"><TrendUp size={12} weight="bold" />Este mes</span>
           </div>
           <p className="text-xs text-muted-foreground">Ingresos del mes</p>
           <h3 className="text-3xl font-semibold mt-1">{fmt(stats.ingresosMes)} &euro;</h3>

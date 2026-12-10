@@ -202,7 +202,7 @@ export default function ListaDeFacturas({ vista, empresas, empresa, quien: quien
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full text-tabla">
-              <thead className="bg-muted/50 text-left text-xs uppercase tracking-wide text-muted-foreground">
+              <thead className="bg-muted/50 text-left text-xs text-muted-foreground">
                 <tr>
                   {conCasillas && (
                     <th className="px-2 py-2 w-8">
@@ -238,7 +238,7 @@ export default function ListaDeFacturas({ vista, empresas, empresa, quien: quien
                     <td className="px-2 py-2 whitespace-nowrap">
                       {f.pagada_at ? (
                         <>
-                          <span className="rounded-full px-2 py-0.5 text-xs font-semibold bg-success-soft text-success-soft-foreground">Pagada {diaDelPago(f.pagada_at)}</span>
+                          <span className="rounded-full px-2 py-0.5 text-xs font-medium bg-success-soft text-success-soft-foreground">Pagada {diaDelPago(f.pagada_at)}</span>
                           <div className="text-xs text-muted-foreground mt-0.5">
                             {f.forma_pago ? FORMA_PAGO_ES[f.forma_pago] : ''}{f.referencia_pago ? ` · ref. ${f.referencia_pago}` : ''}
                           </div>
@@ -246,7 +246,7 @@ export default function ListaDeFacturas({ vista, empresas, empresa, quien: quien
                         </>
                       ) : f.subida_at && !f.anulada_at ? (
                         // Primero se valida, después se paga (CRM#710).
-                        <span className="rounded-full px-2 py-0.5 text-xs font-semibold bg-warning-soft text-warning-soft-foreground">{f.validada_at ? 'Por pagar' : 'Por validar'}</span>
+                        <span className="rounded-full px-2 py-0.5 text-xs font-medium bg-warning-soft text-warning-soft-foreground">{f.validada_at ? 'Por pagar' : 'Por validar'}</span>
                       ) : '—'}
                     </td>
                     <td className="px-2 py-2">
@@ -328,7 +328,7 @@ export function CostePorCampus({ periodo, issuerId, recargar }: {
         <span className="text-muted-foreground"> · base de los desgloses del mes, sin IVA ni IRPF</span>
       </div>
       <table className="w-full text-tabla">
-        <thead className="bg-muted/50 text-left text-xs uppercase tracking-wide text-muted-foreground">
+        <thead className="bg-muted/50 text-left text-xs text-muted-foreground">
           <tr>
             {conEmpresa && <th className="px-3 py-2">Empresa</th>}
             <th className="px-3 py-2">Campus</th><th className="px-3 py-2 text-right">Horas</th><th className="px-3 py-2 text-right">Importe</th><th className="px-3 py-2 text-right">Facturas</th>

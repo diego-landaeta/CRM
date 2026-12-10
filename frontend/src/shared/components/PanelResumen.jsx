@@ -55,7 +55,7 @@ function Kpi({ icon: Icon, label, value, trend, spark, accent = 'sky' }) {
           </span>
         )}
       </div>
-      <div className="text-[10px] uppercase tracking-wider font-bold text-muted-foreground mb-1">{label}</div>
+      <div className="text-[10px] font-medium text-muted-foreground mb-1">{label}</div>
       <div className="text-xl font-semibold tabular-nums tracking-tight">{value}</div>
       {spark?.length > 0 && (
         <div className="mt-2 -mx-1 text-primary">
@@ -72,7 +72,7 @@ function HeroTooltip({ active, payload, label, formatea, color, prevValue }) {
   const delta = prevValue > 0 ? Math.round(((v - prevValue) / prevValue) * 100) : null;
   return (
     <div className="rounded-lg border border-border bg-card/95 backdrop-blur shadow-popover px-3 py-2 min-w-[140px]">
-      <div className="text-[10px] uppercase tracking-wider font-bold text-muted-foreground mb-1">{label}</div>
+      <div className="text-[10px] font-medium text-muted-foreground mb-1">{label}</div>
       <div className="flex items-baseline gap-2">
         <span className="text-base font-semibold tabular-nums tracking-tight" style={{ color }}>{formatea(v)}</span>
         {delta != null && delta !== 0 && (
@@ -210,7 +210,7 @@ export default function PanelResumen({ projectId, issuerId, projectName, from, t
                 <div className="flex items-center gap-2">
                   <span className="w-1.5 h-1.5 rounded-full"
                     style={{ background: heroActive.color, boxShadow: `0 0 12px ${heroActive.color}` }} />
-                  <span className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground">
+                  <span className="text-[11px] font-medium text-muted-foreground">
                     {heroActive.label} · {etiquetaRango}
                   </span>
                 </div>

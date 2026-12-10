@@ -158,7 +158,7 @@ export default function DupReviewQueuePage() {
                   <div className="flex items-center gap-2 mb-2">
                     <Warning size={16} weight="duotone" className="text-warning" />
                     <h3 className="text-sm font-semibold">Lead nuevo #{it.lead_id}</h3>
-                    {it.reincidente && <span className="text-[10px] px-1.5 py-0.5 rounded-full bg-destructive-soft text-destructive-soft-foreground font-semibold">REINCIDENTE</span>}
+                    {it.reincidente && <span className="text-[10px] px-1.5 py-0.5 rounded-full bg-destructive-soft text-destructive-soft-foreground font-medium">REINCIDENTE</span>}
                     <span className="text-[10px] px-1.5 py-0.5 rounded-full bg-muted text-muted-foreground">{it.source}</span>
                     {varios && campusDe(it.project_id) && (
                       <span className="text-[10px] px-1.5 py-0.5 rounded-full border border-border text-muted-foreground">{campusDe(it.project_id)}</span>
@@ -237,7 +237,7 @@ export default function DupReviewQueuePage() {
       {/* Dialog rechazar */}
       {rejectFor && (
         <div className="fixed inset-0 z-[80] flex items-center justify-center p-4">
-          <div className="fixed inset-0 bg-black/60 backdrop-blur-sm" onClick={() => setRejectFor(null)} />
+          <div className="fixed inset-0 bg-black/40" onClick={() => setRejectFor(null)} />
           <div className="relative bg-card rounded-lg border border-border w-full max-w-md p-5 space-y-3">
             <h3 className="font-semibold">Descartar lead #{rejectFor.lead_id}</h3>
             <p className="text-xs text-muted-foreground">El prospecto se marcará como eliminado (soft-delete). Si es un error puedes restaurarlo después desde Papelera.</p>

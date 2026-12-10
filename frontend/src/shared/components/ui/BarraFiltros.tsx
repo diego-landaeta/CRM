@@ -143,7 +143,7 @@ export default function BarraFiltros({
                 <ArrowClockwise size={14} className={actualizando ? 'animate-spin' : undefined} />
                 Actualizar
                 {nuevos > 0 && (
-                  <span className="absolute -right-1.5 -top-1.5 flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-success px-1 text-[10px] font-bold text-success-foreground">
+                  <span className="absolute -right-1.5 -top-1.5 flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-success px-1 text-[10px] font-medium text-success-foreground">
                     {nuevos > 9 ? '9+' : nuevos}
                   </span>
                 )}

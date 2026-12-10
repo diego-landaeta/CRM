@@ -1017,13 +1017,13 @@ export default function TutoresPage() {
                     </div>
                   )}
                   {hermanos.length > 0 && deAqui.length > 0 && (
-                    <div className="px-3 py-1.5 text-[10px] font-bold uppercase tracking-wider text-muted-foreground bg-muted/40">
+                    <div className="px-3 py-1.5 text-[10px] font-medium text-muted-foreground bg-muted/40">
                       De este proyecto
                     </div>
                   )}
                   {deAqui.map(fila)}
                   {hermanos.length > 0 && (
-                    <div className="px-3 py-1.5 text-[10px] font-bold uppercase tracking-wider text-muted-foreground bg-muted/40">
+                    <div className="px-3 py-1.5 text-[10px] font-medium text-muted-foreground bg-muted/40">
                       Otras marcas de la misma sociedad
                     </div>
                   )}
@@ -1371,7 +1371,7 @@ export default function TutoresPage() {
               )}
 
               <section className="space-y-3">
-                <h3 className="text-tabla uppercase text-muted-foreground">Quién es</h3>
+                <h3 className="text-tabla text-muted-foreground">Quién es</h3>
                 <FilaCampos>
                   <Field label="Nombre y apellidos" required htmlFor="alta-nombre" className="sm:col-span-2">
                     <input autoComplete="off" id="alta-nombre" name="nombre" required autoFocus className={inputClass} />
@@ -1424,7 +1424,7 @@ export default function TutoresPage() {
                   sigue en `marcas`, solo no se ofrece aquí. */}
               {campus.length > 1 && (
                 <section className="space-y-2 border-t border-border pt-4">
-                  <h3 className="text-tabla uppercase text-muted-foreground">
+                  <h3 className="text-tabla text-muted-foreground">
                     En qué marcas da clase
                   </h3>
                   <p className="px-1 text-secundario text-muted-foreground">
@@ -1451,7 +1451,7 @@ export default function TutoresPage() {
 
               <section className="space-y-2 border-t border-border pt-4">
                 <div className="flex items-baseline justify-between gap-2">
-                  <h3 className="text-tabla uppercase text-muted-foreground">Sus cursos</h3>
+                  <h3 className="text-tabla text-muted-foreground">Sus cursos</h3>
                   {cursosAlta.length > 0 && (
                     <span className="text-secundario text-muted-foreground tabular-nums">
                       {cursosAlta.length} {cursosAlta.length === 1 ? 'curso' : 'cursos'}

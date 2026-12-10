@@ -166,7 +166,7 @@ export default function RolesPage() {
 
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-[260px_minmax(0,1fr)]">
         <aside className="space-y-2">
-          <h3 className="px-1 text-secundario font-bold uppercase text-muted-foreground">Roles fijos</h3>
+          <h3 className="px-1 text-secundario font-medium text-muted-foreground">Roles fijos</h3>
           {roles?.fijos.map((r) => (
             <BotonRol key={r.clave} activo={elegido.tipo === 'fijo' && elegido.clave === r.clave}
               onClick={() => elegir({ tipo: 'fijo', clave: r.clave })}
@@ -174,7 +174,7 @@ export default function RolesPage() {
           ))}
           {roles && roles.aMedida.length > 0 && (
             <>
-              <h3 className="px-1 pt-3 text-secundario font-bold uppercase text-muted-foreground">Roles a medida</h3>
+              <h3 className="px-1 pt-3 text-secundario font-medium text-muted-foreground">Roles a medida</h3>
               {roles.aMedida.map((r) => (
                 <BotonRol key={r.id} activo={elegido.tipo === 'medida' && elegido.id === r.id}
                   onClick={() => elegir({ tipo: 'medida', id: r.id })}

@@ -402,7 +402,7 @@ export default function DisputasStripePage() {
           {/* `relative`: el `sr-only` de la cabecera es absoluto; sin esto se escapa y en móvil la página se desplaza de lado. */}
           <div className="relative overflow-x-auto">
             <table className="w-full text-sm">
-              <thead className="text-left text-[11px] uppercase tracking-wide text-muted-foreground">
+              <thead className="text-left text-[11px] text-muted-foreground">
                 <tr>
                   <th className="px-3 py-2 font-medium">Fecha</th>
                   <th className="px-3 py-2 font-medium">Cliente</th>
@@ -439,7 +439,7 @@ export default function DisputasStripePage() {
                       <td className="px-3 py-2">
                         <span className={`block ${d.responsable ? '' : 'text-muted-foreground'}`}>{d.responsable || 'Nadie'}</span>
                         {d.respondida_at && (
-                          <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-success-soft-foreground bg-success-soft rounded-full px-1.5 mt-0.5 whitespace-nowrap">
+                          <span className="inline-flex items-center gap-1 text-[11px] font-medium text-success-soft-foreground bg-success-soft rounded-full px-1.5 mt-0.5 whitespace-nowrap">
                             <CheckCircle size={11} weight="bold" /> Respondida
                           </span>
                         )}

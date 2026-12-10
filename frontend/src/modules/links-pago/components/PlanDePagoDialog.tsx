@@ -133,7 +133,7 @@ export default function PlanDePagoDialog({ conversionId, onClose }: { conversion
   return (
     <Portal>
       <div className="fixed inset-0 !m-0 z-[80] flex items-center justify-center sm:p-4">
-        <div className="fixed inset-0 !m-0 bg-black/60 backdrop-blur-sm" onClick={generando ? undefined : onClose} />
+        <div className="fixed inset-0 !m-0 bg-black/40" onClick={generando ? undefined : onClose} />
         <div role="dialog" aria-modal="true" aria-labelledby="plan-pago-titulo" data-recorrido="links-plan"
           className="relative bg-card sm:rounded-lg border border-border w-full max-w-xl flex flex-col max-h-[100dvh] overflow-y-auto">
           <div className="px-5 py-4 border-b border-border flex items-start gap-3">

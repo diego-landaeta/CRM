@@ -107,7 +107,7 @@ export default function PestanaVista({ roleKey, esFijo, customId, defaults }: Pr
       )}
 
       <section className="space-y-2">
-        <h3 className="text-xs font-bold uppercase text-muted-foreground flex items-center gap-1.5">
+        <h3 className="text-xs font-medium text-muted-foreground flex items-center gap-1.5">
           <House size={13} weight="bold" /> Donde entra
         </h3>
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
@@ -132,7 +132,7 @@ export default function PestanaVista({ roleKey, esFijo, customId, defaults }: Pr
       </section>
 
       <section className="space-y-2">
-        <h3 className="text-xs font-bold uppercase text-muted-foreground flex items-center gap-1.5">
+        <h3 className="text-xs font-medium text-muted-foreground flex items-center gap-1.5">
           <EyeSlash size={13} weight="bold" /> Que no ve en el menu
           <span className="font-normal normal-case text-[11px]">
             ({escondidos.length} de {itemsMenu.length} escondidos)
@@ -161,7 +161,7 @@ export default function PestanaVista({ roleKey, esFijo, customId, defaults }: Pr
       </section>
 
       <section className="space-y-2">
-        <h3 className="text-xs font-bold uppercase text-muted-foreground flex items-center gap-1.5">
+        <h3 className="text-xs font-medium text-muted-foreground flex items-center gap-1.5">
           <SquaresFour size={13} weight="bold" /> Bloques del dashboard
           <span className="font-normal normal-case text-[11px]">({widgets.length} activos)</span>
         </h3>

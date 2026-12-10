@@ -131,7 +131,7 @@ const Seccion = ({ titulo, extra, abierta = false, children }: { titulo: string;
   <details open={abierta} className="group/seccion border-b border-border last:border-b-0">
     <summary className="flex cursor-pointer list-none items-center gap-2 px-4 py-3 hover:bg-muted/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring [&::-webkit-details-marker]:hidden">
       <CaretRight size={11} weight="bold" aria-hidden className="shrink-0 text-muted-foreground transition-transform group-open/seccion:rotate-90" />
-      <h3 className="flex-1 text-tabla uppercase text-muted-foreground">{titulo}</h3>
+      <h3 className="flex-1 text-tabla text-muted-foreground">{titulo}</h3>
       {extra}
     </summary>
     <div className="px-4 pb-4">{children}</div>
@@ -432,7 +432,7 @@ function Nota({ n }: { n: NotaInterna }) {
   return (
     <li className="my-3 flex justify-center">
       <div className="w-full max-w-[92%] rounded-lg border border-warning/40 bg-warning-soft dark:bg-warning/15 px-3.5 py-2.5 sm:max-w-[80%]">
-        <p className="mb-1 flex flex-wrap items-center gap-x-2 text-[11px] font-semibold uppercase tracking-wide text-warning-soft-foreground">
+        <p className="mb-1 flex flex-wrap items-center gap-x-2 text-[11px] font-medium text-warning-soft-foreground">
           <NotePencil size={12} weight="bold" aria-hidden /> Nota interna · solo personal
           <span className="font-normal normal-case tracking-normal">{n.autor_nombre || 'Alguien del equipo'} · {fecha(n.at)}</span>
         </p>
@@ -779,7 +779,7 @@ export default function ConsultaPage() {
                         {nuevoDia && (
                           <div className="my-4 flex w-full items-center gap-3" role="separator" aria-label={etiquetaDia(m.escrito_at)}>
                             <span className="h-px flex-1 bg-border" />
-                            <span className="text-tabla uppercase text-muted-foreground">{etiquetaDia(m.escrito_at)}</span>
+                            <span className="text-tabla text-muted-foreground">{etiquetaDia(m.escrito_at)}</span>
                             <span className="h-px flex-1 bg-border" />
                           </div>
                         )}
