@@ -32,6 +32,7 @@ import { consultasApi, type ConsultaFila } from '@/modules/consultas/api/consult
 import Progreso from '@/modules/moodle/components/ProgresoCurso';
 // El recorrido guiado de la pantalla (#928): solo con el botón (CRM#1012).
 import VerRecorrido from '@/shared/components/ui/VerRecorrido';
+import MenuAcciones, { OpcionMenu } from '@/shared/components/ui/MenuAcciones';
 // La redactora ve lo suyo (#1026): su cuenta y su rol en los cursos que redacta. En pruebas.
 import RedaccionEnMoodle from '../components/RedaccionEnMoodle';
 import { SOLO_EN_PRUEBAS } from '@/shared/lib/soloEnPruebas';
@@ -634,12 +635,16 @@ export default function MiCampusPage() {
               supervisión, el suyo (CRM#1266): el de «Mi campus» no la explica. */}
           {vista === 'supervision'
             ? <VerRecorrido id="supervision-tutores" compacto />
-            : <VerRecorrido id="mi-campus" listo={vista !== 'campus' || !cargando} compacto />}
+            : vista !== 'campus' && <VerRecorrido id="mi-campus" compacto />}
+          {/* En su pestaña, «Actualizar» y el recorrido van en el «⋮»: arriba, solo «Ir a Moodle». */}
           {vista === 'campus' && (
-          <Button data-recorrido="mi-campus-actualizar" variant="ghost" disabled={cargando} onClick={actualizar}>
-            <ArrowsClockwise size={14} className={cn(cargando && 'animate-spin')} aria-hidden />
-            {cargando ? 'Leyendo…' : 'Actualizar'}
-          </Button>
+            <MenuAcciones etiqueta="Más acciones de Mi campus">
+              <OpcionMenu icono={<ArrowsClockwise size={16} className={cn(cargando && 'animate-spin')} aria-hidden />}
+                onClick={actualizar} disabled={cargando} title="Vuelve a leer tus cursos en Moodle">
+                {cargando ? 'Leyendo…' : 'Actualizar'}
+              </OpcionMenu>
+              <VerRecorrido id="mi-campus" listo={!cargando} comoOpcion />
+            </MenuAcciones>
           )}
           {vista === 'campus' && unSoloMoodle && (
             <Button variant="outline" asChild>
@@ -735,11 +740,11 @@ export default function MiCampusPage() {
             </div>
           )}
 
-          {/* Lo que hay que hacer, todo junto: responder y corregir sin ir curso a curso. */}
+          {/* Lo que hay que hacer, todo junto: primero las consultas, después «Mis cursos»
+              y, debajo, cada entrega por corregir sin ir curso a curso. */}
           {(datos.campus.length > 0 || (porResponder?.length ?? 0) > 0) && (
-            <section aria-label="Por hacer" data-testid="bandeja-mi-campus">
+            <section aria-label="Por responder" data-testid="bandeja-mi-campus">
               <PorResponder consultas={porResponder} plazoHoras={plazoHoras} error={errorConsultas} respondida={respondida} soloMoodle={soloMoodle} />
-              <PorCorregir entregas={porCorregir} />
             </section>
           )}
 
@@ -827,6 +832,12 @@ export default function MiCampusPage() {
                   )}
                 </div>
               ))}
+            </section>
+          )}
+
+          {datos.campus.length > 0 && (
+            <section aria-label="Por corregir" className="pt-1">
+              <PorCorregir entregas={porCorregir} />
             </section>
           )}
 

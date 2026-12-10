@@ -136,7 +136,7 @@ export const RECORRIDOS_NOVEDADES_B: Record<IdRecorridoNovedadesB, RecorridoNove
     pasos: [
       {
         titulo: 'Tu campus',
-        texto: 'Todo lo que te toca en Moodle, sin entrar en Moodle. Arriba, la cuenta de lo de hoy; «Actualizar» lo vuelve a leer, y la pestaña «Mis cursos y comisiones» tiene tus cursos en el CRM y lo que te corresponde. Son {pasos} pasos.',
+        texto: 'Todo lo que te toca en Moodle, sin entrar en Moodle. Arriba, la cuenta de lo de hoy; «Actualizar», en el «⋮», lo vuelve a leer, y la pestaña «Mis cursos y comisiones» tiene tus cursos en el CRM y lo que te corresponde. Son {pasos} pasos.',
       },
       {
         donde: anclaje('mi-campus-selector'),
@@ -151,17 +151,17 @@ export const RECORRIDOS_NOVEDADES_B: Record<IdRecorridoNovedadesB, RecorridoNove
       {
         donde: anclaje('mi-campus-responder'),
         titulo: 'Por responder',
-        texto: 'Las consultas de tus alumnos que esperan respuesta, con su último mensaje. «Responder» abre el cuadro aquí mismo y la respuesta le llega al alumno en Moodle, a tu nombre. «Abrir» lleva a la conversación entera.',
-      },
-      {
-        donde: anclaje('mi-campus-corregir'),
-        titulo: 'Por corregir',
-        texto: 'Cada entrega sin nota, la más antigua primero. «Corregir» abre esa entrega: ves lo que ha subido el alumno, pones la nota y el comentario, y los ve en Moodle.',
+        texto: 'Las consultas de tus alumnos que esperan respuesta, con su último mensaje. «Responder» abre el cuadro aquí mismo y la respuesta le llega al alumno en Moodle, a tu nombre. Su nombre lleva a la conversación entera.',
       },
       {
         donde: anclaje('mi-campus-curso'),
         titulo: 'Cada curso',
         texto: 'Púlsalo para abrirlo: lo pendiente de ese curso, todas sus tareas y sus alumnos con el último acceso y el % hecho.',
+      },
+      {
+        donde: anclaje('mi-campus-corregir'),
+        titulo: 'Por corregir',
+        texto: 'Cada entrega sin nota, la más antigua primero. «Corregir» abre esa entrega: ves lo que ha subido el alumno, pones la nota y el comentario, y los ve en Moodle.',
       },
       {
         donde: anclaje('mi-campus-por-desarrollar'),
