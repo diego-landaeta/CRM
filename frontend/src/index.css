@@ -51,6 +51,8 @@
        sobre el gris de una pastilla, no solo sobre el blanco. */
     --muted-foreground: 240 5% 34%;       /* #52525b: el texto secundario */
     --tenue: 240 4% 46%;                  /* #71717a: etiquetas, fechas y cabeceras, un punto por debajo */
+    --lienzo: 0 0% 100%;                  /* #ffffff: el fondo de las pantallas, sin tarjetas encima */
+    --lateral: 240 9% 97%;                /* #f7f7f8: el menú lateral, un punto por debajo del lienzo */
     --accent: 240 5% 96%;                 /* el fondo al pasar por encima */
     --accent-foreground: 240 6% 10%;
     /* red-700: blanco encima 6,5:1. El mismo rojo que las pastillas «mal». */
@@ -117,6 +119,8 @@
     --muted: 240 4% 16%;
     --muted-foreground: 240 5% 68%;       /* #a8a8b1 */
     --tenue: 240 4% 56%;                  /* #8b8b94 */
+    --lienzo: 240 5% 7%;                  /* #121214 */
+    --lateral: 240 6% 10%;                /* #18181b */
     --accent: 240 5% 18%;
     --accent-foreground: 240 9% 94%;
     --destructive: 0 72% 51%;

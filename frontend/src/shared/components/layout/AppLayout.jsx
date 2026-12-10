@@ -683,7 +683,7 @@ export default function AppLayout() {
   return (
     <CabeceraProvider>
     {/* En el móvil el fondo es blanco, como las barras de arriba y de abajo (#1441). */}
-    <div className="min-h-screen bg-background max-lg:bg-card">
+    <div className="min-h-screen bg-lienzo max-lg:bg-card">
       {/* Skip-to-content (a11y) — visible solo con foco por teclado */}
       <a
         href="#main-content"
@@ -719,7 +719,7 @@ export default function AppLayout() {
         Va dentro del margen del menu y es `sticky`, asi que al bajar por una
         tabla larga sigues sabiendo donde estas y en que marca.
       */}
-      <div className={cn('transition-[margin] duration-200', collapsed ? 'lg:ml-16' : 'lg:ml-64')}>
+      <div className={cn('transition-[margin] duration-200', collapsed ? 'lg:ml-16' : 'lg:ml-[248px]')}>
         <Topbar />
         {/* El recorrido que se pide con «Recorrido» en la cabecera (CRM#1012). */}
         <PresentadorRecorrido />

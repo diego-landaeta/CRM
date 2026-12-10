@@ -66,6 +66,8 @@ export default {
         },
         // El gris de las etiquetas («Teléfono», «hace 2 días»): un punto por debajo del secundario.
         tenue: 'hsl(var(--tenue))',
+        lienzo: 'hsl(var(--lienzo))',
+        lateral: 'hsl(var(--lateral))',
         accent: {
           DEFAULT: 'hsl(var(--accent))',
           foreground: 'hsl(var(--accent-foreground))',

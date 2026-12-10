@@ -4,6 +4,10 @@ import { useProjectContext } from '@/contexts/ProjectContext';
 import Portal from '@/shared/components/ui/portal';
 import { cn } from '@/shared/lib/utils';
 import { ProjectAvatar } from '@/shared/components/ui/ProjectAvatar';
+import { MARCA } from '@/shared/config/marca';
+
+// El logo del CRM en el menú: lo de delante de la marca («360 CRM» → «360»).
+const LOGO = MARCA.split(' ')[0];
 
 /**
  * En qué marca estás, y cómo cambiarla.
@@ -22,7 +26,8 @@ import { ProjectAvatar } from '@/shared/components/ui/ProjectAvatar';
  * la cabecera, que es `sticky` y estrecha, si no se recorta.
  */
 // `chip`: el del «Más» del móvil (#1441), una píldora de una línea, sin logo.
-export default function SelectorProyecto({ compacto = false, chip = false, className }) {
+// `lateral`: la cabecera del menú en el PC (#1441): el logo, el nombre y la flecha, sin borde.
+export default function SelectorProyecto({ compacto = false, chip = false, lateral = false, className }) {
   const { activeProject, projects, switchProject, activeIssuer, switchIssuer } = useProjectContext();
   const [abierto, setAbierto] = useState(false);
   const [pos, setPos] = useState(null);
@@ -136,17 +141,24 @@ export default function SelectorProyecto({ compacto = false, chip = false, class
           'flex items-center rounded-md border border-border bg-card text-[13px] font-medium',
           'outline-none transition-colors hover:bg-muted',
           'focus:border-ring focus:ring-2 focus:ring-ring/20',
-          chip ? 'h-7 min-w-0 gap-1.5 px-2.5 font-normal text-muted-foreground'
+          lateral ? 'h-9 w-full min-w-0 gap-[9px] border-transparent bg-transparent px-1.5 text-sm font-semibold hover:bg-lienzo/70'
+          : chip ? 'h-7 min-w-0 gap-1.5 px-2.5 font-normal text-muted-foreground'
             : compacto ? 'h-8 w-8 justify-center' : 'min-h-8 min-w-0 gap-2 py-0.5 pl-1 pr-2',
         )}
       >
-        {chip ? (
+        {lateral ? (
+          <>
+            <span aria-hidden="true" className="grid h-6 w-6 flex-none place-items-center rounded-[6px] bg-foreground text-[9px] font-bold tracking-tight text-background">{LOGO}</span>
+            <span className="min-w-0 truncate">{etiquetaActual}</span>
+            <CaretDown size={14} weight="regular" className="shrink-0 text-tenue" />
+          </>
+        ) : chip ? (
           <>
             <span className="min-w-0 max-w-[12rem] truncate">{etiquetaActual}</span>
             <CaretDown size={14} weight="regular" className="shrink-0" />
           </>
         ) : <ProjectAvatar project={activeProject} size="sm" />}
-        {!compacto && !chip && (
+        {!compacto && !chip && !lateral && (
           <>
             {/* La cuenta va DEBAJO, no al lado. En la misma linea le quitaba el
                 ancho al nombre y «CEDIA Investigacion y Desarrollo» se quedaba

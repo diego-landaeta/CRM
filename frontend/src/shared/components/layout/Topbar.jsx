@@ -1,11 +1,10 @@
 import { lazy, Suspense } from 'react';
 import { useLocation } from 'react-router-dom';
-import { useProjectContext } from '@/contexts/ProjectContext';
 import { tituloDeRuta } from '@/shared/lib/rutasTitulos';
 import { cn } from '@/shared/lib/utils';
 import { useCabecera } from './CabeceraContext';
-import SelectorProyecto from './SelectorProyecto';
 import BotonRecorrido from './BotonRecorrido';
+import useEsPC from '@/shared/hooks/useEsPC';
 
 const NotificationsBell = lazy(() => import('./NotificationsBell'));
 
@@ -29,16 +28,16 @@ const NotificationsBell = lazy(() => import('./NotificationsBell'));
  */
 export default function Topbar({ className }) {
   const { pathname } = useLocation();
-  const { activeProject } = useProjectContext();
   const ctx = useCabecera();
   const ocupado = !!ctx?.ocupado;
   const titulo = tituloDeRuta(pathname);
+  const esPC = useEsPC();
 
   return (
     <header
       className={cn(
-        'sticky top-0 z-30 border-b border-border bg-background/95 backdrop-blur',
-        'supports-[backdrop-filter]:bg-background/80',
+        'sticky top-0 z-30 border-b border-border bg-lienzo/95 backdrop-blur',
+        'supports-[backdrop-filter]:bg-lienzo/80',
         // En el móvil, blanca y opaca, como la barra de abajo (#1441).
         'max-lg:bg-card max-lg:backdrop-blur-none max-lg:supports-[backdrop-filter]:bg-card',
         className,
@@ -48,7 +47,8 @@ export default function Topbar({ className }) {
           selector de proyecto viven en «Más», en la barra de abajo: aquí quedan el
           título, los botones de la pantalla y la campana. Antes eran dos filas
           porque el selector se montaba encima de «Nuevo» (#106). */}
-      <div className="flex min-h-14 items-center gap-x-2.5 gap-y-2 px-4 py-2 lg:gap-x-3 lg:px-6">
+      {/* En el PC, 52 px: el título y los botones de la pantalla, nada más (#1441). */}
+      <div className="flex min-h-14 items-center gap-x-2.5 gap-y-2 px-4 py-2 lg:min-h-[52px] lg:px-6 lg:py-0">
 
         {/* El hueco que usa `PageHeader`. Va siempre montado —aunque no se vea—
             para que la pantalla lo encuentre en cuanto se pinta. */}
@@ -66,31 +66,26 @@ export default function Topbar({ className }) {
         {!ocupado && (
           <div className="min-w-0 flex-1 basis-auto">
             {titulo && (
-              <h1 className="truncate text-base font-semibold leading-tight max-lg:text-[17px]">{titulo}</h1>
+              <h1 className="truncate text-[15px] font-semibold leading-tight max-lg:text-[17px]">{titulo}</h1>
             )}
           </div>
         )}
 
-        {/* En qué marca estás, Y cómo cambiarla.
-            Era una píldora que solo informaba: para cambiar de marca había que
-            bajar al menú lateral — donde además el nombre salía otras dos veces
-            (#79, punto 2). Ahora sale una vez y desde aquí se cambia. */}
-        <SelectorProyecto className="min-w-0 flex-shrink-0 max-lg:hidden" />
-
-        {/* La campana estaba al fondo del menu lateral, junto al usuario. Aqui
-            arriba es donde se busca, y se ve sin desplegar nada. */}
-        <div className="flex flex-shrink-0 items-center gap-1.5">
-          {/* «Recorrido» (CRM#1012): el de esta pantalla y el general según el
-              rol. Siempre aquí, en todas las pantallas; ninguno se abre solo. */}
-          <BotonRecorrido />
-          {/* En el móvil, la campana solo en Hoy (#1441); en el resto de pantallas
-              los avisos están a un toque, en Hoy y en «Más». */}
-          <div className={cn('flex', pathname !== '/' && 'max-lg:hidden')}>
-            <Suspense fallback={null}>
-              <NotificationsBell enMovil />
-            </Suspense>
+        {/* El proyecto, la campana y «Recorrido» viven en el menú lateral en el PC
+            (#1441), para que aquí el título tenga todo el ancho. En el móvil el
+            selector va en «Más»; «Recorrido» y la campana (solo en Hoy), aquí. */}
+        {!esPC && (
+          <div className="flex flex-shrink-0 items-center gap-1.5">
+            {/* «Recorrido» (CRM#1012): el de esta pantalla y el general según el
+                rol. Ninguno se abre solo. */}
+            <BotonRecorrido />
+            <div className={cn('flex', pathname !== '/' && 'max-lg:hidden')}>
+              <Suspense fallback={null}>
+                <NotificationsBell enMovil />
+              </Suspense>
+            </div>
           </div>
-        </div>
+        )}
       </div>
     </header>
   );

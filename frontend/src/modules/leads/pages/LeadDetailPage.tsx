@@ -207,7 +207,7 @@ export default function LeadDetailPage() {
     /* El margen de scroll de lo que señala el recorrido de la ficha (#941). La ficha
        ocupa todo el hueco, sin el margen de las demás pantallas: dos columnas que
        llegan a los bordes, como una sola hoja. */
-    <div className="-m-4 bg-card lg:-m-6 [&_[data-recorrido]]:scroll-mt-40 max-sm:[&_[data-recorrido]]:scroll-mt-64">
+    <div className="-m-4 bg-lienzo lg:-m-6 [&_[data-recorrido]]:scroll-mt-40 max-sm:[&_[data-recorrido]]:scroll-mt-64">
       <InteractionDialog
         open={interactionOpen}
         onClose={() => setInteractionOpen(false)}

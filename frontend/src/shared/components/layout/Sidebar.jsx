@@ -65,7 +65,7 @@ import {
   // entrada de su propia seccion: si el encabezado lleva el mismo dibujo
   // que una de sus filas, deja de ordenar y pasa a confundir.
   Flask, House, Funnel, Books, ChalkboardTeacher, Bank, Shuffle, ChartPieSlice, EnvelopeSimple, LinkSimple,
-  Bell, Sliders, MoneyWavy,
+  Bell, Sliders, MoneyWavy, SidebarSimple, Question,
 } from '@phosphor-icons/react';
 import { linksPagoEncendidos } from '@/shared/lib/linksPago';
 import { funcionEncendida } from '@/shared/lib/funcionesDelServidor';
@@ -97,6 +97,8 @@ import { soloSupervisaTutores } from '@/shared/lib/soloSupervisaTutores';
 
 import { reagruparMenu } from './bloquesDelMenu';
 import SelectorProyecto from './SelectorProyecto';
+import BotonRecorrido from './BotonRecorrido';
+import useEsPC from '@/shared/hooks/useEsPC';
 
 const ProjectSettingsDialog = lazy(() => import('@/modules/settings/components/ProjectSettingsDialog'));
 const NotificationsBell = lazy(() => import('./NotificationsBell'));
@@ -1040,16 +1042,16 @@ function NavGroup({ icon: Icon, label, children, defaultOpen, role, modules, pro
       <button
         onClick={() => setOpen(!open)}
         className={cn(
-          'w-full flex items-center gap-2.5 px-2.5 h-8 rounded-md text-[13px] font-medium transition-all',
-          hasActiveChild ? 'text-foreground' : 'text-muted-foreground hover:bg-card/70 hover:text-foreground'
+          'w-full flex items-center gap-[9px] px-2 h-8 rounded-[6px] text-sm font-medium transition-colors',
+          hasActiveChild ? 'text-foreground' : 'text-muted-foreground hover:bg-lienzo/70 hover:text-foreground'
         )}
       >
-        <Icon size={16} weight="regular" />
+        <Icon size={16} weight="regular" className={hasActiveChild ? 'text-foreground' : 'text-tenue'} />
         {displayLabel}
-        <CaretRight size={12} weight="bold" className={cn('ml-auto transition-transform', open && 'rotate-90')} />
+        <CaretRight size={12} weight="bold" className={cn('ml-auto text-tenue transition-transform', open && 'rotate-90')} />
       </button>
       {open && (
-        <div className="ml-[18px] mt-px pl-3 border-l border-border space-y-px">
+        <div className="ml-4 mt-0.5 space-y-0.5 border-l border-border pl-2">
           {visible.map((child) => (
             child.comingSoon ? (
               <EntradaProximamente key={child.to} label={applyLabel(child.label, labelOverrides)} compacta />
@@ -1065,10 +1067,10 @@ function NavGroup({ icon: Icon, label, children, defaultOpen, role, modules, pro
                 onClick={onNavigate}
                 className={({ isActive }) =>
                   cn(
-                    'flex items-center px-2.5 h-7 rounded-md text-[13px] transition-all',
+                    'flex items-center px-2 h-8 rounded-[6px] text-sm font-medium transition-colors',
                     isActive
-                      ? 'bg-card text-foreground font-medium shadow-sm ring-1 ring-border'
-                      : 'text-muted-foreground font-medium hover:bg-card/70 hover:text-foreground'
+                      ? ITEM_PC_ON
+                      : ITEM_PC_OFF
                   )
                 }
               >
@@ -1142,7 +1144,7 @@ function ExternalPanelItem({ panel, collapsed, onClick, movil = false }) {
           {isActive && !collapsed && (
             <span aria-hidden="true" className="hidden" />
           )}
-          <Icon size={16} weight="regular" className={isActive && !movil ? 'text-foreground' : 'text-muted-foreground'} />
+          <Icon size={16} weight="regular" className={isActive && !movil ? 'text-foreground' : movil ? 'text-muted-foreground' : 'text-tenue'} />
           {!collapsed && <span className="truncate">{panel.label}</span>}
         </>
       )}
@@ -1169,6 +1171,13 @@ const MOSTRAR_SUBTITULOS = false;
 // Móvil (#1441): las entradas del «Más» son filas de 44 px a todo el ancho, para
 // el dedo; el nombre en letra normal y el icono apagado. La cuenta, en gris y sin
 // pastilla, como un número más de la fila.
+// PC (#1441): filas de 32 px, letra de 14 y peso 500; el icono, apagado. La elegida,
+// en blanco con su borde, como una hoja encima del menú. La cuenta, un número azul.
+const ITEM_PC = 'relative flex items-center rounded-[6px] text-sm font-medium transition-colors';
+const ITEM_PC_ABIERTO = 'gap-[9px] px-2 h-8';
+const ITEM_PC_ON = 'bg-lienzo text-foreground shadow-sm ring-1 ring-border';
+const ITEM_PC_OFF = 'text-muted-foreground hover:bg-lienzo/70 hover:text-foreground';
+const CUENTA_PC = 'ml-auto text-xs font-semibold tabular-nums text-primary-text';
 const FILA_MOVIL = 'relative flex items-center gap-3 h-11 px-4 text-sm font-medium text-foreground transition-colors active:bg-muted';
 const CUENTA_MOVIL = 'ml-auto text-sm font-normal tabular-nums text-muted-foreground';
 
@@ -1198,17 +1207,17 @@ export function NavItem({ to, href, icon: Icon, label, detail, badge, labelOverr
         title={collapsed ? displayLabel : undefined}
         aria-label={collapsed ? displayLabel : undefined}
         className={movil ? cn(FILA_MOVIL, isActive && 'bg-muted') : cn(
-          'relative flex items-center rounded-md text-[13px] transition-all',
+          ITEM_PC,
           collapsed
             ? 'justify-center h-9'
-            : 'gap-2.5 px-2.5 h-8',
+            : ITEM_PC_ABIERTO,
           isActive
             ? featured
               ? 'bg-primary text-primary-foreground font-bold shadow-sm'
-              : 'bg-card text-foreground font-medium shadow-sm ring-1 ring-border'
+              : ITEM_PC_ON
             : featured
               ? 'border border-primary/20 bg-primary/5 text-primary font-bold hover:bg-primary/10'
-              : 'text-muted-foreground font-medium hover:bg-card/70 hover:text-foreground'
+              : ITEM_PC_OFF
         )}
       >
         {isActive && !collapsed && (
@@ -1218,7 +1227,7 @@ export function NavItem({ to, href, icon: Icon, label, detail, badge, labelOverr
           />
         )}
         <span className="relative">
-          <Icon size={16} weight="regular" className={isActive && !movil ? 'text-foreground' : 'text-muted-foreground'} />
+          <Icon size={16} weight="regular" className={isActive && !movil ? 'text-foreground' : movil ? 'text-muted-foreground' : 'text-tenue'} />
           {collapsed && badge && (
             <span className="absolute -top-1 -right-1.5 min-w-[14px] h-3.5 px-1 rounded-full bg-primary text-primary-foreground text-[8px] font-bold flex items-center justify-center">
               {badge > 9 ? '9+' : badge}
@@ -1237,7 +1246,7 @@ export function NavItem({ to, href, icon: Icon, label, detail, badge, labelOverr
           </span>
         )}
         {!collapsed && badge && (
-          <span className={movil ? CUENTA_MOVIL : 'ml-auto text-[10px] font-medium bg-primary/10 text-primary rounded-full px-2 py-0.5'}>
+          <span className={movil ? CUENTA_MOVIL : CUENTA_PC}>
             {badge}
           </span>
         )}
@@ -1255,17 +1264,17 @@ export function NavItem({ to, href, icon: Icon, label, detail, badge, labelOverr
       aria-label={collapsed ? displayLabel : undefined}
       className={({ isActive }) => movil ? cn(FILA_MOVIL, isActive && 'bg-muted') :
         cn(
-          'relative flex items-center rounded-md text-[13px] transition-all',
+          ITEM_PC,
           collapsed
             ? 'justify-center h-9'
-            : 'gap-2.5 px-2.5 h-8',
+            : ITEM_PC_ABIERTO,
           isActive
             ? featured
               ? 'bg-primary text-primary-foreground font-bold shadow-sm'
-              : 'bg-card text-foreground font-medium shadow-sm ring-1 ring-border'
+              : ITEM_PC_ON
             : featured
               ? 'border border-primary/20 bg-primary/5 text-primary font-bold hover:bg-primary/10'
-              : 'text-muted-foreground font-medium hover:bg-card/70 hover:text-foreground'
+              : ITEM_PC_OFF
         )
       }
     >
@@ -1278,7 +1287,7 @@ export function NavItem({ to, href, icon: Icon, label, detail, badge, labelOverr
             />
           )}
           <span className="relative">
-            <Icon size={16} weight="regular" className={isActive && !movil ? 'text-foreground' : 'text-muted-foreground'} />
+            <Icon size={16} weight="regular" className={isActive && !movil ? 'text-foreground' : movil ? 'text-muted-foreground' : 'text-tenue'} />
             {collapsed && badge && (
               <span className="absolute -top-1 -right-1.5 min-w-[14px] h-3.5 px-1 rounded-full bg-primary text-primary-foreground text-[8px] font-bold flex items-center justify-center">
                 {badge > 9 ? '9+' : badge}
@@ -1297,7 +1306,7 @@ export function NavItem({ to, href, icon: Icon, label, detail, badge, labelOverr
           </span>
         )}
           {!collapsed && badge && (
-            <span className={movil ? CUENTA_MOVIL : 'ml-auto text-[10px] font-medium bg-primary/10 text-primary rounded-full px-2 py-0.5'}>
+            <span className={movil ? CUENTA_MOVIL : CUENTA_PC}>
               {badge}
             </span>
           )}
@@ -1307,20 +1316,6 @@ export function NavItem({ to, href, icon: Icon, label, detail, badge, labelOverr
   );
 }
 
-/** ¿Se ve el menú fijo del PC (`lg`, 1024 px)? El mismo corte que AppLayout. */
-const PC = '(min-width: 1024px)';
-function useEsPC() {
-  const mq = () => (typeof window !== 'undefined' && typeof window.matchMedia === 'function' ? window.matchMedia(PC) : null);
-  const [esPC, setEsPC] = useState(() => !!mq()?.matches);
-  useEffect(() => {
-    const m = mq();
-    if (!m?.addEventListener) return undefined;
-    const alCambiar = () => setEsPC(m.matches);
-    m.addEventListener('change', alCambiar);
-    return () => m.removeEventListener('change', alCambiar);
-  }, []);
-  return esPC;
-}
 
 export default function Sidebar({ onNavigate, collapsed = false, onToggleCollapsed, movil = false }) {
   const navigate = useNavigate();
@@ -1710,20 +1705,20 @@ export default function Sidebar({ onNavigate, collapsed = false, onToggleCollaps
               type="button"
               onClick={() => toggleSection(section.label)}
               aria-expanded={isOpen}
-              className="w-full flex items-center justify-between px-2.5 pt-3 pb-1 rounded-md text-xs font-medium text-muted-foreground hover:text-foreground transition-colors select-none"
+              className="group w-full flex items-center justify-between px-2 pt-3.5 pb-1 rounded-md text-xs font-medium text-tenue hover:text-foreground transition-colors select-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             >
-              <span className="flex min-w-0 items-center gap-2">
-                {SectionIcon && <SectionIcon size={16} weight="regular" className="shrink-0 opacity-70" />}
+              <span className="flex min-w-0 items-center gap-1.5">
+                {SectionIcon && <SectionIcon size={14} weight="regular" className="shrink-0" />}
                 <span className="truncate">{sectionLabel}</span>
               </span>
               <CaretDown
                 size={10}
                 weight="bold"
-                className={cn('transition-transform duration-150', isOpen ? '' : '-rotate-90')}
+                className={cn('opacity-0 transition-[transform,opacity] duration-150 group-hover:opacity-100 group-focus-visible:opacity-100', isOpen ? '' : '-rotate-90 opacity-100')}
               />
             </button>
             {isOpen && (
-              <div className="space-y-px mt-0.5">
+              <div className="space-y-0.5">
                 {renderItems()}
               </div>
             )}
@@ -1824,54 +1819,27 @@ export default function Sidebar({ onNavigate, collapsed = false, onToggleCollaps
       role="navigation"
       aria-label="Menu principal"
       className={cn(
-        'border-r bg-muted/60 h-screen fixed left-0 top-0 flex flex-col z-40 transition-[width] duration-200',
-        collapsed ? 'w-16 p-2' : 'w-60 lg:w-64 px-3 py-3'
+        'border-r border-border bg-lateral h-screen fixed left-0 top-0 flex flex-col z-40 transition-[width] duration-200',
+        collapsed ? 'w-16 p-2' : 'w-[248px] px-2.5 py-3'
       )}
     >
-      {/* La cabecera, en una fila (rediseño #1441): el logo del proyecto, su nombre y
-          la versión, y a la derecha configurar la marca y plegar el menú. Antes
-          eran tres bloques apilados (logo grande, nombre, «Configurar esta
-          marca»): media pantalla antes de la primera entrada. Configurar sigue
-          igual, para los mismos (admin y superadmin), ahora como icono. */}
-      <div className={cn('mb-3', collapsed ? 'flex flex-col items-center gap-2' : 'flex items-center gap-2 px-1')}>
-        {activeIssuer ? (
-          <EmpresaAvatar empresa={activeIssuer} size="sm" />
-        ) : activeProject && activeProject.id !== -1 ? (
-          <ProjectAvatar project={activeProject} size="sm" />
+      {/* La cabecera (#1441): el proyecto en el que estás, y pulsándolo se cambia; a la
+          derecha, plegar el menú. El selector vivía en la barra de arriba y le quitaba
+          sitio al título; aquí está siempre en el mismo lugar. «Configurar» el proyecto
+          y la versión pasan al menú de tu nombre, abajo. */}
+      <div className={cn(collapsed ? 'mb-3 flex flex-col items-center gap-2' : 'flex h-9 items-center gap-1')}>
+        {collapsed ? (
+          activeIssuer ? (
+            <EmpresaAvatar empresa={activeIssuer} size="sm" />
+          ) : activeProject && activeProject.id !== -1 ? (
+            <ProjectAvatar project={activeProject} size="sm" />
+          ) : (
+            <div className="w-7 h-7 rounded-md bg-foreground flex items-center justify-center text-background flex-shrink-0">
+              <Package size={14} weight="bold" />
+            </div>
+          )
         ) : (
-          <div className="w-7 h-7 rounded-md bg-foreground flex items-center justify-center text-background flex-shrink-0">
-            <Package size={14} weight="bold" />
-          </div>
-        )}
-        {!collapsed && (
-          <div className="flex min-w-0 flex-1 items-center gap-1.5">
-            {/* Rediseño #1441: al lado del logo, el nombre de lo que se está viendo (el
-                proyecto o la empresa), como en la propuesta; la marca del CRM, solo con
-                «Todos los proyectos» y al pasar el ratón. */}
-            <span className="font-semibold text-sm text-foreground truncate" title={MARCA}>
-              {activeIssuer?.nombreCorto || activeIssuer?.nombre || (activeProject && activeProject.id !== -1 && !activeProject.isAll ? activeProject.nombre : null) || MARCA}
-            </span>
-            {/* La versión, la de Novedades (25/11): antes «BETA 1.0.0». */}
-            {ETIQUETA_VERSION && (
-              <span
-                title={`Versión ${VERSION_APP}`}
-                className="text-[10px] font-mono tabular-nums text-muted-foreground flex-shrink-0"
-              >
-                {ETIQUETA_VERSION}
-              </span>
-            )}
-          </div>
-        )}
-        {(user?.role === 'admin' || user?.role === 'superadmin') && activeProject && !activeProject.isAll && !collapsed && (
-          <button
-            type="button"
-            onClick={() => setConfigOpen(true)}
-            className="w-7 h-7 rounded-md flex items-center justify-center text-muted-foreground hover:bg-card hover:text-foreground transition-colors flex-shrink-0"
-            title={`Configurar ${activeProject.nombre}`}
-            aria-label="Configurar proyecto activo"
-          >
-            <Gear size={15} />
-          </button>
+          <SelectorProyecto lateral className="flex-1" />
         )}
         {onToggleCollapsed && (
           <button
@@ -1879,32 +1847,35 @@ export default function Sidebar({ onNavigate, collapsed = false, onToggleCollaps
             onClick={onToggleCollapsed}
             aria-label={collapsed ? 'Expandir barra lateral' : 'Contraer barra lateral'}
             title={collapsed ? 'Expandir (Ctrl+B)' : 'Contraer (Ctrl+B)'}
-            className="hidden lg:flex w-7 h-7 rounded-md items-center justify-center text-muted-foreground hover:bg-card hover:text-foreground transition-colors flex-shrink-0"
+            className="hidden lg:flex w-7 h-7 rounded-md items-center justify-center text-tenue hover:bg-lienzo hover:text-foreground transition-colors flex-shrink-0"
           >
-            {collapsed ? <CaretRight size={14} weight="bold" /> : <CaretLeft size={14} weight="bold" />}
+            {collapsed ? <CaretRight size={14} weight="bold" /> : <SidebarSimple size={16} weight="regular" />}
           </button>
         )}
       </div>
 
-      {/* Buscador (oculto en collapsed; sigue accesible via Ctrl+K) */}
+      {/* Buscador (oculto en collapsed; sigue accesible via Ctrl+K). A su lado, la
+          campana (#1441): en el PC vive aquí; en el móvil, en la barra de arriba. */}
       {!collapsed && (
-        <div className="mb-3 flex items-center gap-1.5">
+        <div className="mb-2.5 mt-1.5 flex items-center gap-1.5">
           <button
             type="button"
             data-recorrido="menu-buscar"
             onClick={() => window.dispatchEvent(new Event('crm:open-palette'))}
-            className="min-w-0 flex-1 h-8 px-2.5 rounded-md border border-border bg-card hover:border-input text-muted-foreground hover:text-foreground transition-colors group flex items-center gap-2"
+            className="min-w-0 flex-1 h-8 px-[9px] rounded-[7px] border border-border bg-lienzo text-tenue hover:text-foreground transition-colors group flex items-center gap-2 text-[13px]"
             aria-label="Abrir buscador (Cmd+K)"
           >
-            <MagnifyingGlass size={14} weight="bold" className="flex-shrink-0" />
-            <span className="text-sm flex-1 text-left truncate">Buscar…</span>
-            <kbd className="flex-shrink-0 text-[10px] font-mono px-1.5 py-0.5 rounded border border-border bg-card text-muted-foreground/70 group-hover:text-foreground transition-colors">
+            <MagnifyingGlass size={16} weight="regular" className="flex-shrink-0" />
+            <span className="flex-1 text-left truncate">Buscar</span>
+            <kbd className="flex-shrink-0 rounded border border-border bg-lienzo px-1 font-sans text-[11px] leading-[18px] text-tenue">
               {typeof navigator !== 'undefined' && /Mac/.test(navigator.platform) ? '⌘' : 'Ctrl'} K
             </kbd>
           </button>
-          {/* El recorrido del menú por bloques (#928): solo con el botón (CRM#1012).
-              Rediseño #1441: la brújula, al lado del buscador. */}
-          {conRecorrido && <VerRecorrido id="menu-bloques" soloIcono />}
+          {esPC && !onNavigate && (
+            <Suspense fallback={null}>
+              <NotificationsBell enLateral />
+            </Suspense>
+          )}
         </div>
       )}
 
@@ -1925,10 +1896,11 @@ export default function Sidebar({ onNavigate, collapsed = false, onToggleCollaps
         {contenidoDelMenu}
       </nav>
 
-      {/* Footer: avatar + notificaciones */}
+      {/* El pie (#1441): tú, y a la derecha los recorridos y la ayuda. Pulsando tu
+          nombre, lo de siempre: tu cuenta, la configuración, el modo oscuro, salir. */}
       <div className={cn(
-        'mt-auto pt-3 border-t border-border',
-        collapsed ? 'flex flex-col items-center gap-1.5' : 'flex items-center gap-2'
+        'mt-auto border-t border-border',
+        collapsed ? 'pt-3 flex flex-col items-center gap-1.5' : 'flex items-center gap-[9px] p-2 pr-1'
       )}>
         <button
           ref={userBtnRef}
@@ -1937,32 +1909,42 @@ export default function Sidebar({ onNavigate, collapsed = false, onToggleCollaps
           aria-haspopup="menu"
           aria-expanded={userMenuOpen}
           aria-label="Menu de usuario"
-          title={collapsed ? `${user?.nombre || ''} · ${rolLabel}` : undefined}
+          title={collapsed ? `${user?.nombre || ''} · ${rolLabel}` : 'Tu cuenta, ajustes y salir'}
           className={cn(
-            'rounded-lg transition-colors flex items-center',
+            'rounded-md transition-colors flex items-center',
             collapsed
               ? 'w-10 h-10 justify-center'
-              : 'flex-1 min-w-0 gap-2.5 px-1.5 py-1.5',
-            userMenuOpen ? 'bg-card' : 'hover:bg-card/70'
+              : 'flex-1 min-w-0 gap-[9px] -m-1 p-1',
+            userMenuOpen ? 'bg-lienzo' : 'hover:bg-lienzo/70'
           )}
         >
-          <div className="w-7 h-7 rounded-full bg-secondary ring-1 ring-border flex items-center justify-center text-muted-foreground font-semibold text-[11px] flex-shrink-0 overflow-hidden">
+          <div className="w-7 h-7 rounded-full bg-muted flex items-center justify-center text-muted-foreground font-semibold text-[11px] flex-shrink-0 overflow-hidden">
             {user?.avatar_url ? (
               <img src={`${(import.meta.env.BASE_URL || '/crm/').replace(/\/$/, '')}/api/users/${user.id}/avatar`} alt="" width={28} height={28} loading="lazy" decoding="async" className="w-full h-full object-cover" />
             ) : initials}
           </div>
           {!collapsed && (
-            <>
-              <div className="flex-1 min-w-0 text-left">
-                <p className="text-[13px] font-medium text-foreground truncate">{user?.nombre}</p>
-                <p className="text-[11px] text-muted-foreground truncate">{rolLabel}</p>
-              </div>
-              <CaretUp size={12} weight="bold" className={cn('text-muted-foreground transition-transform flex-shrink-0', !userMenuOpen && 'rotate-180')} />
-            </>
+            <div className="flex-1 min-w-0 text-left">
+              <p className="text-[13px] text-foreground truncate">{user?.nombre}</p>
+              <p className="text-xs text-tenue truncate">{rolLabel}</p>
+            </div>
           )}
         </button>
-        {/* La campana subió a la cabecera (Topbar): arriba a la derecha es
-            donde se busca, y desde ahí se ve sin desplegar el menú. */}
+        {!collapsed && (
+          <span className="flex flex-shrink-0 items-center gap-0.5 text-tenue">
+            {/* «Recorrido» (CRM#1012): en el PC, aquí; en el móvil, en la barra de arriba. */}
+            {esPC && !onNavigate && <BotonRecorrido lateral extraGeneral={conRecorrido ? <VerRecorrido id="menu-bloques" comoOpcion /> : null} />}
+            <button
+              type="button"
+              onClick={() => { navigate('/manual'); onNavigate?.(); }}
+              aria-label="Ayuda: el manual del CRM"
+              title="Ayuda: el manual del CRM"
+              className="grid h-7 w-7 place-items-center rounded-md text-tenue transition-colors hover:bg-lienzo hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            >
+              <Question size={16} weight="regular" />
+            </button>
+          </span>
+        )}
       </div>
 
       {/* User menu (Portal — escapa del sidebar) */}
@@ -2023,6 +2005,13 @@ export default function Sidebar({ onNavigate, collapsed = false, onToggleCollaps
                     onClick={() => { dockHidden ? showDock() : setUserMenuView('hide-dock'); }}
                   />
                 )}
+                {(user?.role === 'admin' || user?.role === 'superadmin') && activeProject && !activeProject.isAll && activeProject.id !== -1 && (
+                  <UserMenuItem
+                    icon={SlidersHorizontal}
+                    label={`Configurar ${activeProject.nombre}`}
+                    onClick={() => { setUserMenuOpen(false); setConfigOpen(true); }}
+                  />
+                )}
                 <div className="mx-2 my-1 border-t border-border" />
                 <UserMenuItem
                   icon={SignOut}
@@ -2030,6 +2019,10 @@ export default function Sidebar({ onNavigate, collapsed = false, onToggleCollaps
                   tone="danger"
                   onClick={() => { setUserMenuOpen(false); handleLogout(); }}
                 />
+                {/* La versión, la de Novedades: estaba junto al nombre del proyecto. */}
+                {ETIQUETA_VERSION && (
+                  <p className="px-3 pb-1 pt-1.5 text-[11px] tabular-nums text-tenue" title={`Versión ${VERSION_APP}`}>{MARCA} · {ETIQUETA_VERSION}</p>
+                )}
               </div>
             ) : (
               <div className="py-1">
