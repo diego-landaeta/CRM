@@ -617,6 +617,24 @@ export default function CommandPalette() {
       .sort((a, b) => b.score - a.score)
       .slice(0, 5);
 
+    // Primero las personas, que es lo que más se busca; luego acciones y pantallas.
+    if (leadResults.length > 0) {
+      const campusDe = (id) => (projects || []).find((p) => Number(p.id) === Number(id))?.nombre;
+      out.push({
+        label: 'Personas',
+        items: leadResults.map((l) => ({
+          type: 'lead',
+          label: l.nombre,
+          // A la derecha, qué es y de qué campus; el correo o el teléfono, al pasar el ratón.
+          sublabel: [l.status === 'convertido' ? 'Cliente' : 'Prospecto', campusDe(l.project_id)].filter(Boolean).join(' · '),
+          title: l.email || l.telefono || `#${l.id}`,
+          to: destinoDePersona(l),
+          // El estado, como píldora junto al nombre: es el dato que ya trae la búsqueda.
+          estado: l.status || null,
+          icon: User,
+        })),
+      });
+    }
     if (actionMatches.length > 0) {
       out.push({
         label: 'Acciones',
@@ -625,23 +643,8 @@ export default function CommandPalette() {
     }
     if (sectionMatches.length > 0) {
       out.push({
-        label: 'Páginas',
+        label: 'Pantallas',
         items: sectionMatches.map((s) => ({ type: 'section', ...s })),
-      });
-    }
-    if (leadResults.length > 0) {
-      out.push({
-        label: 'Personas',
-        items: leadResults.map((l) => ({
-          type: 'lead',
-          label: l.nombre,
-          sublabel: (l.email || l.telefono || `#${l.id}`)
-            + (l.status === 'convertido' ? ' · cliente' : ''),
-          to: destinoDePersona(l),
-          // El estado, como píldora junto al nombre: es el dato que ya trae la búsqueda.
-          estado: l.status || null,
-          icon: User,
-        })),
       });
     }
     if (productResults.length > 0) {
@@ -696,7 +699,7 @@ export default function CommandPalette() {
       sublabel: [c.nombre_corto, c.categoria, legible(c.estado)].filter(Boolean).join(' · '),
     }));
     return out;
-  }, [query, recents, quickActions, projectActions, pages, busca, can, activeProject?.modules, activeProject?.type, activeProject?.sidebar_labels, leadResults, productResults, otros]);
+  }, [query, recents, quickActions, projectActions, pages, busca, can, activeProject?.modules, activeProject?.type, activeProject?.sidebar_labels, leadResults, productResults, otros, projects]);
 
   const flatItems = useMemo(() => groups.flatMap((g) => g.items), [groups]);
 
@@ -806,6 +809,7 @@ export default function CommandPalette() {
                       aria-selected={active}
                       onClick={() => executeItem(item)}
                       onMouseEnter={() => setSelectedIdx(idx)}
+                      title={item.title}
                       className={`flex h-[38px] w-full items-center gap-2.5 px-[18px] text-sm text-foreground transition-colors ${
                         active ? 'bg-info-soft/50' : 'hover:bg-muted/60'
                       }`}
