@@ -76,7 +76,7 @@ export default function PageHeader({
           )}
           {/* Rediseño #1441: en la barra, solo el título; el subtítulo, al pasar
               el ratón y para lectores de pantalla (la barra no se parte en dos). */}
-          <h1 className="truncate text-[15px] font-semibold leading-tight" title={typeof subtitle === 'string' ? subtitle : undefined}>{title}</h1>
+          <h1 className="truncate text-[15px] font-semibold leading-tight max-lg:text-[17px]" title={typeof subtitle === 'string' ? subtitle : undefined}>{title}</h1>
           {subtitle && <p className="sr-only">{subtitle}</p>}
         </div>
         {actions && (

@@ -1,0 +1,133 @@
+// @vitest-environment jsdom
+import '@testing-library/jest-dom/vitest';
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+import { render, screen, cleanup, fireEvent, within } from '@testing-library/react';
+import { MemoryRouter } from 'react-router-dom';
+
+// El móvil del rediseño (#1441): la barra de abajo y el «Más». Lo que defiende:
+// que salen del mismo menú filtrado por permisos que el del PC (nadie ve en el
+// móvil una entrada que no podría abrir, ni pierde una que sí tiene).
+
+const estado = vi.hoisted(() => ({ can: () => true }));
+
+vi.mock('@/contexts/AuthContext', () => ({
+  useAuth: () => ({
+    user: { id: 3, nombre: 'Laura Méndez', email: 'laura@ejemplo.test', role: 'gestor' },
+    permissions: { '*': true },
+    logout: vi.fn(),
+  }),
+}));
+vi.mock('@/shared/hooks/usePermission', () => ({ default: () => ({ can: (k) => estado.can(k) }) }));
+vi.mock('@/contexts/ProjectContext', () => ({
+  useProjectContext: () => ({
+    activeProject: { id: 1, nombre: 'Psiko Aprende', tipo: 'educacion' },
+    projects: [{ id: 1, nombre: 'Psiko Aprende' }],
+    setActiveProject: vi.fn(),
+  }),
+}));
+vi.mock('@/contexts/ThemeContext', () => ({
+  useTheme: () => ({ theme: 'light', toggleTheme: vi.fn() }),
+  useOptionalTheme: () => 'light',
+}));
+vi.mock('@/shared/api/client', () => ({
+  default: { get: vi.fn().mockResolvedValue({ success: true, data: [] }), post: vi.fn() },
+}));
+vi.mock('@/shared/hooks/useToast', () => ({ toast: vi.fn() }));
+// El selector pide la lista de proyectos y la sesión: aquí solo importa que esté.
+vi.mock('@/shared/components/layout/SelectorProyecto', () => ({
+  default: ({ chip }) => <button type="button" data-chip={chip ? 'si' : 'no'}>Psiko Aprende</button>,
+}));
+
+import Sidebar, { entradasVisiblesDelMenu } from '@/shared/components/layout/Sidebar';
+import BarraInferior from '@/shared/components/layout/BarraInferior';
+
+beforeEach(() => { estado.can = () => true; localStorage.clear(); });
+afterEach(cleanup);
+
+const barra = (ruta = '/', props = {}) => render(
+  <MemoryRouter initialEntries={[ruta]}><BarraInferior {...props} /></MemoryRouter>,
+);
+
+describe('la barra de abajo del móvil', () => {
+  it('con todo: Hoy, WhatsApp, Buscar, Prospectos y Más, y marca dónde se está', () => {
+    barra('/prospectos');
+    const nav = screen.getByRole('navigation', { name: 'Navegación inferior' });
+    const nombres = [...nav.children].map((e) => e.textContent);
+    expect(nombres).toEqual(['Hoy', 'WhatsApp', 'Buscar', 'Prospectos', 'Más']);
+    expect(within(nav).getByRole('link', { name: 'Prospectos' })).toHaveAttribute('aria-current', 'page');
+    expect(within(nav).getByRole('link', { name: 'Hoy' })).not.toHaveAttribute('aria-current');
+    // Escritorio igual que antes: la barra no existe a partir de 1024 px.
+    expect(nav.className).toMatch(/lg:hidden/);
+  });
+
+  it('sin permiso de prospectos ni de WhatsApp, esos huecos no salen; Buscar y Más, sí', () => {
+    estado.can = (k) => !k.startsWith('leads.') && !k.startsWith('whatsapp.');
+    barra('/');
+    const nav = screen.getByRole('navigation', { name: 'Navegación inferior' });
+    expect(within(nav).queryByRole('link', { name: 'Prospectos' })).toBeNull();
+    expect(within(nav).queryByRole('link', { name: 'WhatsApp' })).toBeNull();
+    expect(within(nav).getByRole('button', { name: 'Buscar' })).toBeInTheDocument();
+    expect(within(nav).getByRole('button', { name: 'Más' })).toBeInTheDocument();
+  });
+
+  it('cada atajo es una pantalla que el menú ya le enseña', () => {
+    const visibles = entradasVisiblesDelMenu({ user: { id: 3, role: 'gestor' }, can: estado.can, activeProject: { id: 1, tipo: 'educacion' } });
+    barra('/');
+    for (const a of screen.getAllByRole('link')) {
+      expect(visibles.map((e) => e.to)).toContain(a.getAttribute('href'));
+    }
+  });
+
+  it('Más abre y cierra el menú, y con él abierto se marca Más y no la pantalla de debajo', () => {
+    const onMas = vi.fn();
+    barra('/', { masAbierto: true, onMas });
+    const mas = screen.getByRole('button', { name: 'Más' });
+    expect(mas).toHaveAttribute('aria-expanded', 'true');
+    expect(mas).toHaveAttribute('aria-current', 'page');
+    expect(screen.getByRole('link', { name: 'Hoy' })).not.toHaveAttribute('aria-current');
+    fireEvent.click(mas);
+    expect(onMas).toHaveBeenCalled();
+  });
+
+  it('Buscar abre el buscador (Ctrl K)', () => {
+    const abierto = vi.fn();
+    window.addEventListener('crm:open-palette', abierto);
+    barra('/');
+    fireEvent.click(screen.getByRole('button', { name: 'Buscar' }));
+    window.removeEventListener('crm:open-palette', abierto);
+    expect(abierto).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('el «Más» del móvil', () => {
+  const montarMas = () => render(<MemoryRouter><Sidebar movil onNavigate={() => {}} /></MemoryRouter>);
+
+  it('enseña las mismas pantallas que el menú del PC, ni una más ni una menos', () => {
+    montarMas();
+    const menu = screen.getByRole('navigation', { name: 'Menu principal' });
+    // Los grupos (Prospectos, WhatsApp…) se abren para ver sus pantallas.
+    for (const b of within(menu).queryAllByRole('button', { expanded: false })) fireEvent.click(b);
+    const enMas = new Set(within(menu).getAllByRole('link').map((a) => a.getAttribute('href')));
+    const visibles = new Set(entradasVisiblesDelMenu({
+      user: { id: 3, nombre: 'Laura Méndez', role: 'gestor' }, can: estado.can, activeProject: { id: 1, nombre: 'Psiko Aprende', tipo: 'educacion' },
+    }).map((e) => e.to));
+    expect([...enMas].sort()).toEqual([...visibles].sort());
+  });
+
+  it('cada bloque lleva su ancla del recorrido y las filas miden 44 px', () => {
+    const { container } = montarMas();
+    expect(container.querySelector('[data-recorrido="menu-hoy"]')).toBeTruthy();
+    for (const a of screen.getAllByRole('link')) expect(a.className).toMatch(/\bh-11\b/);
+  });
+
+  it('lleva el selector de proyecto y, en «Cuenta», lo del menú del avatar', () => {
+    montarMas();
+    expect(screen.getByRole('heading', { name: 'Más' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Psiko Aprende' })).toHaveAttribute('data-chip', 'si');
+    const cuenta = screen.getByRole('group', { name: 'Cuenta' });
+    for (const nombre of ['Mi cuenta', 'Manual del CRM', 'Soporte', 'Pedir acceso o permiso', 'Modo oscuro', 'Cerrar sesión']) {
+      expect(within(cuenta).getByRole('button', { name: nombre })).toBeInTheDocument();
+    }
+    expect(within(cuenta).getByText('Laura Méndez · Gestor')).toBeInTheDocument();
+  });
+});

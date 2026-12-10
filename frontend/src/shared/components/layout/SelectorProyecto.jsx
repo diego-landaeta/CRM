@@ -21,7 +21,8 @@ import { ProjectAvatar } from '@/shared/components/ui/ProjectAvatar';
  * Va con `Portal` porque el desplegable tiene que salirse de su contenedor: en
  * la cabecera, que es `sticky` y estrecha, si no se recorta.
  */
-export default function SelectorProyecto({ compacto = false, className }) {
+// `chip`: el del «Más» del móvil (#1441), una píldora de una línea, sin logo.
+export default function SelectorProyecto({ compacto = false, chip = false, className }) {
   const { activeProject, projects, switchProject, activeIssuer, switchIssuer } = useProjectContext();
   const [abierto, setAbierto] = useState(false);
   const [pos, setPos] = useState(null);
@@ -135,11 +136,17 @@ export default function SelectorProyecto({ compacto = false, className }) {
           'flex items-center rounded-md border border-border bg-card text-[13px] font-medium',
           'outline-none transition-colors hover:bg-muted',
           'focus:border-ring focus:ring-2 focus:ring-ring/20',
-          compacto ? 'h-8 w-8 justify-center' : 'min-h-8 min-w-0 gap-2 py-0.5 pl-1 pr-2',
+          chip ? 'h-7 min-w-0 gap-1.5 px-2.5 font-normal text-muted-foreground'
+            : compacto ? 'h-8 w-8 justify-center' : 'min-h-8 min-w-0 gap-2 py-0.5 pl-1 pr-2',
         )}
       >
-        <ProjectAvatar project={activeProject} size="sm" />
-        {!compacto && (
+        {chip ? (
+          <>
+            <span className="min-w-0 max-w-[12rem] truncate">{etiquetaActual}</span>
+            <CaretDown size={14} weight="regular" className="shrink-0" />
+          </>
+        ) : <ProjectAvatar project={activeProject} size="sm" />}
+        {!compacto && !chip && (
           <>
             {/* La cuenta va DEBAJO, no al lado. En la misma linea le quitaba el
                 ancho al nombre y «CEDIA Investigacion y Desarrollo» se quedaba
