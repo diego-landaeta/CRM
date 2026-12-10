@@ -1115,7 +1115,7 @@ function ExternalPanelItem({ panel, collapsed, onClick }) {
  * No se BORRAN --son de Fabian y estan bien--: se quedan visibles en testeo
  * hasta que Diego los vea y diga. Quitar la bandera es una linea.
  */
-// Rediseño #1441: una línea por entrada, como en la maqueta aprobada. El
+// Rediseño #1441: una línea por entrada, para que el menú se lea de un vistazo. El
 // subtítulo sigue declarado en cada entrada (lo usa el buscador Ctrl K).
 const MOSTRAR_SUBTITULOS = false;
 
