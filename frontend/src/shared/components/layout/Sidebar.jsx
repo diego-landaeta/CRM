@@ -1708,7 +1708,7 @@ export default function Sidebar({ onNavigate, collapsed = false, onToggleCollaps
               className="group w-full flex items-center justify-between px-2 pt-3.5 pb-1 rounded-md text-xs font-medium text-tenue hover:text-foreground transition-colors select-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             >
               <span className="flex min-w-0 items-center gap-1.5">
-                {SectionIcon && <SectionIcon size={14} weight="regular" className="shrink-0" />}
+                {SectionIcon && <SectionIcon size={16} weight="regular" className="shrink-0" />}
                 <span className="truncate">{sectionLabel}</span>
               </span>
               <CaretDown
