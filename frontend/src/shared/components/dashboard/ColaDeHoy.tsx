@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { ChatCircle, CreditCard, Phone, EnvelopeSimple } from '@phosphor-icons/react';
 import { useProjectContext } from '@/contexts/ProjectContext';
@@ -151,7 +151,7 @@ function deWhatsapp(c: ChatWhatsapp): TareaDeHoy {
 
 export interface ResumenDeLaCola { pendientes: number; hechas: number | null }
 
-export default function ColaDeHoy({ projectId = null, projectIds = null, onAbrir, onResumen, onElegir }: {
+export default function ColaDeHoy({ projectId = null, projectIds = null, onAbrir, onResumen, onElegir, lado, children }: {
   projectId?: number | null;
   projectIds?: string | null;
   /** Abre la ficha de esa persona. */
@@ -160,6 +160,10 @@ export default function ColaDeHoy({ projectId = null, projectIds = null, onAbrir
   onResumen?: (r: ResumenDeLaCola) => void;
   /** La fila elegida, para enseñarla al lado en el PC. */
   onElegir?: (t: TareaDeHoy | null) => void;
+  /** La columna de la derecha (420 px en el PC): las pestañas van por encima de las dos. */
+  lado?: ReactNode;
+  /** Lo que va debajo de la cola, en su misma columna. */
+  children?: ReactNode;
 }) {
   const navigate = useNavigate();
   const { activeProject, activeIssuerId } = useProjectContext();
@@ -275,7 +279,7 @@ export default function ColaDeHoy({ projectId = null, projectIds = null, onAbrir
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [actual?.clave]);
 
-  if (!puede || !cola) return null;
+  const conCola = puede && !!cola;
 
   const pestanas = [
     { clave: 'todo' as const, texto: 'Todo', cuenta: total },
@@ -298,7 +302,8 @@ export default function ColaDeHoy({ projectId = null, projectIds = null, onAbrir
   }
 
   return (
-    <section aria-label="La cola de hoy" className="bg-card text-sm">
+    <div className="bg-card text-sm">
+      {conCola && (<>
       {/* Escritorio: pestañas subrayadas a 24 px del borde y, a la derecha, lo hecho hoy. */}
       <div className="flex items-stretch border-b border-border px-6 max-lg:hidden">
         <Pestanas etiqueta="Qué ver de la cola" pestanas={pestanas} activa={filtro} onCambiar={(k) => setFiltro(k as Filtro)} className="min-w-0 flex-1 border-b-0" />
@@ -330,6 +335,10 @@ export default function ColaDeHoy({ projectId = null, projectIds = null, onAbrir
         })}
       </div>
 
+      </>)}
+      <div className={lado ? 'grid lg:grid-cols-[minmax(0,1fr)_420px]' : undefined}>
+      <div className="min-w-0">
+      {conCola && (<section aria-label="La cola de hoy">
       {mostradas.length === 0 ? (
         <p className="border-b border-border/60 px-4 py-3.5 text-[13px] text-muted-foreground lg:px-6">
           {filtro === 'todo' ? 'Nada en la cola para hoy.' : 'Nada de esto para hoy.'}
@@ -394,6 +403,11 @@ export default function ColaDeHoy({ projectId = null, projectIds = null, onAbrir
           onCreado={(l) => window.dispatchEvent(new CustomEvent('links-pago:creado', { detail: l }))}
         />
       )}
-    </section>
+      </section>)}
+      {children}
+      </div>
+      {lado}
+      </div>
+    </div>
   );
 }

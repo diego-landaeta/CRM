@@ -316,11 +316,14 @@ export default function DashboardPage() {
       ) : (
         // Una gestora: a la izquierda su cola; a la derecha (420 px), su puesto, las
         // cifras del mes y los tramos de la cola. Nada de lo que había se ha quitado.
-        <div className="grid lg:grid-cols-[minmax(0,1fr)_420px]">
-          <div className="min-w-0">
-            <ColaDeHoy projectId={proyectoReal} projectIds={campusCsv} onAbrir={setDrawerLeadId} onResumen={setResumenCola} onElegir={setElegida} />
-            <NecesitaTuAtencion />
-          </div>
+        // Las pestañas de la cola van por encima de las dos columnas (#1441).
+        <ColaDeHoy
+          projectId={proyectoReal}
+          projectIds={campusCsv}
+          onAbrir={setDrawerLeadId}
+          onResumen={setResumenCola}
+          onElegir={setElegida}
+          lado={(
           <aside aria-label="Tu mes" className="min-w-0 border-border max-lg:border-t lg:border-l">
             {/* Arriba, la persona elegida de la cola; debajo, lo de siempre. */}
             <div className="max-lg:hidden">
@@ -333,7 +336,10 @@ export default function DashboardPage() {
             <ParaHoyYManana projectId={proyectoReal} projectIds={campusCsv} enPanel />
             <EquipoHoy projectId={proyectoReal} projectIds={campusCsv} />
           </aside>
-        </div>
+          )}
+        >
+          <NecesitaTuAtencion />
+        </ColaDeHoy>
       )}
 
       {/* TODO LO DEMÁS, PLEGADO (#534, parte 5). Arriba queda lo que se mira
