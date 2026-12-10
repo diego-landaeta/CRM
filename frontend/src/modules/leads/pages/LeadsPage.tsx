@@ -772,10 +772,10 @@ export default function LeadsPage() {
             </>
           )}
           {can('leads.create') && (
-          <Button data-recorrido="prospectos-nuevo" onClick={() => setFormOpen(true)}>
+          // En el móvil, solo el «+» en un botón cuadrado (rediseño #1441).
+          <Button data-recorrido="prospectos-nuevo" onClick={() => setFormOpen(true)} aria-label="Nuevo prospecto" className="max-sm:w-8 max-sm:px-0">
             <Plus size={16} aria-hidden="true" />
             <span className="hidden sm:inline">Nuevo prospecto</span>
-            <span className="sm:hidden">Nuevo</span>
           </Button>
           )}
           </>
@@ -878,7 +878,7 @@ export default function LeadsPage() {
 
       {/* LA LISTA. Se esconde (no se desmonta) en «Equipo», para no perder la
           página, la selección ni los filtros al volver. */}
-      <div hidden={vista !== 'lista'} className="bg-card" role="tabpanel" aria-label="Lista">
+      <div id="lista-de-prospectos" hidden={vista !== 'lista'} className="bg-card" role="tabpanel" aria-label="Lista">
 
       {/* LOS TRAMOS, A LA VISTA. Diego, 24/09: «esto debe funcionar
           directamente, tuve que tocarlo para verlo [...] sí o sí mostrar todos
@@ -886,7 +886,7 @@ export default function LeadsPage() {
           descubrir no lo usa nadie, y este es el que ordena la mañana. Desde el
           rediseño #1441 están aquí todos, con su cuenta (antes, cuatro aquí y el
           resto dentro de «Filtros»). Las cuentas son de toda la base (#132). */}
-      <div id="lista-de-prospectos" className="flex flex-wrap items-center gap-1.5 border-b border-border px-4 py-2.5 lg:px-6">
+      <div className="flex flex-wrap items-center gap-1.5 border-b border-border px-4 py-2.5 max-sm:hidden lg:px-6">
         <span className="mr-1 text-[12.5px] text-tenue">
           Cuándo toca
         </span>
@@ -1189,7 +1189,7 @@ export default function LeadsPage() {
                   {toca ? toca.texto : '—'}
                 </div>
               </div>
-              <div onClick={(e) => e.stopPropagation()}>
+              <div className="-my-2 -mr-2" onClick={(e) => e.stopPropagation()}>
                 <QuickActions comoMenu lead={lead} onFichaRapida={() => setDrawerLeadId(lead.id)} onMarkContacted={handleMarkContacted} onConvert={handleConvert} onLogInteraction={handleLogInteraction} onCreateReminder={handleCreateReminder} onEnrollSequence={(l) => setEnrollLeadId(l.id)} onSoftDelete={puedeEliminar(lead) ? (l) => setDeletingLead(l) : undefined} motivoNoEliminar={puedeEliminar(lead) ? undefined : (lead.motivo_no_eliminar || porQueNo('leads.delete', 'borrar prospectos') || undefined)} onReportSpam={(user?.role === 'superadmin' || user?.role === 'admin') ? (l) => setReportingSpamLead(l) : undefined} templates={waTemplates} projectName={activeProject?.nombre} onEditTemplates={() => navigate('/whatsapp/plantillas')} />
               </div>
             </div>

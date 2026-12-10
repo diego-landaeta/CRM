@@ -134,7 +134,7 @@ export default function LeadsFiltersBar(props: Props) {
     filterProducto, setFilterProducto, dateFrom, dateTo, setDateRange,
     sortMode, setSortMode, sortDir, setSortDir, quickFilter, setQuickFilter,
     filterDup, setFilterDup, filterReincidente, setFilterReincidente,
-    stats, total, onAssignPending, nuevos = 0, onActualizar, actualizando = false,
+    stats, total, onAssignPending, nuevos = 0, onActualizar, actualizando = false, quickCounts,
   } = props;
 
   // Los países que se pueden elegir: los de la tabla de los campus que se ven (#221).
@@ -212,12 +212,30 @@ export default function LeadsFiltersBar(props: Props) {
 
   const abrir = () => setOpen(true);
 
+  // En el móvil (rediseño #1441): buscador, «Míos», «Estado» y «Programa». «Estado»
+  // lleva el icono de filtros y abre el panel, que allí trae todo lo demás
+  // (Cuándo toca, Gestor, Canal, Seguimiento y Orden): no se pierde ningún filtro.
+  const mios = String(user?.id ?? '');
+  const soloMios = !veGestoras || (!!mios && filterResponsable === mios);
+  const SOLO_PC = 'max-sm:hidden';
+
   return (
-    <div className="flex flex-wrap items-center gap-2">
+    <div className="flex flex-wrap items-center gap-2 max-sm:gap-1.5">
+      <Chip
+        className="sm:hidden"
+        activo={soloMios}
+        onClick={veGestoras && mios ? () => setFilterResponsable(soloMios ? '' : mios) : abrir}
+        aria-pressed={soloMios}
+        cuenta={soloMios && typeof total === 'number' ? total : null}
+        title={veGestoras ? 'Solo los que llevas tú' : 'Ves los prospectos que llevas tú'}
+      >
+        Míos
+      </Chip>
       {/* Quién: con la lista de gestoras, se elige; sin ella (una gestora), lo
           suyo y nada más, que es lo que trae el servidor. */}
       {veGestoras ? (
         <Chip
+          className={SOLO_PC}
           activo={!!filterResponsable}
           icono={<Users size={16} aria-hidden="true" />}
           onClick={abrir}
@@ -227,13 +245,15 @@ export default function LeadsFiltersBar(props: Props) {
           {filterResponsable ? `Gestor: ${recorta(nombreGestor)}` : 'Gestor'}
         </Chip>
       ) : (
-        <span className="inline-flex h-7 items-center gap-1.5 whitespace-nowrap rounded-[7px] border border-border bg-card px-2.5 text-[13px] text-muted-foreground" title="Ves los prospectos que llevas tú">
+        <span className="inline-flex h-7 items-center gap-1.5 whitespace-nowrap rounded-[7px] border border-border bg-card px-2.5 text-[13px] text-muted-foreground max-sm:hidden" title="Ves los prospectos que llevas tú">
           <Users size={16} aria-hidden="true" />
           Gestor: yo
         </span>
       )}
       <Chip
         activo={!!filterEstado}
+        icono={<Sliders size={16} aria-hidden="true" className="sm:hidden" />}
+        aria-haspopup="dialog"
         onClick={abrir}
         onQuitar={filterEstado ? () => setFilterEstado('') : undefined}
         quitarEtiqueta={`Quitar filtro Estado: ${STATUS_LABELS[filterEstado] || filterEstado}`}
@@ -249,6 +269,7 @@ export default function LeadsFiltersBar(props: Props) {
         {filterProducto ? `Programa: ${recorta(nombrePrograma)}` : 'Programa'}
       </Chip>
       <Chip
+        className={SOLO_PC}
         activo={!!filterOrigen}
         onClick={abrir}
         onQuitar={filterOrigen ? () => setFilterOrigen('') : undefined}
@@ -257,6 +278,7 @@ export default function LeadsFiltersBar(props: Props) {
         {filterOrigen ? `Canal: ${ORIGEN_LABELS[filterOrigen] || filterOrigen}` : 'Canal'}
       </Chip>
       <Chip
+        className={SOLO_PC}
         activo={!!filterSeguimiento}
         onClick={abrir}
         onQuitar={filterSeguimiento ? () => setFilterSeguimiento('') : undefined}
@@ -265,6 +287,7 @@ export default function LeadsFiltersBar(props: Props) {
         {filterSeguimiento ? (filterSeguimiento === '5' ? 'Seguimiento 5 o más' : `Seguimiento ${filterSeguimiento}`) : 'Seguimiento'}
       </Chip>
       <Chip
+        className={SOLO_PC}
         onClick={() => setOpen((v) => !v)}
         aria-expanded={open}
         aria-haspopup="dialog"
@@ -295,7 +318,7 @@ export default function LeadsFiltersBar(props: Props) {
         </button>
       )}
 
-      <span className="flex-1" />
+      <span className="flex-1 max-sm:hidden" />
 
       {/* Los que han entrado desde la última vez: la lista se refresca sola cada
           30 s, pero así se ve que hay algo nuevo y se trae sin esperar. */}
@@ -304,10 +327,10 @@ export default function LeadsFiltersBar(props: Props) {
           {nuevos > 9 ? '9+' : nuevos} nuevos
         </Chip>
       )}
-      <Chip onClick={abrir} title="Cambiar el orden">
+      <Chip className={SOLO_PC} onClick={abrir} title="Cambiar el orden">
         Orden: {SORT_CORTO[sortMode] || sortMode} {sortDir === 'asc' ? '↑' : '↓'}
       </Chip>
-      <label className="relative flex h-8 w-[210px] flex-shrink-0 items-center gap-2 rounded-[7px] border border-border bg-card px-[9px] text-[13px] text-tenue focus-within:border-ring focus-within:ring-2 focus-within:ring-ring/20 max-sm:w-full">
+      <label className="relative flex h-8 w-[210px] flex-shrink-0 items-center gap-2 rounded-[7px] border border-border bg-card px-[9px] text-[13px] text-tenue focus-within:border-ring focus-within:ring-2 focus-within:ring-ring/20 max-sm:order-first max-sm:mb-1 max-sm:h-[38px] max-sm:w-full max-sm:text-sm">
         <span className="sr-only">Buscar por nombre, email o teléfono</span>
         <MagnifyingGlass size={16} aria-hidden="true" className="flex-shrink-0" />
         {/* Sin el autocompletado del navegador: Edge ofrecía aquí el correo guardado
@@ -349,6 +372,30 @@ export default function LeadsFiltersBar(props: Props) {
             </div>
 
             <div className="flex-1 overflow-y-auto">
+              {/* En el móvil, «Cuándo toca» va aquí: en la lista solo caben el buscador
+                  y tres chips (rediseño #1441). En el PC sigue encima de la lista. */}
+              <div className="border-b border-border/60 sm:hidden">
+                <Grupo titulo="Cuándo toca" columnas={false}>
+                  <div className="flex flex-wrap gap-1.5">
+                    {([
+                      ['', 'Todos', undefined],
+                      ['urgent', 'Acción hoy', quickCounts?.urgent],
+                      ['overdue', 'Vencidos', quickCounts?.overdue],
+                      ['today', 'Hoy', quickCounts?.today],
+                      ['tomorrow', 'Mañana', quickCounts?.tomorrow],
+                      ['week', '7 días', quickCounts?.week],
+                      ['no-reminder', 'Sin programar', quickCounts?.noReminder],
+                      ['no-contact', 'Sin contacto', quickCounts?.noContact],
+                      ...(quickCounts?.sinRevisar != null ? [['sin-revisar', 'Por validar', quickCounts.sinRevisar]] : []),
+                    ] as Array<[string, string, number | undefined]>).map(([valor, texto, cuantos]) => (
+                      <Chip key={valor || 'todos'} activo={quickFilter === valor} aria-pressed={quickFilter === valor}
+                        onClick={() => setQuickFilter(valor)} cuenta={typeof cuantos === 'number' ? cuantos : null}>
+                        {texto}
+                      </Chip>
+                    ))}
+                  </div>
+                </Grupo>
+              </div>
               {/* Por permiso y alcance (Diego, 25/11/2026): también la líder de
                   equipo, con ella y sus gestoras. «Sin asignar» no es de nadie
                   de su equipo: el servidor no se lo da. */}
