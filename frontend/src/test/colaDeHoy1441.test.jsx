@@ -84,15 +84,16 @@ describe('la cola de hoy (#1441)', () => {
   it('«Posponer» pasa el paso a mañana y «Hecho» lo cierra; los dos lo quitan de hoy', async () => {
     render(<MemoryRouter><ColaDeHoy onAbrir={() => {}} /></MemoryRouter>);
     await screen.findByText('Jorge Pérez');
-    // Solo la fila elegida (la primera) lleva los dos.
-    expect(screen.getAllByRole('button', { name: /^Posponer a mañana/ })).toHaveLength(1);
-    fireEvent.click(screen.getByRole('button', { name: 'Posponer a mañana: Jorge Pérez' }));
+    // En el PC solo la fila elegida (la primera); en el móvil, las dos primeras.
+    expect(screen.getAllByRole('button', { name: /^Posponer a mañana/ }).map((b) => b.getAttribute('aria-label')))
+      .toEqual(['Posponer a mañana: Jorge Pérez', 'Posponer a mañana: Jorge Pérez', 'Posponer a mañana: Marta Ruiz']);
+    fireEvent.click(screen.getAllByRole('button', { name: 'Posponer a mañana: Jorge Pérez' })[0]);
     await waitFor(() => expect(screen.queryByText('Jorge Pérez')).toBeNull());
     const [url, datos] = api.patch.mock.calls[0];
     expect(url).toBe('/proceso/paso-lead/10');
     expect(datos.fecha_prevista).toMatch(/^\d{4}-\d{2}-\d{2}$/);
     expect(screen.getByText('Pospuestas').parentElement).toHaveTextContent('Pospuestas 1');
-    fireEvent.click(screen.getByRole('button', { name: 'Hecho: Marta Ruiz' }));
+    fireEvent.click(screen.getAllByRole('button', { name: 'Hecho: Marta Ruiz' })[0]);
     await waitFor(() => expect(screen.queryByText('Marta Ruiz')).toBeNull());
     expect(api.patch).toHaveBeenLastCalledWith('/proceso/paso-lead/20', { estado: 'hecho' });
   });

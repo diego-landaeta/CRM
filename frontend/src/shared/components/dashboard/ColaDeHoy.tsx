@@ -405,8 +405,8 @@ export default function ColaDeHoy({ projectId = null, projectIds = null, onAbrir
             return (
               <li
                 key={t.clave}
-                // En el PC, pulsar la fila la enseña a la derecha; el botón hace lo suyo.
-                onClick={() => setElegida(t.clave)}
+                // En el PC, pulsar la fila la enseña a la derecha; en el móvil abre la ficha.
+                onClick={() => (window.matchMedia?.('(min-width: 1024px)').matches === false ? onAbrir(t.leadId) : setElegida(t.clave))}
                 className={cn(
                   'grid grid-cols-[36px_1fr] gap-3 border-b border-border/60 px-4 py-3.5 lg:cursor-pointer lg:grid-cols-[28px_1fr_auto] lg:items-center lg:px-6 lg:py-3',
                   esLaElegida && 'lg:bg-seleccion',
@@ -423,13 +423,24 @@ export default function ColaDeHoy({ projectId = null, projectIds = null, onAbrir
                       {NOMBRE_TIPO[t.tipo]}
                     </Badge>
                   </div>
-                  <p className="truncate text-[13px] text-muted-foreground">{t.detalle}</p>
-                  {/* En el móvil la acción baja debajo del texto, a 34 px de alto. */}
-                  <div className="mt-2.5 flex gap-1.5 lg:hidden">
-                    <Button type="button" variant={i === 0 ? 'default' : 'outline'} className="h-[34px]" onClick={(e) => { e.stopPropagation(); hacer(); }}>
-                      {texto}
-                    </Button>
-                  </div>
+                  <p className="text-[13px] text-muted-foreground lg:truncate">{t.detalle}</p>
+                  {/* En el móvil, las dos primeras llevan su acción debajo (34 px), con
+                      «Posponer» y «Hecho»; el resto se abre tocando la fila. */}
+                  {i < 2 && (
+                    <div className="mt-2.5 flex items-center gap-1.5 lg:hidden">
+                      <Button type="button" variant={i === 0 ? 'default' : 'outline'} className="h-[34px]" onClick={(e) => { e.stopPropagation(); hacer(); }}>
+                        {texto}
+                      </Button>
+                      {(t.pasoId ? trabaja : true) && (<>
+                        <Button type="button" variant="ghost" className="h-[34px] w-[34px] px-0" title="Posponer a mañana" aria-label={`Posponer a mañana: ${t.nombre}`} onClick={(e) => { e.stopPropagation(); apartar(t, 'pospuestas'); }}>
+                          <Clock size={18} aria-hidden="true" />
+                        </Button>
+                        <Button type="button" variant="ghost" className="h-[34px] w-[34px] px-0" title="Hecho" aria-label={`Hecho: ${t.nombre}`} onClick={(e) => { e.stopPropagation(); apartar(t, 'hechas'); }}>
+                          <Check size={18} aria-hidden="true" />
+                        </Button>
+                      </>)}
+                    </div>
+                  )}
                 </div>
                 <div className="flex items-center gap-1.5 max-lg:hidden">
                   {/* Un solo botón azul por zona: el de la fila elegida. */}
