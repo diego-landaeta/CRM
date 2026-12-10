@@ -73,4 +73,15 @@ describe('AvailabilityDialog · «Ya no trabaja aquí»', () => {
     await waitFor(() => expect(patch).toHaveBeenCalledWith('/users/42/ya-no-trabaja', { ya_no_trabaja_aqui: false }));
     expect(await screen.findByRole('button', { name: 'Marcar como baja' })).toBeInTheDocument();
   });
+
+  it('ya marcada: el botón de disponibilidad no reactiva sola (no puede quedar disponible y de baja a la vez)', async () => {
+    const estadoInicial = {
+      id: 42, nombre: USER.nombre, email: '', role: 'gestor', active: true,
+      is_available: false, unavailable_reason: null, unavailable_since: null,
+      ya_no_trabaja_aqui: true, ya_no_trabaja_aqui_desde: '2026-12-01',
+      bloque_activo: null, bloques_futuros: 0,
+    };
+    render(<AvailabilityDialog user={USER} estadoInicial={estadoInicial} onClose={vi.fn()} onChange={vi.fn()} />);
+    expect(await screen.findByRole('button', { name: 'No disponible' })).toBeDisabled();
+  });
 });

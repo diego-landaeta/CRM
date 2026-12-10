@@ -27,6 +27,7 @@ export async function listAvailability(req, res, next) {
     const { rows } = await query(
       `SELECT u.id, u.nombre, u.email, u.role, u.active, u.is_available,
               u.unavailable_reason, u.unavailable_since,
+              u.ya_no_trabaja_aqui, u.ya_no_trabaja_aqui_desde,
               (
                 SELECT row_to_json(b) FROM (
                   SELECT id, fecha_inicio, fecha_fin, motivo
@@ -60,6 +61,16 @@ export async function setAvailability(req, res, next) {
     if (!parsed.success) throw new AppError(parsed.error.errors[0].message, 400, 'VALIDATION_ERROR');
 
     const { is_available, motivo } = parsed.data;
+
+    // No puede quedar disponible y de baja a la vez (CRM#1401/CRM-ISEIE#1008):
+    // reactivar pasa primero por "Deshacer baja".
+    if (is_available) {
+      const actual = await query('SELECT ya_no_trabaja_aqui FROM users WHERE id = $1', [id]);
+      if (actual.rows[0]?.ya_no_trabaja_aqui) {
+        throw new AppError('No se puede activar disponibilidad: la cuenta está marcada como que ya no trabaja aquí. Deshaz la baja primero.', 409, 'YA_NO_TRABAJA_AQUI');
+      }
+    }
+
     const { rows } = await query(
       `UPDATE users
        SET is_available = $1,

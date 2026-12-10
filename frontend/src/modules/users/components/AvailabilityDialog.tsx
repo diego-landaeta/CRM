@@ -201,7 +201,8 @@ export default function AvailabilityDialog({ user, estadoInicial, onClose, onCha
                 <button
                   type="button"
                   onClick={alternarEstado}
-                  disabled={guardandoEstado || pidiendoMotivo}
+                  disabled={guardandoEstado || pidiendoMotivo || yaNoTrabajaAqui}
+                  title={yaNoTrabajaAqui ? 'Deshaz la baja primero para poder reactivar la disponibilidad' : undefined}
                   className={`h-9 px-3 inline-flex items-center gap-1.5 rounded-md text-xs font-semibold border transition-colors disabled:opacity-50 ${
                     disponible
                       ? 'bg-success-soft text-success-soft-foreground border-success/30 hover:bg-success-soft/80'
