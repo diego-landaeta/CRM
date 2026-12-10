@@ -156,7 +156,11 @@ export default function IntegrationsPage() {
     conexión, en ese campus. Con varios campus a la vista, primero se elige el
     campus; al pintarse sus tarjetas, se baja hasta la pedida y se marca.
   */
-  const [marcada, setMarcada] = useState<Seccion | null>(null);
+  // Y desde Ajustes › Conexiones (#1441), `?seccion=stripe|paypal|ga4`: la misma bajada.
+  const [marcada, setMarcada] = useState<Seccion | null>(() => {
+    const s = params.get('seccion');
+    return s === 'stripe' || s === 'paypal' || s === 'ga4' ? s : null;
+  });
   const irA = (campusId: number | null, seccion: Seccion) => {
     setMarcada(seccion);
     if (campusId && campusId !== pid && switchProject) switchProject(campusId);

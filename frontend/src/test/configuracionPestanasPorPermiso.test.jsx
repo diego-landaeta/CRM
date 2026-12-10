@@ -18,6 +18,7 @@ vi.mock('@/modules/settings/components/settings/ApisTab', () => ({ default: () =
 vi.mock('@/modules/settings/components/settings/ProjectsTab', () => ({ default: () => <p>contenido-proyectos</p> }));
 vi.mock('@/modules/settings/components/settings/FormsTab', () => ({ default: () => <p>contenido-formularios</p> }));
 vi.mock('@/modules/settings/components/settings/SecurityTab', () => ({ default: () => <p>contenido-seguridad</p> }));
+vi.mock('@/modules/settings/components/settings/ConexionesTab', async (orig) => ({ ...(await orig()), default: () => <p>contenido-conexiones</p> }));
 
 const { default: SettingsPage } = await import('@/modules/settings/pages/SettingsPage');
 
@@ -57,14 +58,14 @@ describe('Configuración · pestañas según los permisos', () => {
   // Diego, 21/11/2026: la gestora tampoco ve «Roles y Permisos» ni «Webhooks».
   it('sin roles.view ni webhooks.view no salen Roles y Permisos ni Webhooks', () => {
     abrir();
-    expect(screen.queryByRole('link', { name: /Roles y Permisos/ })).toBeNull();
+    expect(screen.queryByRole('link', { name: /Roles y permisos/ })).toBeNull();
     expect(screen.queryByRole('link', { name: /Webhooks/ })).toBeNull();
   });
 
   it('con roles.view y webhooks.view salen las dos', () => {
     permisos.mapa = { 'roles.view': true, 'webhooks.view': true };
     abrir();
-    expect(screen.getByRole('link', { name: /Roles y Permisos/ })).toBeTruthy();
+    expect(screen.getByRole('link', { name: /Roles y permisos/ })).toBeTruthy();
     expect(screen.getByRole('link', { name: /Webhooks/ })).toBeTruthy();
   });
 
