@@ -19,7 +19,9 @@ const buttonVariants = cva(
       },
       size: {
         default: 'h-8 px-3',
-        sm: 'h-7 rounded-md px-2.5 text-xs',
+        // El pequeño solo baja de alto (28 px); la letra sigue en 13 para que
+        // «Configurar» se lea igual en una fila que en la cabecera.
+        sm: 'h-7 rounded-md px-2.5',
         lg: 'h-10 rounded-md px-5 text-sm',
         icon: 'h-8 w-8',
       },
