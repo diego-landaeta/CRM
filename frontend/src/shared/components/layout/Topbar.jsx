@@ -3,7 +3,6 @@ import { useLocation } from 'react-router-dom';
 import { tituloDeRuta } from '@/shared/lib/rutasTitulos';
 import { cn } from '@/shared/lib/utils';
 import { useCabecera } from './CabeceraContext';
-import BotonRecorrido from './BotonRecorrido';
 import useEsPC from '@/shared/hooks/useEsPC';
 
 const NotificationsBell = lazy(() => import('./NotificationsBell'));
@@ -72,18 +71,15 @@ export default function Topbar({ className }) {
         )}
 
         {/* El proyecto, la campana y «Recorrido» viven en el menú lateral en el PC
-            (#1441), para que aquí el título tenga todo el ancho. En el móvil el
-            selector va en «Más»; «Recorrido» y la campana (solo en Hoy), aquí. */}
+            (#1441), para que aquí el título tenga todo el ancho. En el móvil, solo el
+            título y la campana (en Hoy); el selector y «Recorrido» (CRM#1012) van en
+            «Más», este en «Ayuda y manual». */}
         {!esPC && (
-          <div className="flex flex-shrink-0 items-center gap-1.5">
-            {/* «Recorrido» (CRM#1012): el de esta pantalla y el general según el
-                rol. Ninguno se abre solo. */}
-            <BotonRecorrido />
-            <div className={cn('flex', pathname !== '/' && 'max-lg:hidden')}>
-              <Suspense fallback={null}>
-                <NotificationsBell enMovil />
-              </Suspense>
-            </div>
+          // Montada siempre (sigue avisando), a la vista solo en Hoy.
+          <div className={cn('flex flex-shrink-0 items-center', pathname !== '/' && 'max-lg:hidden')}>
+            <Suspense fallback={null}>
+              <NotificationsBell enMovil />
+            </Suspense>
           </div>
         )}
       </div>

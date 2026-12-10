@@ -7,6 +7,7 @@ import usePermission from '@/shared/hooks/usePermission';
 import { ambitoComoObjeto } from '@/shared/lib/ambitoInforme';
 import { useLinksPagoEncendidos } from '@/shared/lib/linksPago';
 import { cn } from '@/shared/lib/utils';
+import { publicarCuenta } from '@/shared/lib/cuentasDelMenu';
 import { Button } from '@/shared/components/ui/button';
 import { Badge } from '@/shared/components/ui/badge';
 import Pestanas from '@/shared/components/ui/Pestanas';
@@ -287,7 +288,11 @@ export default function ColaDeHoy({ projectId = null, projectIds = null, onAbrir
   const total = totalCola + cobros.length + mensajes.length - apartadasAqui;
 
   useEffect(() => {
-    if (cola) onResumen?.({ pendientes: total, hechas });
+    if (!cola) return;
+    onResumen?.({ pendientes: total, hechas });
+    // El mismo número de «Todo», para la cuenta de Hoy en el menú y en la barra de
+    // abajo del móvil (#1441): sin volver a pedírselo al servidor.
+    publicarCuenta('hoy', total);
     // `onResumen` lo pasa el padre en cada render; lo que importa son los números.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [cola, total, hechas]);

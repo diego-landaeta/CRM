@@ -172,6 +172,47 @@ describe('el botón «Recorrido» de la cabecera', () => {
   });
 });
 
+describe('los recorridos en el «Más» del móvil (#1441)', () => {
+  // Arriba, en el móvil, solo quedan el título y la campana: la brújula pasa al
+  // «Más», dentro de «Ayuda y manual», en filas. Los mismos recorridos.
+  const pintar = (ruta, props = {}) => render(
+    <MemoryRouter initialEntries={[ruta]}><BotonRecorrido enFilas {...props} /><PresentadorRecorrido /></MemoryRouter>,
+  );
+
+  it('una fila por recorrido de la pantalla, que cierra el «Más» y lo abre', () => {
+    permisos.add('links_pago.crear');
+    const cerrar = vi.fn();
+    pintar('/links-pago', { alElegirDePantalla: cerrar });
+    fireEvent.click(screen.getByRole('button', { name: /^Links de pago/ }));
+    expect(cerrar).toHaveBeenCalledTimes(1);
+    expect(screen.getByRole('dialog', { name: 'Links de pago' })).toBeInTheDocument();
+  });
+
+  it('con varios en la pantalla (la ficha de la venta), todos a la vista', () => {
+    for (const k of ['conversions.view', 'links_pago.crear', 'stripe.edit']) permisos.add(k);
+    pintar('/finanzas/ventas/12');
+    const filas = screen.getAllByRole('button').map((b) => b.textContent);
+    for (const t of ['Cuotas y cobros de la venta', 'Cobrar la venta con links de pago', 'Cobro automático de las cuotas', 'Cargos de Stripe sin enlazar']) {
+      expect(filas.some((f) => f.startsWith(t)), t).toBe(true);
+    }
+  });
+
+  it('sin el permiso de la pantalla, solo el general, que se abre con el rol', async () => {
+    permisos.add('leads.view');
+    pintar('/links-pago');
+    expect(screen.queryByRole('button', { name: /^Links de pago/ })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Recorrido general' }));
+    expect(await screen.findByRole('dialog', { name: 'Tu CRM, como Admin' }, { timeout: 2000 })).toBeInTheDocument();
+  });
+
+  it('la cabecera del móvil ya no lleva el botón', () => {
+    const topbar = fs.readFileSync(path.join(SRC, 'shared/components/layout/Topbar.jsx'), 'utf8');
+    expect(topbar).not.toMatch(/BotonRecorrido/);
+    const sidebar = fs.readFileSync(path.join(SRC, 'shared/components/layout/Sidebar.jsx'), 'utf8');
+    expect(sidebar).toMatch(/<BotonRecorrido enFilas/);
+  });
+});
+
 describe('el recorrido general, según el rol', () => {
   it('una gestora solo ve los bloques que tiene: ni Dinero ni Más', () => {
     yo.current = { id: 50, role: 'gestor', nombre: 'Ana' };

@@ -65,7 +65,14 @@ const ES_PC = '(min-width: 1024px)';
 // `lateral` (#1441): en el pie del menú del PC, un icono que siempre abre la lista
 // (los de la pantalla y el general), hacia arriba. `extraGeneral`: lo que se añade al
 // general, como el recorrido del menú por bloques.
-export default function BotonRecorrido({ className, lateral = false, extraGeneral = null }: { className?: string; lateral?: boolean; extraGeneral?: React.ReactNode }) {
+// `enFilas` (#1441): en el «Más» del móvil, dentro de «Ayuda y manual», la misma
+// lista sin desplegable: una fila por recorrido de esta pantalla y otra para el
+// general. `claseFila` es la de las filas del «Más»; `alElegirDePantalla` cierra el
+// «Más» antes de abrir uno de la pantalla, que señala lo que hay debajo.
+export default function BotonRecorrido({ className, lateral = false, extraGeneral = null, enFilas = false, claseFila = '', alElegirDePantalla }: {
+  className?: string; lateral?: boolean; extraGeneral?: React.ReactNode;
+  enFilas?: boolean; claseFila?: string; alElegirDePantalla?: () => void;
+}) {
   const { pathname } = useLocation();
   const { user } = useAuth() as { user: Usuario };
   const { can } = usePermission();
@@ -192,6 +199,28 @@ export default function BotonRecorrido({ className, lateral = false, extraGenera
         </div>
       </div>
   );
+
+  if (enFilas) {
+    // El general, sin cerrar nada: sus pasos señalan los bloques de este mismo «Más».
+    return (
+      <div className={className} data-recorrido="cabecera-recorrido" role="group" aria-label="Recorridos">
+        {deLaPantalla.map((o) => (
+          <button key={o.clave} type="button" className={cn(claseFila, 'w-full text-left')}
+            data-recorrido-opcion={o.clave} onClick={() => { alElegirDePantalla?.(); o.abrir(); }}>
+            <Compass size={16} weight="regular" aria-hidden="true" className="flex-shrink-0 text-muted-foreground" />
+            <span className="min-w-0 flex-1 truncate">{o.titulo}</span>
+            <span className="flex-shrink-0 text-xs font-normal text-muted-foreground">Esta pantalla</span>
+          </button>
+        ))}
+        <button type="button" className={cn(claseFila, 'w-full text-left')} data-recorrido-opcion="general" onClick={lanzarGeneral}
+          title={nombreRol ? `Como ${nombreRol}: lo que tú ves y para qué sirve` : 'Lo que tú ves y para qué sirve'}>
+          <Compass size={16} weight="regular" aria-hidden="true" className="flex-shrink-0 text-muted-foreground" />
+          <span className="min-w-0 flex-1 truncate">Recorrido general</span>
+        </button>
+        {extraGeneral}
+      </div>
+    );
+  }
 
   if (lateral) {
     return (
