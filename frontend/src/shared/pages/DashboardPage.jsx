@@ -11,6 +11,8 @@ import ParaHoyYManana from '@/shared/components/dashboard/ParaHoyYManana';
 import CifrasDeHoy from '@/shared/components/dashboard/CifrasDeHoy';
 import NecesitaTuAtencion from '@/shared/components/dashboard/NecesitaTuAtencion';
 import EquipoHoy from '@/shared/components/dashboard/EquipoHoy';
+import ColaDeHoy from '@/shared/components/dashboard/ColaDeHoy';
+import usePermission from '@/shared/hooks/usePermission';
 import BloquePlegable from '@/shared/components/ui/BloquePlegable';
 import VerRecorrido from '@/shared/components/ui/VerRecorrido';
 import { useStripeMonitor } from '@/modules/ia-dashboard/hooks/useStripeMonitor';
@@ -80,6 +82,10 @@ function CustomTooltip({ active, payload, label, suffix = 'leads' }) {
     </div>
   );
 }
+
+// «Cómo voy» es una tarjeta en otras pantallas; en la columna de «Hoy» se queda
+// plana, como un bloque más (16 arriba y abajo, 22 a los lados, raya fina debajo).
+const COMO_VOY_EN_COLUMNA = 'empty:hidden [&>section]:rounded-none [&>section]:border-0 [&>section]:border-b [&>section]:border-border/60 [&>section]:px-4 [&>section]:py-4 lg:[&>section]:px-[22px]';
 
 function fmtMoney(n) {
   return new Intl.NumberFormat('es-ES', { style: 'currency', currency: 'EUR', maximumFractionDigits: 0 }).format(Number(n || 0));
@@ -167,11 +173,18 @@ export default function DashboardPage() {
   const proyectoReal = activeProject?.id && activeProject.id !== -1 ? activeProject.id : null;
   const campusCsv = !proyectoReal && idsDelAmbito.length ? idsDelAmbito.join(',') : null;
   const [drawerLeadId, setDrawerLeadId] = useState(null);
+  const { can } = usePermission();
+  // Rediseño #1441: quien ve al equipo (admin, soporte, líder) abre el día con las
+  // cifras, lo que espera a alguien y el equipo; una gestora, con su cola. Por
+  // permiso y no por rol: es el mismo que abre las ventas del equipo.
+  const llevaEquipo = can('ventas.view_equipo');
+  // «9 de 20» en el móvil: lo que le queda de lo que tenía hoy.
+  const [resumenCola, setResumenCola] = useState(null);
 
   if (loading) {
     return (
       <div className="space-y-8">
-        <PageHeader title="Dashboard" subtitle="Cargando datos..." />
+        <PageHeader title="Hoy" subtitle="Cargando datos..." />
         <div className="grid grid-cols-2 md:grid-cols-2 lg:grid-cols-4 gap-4">
           {[1, 2, 3, 4].map((i) => <SkeletonCard key={i} />)}
         </div>
@@ -183,7 +196,7 @@ export default function DashboardPage() {
   if (error) {
     return (
       <div className="space-y-8">
-        <PageHeader title="Dashboard" subtitle="Resumen de actividad" />
+        <PageHeader title="Hoy" subtitle="Resumen de actividad" />
         <div className="bg-destructive-soft border border-destructive/30 rounded-lg p-8 text-center">
           <WarningCircle size={40} className="text-destructive mx-auto mb-3" weight="regular" />
           <p className="text-sm text-destructive font-semibold mb-1">No se pudieron cargar los datos</p>
@@ -228,11 +241,26 @@ export default function DashboardPage() {
   return (
     // El margen de scroll, como en Ventas (#941, #928): al subir o bajar hasta lo que
     // señala el recorrido, la barra fija de arriba no le tapa el principio.
-    <div className="space-y-6 [&_[data-recorrido]]:scroll-mt-40 max-sm:[&_[data-recorrido]]:scroll-mt-64">
+    // Rediseño #1441: «Hoy» va de borde a borde, como la ficha: franjas y columnas
+    // separadas por rayas, sin tarjetas. Lo plegado va debajo, con su margen de siempre.
+    <div className="-m-4 bg-card lg:-m-6 [&_[data-recorrido]]:scroll-mt-40 max-sm:[&_[data-recorrido]]:scroll-mt-64">
       <PageHeader
-        // «Hoy» (#534, parte 5): lo primero es el día, no el nombre de la pantalla.
-        title={`Hoy, ${todayDate}`}
-        subtitle={`${activeIssuer
+        // «Hoy» (#534, parte 5): el nombre y, al lado en gris, el día. En el móvil,
+        // donde no cabe la fecha, lo que queda de la cola: «9 de 20».
+        title="Hoy"
+        detalle={(
+          <>
+            <span className={resumenCola ? 'max-lg:hidden' : undefined}>{todayDate}</span>
+            {resumenCola && (
+              <span className="lg:hidden">
+                {resumenCola.hechas != null
+                  ? `${resumenCola.pendientes} de ${resumenCola.pendientes + resumenCola.hechas}`
+                  : `${resumenCola.pendientes} para hoy`}
+              </span>
+            )}
+          </>
+        )}
+        subtitle={`${todayDate} · ${activeIssuer
           ? `${activeIssuer.nombre} · ${activeIssuer.campus.length} campus`
           : (activeProject?.nombre || 'Sin proyecto')}`}
         // El recorrido guiado de «Hoy» (#928): solo con el botón (CRM#1012).
@@ -242,38 +270,58 @@ export default function DashboardPage() {
       {/* Si falta algun numero en la serie de facturas, se avisa arriba del
           todo: es lo que mira Hacienda y no puede quedarse escondido dentro
           del formulario de crear una factura. */}
-      <AvisoHuecosFacturas projectId={proyectoReal} />
-
-      {/* LAS CIFRAS DE HOY (#534, parte 5): cuatro cifras con su nombre y su
-          recuento, y las dos alertas, que llevan a Prospectos ya filtrado. */}
-      <CifrasDeHoy stats={stats} today={today} />
-
-      {/* Lo que toca, de la cola del proceso (#130). Va ANTES del resumen: lo
-          primero de la mañana es que hay que hacer, no que paso ayer. */}
-      {/* Rediseño #1441: debajo de las cifras, dos columnas. A la izquierda lo que
-          espera a alguien (Necesita tu atención) y lo que toca de la cola; a la
-          derecha el equipo hoy y «Cómo voy», que sigue arriba y a la vista. */}
-      <div className="flex flex-col gap-4 xl:flex-row xl:items-start">
-        <div className="min-w-0 flex-1 space-y-4">
-          <NecesitaTuAtencion />
-          <ParaHoyYManana projectId={proyectoReal} projectIds={campusCsv} />
-        </div>
-        {/* Sin equipo ni ranking que enseñar, la columna se va (`empty:`) y la izquierda ocupa todo. */}
-        <div className="min-w-0 space-y-4 empty:hidden xl:w-[380px] xl:flex-shrink-0">
-          <EquipoHoy projectId={proyectoReal} projectIds={campusCsv} />
-          {/* CÓMO VOY, ARRIBA Y A LA VISTA (Diego, 24/11/2026: «no pueden ver su posición de
-              ranking como estaba en la versión anterior; eso no se tocaba»). Hasta la 2.9.8
-              iba aquí, justo bajo la cabecera; la 3.0.0 lo había metido en el plegable
-              «El equipo este mes». Su puesto (y, a quien dirige, el podio y el ranking de
-              gestoras), por lo cobrado (Diego, 12/11). */}
-          <ComoVoy />
-        </div>
+      <div className="px-4 pt-4 empty:hidden lg:px-6">
+        <AvisoHuecosFacturas projectId={proyectoReal} />
       </div>
+
+      {llevaEquipo ? (
+        <>
+          {/* LAS CIFRAS DE HOY (#534, parte 5): cuatro cifras con su nombre y su
+              recuento, y las dos alertas, que llevan a Prospectos ya filtrado. */}
+          <CifrasDeHoy stats={stats} today={today} />
+
+          {/* Debajo, dos columnas: a la izquierda lo que espera a alguien y lo que
+              toca de la cola (#130); a la derecha, 380 px con el equipo y «Cómo voy». */}
+          <div className="grid lg:grid-cols-[minmax(0,1fr)_380px]">
+            <div className="min-w-0">
+              <NecesitaTuAtencion />
+              <ParaHoyYManana projectId={proyectoReal} projectIds={campusCsv} />
+            </div>
+            <aside aria-label="El equipo" className="min-w-0 border-border max-lg:border-t lg:border-l">
+              <EquipoHoy projectId={proyectoReal} projectIds={campusCsv} />
+              {/* CÓMO VOY, ARRIBA Y A LA VISTA (Diego, 24/11/2026: «no pueden ver su posición de
+                  ranking como estaba en la versión anterior; eso no se tocaba»). Su puesto (y, a
+                  quien dirige, el podio y el ranking de gestoras), por lo cobrado (Diego, 12/11). */}
+              <div className={COMO_VOY_EN_COLUMNA}>
+                <ComoVoy />
+              </div>
+            </aside>
+          </div>
+        </>
+      ) : (
+        // Una gestora: a la izquierda su cola; a la derecha (420 px), su puesto, las
+        // cifras del mes y los tramos de la cola. Nada de lo que había se ha quitado.
+        <div className="grid lg:grid-cols-[minmax(0,1fr)_420px]">
+          <div className="min-w-0">
+            <ColaDeHoy projectId={proyectoReal} projectIds={campusCsv} onAbrir={setDrawerLeadId} onResumen={setResumenCola} />
+            <NecesitaTuAtencion />
+          </div>
+          <aside aria-label="Tu mes" className="min-w-0 border-border max-lg:border-t lg:border-l">
+            <div className={COMO_VOY_EN_COLUMNA}>
+              <ComoVoy />
+            </div>
+            <CifrasDeHoy stats={stats} today={today} enPanel />
+            <ParaHoyYManana projectId={proyectoReal} projectIds={campusCsv} enPanel />
+            <EquipoHoy projectId={proyectoReal} projectIds={campusCsv} />
+          </aside>
+        </div>
+      )}
 
       {/* TODO LO DEMÁS, PLEGADO (#534, parte 5). Arriba queda lo que se mira
           cada mañana; esto se abre cuando hace falta y cada bloque recuerda
           cómo lo dejaste. No se ha quitado nada.
           El recorrido (#928) señala el primero y cuenta los demás. */}
+      <div className="space-y-6 border-t border-border bg-background p-4 lg:p-6">
 
       <div data-recorrido="hoy-plegados">
         <BloquePlegable clave="dashboard-productos" titulo="Productos vendidos" resumen="Top 10 del mes">
@@ -579,6 +627,7 @@ export default function DashboardPage() {
           </div>
         </div>
       </BloquePlegable>
+      </div>
 
       <Suspense fallback={null}>
         <LeadDrawer

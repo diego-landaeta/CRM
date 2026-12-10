@@ -129,7 +129,11 @@ describe('el Dashboard: cifras, cola y lo demás en plegables abiertos', () => {
     }
   });
 
-  it('el título es el día', () => {
-    expect(src).toMatch(/title=\{`Hoy, \$\{todayDate\}`\}/);
+  // Rediseño #1441: el título es «Hoy» y el día va a su lado, a la vista (no en el
+  // subtítulo, que en la barra no se ve).
+  it('el título es «Hoy» y a su lado, visible, el día', () => {
+    expect(src).toMatch(/title="Hoy"/);
+    const detalle = src.slice(src.indexOf('detalle={'), src.indexOf('subtitle=', src.indexOf('detalle={')));
+    expect(detalle).toContain('{todayDate}');
   });
 });
