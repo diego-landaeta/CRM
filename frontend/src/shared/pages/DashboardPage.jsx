@@ -12,6 +12,7 @@ import CifrasDeHoy from '@/shared/components/dashboard/CifrasDeHoy';
 import NecesitaTuAtencion from '@/shared/components/dashboard/NecesitaTuAtencion';
 import EquipoHoy from '@/shared/components/dashboard/EquipoHoy';
 import ColaDeHoy from '@/shared/components/dashboard/ColaDeHoy';
+import SelectorProyecto from '@/shared/components/layout/SelectorProyecto';
 import PersonaDeHoy from '@/shared/components/dashboard/PersonaDeHoy';
 import usePermission from '@/shared/hooks/usePermission';
 import BloquePlegable from '@/shared/components/ui/BloquePlegable';
@@ -272,6 +273,8 @@ export default function DashboardPage() {
         actions={(
           <>
             <VerRecorrido id="hoy-dashboard" />
+            {/* De qué campus es lo que se ve: el mismo selector que el del menú (#1441). */}
+            <SelectorProyecto filtro className="max-lg:hidden" />
             {/* «Crear» (#1441): un prospecto nuevo, con el mismo formulario que Prospectos. */}
             {can('leads.create') && (
               <Button type="button" onClick={() => navigate('/prospectos?new=1')}>
