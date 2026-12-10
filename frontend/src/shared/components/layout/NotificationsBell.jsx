@@ -16,7 +16,7 @@ function fmtRelative(date) {
   return d.toLocaleDateString('es-ES', { day: '2-digit', month: 'short' });
 }
 
-export default function NotificationsBell({ collapsed = false, className = '' }) {
+export default function NotificationsBell({ collapsed = false, className = '', enMovil = false }) {
   const navigate = useNavigate();
   const { user, activeProject } = useAuth();
   const [open, setOpen] = useState(false);
@@ -199,12 +199,14 @@ export default function NotificationsBell({ collapsed = false, className = '' })
           'relative p-2 rounded-md transition-colors flex-shrink-0',
           open ? 'bg-primary/10 text-primary' : 'text-muted-foreground hover:text-foreground hover:bg-secondary/60',
           collapsed && 'w-full flex justify-center',
+          // Móvil (#1441): un cuadro de 32 px con borde; el toque alcanza 40 px.
+          enMovil && 'max-lg:flex max-lg:h-8 max-lg:w-8 max-lg:items-center max-lg:justify-center max-lg:rounded-[7px] max-lg:border max-lg:border-border max-lg:bg-card max-lg:p-0 max-lg:before:absolute max-lg:before:-inset-1 max-lg:before:content-[""]',
           className,
         )}
       >
         <Icon size={16} weight={unread > 0 ? 'fill' : 'regular'} />
         {unread > 0 && (
-          <span className="absolute -top-0.5 -right-0.5 min-w-[16px] h-4 px-1 rounded-full bg-destructive text-destructive-foreground text-[9px] font-medium flex items-center justify-center ring-2 ring-card">
+          <span className={cn('absolute -top-0.5 -right-0.5 min-w-[16px] h-4 px-1 rounded-full bg-destructive text-destructive-foreground text-[9px] font-medium flex items-center justify-center ring-2 ring-card', enMovil && 'max-lg:-right-1 max-lg:-top-1 max-lg:h-[15px] max-lg:min-w-0 max-lg:rounded-lg max-lg:bg-primary max-lg:text-[10px] max-lg:font-bold max-lg:text-primary-foreground max-lg:ring-0')}>
             {unread > 9 ? '9+' : unread}
           </span>
         )}

@@ -107,7 +107,7 @@ export default function ShortcutsFAB() {
       )}
 
       {/* Lista de shortcuts (sale en arco vertical) */}
-      <div className="fixed bottom-20 right-4 z-[56] flex flex-col-reverse items-end gap-2 pointer-events-none">
+      <div className="fixed bottom-20 max-lg:bottom-36 right-4 z-[56] flex flex-col-reverse items-end gap-2 pointer-events-none">
         {open && shortcuts.map((s, i) => {
           const Icon = iconFor(s.icon);
           return (
@@ -139,7 +139,7 @@ export default function ShortcutsFAB() {
         onClick={() => setOpen(o => !o)}
         aria-label={open ? 'Cerrar atajos' : 'Abrir atajos rápidos'}
         aria-expanded={open}
-        className={`fixed bottom-4 right-20 z-[57] w-11 h-11 rounded-full shadow-popover transition-all flex items-center justify-center
+        className={`fixed bottom-4 max-lg:bottom-20 right-20 z-[57] w-11 h-11 rounded-full shadow-popover transition-all flex items-center justify-center
           ${open
             ? 'bg-card border border-border text-foreground hover:bg-muted'
             : 'bg-primary text-primary-foreground hover:scale-110'

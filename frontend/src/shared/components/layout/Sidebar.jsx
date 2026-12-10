@@ -96,6 +96,7 @@ import VerRecorrido from '@/shared/components/ui/VerRecorrido';
 import { soloSupervisaTutores } from '@/shared/lib/soloSupervisaTutores';
 
 import { reagruparMenu } from './bloquesDelMenu';
+import SelectorProyecto from './SelectorProyecto';
 
 const ProjectSettingsDialog = lazy(() => import('@/modules/settings/components/ProjectSettingsDialog'));
 const NotificationsBell = lazy(() => import('./NotificationsBell'));
@@ -917,6 +918,23 @@ export function entradasDeSeccion(section, { user, can, modules, projectType, so
 }
 
 /**
+ * Todas las pantallas que esa persona tiene en el menú, en una lista plana (las de
+ * dentro de un grupo, también). La barra de abajo del móvil (#1441) solo enseña
+ * un atajo si su pantalla está aquí: el mismo filtro que el menú, no otra lista.
+ */
+export function entradasVisiblesDelMenu({ user, can, activeProject }) {
+  const soloColab = esSoloColaboraciones(user);
+  const modules = activeProject?.modules;
+  const projectType = tipoDelMenu(activeProject?.type);
+  const sePuedeAbrir = (e) => !!e.to && !e.comingSoon && isBetaAllowed(e.to);
+  return NAV_SECTIONS.flatMap((section) => entradasDeSeccion(section, { user, can, modules, projectType, soloColab }))
+    .flatMap((item) => (item.children
+      ? item.children.filter((c) => canSeeItem(c, rolesDe(user), modules, projectType, soloColab, user, can))
+      : [item]))
+    .filter(sePuedeAbrir);
+}
+
+/**
  * Una entrada del menú que todavía no lleva a ninguna parte (#226).
  *
  * Diego, 10/10: lo que no existe, «Próximamente» y sin enlace. Es un <div> y
@@ -928,20 +946,20 @@ export function entradasDeSeccion(section, { user, can, modules, projectType, so
  * El mismo aspecto que en CRM-ISEIE. `compacta` es la de dentro de un grupo,
  * que va sin icono y en letra más pequeña, como sus hermanas.
  */
-export function EntradaProximamente({ label, icon: Icon, collapsed = false, compacta = false }) {
+export function EntradaProximamente({ label, icon: Icon, collapsed = false, compacta = false, movil = false }) {
   return (
     <div
       aria-disabled="true"
       data-proximamente=""
       title={`${label} — Próximamente`}
       aria-label={`${label} — Próximamente`}
-      className={cn(
+      className={movil ? cn(FILA_MOVIL, 'text-muted-foreground/50 cursor-not-allowed select-none', compacta && 'pl-11') : cn(
         'relative flex items-center text-muted-foreground/50 cursor-not-allowed select-none',
         compacta ? 'gap-2 px-3 py-1.5 rounded-lg text-[12px]' : 'rounded-md text-[13px]',
         !compacta && (collapsed ? 'justify-center h-9' : 'gap-2.5 px-3 py-1.5'),
       )}
     >
-      {!compacta && Icon && <Icon size={18} weight="regular" />}
+      {!compacta && Icon && <Icon size={movil ? 16 : 18} weight="regular" />}
       {!collapsed && (
         <>
           <span className="truncate">{label}</span>
@@ -952,7 +970,7 @@ export function EntradaProximamente({ label, icon: Icon, collapsed = false, comp
   );
 }
 
-function NavGroup({ icon: Icon, label, children, defaultOpen, role, modules, projectType, soloColab, permisos, can, labelOverrides, onNavigate, collapsed, onExpandSidebar }) {
+function NavGroup({ icon: Icon, label, children, defaultOpen, role, modules, projectType, soloColab, permisos, can, labelOverrides, onNavigate, collapsed, onExpandSidebar, movil = false }) {
   const visible = children
     .filter((c) => canSeeItem(c, role, modules, projectType, soloColab, permisos, can))  // `role` ya llega como lista
     // Lo marcado en el propio menú cuenta, no solo la lista de la beta (#226).
@@ -985,6 +1003,35 @@ function NavGroup({ icon: Icon, label, children, defaultOpen, role, modules, pro
       >
         <Icon size={18} weight={hasActiveChild ? 'duotone' : 'regular'} />
       </button>
+    );
+  }
+
+  // Móvil: una fila más del «Más», con la flecha a la derecha; los hijos, filas
+  // de 44 px sangradas a la altura del nombre.
+  if (movil) {
+    return (
+      <div>
+        <button type="button" onClick={() => setOpen(!open)} aria-expanded={open} className={cn(FILA_MOVIL, 'w-full text-left')}>
+          <Icon size={16} weight="regular" className="text-muted-foreground" />
+          <span className="truncate">{displayLabel}</span>
+          <CaretRight size={16} weight="regular" aria-hidden="true" className={cn('ml-auto text-muted-foreground transition-transform', open && 'rotate-90')} />
+        </button>
+        {open && visible.map((child) => (
+          child.comingSoon ? (
+            <EntradaProximamente key={child.to} label={applyLabel(child.label, labelOverrides)} compacta movil />
+          ) : (
+            <NavLink
+              key={child.to}
+              to={child.to}
+              end={child.end ?? (child.to === '/accounting' || hayRutaMasConcreta(location.pathname, child.to))}
+              onClick={onNavigate}
+              className={({ isActive }) => cn(FILA_MOVIL, 'pl-11', isActive ? 'bg-muted' : 'text-muted-foreground')}
+            >
+              <span className="truncate">{applyLabel(child.label, labelOverrides)}</span>
+            </NavLink>
+          )
+        ))}
+      </div>
     );
   }
 
@@ -1045,7 +1092,7 @@ function externalIconFor(name) {
   return EXTERNAL_ICONS[name] || Globe;
 }
 
-function ExternalPanelItem({ panel, collapsed, onClick }) {
+function ExternalPanelItem({ panel, collapsed, onClick, movil = false }) {
   const Icon = externalIconFor(panel.icon);
   const opensInTab = panel.open_in === 'tab';
 
@@ -1058,12 +1105,12 @@ function ExternalPanelItem({ panel, collapsed, onClick }) {
         onClick={onClick}
         title={collapsed ? panel.label : undefined}
         aria-label={collapsed ? panel.label : panel.label}
-        className={cn(
+        className={movil ? FILA_MOVIL : cn(
           'relative flex items-center rounded-md text-[13px] transition-all text-muted-foreground hover:bg-secondary/60 hover:text-foreground',
           collapsed ? 'justify-center h-9' : 'gap-2.5 px-2.5 h-8',
         )}
       >
-        <Icon size={18} weight="regular" />
+        <Icon size={movil ? 16 : 18} weight="regular" className={movil ? 'text-muted-foreground' : undefined} />
         {!collapsed && (
           <>
             <span className="truncate">{panel.label}</span>
@@ -1080,7 +1127,7 @@ function ExternalPanelItem({ panel, collapsed, onClick }) {
       onClick={onClick}
       title={collapsed ? panel.label : undefined}
       aria-label={collapsed ? panel.label : undefined}
-      className={({ isActive }) =>
+      className={({ isActive }) => movil ? cn(FILA_MOVIL, isActive && 'bg-muted') :
         cn(
           'relative flex items-center rounded-md text-[13px] transition-all',
           collapsed ? 'justify-center h-9' : 'gap-2.5 px-2.5 h-8',
@@ -1095,7 +1142,7 @@ function ExternalPanelItem({ panel, collapsed, onClick }) {
           {isActive && !collapsed && (
             <span aria-hidden="true" className="hidden" />
           )}
-          <Icon size={16} weight="regular" className={isActive ? 'text-foreground' : 'text-muted-foreground'} />
+          <Icon size={16} weight="regular" className={isActive && !movil ? 'text-foreground' : 'text-muted-foreground'} />
           {!collapsed && <span className="truncate">{panel.label}</span>}
         </>
       )}
@@ -1119,15 +1166,21 @@ function ExternalPanelItem({ panel, collapsed, onClick }) {
 // subtítulo sigue declarado en cada entrada (lo usa el buscador Ctrl K).
 const MOSTRAR_SUBTITULOS = false;
 
+// Móvil (#1441): las entradas del «Más» son filas de 44 px a todo el ancho, para
+// el dedo; el nombre en letra normal y el icono apagado. La cuenta, en gris y sin
+// pastilla, como un número más de la fila.
+const FILA_MOVIL = 'relative flex items-center gap-3 h-11 px-4 text-sm font-medium text-foreground transition-colors active:bg-muted';
+const CUENTA_MOVIL = 'ml-auto text-sm font-normal tabular-nums text-muted-foreground';
+
 // Exportada para la prueba del menú (#226): una entrada marcada no puede ser un enlace.
-export function NavItem({ to, href, icon: Icon, label, detail, badge, labelOverrides, onClick, collapsed, featured, comingSoon: marcadaProximamente }) {
+export function NavItem({ to, href, icon: Icon, label, detail, badge, labelOverrides, onClick, collapsed, featured, comingSoon: marcadaProximamente, movil = false }) {
   const displayLabel = applyLabel(label, labelOverrides);
   const location = useLocation();
   // La marca del propio menú (`comingSoon: true`) o la lista de la beta. Antes
   // solo contaba la beta, y Google Ads, marcada, seguía siendo un enlace (#226).
   const comingSoon = !href && (marcadaProximamente || !isBetaAllowed(to));
   if (comingSoon) {
-    return <EntradaProximamente label={displayLabel} icon={Icon} collapsed={collapsed} />;
+    return <EntradaProximamente label={displayLabel} icon={Icon} collapsed={collapsed} movil={movil} />;
   }
   if (href) {
     const hrefPath = href.replace(/\/$/, '');
@@ -1144,7 +1197,7 @@ export function NavItem({ to, href, icon: Icon, label, detail, badge, labelOverr
         onClick={onClick}
         title={collapsed ? displayLabel : undefined}
         aria-label={collapsed ? displayLabel : undefined}
-        className={cn(
+        className={movil ? cn(FILA_MOVIL, isActive && 'bg-muted') : cn(
           'relative flex items-center rounded-md text-[13px] transition-all',
           collapsed
             ? 'justify-center h-9'
@@ -1165,7 +1218,7 @@ export function NavItem({ to, href, icon: Icon, label, detail, badge, labelOverr
           />
         )}
         <span className="relative">
-          <Icon size={16} weight="regular" className={isActive ? 'text-foreground' : 'text-muted-foreground'} />
+          <Icon size={16} weight="regular" className={isActive && !movil ? 'text-foreground' : 'text-muted-foreground'} />
           {collapsed && badge && (
             <span className="absolute -top-1 -right-1.5 min-w-[14px] h-3.5 px-1 rounded-full bg-primary text-primary-foreground text-[8px] font-bold flex items-center justify-center">
               {badge > 9 ? '9+' : badge}
@@ -1184,7 +1237,7 @@ export function NavItem({ to, href, icon: Icon, label, detail, badge, labelOverr
           </span>
         )}
         {!collapsed && badge && (
-          <span className="ml-auto text-[10px] font-medium bg-primary/10 text-primary rounded-full px-2 py-0.5">
+          <span className={movil ? CUENTA_MOVIL : 'ml-auto text-[10px] font-medium bg-primary/10 text-primary rounded-full px-2 py-0.5'}>
             {badge}
           </span>
         )}
@@ -1200,7 +1253,7 @@ export function NavItem({ to, href, icon: Icon, label, detail, badge, labelOverr
       onClick={onClick}
       title={collapsed ? displayLabel : undefined}
       aria-label={collapsed ? displayLabel : undefined}
-      className={({ isActive }) =>
+      className={({ isActive }) => movil ? cn(FILA_MOVIL, isActive && 'bg-muted') :
         cn(
           'relative flex items-center rounded-md text-[13px] transition-all',
           collapsed
@@ -1225,7 +1278,7 @@ export function NavItem({ to, href, icon: Icon, label, detail, badge, labelOverr
             />
           )}
           <span className="relative">
-            <Icon size={16} weight="regular" className={isActive ? 'text-foreground' : 'text-muted-foreground'} />
+            <Icon size={16} weight="regular" className={isActive && !movil ? 'text-foreground' : 'text-muted-foreground'} />
             {collapsed && badge && (
               <span className="absolute -top-1 -right-1.5 min-w-[14px] h-3.5 px-1 rounded-full bg-primary text-primary-foreground text-[8px] font-bold flex items-center justify-center">
                 {badge > 9 ? '9+' : badge}
@@ -1244,7 +1297,7 @@ export function NavItem({ to, href, icon: Icon, label, detail, badge, labelOverr
           </span>
         )}
           {!collapsed && badge && (
-            <span className="ml-auto text-[10px] font-medium bg-primary/10 text-primary rounded-full px-2 py-0.5">
+            <span className={movil ? CUENTA_MOVIL : 'ml-auto text-[10px] font-medium bg-primary/10 text-primary rounded-full px-2 py-0.5'}>
               {badge}
             </span>
           )}
@@ -1269,7 +1322,7 @@ function useEsPC() {
   return esPC;
 }
 
-export default function Sidebar({ onNavigate, collapsed = false, onToggleCollapsed }) {
+export default function Sidebar({ onNavigate, collapsed = false, onToggleCollapsed, movil = false }) {
   const navigate = useNavigate();
   const { user, logout } = useAuth();
   const { activeProject, switchProject, projects, activeIssuer, switchIssuer } = useProjectContext();
@@ -1546,6 +1599,226 @@ export default function Sidebar({ onNavigate, collapsed = false, onToggleCollaps
     navigate('/login');
   }
 
+  // Las secciones y sus entradas, ya filtradas por permisos: las mismas en el menú
+  // del PC y en el «Más» del móvil, para que nadie vea en uno lo que no puede abrir.
+  const contenidoDelMenu = (
+    <>
+      {NAV_SECTIONS.map((section, sIdx) => {
+        // Filtrar items que el usuario puede ver
+        // Una seccion entera puede no aplicar a un tipo de proyecto (en IA no hay
+        // campañas, ni catalogo, ni tutores).
+        const seccionAplica = !(Array.isArray(section.salvoTipo)
+          && section.salvoTipo.includes(tipoDelMenu(activeProject?.type)));
+        const visibleItems = seccionAplica
+          ? entradasDeSeccion(section, { user, can, modules: activeProject?.modules, projectType: tipoDelMenu(activeProject?.type), soloColab })
+          : [];
+        if (visibleItems.length === 0) return null;
+        const sectionLabel = applyLabel(nombreDeSeccion(section, user), activeProject?.sidebar_labels);
+        const isOpen = !!openSections[section.label];
+        // El icono del encabezado (#105). Mismo tamano y peso que los de las
+        // entradas —18 y `regular`—: la idea es que ordenen, no que compitan.
+        const SectionIcon = section.icon;
+        const renderItems = () => visibleItems.map((item) =>
+          item.children ? (
+            <NavGroup
+              key={item.label}
+              {...item}
+              // Todos sus roles, no solo el principal: desde que se puede
+              // tener mas de uno, el menu tiene que sumar lo de cada uno.
+              role={rolesDe(user)}
+              modules={activeProject?.modules}
+              projectType={tipoDelMenu(activeProject?.type)}
+              soloColab={soloColab}
+              permisos={user}
+              can={can}
+              labelOverrides={activeProject?.sidebar_labels}
+              onNavigate={onNavigate}
+              collapsed={collapsed}
+              onExpandSidebar={onToggleCollapsed}
+              movil={movil}
+            />
+          ) : (
+            <NavItem
+              key={item.to}
+              {...item}
+              badge={
+                item.to === '/prospectos' && newLeadsBadge > 0 ? newLeadsBadge
+                : item.to === '/notificaciones' && spamReportsBadge > 0 ? spamReportsBadge
+                : item.to === '/mensajes' && msgUnreadBadge > 0 ? msgUnreadBadge
+                : item.to === '/consultas' && consultasBadge > 0 ? consultasBadge
+                : undefined
+              }
+              labelOverrides={activeProject?.sidebar_labels}
+              onClick={onNavigate}
+              collapsed={collapsed}
+              movil={movil}
+            />
+          )
+        );
+        // Móvil: cada bloque, un grupo con su nombre y todas sus entradas a la vista
+        // (no se pliega: en el dedo, abrir y cerrar bloques es un paso de más).
+        if (movil) {
+          return (
+            <div key={section.label} className="border-b border-border py-2" data-recorrido={anclaDelBloque(section.label)}>
+              <p className="px-4 pb-0.5 pt-2 text-xs font-medium text-muted-foreground">{sectionLabel}</p>
+              {renderItems()}
+            </div>
+          );
+        }
+        // Modo colapsado (sidebar mini): nunca colapsamos por sección — solo
+        // iconos verticales separados por divisores.
+        if (collapsed) {
+          return (
+            // Plegado también lleva su anclaje: el recorrido general (CRM#1012) lo señala.
+            <div key={section.label} className="space-y-1" data-recorrido={anclaDelBloque(section.label)}>
+              {sIdx > 0 && <div className="mx-2 mt-2 border-t border-border" aria-hidden="true" />}
+              {/* Plegado solo habia una raya: se veia que empezaba otra cosa,
+                  pero no cual. El icono lo dice, y al pasar por encima da el
+                  nombre. No es pulsable: una seccion no lleva a ningun sitio,
+                  y fingirlo aqui seria peor que no ponerlo. */}
+              {SectionIcon && (
+                <div
+                  className="flex h-6 items-center justify-center text-muted-foreground/50"
+                  title={sectionLabel}
+                >
+                  <SectionIcon size={16} weight="regular" />
+                </div>
+              )}
+              {renderItems()}
+            </div>
+          );
+        }
+        return (
+          <div
+            key={section.label}
+            className="space-y-0.5"
+            // Los bloques que señala el recorrido del menú (#928). Un bloque
+            // que esa persona no tiene no se pinta, y su paso se salta.
+            // Los bloques que señala el recorrido del menú (#928), escritos tal cual
+            // para que la prueba de anclajes los encuentre en el código. El resto,
+            // con la misma regla (`anclaDelBloque`). Un bloque que esa persona no
+            // tiene no se pinta, y su paso se salta.
+            data-recorrido={section.label === 'Hoy' ? 'menu-hoy'
+              : section.label === 'Comercial' ? 'menu-comercial'
+                : section.label === 'Alumnos y campus' ? 'menu-alumnos-y-campus'
+                  : section.label === 'Dinero' ? 'menu-dinero'
+                    : section.label === 'Catálogo' ? 'menu-catalogo'
+                      : section.label === 'Configuración' ? 'menu-configuracion'
+                        : anclaDelBloque(section.label)}
+          >
+            <button
+              type="button"
+              onClick={() => toggleSection(section.label)}
+              aria-expanded={isOpen}
+              className="w-full flex items-center justify-between px-2.5 pt-3 pb-1 rounded-md text-xs font-medium text-muted-foreground hover:text-foreground transition-colors select-none"
+            >
+              <span className="flex min-w-0 items-center gap-2">
+                {SectionIcon && <SectionIcon size={16} weight="regular" className="shrink-0 opacity-70" />}
+                <span className="truncate">{sectionLabel}</span>
+              </span>
+              <CaretDown
+                size={10}
+                weight="bold"
+                className={cn('transition-transform duration-150', isOpen ? '' : '-rotate-90')}
+              />
+            </button>
+            {isOpen && (
+              <div className="space-y-px mt-0.5">
+                {renderItems()}
+              </div>
+            )}
+          </div>
+        );
+      })}
+      
+      {/* Paneles externos por proyecto (CRM-155) */}
+      {Array.isArray(activeProject?.external_panels) && activeProject.external_panels.length > 0 && (
+        <div className={movil ? 'border-b border-border py-2' : cn(collapsed ? 'space-y-1' : 'space-y-0.5')}>
+          {movil ? (
+            <p className="px-4 pb-0.5 pt-2 text-xs font-medium text-muted-foreground">Externos</p>
+          ) : !collapsed ? (
+            <p className="text-xs font-medium text-muted-foreground/60 px-3 mb-1.5">
+              Externos
+            </p>
+          ) : (
+            <div className="mx-2 my-1.5 border-t border-border" aria-hidden="true" />
+          )}
+          {activeProject.external_panels.map((panel) => (
+            <ExternalPanelItem
+              key={panel.id}
+              panel={panel}
+              collapsed={collapsed}
+              onClick={onNavigate}
+              movil={movil}
+            />
+          ))}
+        </div>
+      )}
+    </>
+  );
+
+  // Móvil (#1441): el «Más», a pantalla completa sobre el contenido y con la barra
+  // de abajo a la vista. Lleva el selector de proyecto (en el móvil no cabe arriba)
+  // y, en «Cuenta», lo que en el PC está en el menú del avatar.
+  if (movil) {
+    const cerrarY = (hacer) => () => { hacer(); onNavigate?.(); };
+    return (
+      <aside
+        id="menu-mas"
+        role="navigation"
+        aria-label="Menu principal"
+        className="fixed inset-x-0 top-0 bottom-[calc(4rem+env(safe-area-inset-bottom))] z-40 flex flex-col bg-card lg:hidden"
+      >
+        <div className="flex h-14 flex-none items-center gap-2.5 border-b border-border px-4">
+          <h2 className="text-[17px] font-semibold">Más</h2>
+          <span className="flex-1" />
+          {/* El recorrido del menú por bloques (#928), aquí también. */}
+          {conRecorrido && <VerRecorrido id="menu-bloques" soloIcono />}
+          <SelectorProyecto chip className="min-w-0 flex-shrink" />
+        </div>
+        {configOpen && activeProject && (
+          <Suspense fallback={null}>
+            <ProjectSettingsDialog project={activeProject} onClose={() => setConfigOpen(false)} />
+          </Suspense>
+        )}
+        <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
+          {contenidoDelMenu}
+          <div className="py-2" role="group" aria-labelledby="mas-cuenta">
+            <p id="mas-cuenta" className="px-4 pb-0.5 pt-2 text-xs font-medium text-muted-foreground">Cuenta</p>
+            <FilaCuenta icon={UserCircle} label="Mi cuenta" onClick={cerrarY(() => navigate('/perfil'))} />
+            {(user?.role === 'admin' || user?.role === 'superadmin' || rolesDe(user).includes('project_manager')) && (
+              <FilaCuenta icon={Gear} label="Configuración del CRM" onClick={cerrarY(() => navigate('/configuracion'))} />
+            )}
+            {(user?.role === 'admin' || user?.role === 'superadmin') && activeProject && !activeProject.isAll && (
+              <FilaCuenta icon={SlidersHorizontal} label={`Configurar ${activeProject.nombre}`} onClick={() => setConfigOpen(true)} />
+            )}
+            <FilaCuenta icon={BookOpen} label="Manual del CRM" onClick={cerrarY(() => navigate('/manual'))} />
+            <FilaCuenta icon={Headset} label="Soporte" onClick={cerrarY(() => navigate('/soporte'))} />
+            <FilaCuenta icon={Key} label="Pedir acceso o permiso" onClick={cerrarY(() => abrirPedirAcceso())} />
+            <FilaCuenta icon={theme === 'dark' ? Sun : Moon} label={theme === 'dark' ? 'Modo claro' : 'Modo oscuro'} onClick={() => toggleTheme()} />
+            {location.pathname.startsWith('/manual') && (dockHidden ? (
+              <FilaCuenta icon={Wrench} label="Mostrar flotantes" onClick={showDock} />
+            ) : (
+              <>
+                <FilaCuenta icon={Clock} label="Ocultar flotantes esta sesión" onClick={hideDockSession} />
+                <FilaCuenta icon={EyeSlash} label="Ocultar flotantes siempre" onClick={hideDockPersist} />
+              </>
+            ))}
+            <FilaCuenta icon={SignOut} label="Cerrar sesión" peligro onClick={() => handleLogout()} />
+            <div className={cn(FILA_MOVIL, 'font-normal text-muted-foreground active:bg-transparent')}>
+              <span className="flex h-6 w-6 flex-shrink-0 items-center justify-center overflow-hidden rounded-full bg-muted text-[10px] font-semibold text-muted-foreground">
+                {user?.avatar_url ? (
+                  <img src={`${(import.meta.env.BASE_URL || '/crm/').replace(/\/$/, '')}/api/users/${user.id}/avatar`} alt="" width={24} height={24} loading="lazy" decoding="async" className="h-full w-full object-cover" />
+                ) : initials}
+              </span>
+              <span className="truncate">{user?.nombre}{rolLabel ? ` · ${rolLabel}` : ''}</span>
+            </div>
+          </div>
+        </div>
+      </aside>
+    );
+  }
+
   return (
     <aside
       role="navigation"
@@ -1649,142 +1922,7 @@ export default function Sidebar({ onNavigate, collapsed = false, onToggleCollaps
         'flex-1 overflow-y-auto min-h-0 sidebar-scroll',
         collapsed ? 'space-y-1.5 -mr-1 pr-1' : 'space-y-3 -mr-2 pr-2'
       )}>
-        {NAV_SECTIONS.map((section, sIdx) => {
-          // Filtrar items que el usuario puede ver
-          // Una seccion entera puede no aplicar a un tipo de proyecto (en IA no hay
-          // campañas, ni catalogo, ni tutores).
-          const seccionAplica = !(Array.isArray(section.salvoTipo)
-            && section.salvoTipo.includes(tipoDelMenu(activeProject?.type)));
-          const visibleItems = seccionAplica
-            ? entradasDeSeccion(section, { user, can, modules: activeProject?.modules, projectType: tipoDelMenu(activeProject?.type), soloColab })
-            : [];
-          if (visibleItems.length === 0) return null;
-          const sectionLabel = applyLabel(nombreDeSeccion(section, user), activeProject?.sidebar_labels);
-          const isOpen = !!openSections[section.label];
-          // El icono del encabezado (#105). Mismo tamano y peso que los de las
-          // entradas —18 y `regular`—: la idea es que ordenen, no que compitan.
-          const SectionIcon = section.icon;
-          const renderItems = () => visibleItems.map((item) =>
-            item.children ? (
-              <NavGroup
-                key={item.label}
-                {...item}
-                // Todos sus roles, no solo el principal: desde que se puede
-                // tener mas de uno, el menu tiene que sumar lo de cada uno.
-                role={rolesDe(user)}
-                modules={activeProject?.modules}
-                projectType={tipoDelMenu(activeProject?.type)}
-                soloColab={soloColab}
-                permisos={user}
-                can={can}
-                labelOverrides={activeProject?.sidebar_labels}
-                onNavigate={onNavigate}
-                collapsed={collapsed}
-                onExpandSidebar={onToggleCollapsed}
-              />
-            ) : (
-              <NavItem
-                key={item.to}
-                {...item}
-                badge={
-                  item.to === '/prospectos' && newLeadsBadge > 0 ? newLeadsBadge
-                  : item.to === '/notificaciones' && spamReportsBadge > 0 ? spamReportsBadge
-                  : item.to === '/mensajes' && msgUnreadBadge > 0 ? msgUnreadBadge
-                  : item.to === '/consultas' && consultasBadge > 0 ? consultasBadge
-                  : undefined
-                }
-                labelOverrides={activeProject?.sidebar_labels}
-                onClick={onNavigate}
-                collapsed={collapsed}
-              />
-            )
-          );
-          // Modo colapsado (sidebar mini): nunca colapsamos por sección — solo
-          // iconos verticales separados por divisores.
-          if (collapsed) {
-            return (
-              // Plegado también lleva su anclaje: el recorrido general (CRM#1012) lo señala.
-              <div key={section.label} className="space-y-1" data-recorrido={anclaDelBloque(section.label)}>
-                {sIdx > 0 && <div className="mx-2 mt-2 border-t border-border" aria-hidden="true" />}
-                {/* Plegado solo habia una raya: se veia que empezaba otra cosa,
-                    pero no cual. El icono lo dice, y al pasar por encima da el
-                    nombre. No es pulsable: una seccion no lleva a ningun sitio,
-                    y fingirlo aqui seria peor que no ponerlo. */}
-                {SectionIcon && (
-                  <div
-                    className="flex h-6 items-center justify-center text-muted-foreground/50"
-                    title={sectionLabel}
-                  >
-                    <SectionIcon size={16} weight="regular" />
-                  </div>
-                )}
-                {renderItems()}
-              </div>
-            );
-          }
-          return (
-            <div
-              key={section.label}
-              className="space-y-0.5"
-              // Los bloques que señala el recorrido del menú (#928). Un bloque
-              // que esa persona no tiene no se pinta, y su paso se salta.
-              // Los bloques que señala el recorrido del menú (#928), escritos tal cual
-              // para que la prueba de anclajes los encuentre en el código. El resto,
-              // con la misma regla (`anclaDelBloque`). Un bloque que esa persona no
-              // tiene no se pinta, y su paso se salta.
-              data-recorrido={section.label === 'Hoy' ? 'menu-hoy'
-                : section.label === 'Comercial' ? 'menu-comercial'
-                  : section.label === 'Alumnos y campus' ? 'menu-alumnos-y-campus'
-                    : section.label === 'Dinero' ? 'menu-dinero'
-                      : section.label === 'Catálogo' ? 'menu-catalogo'
-                        : section.label === 'Configuración' ? 'menu-configuracion'
-                          : anclaDelBloque(section.label)}
-            >
-              <button
-                type="button"
-                onClick={() => toggleSection(section.label)}
-                aria-expanded={isOpen}
-                className="w-full flex items-center justify-between px-2.5 pt-3 pb-1 rounded-md text-xs font-medium text-muted-foreground hover:text-foreground transition-colors select-none"
-              >
-                <span className="flex min-w-0 items-center gap-2">
-                  {SectionIcon && <SectionIcon size={16} weight="regular" className="shrink-0 opacity-70" />}
-                  <span className="truncate">{sectionLabel}</span>
-                </span>
-                <CaretDown
-                  size={10}
-                  weight="bold"
-                  className={cn('transition-transform duration-150', isOpen ? '' : '-rotate-90')}
-                />
-              </button>
-              {isOpen && (
-                <div className="space-y-px mt-0.5">
-                  {renderItems()}
-                </div>
-              )}
-            </div>
-          );
-        })}
-
-        {/* Paneles externos por proyecto (CRM-155) */}
-        {Array.isArray(activeProject?.external_panels) && activeProject.external_panels.length > 0 && (
-          <div className={cn(collapsed ? 'space-y-1' : 'space-y-0.5')}>
-            {!collapsed ? (
-              <p className="text-xs font-medium text-muted-foreground/60 px-3 mb-1.5">
-                Externos
-              </p>
-            ) : (
-              <div className="mx-2 my-1.5 border-t border-border" aria-hidden="true" />
-            )}
-            {activeProject.external_panels.map((panel) => (
-              <ExternalPanelItem
-                key={panel.id}
-                panel={panel}
-                collapsed={collapsed}
-                onClick={onNavigate}
-              />
-            ))}
-          </div>
-        )}
+        {contenidoDelMenu}
       </nav>
 
       {/* Footer: avatar + notificaciones */}
@@ -1933,6 +2071,16 @@ export default function Sidebar({ onNavigate, collapsed = false, onToggleCollaps
         </Portal>
       )}
     </aside>
+  );
+}
+
+/** Una fila de «Cuenta» en el «Más» del móvil: lo del menú del avatar, en grande. */
+function FilaCuenta({ icon: Icon, label, onClick, peligro = false }) {
+  return (
+    <button type="button" onClick={onClick} className={cn(FILA_MOVIL, 'w-full text-left', peligro && 'text-destructive')}>
+      <Icon size={16} weight="regular" className={peligro ? 'text-destructive' : 'text-muted-foreground'} />
+      <span className="truncate">{label}</span>
+    </button>
   );
 }
 
