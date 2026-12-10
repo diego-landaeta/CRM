@@ -14,6 +14,10 @@ const blockSchema = z.object({
   motivo: z.string().max(500).optional().nullable(),
 }).refine((d) => d.fecha_fin >= d.fecha_inicio, { message: 'fecha_fin debe ser igual o posterior a fecha_inicio' });
 
+const departureSchema = z.object({
+  ya_no_trabaja_aqui: z.boolean(),
+});
+
 // GET /users/availability
 // Lista todos los gestores con su estado actual + bloque activo si lo hay.
 export async function listAvailability(req, res, next) {
@@ -68,6 +72,47 @@ export async function setAvailability(req, res, next) {
     );
     if (rows.length === 0) throw new AppError('Usuario no encontrado', 404, 'USER_NOT_FOUND');
     res.json({ success: true, data: rows[0] });
+  } catch (err) { next(err); }
+}
+
+// PATCH /users/:id/ya-no-trabaja
+// CRM#1401/CRM-ISEIE#1008: estado propio, independiente de is_available.
+// No toca active (el login sigue funcionando) ni unavailable_reason (sigue
+// siendo el texto libre de "no recibe prospectos ahora"). Al marcarlo,
+// fuerza is_available=false (no puede recibir prospectos y estar de baja a
+// la vez); al desmarcarlo, is_available se queda como estaba — que alguien
+// decida aparte si ya puede volver al reparto.
+export async function setYaNoTrabaja(req, res, next) {
+  try {
+    const id = parseInt(req.params.id);
+    if (isNaN(id)) throw new AppError('ID invalido', 400, 'INVALID_ID');
+    const parsed = departureSchema.safeParse(req.body);
+    if (!parsed.success) throw new AppError(parsed.error.errors[0].message, 400, 'VALIDATION_ERROR');
+
+    const { ya_no_trabaja_aqui } = parsed.data;
+    const { rows } = await query(
+      `UPDATE users
+       SET ya_no_trabaja_aqui = $1,
+           ya_no_trabaja_aqui_desde = CASE WHEN $1 = true THEN NOW() ELSE NULL END,
+           is_available = CASE WHEN $1 = true THEN false ELSE is_available END,
+           updated_at = NOW()
+       WHERE id = $2
+       RETURNING id, nombre, ya_no_trabaja_aqui, ya_no_trabaja_aqui_desde,
+                 is_available, unavailable_reason, unavailable_since`,
+      [ya_no_trabaja_aqui, id]
+    );
+    if (rows.length === 0) throw new AppError('Usuario no encontrado', 404, 'USER_NOT_FOUND');
+    res.json({ success: true, data: rows[0] });
+  } catch (err) { next(err); }
+}
+
+// GET /users/ya-no-trabajan
+// Sin permiso especial a propósito (como /mis-avisos): cualquier listado la usa
+// para pintar el nombre en gris, sin depender de quién tenga users.view.
+export async function listYaNoTrabajan(req, res, next) {
+  try {
+    const { rows } = await query(`SELECT id FROM users WHERE ya_no_trabaja_aqui = true`);
+    res.json({ success: true, data: rows.map((r) => r.id) });
   } catch (err) { next(err); }
 }
 
