@@ -1361,6 +1361,8 @@ export default function Sidebar({ onNavigate, collapsed = false, onToggleCollaps
   const { activeProject, switchProject, projects, activeIssuer, switchIssuer } = useProjectContext();
   const { theme, toggleTheme } = useTheme();
   const [configOpen, setConfigOpen] = useState(false);
+  // «Ayuda y manual» en el «Más» del móvil (#1441): cerrada al abrir el «Más».
+  const [ayudaAbierta, setAyudaAbierta] = useState(false);
   // El recorrido del menú (#928), solo en el menú que se ve: en el PC, el fijo;
   // en el móvil, el del cajón (`onNavigate`). El fijo sigue montado (oculto)
   // en el móvil, y su recorrido se abriría sobre nada.
@@ -1914,9 +1916,28 @@ export default function Sidebar({ onNavigate, collapsed = false, onToggleCollaps
             {(user?.role === 'admin' || user?.role === 'superadmin') && activeProject && !activeProject.isAll && (
               <FilaCuenta icon={SlidersHorizontal} label={`Configurar ${activeProject.nombre}`} onClick={() => setConfigOpen(true)} />
             )}
-            <FilaCuenta icon={BookOpen} label="Manual del CRM" onClick={cerrarY(() => navigate('/manual'))} />
-            <FilaCuenta icon={Headset} label="Soporte" onClick={cerrarY(() => navigate('/soporte'))} />
-            <FilaCuenta icon={Key} label="Pedir acceso o permiso" onClick={cerrarY(() => abrirPedirAcceso())} />
+            {/* «Ayuda y manual» (#1441): los recorridos —antes, la brújula de la cabecera
+                del móvil—, el manual, soporte y pedir acceso. Arriba solo quedan el título
+                y la campana. */}
+            <button
+              type="button"
+              onClick={() => setAyudaAbierta((v) => !v)}
+              aria-expanded={ayudaAbierta}
+              aria-controls="mas-ayuda"
+              className={cn(FILA_MOVIL, 'w-full text-left')}
+            >
+              <Question size={16} weight="regular" className="text-muted-foreground" />
+              <span className="flex-1 truncate">Ayuda y manual</span>
+              <CaretDown size={14} weight="regular" aria-hidden="true" className={cn('text-muted-foreground transition-transform', ayudaAbierta && 'rotate-180')} />
+            </button>
+            {ayudaAbierta && (
+              <div id="mas-ayuda" className="border-l border-border ml-6">
+                <BotonRecorrido enFilas claseFila={FILA_MOVIL} alElegirDePantalla={() => onNavigate?.()} />
+                <FilaCuenta icon={BookOpen} label="Manual del CRM" onClick={cerrarY(() => navigate('/manual'))} />
+                <FilaCuenta icon={Headset} label="Soporte" onClick={cerrarY(() => navigate('/soporte'))} />
+                <FilaCuenta icon={Key} label="Pedir acceso o permiso" onClick={cerrarY(() => abrirPedirAcceso())} />
+              </div>
+            )}
             <FilaCuenta icon={theme === 'dark' ? Sun : Moon} label={theme === 'dark' ? 'Modo claro' : 'Modo oscuro'} onClick={() => toggleTheme()} />
             {location.pathname.startsWith('/manual') && (dockHidden ? (
               <FilaCuenta icon={Wrench} label="Mostrar flotantes" onClick={showDock} />

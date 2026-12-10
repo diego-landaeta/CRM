@@ -154,6 +154,16 @@ describe('el «Más» del móvil', () => {
     expect(screen.getByRole('heading', { name: 'Más' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Psiko Aprende' })).toHaveAttribute('data-chip', 'si');
     const cuenta = screen.getByRole('group', { name: 'Cuenta' });
+    // El manual, soporte, pedir acceso y los recorridos, dentro de «Ayuda y manual».
+    const ayuda = within(cuenta).getByRole('button', { name: 'Ayuda y manual' });
+    expect(ayuda).toHaveAttribute('aria-expanded', 'false');
+    expect(within(cuenta).queryByRole('button', { name: 'Manual del CRM' })).toBeNull();
+    fireEvent.click(ayuda);
+    expect(ayuda).toHaveAttribute('aria-expanded', 'true');
+    // La brújula que estaba arriba (CRM#1012), aquí: el general siempre, con su ancla.
+    const recorridos = within(cuenta).getByRole('group', { name: 'Recorridos' });
+    expect(recorridos).toHaveAttribute('data-recorrido', 'cabecera-recorrido');
+    expect(within(recorridos).getByRole('button', { name: 'Recorrido general' })).toBeInTheDocument();
     for (const nombre of ['Mi cuenta', 'Manual del CRM', 'Soporte', 'Pedir acceso o permiso', 'Modo oscuro', 'Cerrar sesión']) {
       expect(within(cuenta).getByRole('button', { name: nombre })).toBeInTheDocument();
     }
