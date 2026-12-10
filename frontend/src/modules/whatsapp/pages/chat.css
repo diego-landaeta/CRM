@@ -1929,13 +1929,33 @@
 }
 .wa-marco .wa-barra-lista .cs-search__input { font-size: 13px; }
 
-/* Los filtros: la barra de chips, 10 × 16 de relleno y 8 entre chip y chip. */
-.wa-etiquetas {
-  gap: 8px; padding: 10px 16px;
-  border-bottom: 1px solid hsl(var(--border));
+/* Los filtros, dentro de la barra de la lista: una sola fila de chips que se
+   desplaza de lado (sin barra de desplazamiento a la vista), 8 entre chip y chip.
+   Las del movil van detras de una raya de 1 × 20. */
+.wa-barra-lista .wa-etiquetas {
+  flex: 1 1 auto; min-width: 0;
+  flex-wrap: nowrap; align-items: center; gap: 8px;
+  padding: 0; border: 0;
+  overflow-x: auto; scrollbar-width: none;
 }
-.wa-etiquetas-wa { padding-top: 10px; }
-.wa-etiquetas-de { font-size: 12px; text-transform: none; letter-spacing: 0; color: hsl(var(--tenue)); }
+.wa-barra-lista .wa-etiquetas::-webkit-scrollbar { display: none; }
+/* Lo que no cabe se funde por la derecha: se ve que la fila sigue, sin un chip cortado en seco. */
+.wa-barra-lista .wa-etiquetas { -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 28px), transparent); mask-image: linear-gradient(to right, #000 calc(100% - 28px), transparent); padding-right: 20px; }
+.wa-etiquetas-raya { flex: none; width: 1px; height: 20px; margin: 0 4px; background: hsl(var(--border)); }
+/* Buscar y escribir a alguien nuevo: 28 × 28, como un chip sin texto. */
+.wa-barra-lista .wa-btn-buscar,
+.wa-barra-lista .wa-btn-nuevo {
+  flex: none; display: grid; place-items: center;
+  width: 28px; height: 28px; border: 0; border-radius: 7px;
+  background: transparent; color: hsl(var(--muted-foreground)); cursor: pointer;
+}
+.wa-barra-lista .wa-btn-buscar:hover,
+.wa-barra-lista .wa-btn-nuevo:hover { background: hsl(var(--muted)); color: hsl(var(--foreground)); }
+.wa-barra-lista .wa-btn-buscar:focus-visible,
+.wa-barra-lista .wa-btn-nuevo:focus-visible { outline: 2px solid hsl(var(--ring)); outline-offset: 1px; }
+.wa-marco .wa-barra-lista .cs-search { height: 28px; }
+/* La barra de la sesion solo tiene algo para quien ve el WhatsApp de otras. */
+.wa-barra-sesion:empty { display: none; }
 
 /* La fila: avatar de 36, 11 × 16 de relleno, nombre de 14 y adelanto de 13. */
 .wa-marco .cs-conversation {
@@ -2173,4 +2193,15 @@
   font-size: 12px; font-weight: 500; line-height: 1.45;
   padding: 1px 8px; border-radius: 10px;
   max-width: 100%;
+  /* Del ancho del estado elegido, no del más largo de la lista. */
+  field-sizing: content;
 }
+
+/* Las plantillas y el microfono flotan sobre la barra de escribir, que con la
+   lista a la izquierda empieza a 320 px y con el panel de la persona acaba a
+   300 del borde derecho: se cuentan desde ahi y no desde el marco. */
+.wa-marco.wa-con-lista .wa-btn-plantillas-caja { left: calc(320px + 56px); }
+.wa-marco.wa-con-persona .wa-btn-micro { right: calc(300px + 56px); }
+/* El estado, del ancho de su texto: en la rejilla se estiraba a toda la fila. */
+.wa-persona .wa-persona-datos dd > * { justify-self: start; }
+.wa-persona .wa-persona-datos dd { display: grid; justify-items: start; }

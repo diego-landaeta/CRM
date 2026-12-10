@@ -32,6 +32,7 @@ import { altoDelMarco, rellenoDeAbajo, loQueHayEncima } from '../lib/altoDelMarc
 import './chat.css';
 import TextoDeWhatsapp from '../components/TextoDeWhatsapp';
 import { STATUS_LABELS } from '@/shared/components/ui/StatusBadge';
+import { CHANNEL_LABELS } from '@/shared/components/ui/ChannelBadge';
 import PageHeader from '@/shared/components/ui/PageHeader';
 import MenuAcciones, { OpcionMenu } from '@/shared/components/ui/MenuAcciones';
 import Chip from '@/shared/components/ui/Chip';
@@ -62,7 +63,10 @@ function cuandoDe(iso: string | null) {
   const ayer = new Date(); ayer.setDate(hoy.getDate() - 1);
   const igual = (a: Date, b: Date) => a.toDateString() === b.toDateString();
   if (igual(d, hoy)) return hora(iso);
-  if (igual(d, ayer)) return 'Ayer';
+  if (igual(d, ayer)) return 'ayer';
+  // Dentro de la última semana, el día («lun»): se lee antes que una fecha.
+  const haceUnaSemana = new Date(hoy); haceUnaSemana.setHours(0, 0, 0, 0); haceUnaSemana.setDate(haceUnaSemana.getDate() - 6);
+  if (d >= haceUnaSemana) return d.toLocaleDateString('es-ES', { weekday: 'short' }).replace('.', '');
   return d.toLocaleDateString('es-ES', { day: '2-digit', month: '2-digit' });
 }
 
@@ -112,6 +116,18 @@ export const telefonoVisible = (c: { jid?: string | null; telefono?: string | nu
   const jid = String(c.jid || '');
   if (c.es_grupo || jid.endsWith('@lid') || jid.endsWith('@g.us')) return null;
   return conTexto(c.telefono);
+};
+
+/**
+ * El número para leerlo, no para marcarlo: «+34 655 210 778». Los de España se
+ * parten de tres en tres; los demás, con su «+» y las cifras seguidas, porque sin
+ * saber dónde acaba el prefijo del país partirlos sería inventarse el formato.
+ */
+export const telefonoLegible = (t: string | null) => {
+  if (!t) return null;
+  const c = t.replace(/\D/g, '');
+  if (/^34\d{9}$/.test(c)) return `+34 ${c.slice(2, 5)} ${c.slice(5, 8)} ${c.slice(8)}`;
+  return c ? `+${c}` : t;
 };
 
 const mismoMensaje = (a: MensajeWhatsapp, b: MensajeWhatsapp) =>
@@ -465,6 +481,11 @@ function ChatPageConWhatsapp() {
   const [reenvioEnCurso, setReenvioEnCurso] = useState(false);
   const [conexion, setConexion] = useState<ConexionWhatsapp | null>(null);
   const [filtro, setFiltro] = useState('');
+  // El buscador de la lista se abre con la lupa (va en la barra de los filtros).
+  const [buscando, setBuscando] = useState(false);
+  useEffect(() => {
+    if (buscando) document.querySelector<HTMLInputElement>('.wa-barra-lista .cs-search__input')?.focus();
+  }, [buscando]);
   // Lo que se le pide al servidor para filtrar la LISTA de chats. Va detras del
   // filtro con un respiro para no mandar una consulta por tecla. Ojo, no
   // confundir con `busca`, que es el buscador de prospectos del chat nuevo.
@@ -1674,7 +1695,7 @@ function ChatPageConWhatsapp() {
         </div>
       )}
 
-      <div ref={marco} className={`wa-marco ${conv && !bloqueo && hayAmbito ? 'wa-con-plantillas' : ''}`} style={{ height: alto }}
+      <div ref={marco} className={`wa-marco ${conv && !bloqueo && hayAmbito ? 'wa-con-plantillas' : ''} ${!estrecho ? 'wa-con-lista' : ''} ${conv && conPanel && !estrecho ? 'wa-con-persona' : ''}`} style={{ height: alto }}
         onPaste={pegarOSoltar}
         onDrop={pegarOSoltar}
         onDragOver={(e) => { if (e.dataTransfer?.types?.includes('Files')) e.preventDefault(); }}>
@@ -1690,61 +1711,68 @@ function ChatPageConWhatsapp() {
             <div className="wa-barra-sesion">
               <SelectorDeSesion valor={sesion} onCambiar={setSesion} compacto />
             </div>
+            {/* Una sola barra encima de la lista (rediseño #1441): los filtros en
+                una fila que se desplaza de lado y, a la derecha, buscar y escribir
+                a alguien nuevo. Al buscar, el campo ocupa el sitio de los filtros. */}
             <div className="wa-barra-lista">
-              <Search placeholder="Buscar un chat" value={filtro}
-                onChange={(v: string) => setFiltro(v)} onClearClick={() => setFiltro('')} />
+              {buscando || filtro ? (
+                <Search placeholder="Buscar un chat" value={filtro}
+                  onChange={(v: string) => setFiltro(v)}
+                  onClearClick={() => { setFiltro(''); setBuscando(false); }}
+                  onKeyDown={(e: React.KeyboardEvent) => { if (e.key === 'Escape') { setFiltro(''); setBuscando(false); } }} />
+              ) : (
+                <div className="wa-etiquetas" role="group" aria-label="Filtrar los chats">
+                  {/* Las «etiquetas» de #72. Filtran en el servidor, no aqui: con el
+                      tope de 50 chats, filtrar lo ya cargado dejaria fuera justo lo
+                      que se busca — el mismo fallo que tenia el buscador.
+                      «Todos» es quitar los dos filtros: el de estado y el del móvil. */}
+                  <Chip activo={!etiqueta && !etiquetaWa} aria-pressed={!etiqueta && !etiquetaWa}
+                    onClick={() => { setEtiqueta(null); setEtiquetaWa(null); }}>Todos</Chip>
+                  {ETIQUETAS.map((e) => (
+                    <Chip
+                      key={e}
+                      activo={etiqueta === e}
+                      aria-pressed={etiqueta === e}
+                      onClick={() => setEtiqueta(etiqueta === e ? null : e)}>
+                      {e === ETIQUETA_GRUPOS ? 'Grupos' : (STATUS_LABELS[e] || e)}
+                    </Chip>
+                  ))}
+                  {/* Las etiquetas DE WHATSAPP (#128, #138), detrás de una raya y
+                      con su icono. Sin separarlas salían DOS «Grupos» —el filtro de
+                      grupos del CRM y la etiqueta que WhatsApp trae de fábrica— sin
+                      nada que dijera cuál es cuál. Solo si esa cuenta tiene: sin
+                      WhatsApp Business no hay ninguna. */}
+                  {etiquetasWa.length > 0 && (
+                    <>
+                      <span className="wa-etiquetas-raya" aria-hidden="true" />
+                      <span className="sr-only">De tu WhatsApp:</span>
+                      {etiquetasWa.map((e) => (
+                        <Chip
+                          key={e.wa_id}
+                          activo={etiquetaWa === e.wa_id}
+                          aria-pressed={etiquetaWa === e.wa_id}
+                          title={`Etiqueta de tu WhatsApp · en ${e.conversaciones} chat(s)`}
+                          onClick={() => setEtiquetaWa(etiquetaWa === e.wa_id ? null : e.wa_id)}
+                          icono={<Tag size={14} weight={etiquetaWa === e.wa_id ? 'fill' : 'regular'} />}
+                          className="max-w-[22ch]">
+                          <span className="truncate">{e.nombre}</span>
+                        </Chip>
+                      ))}
+                    </>
+                  )}
+                </div>
+              )}
+              {!(buscando || filtro) && (
+                <button type="button" title="Buscar un chat" aria-label="Buscar un chat"
+                  onClick={() => setBuscando(true)} className="wa-btn-buscar">
+                  <MagnifyingGlass size={16} />
+                </button>
+              )}
               <button type="button" title="Escribir a un prospecto" aria-label="Escribir a un prospecto"
                 onClick={() => setNuevoAbierto(true)} className="wa-btn-nuevo">
-                <PencilSimpleLine size={16} weight="bold" />
+                <PencilSimpleLine size={16} />
               </button>
             </div>
-
-            {/* Las «etiquetas» de #72. Filtran en el servidor, no aqui: con el
-                tope de 50 chats, filtrar lo ya cargado dejaria fuera justo lo
-                que se busca — el mismo fallo que tenia el buscador. */}
-            <div className="wa-etiquetas" role="group" aria-label="Filtrar por estado">
-              {/* «Todos» es quitar los dos filtros: el de estado y el del móvil. */}
-              <Chip activo={!etiqueta && !etiquetaWa} aria-pressed={!etiqueta && !etiquetaWa}
-                onClick={() => { setEtiqueta(null); setEtiquetaWa(null); }}>Todos</Chip>
-              {ETIQUETAS.map((e) => (
-                <Chip
-                  key={e}
-                  activo={etiqueta === e}
-                  aria-pressed={etiqueta === e}
-                  onClick={() => setEtiqueta(etiqueta === e ? null : e)}>
-                  {e === ETIQUETA_GRUPOS ? 'Grupos' : (STATUS_LABELS[e] || e)}
-                </Chip>
-              ))}
-            </div>
-
-            {/* Las etiquetas DE WHATSAPP, en su propia fila (#128, #138).
-                Van separadas y con un icono a propósito. Puestas junto a las de
-                arriba salían DOS botones «Grupos» —el filtro de grupos del CRM y
-                la etiqueta que WhatsApp trae de fábrica con ese nombre— sin nada
-                que dijera cuál es cuál. Se vio en pantalla con un número real,
-                no leyendo el código.
-
-                Solo se pinta la fila si esa cuenta tiene etiquetas: sin WhatsApp
-                Business no hay ninguna, y una fila de filtros vacía se lee como
-                una avería. */}
-            {etiquetasWa.length > 0 && (
-              <div className="wa-etiquetas wa-etiquetas-wa" role="group"
-                aria-label="Filtrar por una etiqueta de tu WhatsApp">
-                <span className="wa-etiquetas-de">De tu WhatsApp</span>
-                {etiquetasWa.map((e) => (
-                  <Chip
-                    key={e.wa_id}
-                    activo={etiquetaWa === e.wa_id}
-                    aria-pressed={etiquetaWa === e.wa_id}
-                    title={`Etiqueta de tu WhatsApp · en ${e.conversaciones} chat(s)`}
-                    onClick={() => setEtiquetaWa(etiquetaWa === e.wa_id ? null : e.wa_id)}
-                    icono={<Tag size={14} weight={etiquetaWa === e.wa_id ? 'fill' : 'regular'} />}
-                    className="max-w-[22ch]">
-                    <span className="truncate">{e.nombre}</span>
-                  </Chip>
-                ))}
-              </div>
-            )}
             {sync?.entrando && (
               <div className="wa-sincronizando">
                 Sincronizando… {sync.conversaciones} chats · {sync.mensajes} mensajes
@@ -1774,35 +1802,12 @@ function ChatPageConWhatsapp() {
                     <div className="wa-fila-nombre">
                       <span className="wa-fila-quien">{nombreDe(c)}</span>
                       {/* Un grupo se dice ANTES de mirar si es prospecto (#99,
-                          punto 1): nunca tiene ficha, asi que por la via del
-                          estado no le tocaba etiqueta ninguna y en la lista no
-                          habia forma de distinguirlo de una persona suelta. */}
-                      {c.es_grupo ? (
-                        <span className="wa-fila-etiqueta wa-et-grupo">Grupo</span>
-                      ) : c.lead_status && (
-                        <span className={`wa-fila-etiqueta wa-et-${c.lead_status}`}>
-                          {STATUS_LABELS[c.lead_status] || c.lead_status}
-                        </span>
-                      )}
-                      {/* Las etiquetas que la gestora tiene puestas en SU
-                          WhatsApp (#128, #138). Son otra cosa que el estado de
-                          al lado: ese lo decide el CRM y va con la persona;
-                          estas las puso ella en el móvil. Por eso se pintan
-                          distintas y no se mezclan con la del estado.
-                          Dos como mucho: la fila tiene el ancho que tiene, y
-                          con cinco etiquetas no se leería ni el nombre. */}
-                      {(c.etiquetas_wa || []).slice(0, 2).map((e) => (
-                        <span key={e.waId} className="wa-fila-etiqueta wa-et-whatsapp"
-                          title={`Etiqueta de WhatsApp: ${e.nombre}`}>
-                          {e.nombre}
-                        </span>
-                      ))}
-                      {(c.etiquetas_wa || []).length > 2 && (
-                        <span className="wa-fila-etiqueta wa-et-whatsapp"
-                          title={(c.etiquetas_wa || []).map((e) => e.nombre).join(', ')}>
-                          +{(c.etiquetas_wa || []).length - 2}
-                        </span>
-                      )}
+                          punto 1): nunca tiene ficha, y en la lista no habia forma
+                          de distinguirlo de una persona suelta. El estado y las
+                          etiquetas del movil ya no van en la fila (rediseño #1441):
+                          se filtran arriba y se ven en el panel de la persona o,
+                          en pantallas estrechas, en la cabecera del hilo. */}
+                      {c.es_grupo && <span className="wa-fila-etiqueta wa-et-grupo">Grupo</span>}
                     </div>
                     <div className="wa-fila-adelanto">
                       {quienMandoDe(c) && (
@@ -1934,7 +1939,7 @@ function ChatPageConWhatsapp() {
                           : `${escribiendo.que}…`}
                       </span>
                     : conv.es_grupo ? miembrosDe(conv)
-                    : [telefonoVisible(conv), conv.lead_id ? 'Prospecto' : 'Sin prospecto', datosPanel?.producto]
+                    : [telefonoLegible(telefonoVisible(conv)), conv.lead_id ? 'Prospecto' : 'Sin prospecto', datosPanel?.producto]
                         .filter(Boolean).join(' · ')} />
                 <ConversationHeader.Actions>
                   {!enTelefono && !conPanel && estadoDelChat}
@@ -2448,6 +2453,7 @@ function ChatPageConWhatsapp() {
                       <dt>Estado</dt><dd>{estadoDelChat}</dd>
                       {/* Lo que no se sabe se dice con una raya: inventarlo no. */}
                       <dt>Programa</dt><dd>{datosPanel?.producto || '—'}</dd>
+                      <dt>Origen</dt><dd>{(datosPanel?.origen && (CHANNEL_LABELS as Record<string, string>)[datosPanel.origen]) || datosPanel?.origen || '—'}</dd>
                       <dt>Asignada</dt><dd>{datosPanel?.responsable || '—'}</dd>
                     </>
                   ) : conv.es_grupo ? (
