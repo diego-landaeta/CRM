@@ -1208,7 +1208,7 @@ const ITEM_PC_ABIERTO = 'gap-[9px] px-2 h-8';
 const ITEM_PC_ON = 'bg-lienzo text-foreground shadow-sm ring-1 ring-border';
 const ITEM_PC_OFF = 'text-muted-foreground hover:bg-lienzo/70 hover:text-foreground';
 // La cuenta, tenue; en azul cuando pide hacer algo (Hoy, WhatsApp sin leer, consultas por contestar).
-const CUENTA_PC = 'ml-auto text-xs font-semibold tabular-nums text-primary-text';
+const CUENTA_PC = 'ml-auto text-xs font-semibold tabular-nums text-primary';
 const CUENTA_PC_TENUE = 'ml-auto text-xs font-medium tabular-nums text-tenue';
 const FILA_MOVIL = 'relative flex items-center gap-3 h-11 px-4 text-sm font-medium text-foreground transition-colors active:bg-muted';
 const CUENTA_MOVIL = 'ml-auto text-sm font-normal tabular-nums text-muted-foreground';

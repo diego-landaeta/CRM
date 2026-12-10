@@ -91,10 +91,10 @@ export default function LeadInfoCard({ lead, onUpdate, campana, detalleOrigen }:
     // `data-recorrido`: el paso «Sus datos» del recorrido de la ficha (#941).
     <SeccionPlegable
       titulo="Contacto"
-      recorrido="ficha-datos"
+      data-recorrido="ficha-datos"
       accion={!editMode ? (
         <button type="button" onClick={() => setEditMode(true)} aria-label="Editar"
-          className="text-[13px] font-medium text-primary-text hover:underline">Editar</button>
+          className="text-[13px] font-medium text-primary hover:underline">Editar</button>
       ) : (
         <span className="flex items-center gap-1">
           <button type="button" onClick={() => setEditMode(false)} disabled={loading}

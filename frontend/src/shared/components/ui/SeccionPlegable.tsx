@@ -11,16 +11,17 @@ import { cn } from '@/shared/lib/utils';
  *
  * Medidas: título de 13 px en negrita con 12 px arriba y abajo y 22 px a los lados;
  * el contenido, 4 px arriba y 16 abajo. `accion` va a la derecha del título (un
- * «Editar») y no pliega al pulsarla. `recorrido` es el ancla del recorrido guiado:
- * va en la sección, que se ve aunque esté plegada.
+ * «Editar») y no pliega al pulsarla. `data-recorrido` es el ancla del recorrido guiado
+ * (escrita tal cual, para que la prueba de los recorridos la encuentre): va en la
+ * sección, que se ve aunque esté plegada.
  */
 export default function SeccionPlegable({
-  titulo, abierta: abiertaAlEmpezar = true, accion, recorrido, className, children,
+  titulo, abierta: abiertaAlEmpezar = true, accion, 'data-recorrido': recorrido, className, children,
 }: {
   titulo: ReactNode;
   abierta?: boolean;
   accion?: ReactNode;
-  recorrido?: string;
+  'data-recorrido'?: string;
   className?: string;
   children?: ReactNode;
 }) {

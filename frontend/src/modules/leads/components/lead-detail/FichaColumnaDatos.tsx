@@ -10,7 +10,7 @@ import { diaYMes, euros, haceCuanto } from './fechasDeLaFicha';
 
 // La etiqueta redonda de la propuesta: 12 px, 1 px arriba y abajo, 8 a los lados.
 const PILDORA = 'inline-flex items-center gap-1 whitespace-nowrap rounded-full px-2 py-px text-xs font-medium';
-const ENLACE = 'text-[13px] text-primary-text hover:underline';
+const ENLACE = 'text-[13px] text-primary hover:underline';
 
 /**
  * La columna de la izquierda de la ficha: los datos de la persona en secciones que se

@@ -179,7 +179,7 @@ export default function FichaActividad({
           <div data-recorrido="ficha-interacciones" className="px-7">
             {pestana !== 'todo' && (
               <div className="flex justify-end pt-3">
-                <button type="button" onClick={onNuevaInteraccion} className="text-[13px] font-medium text-primary-text hover:underline">+ Nueva interacción</button>
+                <button type="button" onClick={onNuevaInteraccion} className="text-[13px] font-medium text-primary hover:underline">+ Nueva interacción</button>
               </div>
             )}
             {lista.length ? (

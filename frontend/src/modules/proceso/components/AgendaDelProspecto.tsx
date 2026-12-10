@@ -346,7 +346,7 @@ function Envoltorio({ enSeccion, hechos, total, children }: { enSeccion: boolean
   const cuenta = <span className="text-xs font-normal text-tenue tabular-nums">{hechos} de {total}</span>;
   if (enSeccion) {
     return (
-      <SeccionPlegable titulo="Proceso comercial" recorrido="ficha-proceso" accion={cuenta}>
+      <SeccionPlegable titulo="Proceso comercial" data-recorrido="ficha-proceso" accion={cuenta}>
         {children}
       </SeccionPlegable>
     );

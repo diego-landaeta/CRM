@@ -39,11 +39,11 @@ const FORMA_CORREO = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 /** Los cinco momentos de un impago: cada uno es un filtro de la lista. */
 type Lista = 'vencen-hoy' | 'manana' | 'suspendidos' | 'sin-suspender' | 'reactivados';
 
-const LISTAS: Array<{ id: Lista; chip: string; vacio: string; ayuda: string; recorrido?: string }> = [
-  { id: 'vencen-hoy', chip: 'Vencen hoy', recorrido: 'impagos-vencen-hoy', vacio: 'Hoy no vence ninguna cuota sin pagar.', ayuda: 'Cuotas que vencen hoy y no están pagadas. Su comercial ya tiene el aviso.' },
+const LISTAS: Array<{ id: Lista; chip: string; vacio: string; ayuda: string }> = [
+  { id: 'vencen-hoy', chip: 'Vencen hoy', vacio: 'Hoy no vence ninguna cuota sin pagar.', ayuda: 'Cuotas que vencen hoy y no están pagadas. Su comercial ya tiene el aviso.' },
   { id: 'manana', chip: 'Se suspenden mañana', vacio: 'Mañana no se suspende a nadie.', ayuda: 'Se acaba el margen: si hoy no pagan ni se acuerda otra fecha, mañana se quedan sin acceso. Llama hoy.' },
-  { id: 'suspendidos', chip: 'Suspendidos', recorrido: 'impagos-suspendidos', vacio: 'Nadie está suspendido por impago.', ayuda: 'Sin acceso al campus por impago. Vuelven a entrar solos al pagar.' },
-  { id: 'sin-suspender', chip: 'Sin suspender', recorrido: 'impagos-sin-suspender', vacio: 'Nada pendiente de revisar.', ayuda: 'El CRM no los suspendió porque algo no cuadra (un pago de Stripe sin asociar que puede ser suyo, un error del campus, el máximo del día…). Míralo; si está bien, «Volver a revisar».' },
+  { id: 'suspendidos', chip: 'Suspendidos', vacio: 'Nadie está suspendido por impago.', ayuda: 'Sin acceso al campus por impago. Vuelven a entrar solos al pagar.' },
+  { id: 'sin-suspender', chip: 'Sin suspender', vacio: 'Nada pendiente de revisar.', ayuda: 'El CRM no los suspendió porque algo no cuadra (un pago de Stripe sin asociar que puede ser suyo, un error del campus, el máximo del día…). Míralo; si está bien, «Volver a revisar».' },
   { id: 'reactivados', chip: 'Reactivados (30 días)', vacio: 'Nadie reactivado en los últimos 30 días.', ayuda: 'Pagaron (o se acordó otra fecha) y ya vuelven a entrar al campus.' },
 ];
 
@@ -359,7 +359,9 @@ export default function ImpagosPage() {
         <Chip activo={!lista} aria-pressed={!lista} onClick={() => setLista('')}>Todos</Chip>
         {LISTAS.map((l) => (
           <Chip key={l.id} activo={lista === l.id} aria-pressed={lista === l.id} onClick={() => setLista(l.id)}
-            data-recorrido={l.recorrido} title={l.ayuda}>
+            // Escritos tal cual: la prueba de los recorridos los busca en el código.
+            data-recorrido={({ 'vencen-hoy': 'impagos-vencen-hoy', suspendidos: 'impagos-suspendidos', 'sin-suspender': 'impagos-sin-suspender' } as Record<string, string>)[l.id]}
+            title={l.ayuda}>
             {l.chip} · {cuenta(l.id)}
           </Chip>
         ))}
