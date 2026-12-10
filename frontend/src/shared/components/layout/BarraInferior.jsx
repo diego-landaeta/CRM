@@ -4,10 +4,23 @@ import { useAuth } from '@/contexts/AuthContext';
 import { useProjectContext } from '@/contexts/ProjectContext';
 import usePermission from '@/shared/hooks/usePermission';
 import { cn } from '@/shared/lib/utils';
+import { useCuentaDelMenu } from '@/shared/lib/cuentasDelMenu';
 import { entradasVisiblesDelMenu } from './Sidebar';
 
 // Cada hueco de la barra: icono de 20 px y su nombre debajo, a todo el alto (64 px).
 const HUECO = 'relative grid min-w-0 content-center justify-items-center gap-[3px] text-[11px] leading-tight text-muted-foreground transition-colors';
+// La cuenta de un atajo: círculo azul de 18 px arriba a la derecha del icono.
+const CIRCULO = 'absolute -right-2.5 -top-1.5 grid h-[18px] min-w-[18px] place-items-center rounded-full bg-primary px-1 text-[10px] font-semibold leading-none text-primary-foreground tabular-nums';
+
+/** El icono del atajo con su cuenta, si la hay (más de 99 se ve «99+»). */
+function IconoConCuenta({ icon: Icon, n }) {
+  return (
+    <span className="relative">
+      <Icon size={20} weight="regular" aria-hidden="true" />
+      {n > 0 && <span className={CIRCULO} aria-hidden="true">{n > 99 ? '99+' : n}</span>}
+    </span>
+  );
+}
 
 /**
  * La barra de abajo del móvil (#1441): lo de cada día a un toque y «Más» para el
@@ -27,10 +40,14 @@ export default function BarraInferior({ masAbierto = false, onMas, onIr }) {
   // WhatsApp es el atajo al chat: quien no lo tiene (solo ve la guía o la actividad)
   // llega a lo suyo desde «Más», como siempre.
   const whatsapp = ruta('/whatsapp/chat');
+  // Las mismas cuentas que en el menú: lo que queda en Hoy (lo publica la cola al
+  // cargarse) y los chats por contestar (los cuenta el menú). No se piden aquí.
+  const cuentaHoy = useCuentaDelMenu('hoy');
+  const cuentaWhatsapp = useCuentaDelMenu('whatsapp');
 
   const atajos = [
-    ruta('/') && { to: '/', label: 'Hoy', icon: Tray, activo: pathname === '/' },
-    whatsapp && { to: whatsapp, label: 'WhatsApp', icon: ChatCircle, activo: pathname.startsWith('/whatsapp') },
+    ruta('/') && { to: '/', label: 'Hoy', icon: Tray, activo: pathname === '/', cuenta: cuentaHoy },
+    whatsapp && { to: whatsapp, label: 'WhatsApp', icon: ChatCircle, activo: pathname.startsWith('/whatsapp'), cuenta: cuentaWhatsapp },
     { buscar: true, label: 'Buscar', icon: MagnifyingGlass },
     ruta('/prospectos') && { to: '/prospectos', label: 'Prospectos', icon: UserPlus, activo: pathname.startsWith('/prospectos') },
   ].filter(Boolean);
@@ -41,7 +58,7 @@ export default function BarraInferior({ masAbierto = false, onMas, onIr }) {
       className="fixed inset-x-0 bottom-0 z-50 grid border-t border-border bg-card pb-[env(safe-area-inset-bottom)] lg:hidden"
       style={{ gridTemplateColumns: `repeat(${atajos.length + 1}, minmax(0, 1fr))` }}
     >
-      {atajos.map(({ to, label, icon: Icon, activo, buscar }) => {
+      {atajos.map(({ to, label, icon: Icon, activo, buscar, cuenta }) => {
         if (buscar) {
           return (
             <button
@@ -66,7 +83,7 @@ export default function BarraInferior({ masAbierto = false, onMas, onIr }) {
             aria-current={encendido ? 'page' : undefined}
             className={cn(HUECO, 'h-16', encendido && 'text-foreground')}
           >
-            <Icon size={20} weight="regular" aria-hidden="true" />
+            <IconoConCuenta icon={Icon} n={cuenta} />
             {label}
           </Link>
         );

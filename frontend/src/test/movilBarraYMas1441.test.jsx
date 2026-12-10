@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import '@testing-library/jest-dom/vitest';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { render, screen, cleanup, fireEvent, within } from '@testing-library/react';
+import { render, screen, cleanup, fireEvent, within, act } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 
 // El móvil del rediseño (#1441): la barra de abajo y el «Más». Lo que defiende:
@@ -40,6 +40,7 @@ vi.mock('@/shared/components/layout/SelectorProyecto', () => ({
 
 import Sidebar, { entradasVisiblesDelMenu, entradasDelMenu, destinoDeLaEntrada, entradaDeLaRuta } from '@/shared/components/layout/Sidebar';
 import BarraInferior from '@/shared/components/layout/BarraInferior';
+import { publicarCuenta } from '@/shared/lib/cuentasDelMenu';
 
 beforeEach(() => { estado.can = () => true; localStorage.clear(); });
 afterEach(cleanup);
@@ -96,6 +97,31 @@ describe('la barra de abajo del móvil', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Buscar' }));
     window.removeEventListener('crm:open-palette', abierto);
     expect(abierto).toHaveBeenCalledTimes(1);
+  });
+
+  it('Hoy y WhatsApp llevan su cuenta en un círculo; el nombre del enlace no cambia', () => {
+    try {
+      barra('/');
+      const nav = screen.getByRole('navigation', { name: 'Navegación inferior' });
+      // Sin nada publicado, no hay círculo.
+      expect(nav.querySelectorAll('.bg-primary')).toHaveLength(0);
+      // Lo que publica la cola de Hoy y lo que cuenta el menú, sin pedir nada más.
+      act(() => { publicarCuenta('hoy', 9); publicarCuenta('whatsapp', 120); });
+      const hoy = within(nav).getByRole('link', { name: 'Hoy' });
+      const wa = within(nav).getByRole('link', { name: 'WhatsApp' });
+      const circuloHoy = hoy.querySelector('.bg-primary');
+      expect(circuloHoy).toHaveTextContent('9');
+      expect(circuloHoy).toHaveAttribute('aria-hidden', 'true');
+      expect(circuloHoy.className).toMatch(/h-\[18px\]/);
+      expect(wa.querySelector('.bg-primary')).toHaveTextContent('99+');
+      // Prospectos no lleva círculo; y a cero, desaparece.
+      expect(within(nav).getByRole('link', { name: 'Prospectos' }).querySelector('.bg-primary')).toBeNull();
+      act(() => publicarCuenta('hoy', 0));
+      expect(hoy.querySelector('.bg-primary')).toBeNull();
+    } finally {
+      publicarCuenta('hoy', null);
+      publicarCuenta('whatsapp', null);
+    }
   });
 });
 

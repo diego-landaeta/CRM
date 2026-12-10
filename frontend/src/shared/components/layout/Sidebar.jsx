@@ -100,6 +100,7 @@ import { reagruparMenu } from './bloquesDelMenu';
 import SelectorProyecto from './SelectorProyecto';
 import BotonRecorrido from './BotonRecorrido';
 import useEsPC from '@/shared/hooks/useEsPC';
+import { publicarCuenta, useCuentaDelMenu } from '@/shared/lib/cuentasDelMenu';
 
 const ProjectSettingsDialog = lazy(() => import('@/modules/settings/components/ProjectSettingsDialog'));
 const NotificationsBell = lazy(() => import('./NotificationsBell'));
@@ -1602,36 +1603,28 @@ export default function Sidebar({ onNavigate, collapsed = false, onToggleCollaps
     return () => { cancelled = true; clearInterval(interval); };
   }, [user, usaMensajes]);
 
-  // Las cuentas de arriba (#1441): Hoy, lo que queda en la cola del día; WhatsApp,
-  // los chats por contestar (sin leer y con lo último del cliente). Solo si esa
-  // persona tiene la pantalla en el menú: así nadie pide lo que el servidor le niega.
-  const [hoyBadge, setHoyBadge] = useState(0);
-  const [waBadge, setWaBadge] = useState(0);
-  const tieneRuta = (ruta) => entradasMenu.some((e) => e.paginas.some((p) => p.to === ruta));
-  const veCola = tieneRuta('/prospectos/cola');
-  const veChats = tieneRuta('/whatsapp/chat');
+  // Las cuentas de arriba (#1441), las mismas que en la barra de abajo del móvil
+  // (`cuentasDelMenu`). Hoy: lo que queda en «Todo», que publica la propia cola al
+  // cargarse (no se pide otra vez). WhatsApp: los chats por contestar (sin leer y
+  // con lo último del cliente); los cuenta el menú del PC, que siempre está montado
+  // (también en el móvil, escondido), y solo si esa persona tiene el chat.
+  const hoyBadge = useCuentaDelMenu('hoy') || 0;
+  const waBadge = useCuentaDelMenu('whatsapp') || 0;
+  const veChats = entradasMenu.some((e) => e.paginas.some((p) => p.to === '/whatsapp/chat'));
   const idProyecto = activeProject?.id;
   useEffect(() => {
-    if (!veCola && !veChats) { setHoyBadge(0); setWaBadge(0); return undefined; }
+    if (movil) return undefined;
+    if (!veChats) { publicarCuenta('whatsapp', null); return undefined; }
     let cancelled = false;
     let interval = null;
-    const ambito = idProyecto > 0 ? `projectId=${idProyecto}` : (idsDelAmbitoCsv ? `projectIds=${idsDelAmbitoCsv}` : '');
     async function contar() {
       if (typeof document !== 'undefined' && document.hidden) return;
-      if (veCola) {
-        try {
-          const res = await client.get(`/proceso/cola?${ambito ? `${ambito}&` : ''}limite=1`);
-          if (!cancelled && res?.success) setHoyBadge(Number(res.pagination?.total ?? 0) || 0);
-        } catch { /* sin cuenta, el menú sigue */ }
-      }
-      if (veChats) {
-        try {
-          const res = await client.get(`/whatsapp/chats${idProyecto > 0 ? `?projectId=${idProyecto}` : ''}`);
-          if (!cancelled && res?.success && Array.isArray(res.data)) {
-            setWaBadge(res.data.filter((c) => Number(c?.no_leidos) > 0 && c?.ultimo_direccion !== 'saliente').length);
-          }
-        } catch { /* sin cuenta, el menú sigue */ }
-      }
+      try {
+        const res = await client.get(`/whatsapp/chats${idProyecto > 0 ? `?projectId=${idProyecto}` : ''}`);
+        if (!cancelled && res?.success && Array.isArray(res.data)) {
+          publicarCuenta('whatsapp', res.data.filter((c) => Number(c?.no_leidos) > 0 && c?.ultimo_direccion !== 'saliente').length);
+        }
+      } catch { /* sin cuenta, el menú sigue */ }
     }
     function start() { stop(); contar(); interval = setInterval(contar, 2 * 60 * 1000); }
     function stop() { if (interval) { clearInterval(interval); interval = null; } }
@@ -1643,7 +1636,7 @@ export default function Sidebar({ onNavigate, collapsed = false, onToggleCollaps
       stop();
       if (typeof document !== 'undefined') document.removeEventListener('visibilitychange', alVolver);
     };
-  }, [veCola, veChats, idProyecto, idsDelAmbitoCsv]);
+  }, [movil, veChats, idProyecto]);
 
   // La rueda del pie (#1441): los Ajustes que ve esa persona, en una lista que se
   // abre hacia arriba. En el «Más» del móvil son un bloque más.
