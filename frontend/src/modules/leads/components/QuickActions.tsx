@@ -1,10 +1,11 @@
 import { useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { abrirChatCrm } from '@/shared/lib/abrirChatCrm';
 import { toast } from '@/shared/hooks/useToast';
 import {
-  WhatsappLogo, EnvelopeSimple, CalendarPlus, CheckCircle, Lightning, PencilSimple, Trash, Flag,
+  WhatsappLogo, EnvelopeSimple, CalendarPlus, CheckCircle, Lightning, PencilSimple, Trash, Flag, Eye, ArrowSquareOut,
 } from '@phosphor-icons/react';
+import MenuAcciones, { OpcionMenu, OPCION, RotuloMenu, SeparadorMenu } from '@/shared/components/ui/MenuAcciones';
 import { fillTemplate } from '../hooks/useWhatsappTemplates';
 import { telefonoParaWhatsapp } from '@/shared/lib/telefono';
 import AccionNoPermitida from '@/shared/components/ui/AccionNoPermitida';
@@ -36,6 +37,12 @@ interface Props {
   templates?: WhatsappTemplate[];
   projectName?: string;
   onEditTemplates?: () => void;
+  /**
+   * Todo en un «⋮» (la lista de prospectos, rediseño #1441), con las dos
+   * fichas delante: la rápida y la completa, que es un enlace de verdad.
+   */
+  comoMenu?: boolean;
+  onFichaRapida?: () => void;
 }
 
 /**
@@ -55,6 +62,8 @@ export default function QuickActions({
   templates,
   projectName,
   onEditTemplates,
+  comoMenu = false,
+  onFichaRapida,
 }: Props) {
   const navigate = useNavigate();
   // Con el criterio del backend, no con «quitale lo que no sea un digito».
@@ -83,6 +92,85 @@ export default function QuickActions({
     }
     onLogInteraction?.(lead, 'whatsapp');
     navigate(destino);
+  }
+
+  if (comoMenu) {
+    const dueno = lead.nombre ? ` de ${lead.nombre}` : '';
+    const puedeContactar = lead.estado !== 'contactado' && lead.estado !== 'convertido' && lead.estado !== 'no_interesado';
+    return (
+      // La fila entera abre la ficha rápida: lo pulsado aquí no sube hasta ella
+      // (tampoco desde el panel, que va en un portal pero cuelga de aquí).
+      <span className="inline-flex" onClick={(e) => e.stopPropagation()}>
+        <MenuAcciones flotante etiqueta={`Acciones${dueno}`} botonClassName="h-7 w-7 text-tenue">
+          {onFichaRapida && (
+            <OpcionMenu icono={<Eye size={16} aria-hidden="true" />} onClick={onFichaRapida} ariaLabel={`Ficha rápida${dueno}`}>
+              Ficha rápida
+            </OpcionMenu>
+          )}
+          <Link to={`/prospectos/${lead.id}`} role="menuitem" className={OPCION} aria-label={`Abrir la ficha completa${dueno}`}>
+            <ArrowSquareOut size={16} aria-hidden="true" />
+            <span className="truncate">Abrir la ficha completa</span>
+          </Link>
+          {wa && (
+            <>
+              <SeparadorMenu />
+              <RotuloMenu>WhatsApp con plantilla</RotuloMenu>
+              <OpcionMenu icono={<WhatsappLogo size={16} aria-hidden="true" />} onClick={() => openWhatsappWithTemplate(null)}>
+                Mensaje en blanco
+              </OpcionMenu>
+              {(templates || []).map((tpl) => (
+                <OpcionMenu key={tpl.id} icono={<WhatsappLogo size={16} aria-hidden="true" />} onClick={() => openWhatsappWithTemplate(tpl)} title={tpl.text}>
+                  {tpl.label}
+                </OpcionMenu>
+              ))}
+              {onEditTemplates && (
+                <OpcionMenu icono={<PencilSimple size={16} aria-hidden="true" />} onClick={onEditTemplates}>
+                  Editar plantillas
+                </OpcionMenu>
+              )}
+            </>
+          )}
+          <SeparadorMenu />
+          {onCreateReminder && (
+            <OpcionMenu icono={<CalendarPlus size={16} aria-hidden="true" />} onClick={() => onCreateReminder(lead)}>
+              Programar siguiente contacto
+            </OpcionMenu>
+          )}
+          {puedeContactar && onMarkContacted && (
+            <OpcionMenu icono={<CheckCircle size={16} aria-hidden="true" />} onClick={() => onMarkContacted(lead)}>
+              Marcar contactado
+            </OpcionMenu>
+          )}
+          {lead.estado !== 'convertido' && onConvert && (
+            <OpcionMenu icono={<Lightning size={16} aria-hidden="true" />} onClick={() => onConvert(lead)}>
+              Convertir a cliente
+            </OpcionMenu>
+          )}
+          {onEnrollSequence && (
+            <OpcionMenu icono={<EnvelopeSimple size={16} aria-hidden="true" />} onClick={() => onEnrollSequence(lead)}>
+              Enrolar en secuencia de email
+            </OpcionMenu>
+          )}
+          {(onReportSpam || onSoftDelete || motivoNoEliminar) && <SeparadorMenu />}
+          {onReportSpam && (
+            <OpcionMenu icono={<Flag size={16} aria-hidden="true" />} onClick={() => onReportSpam(lead)} title="Reportar como spam (revisa superadmin)">
+              Reportar como spam
+            </OpcionMenu>
+          )}
+          {onSoftDelete ? (
+            <OpcionMenu icono={<Trash size={16} aria-hidden="true" />} onClick={() => onSoftDelete(lead)} ariaLabel="Eliminar" className="text-destructive [&_svg]:text-destructive">
+              Eliminar
+            </OpcionMenu>
+          ) : motivoNoEliminar ? (
+            // No se esconde: sale apagada y dice por qué (CRM#1341).
+            <AccionNoPermitida porque={motivoNoEliminar} ariaLabel="Eliminar (no disponible)" testId="eliminar-no-permitido" className={OPCION}>
+              <Trash size={16} aria-hidden="true" />
+              <span className="truncate">Eliminar</span>
+            </AccionNoPermitida>
+          ) : null}
+        </MenuAcciones>
+      </span>
+    );
   }
 
   return (

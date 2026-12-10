@@ -99,7 +99,7 @@
     /* El azul como LETRA (enlaces, text-primary): en claro, el del botón. */
     --primary-text: var(--primary);
     /* Rediseño #1441: el fondo de la cabecera de las tablas, un punto por debajo de la tarjeta. */
-    --tabla-cabecera: 240 5% 97.5%;
+    --tabla-cabecera: 0 0% 98%;           /* #fafafa */
   }
 
   .dark {
@@ -230,12 +230,12 @@
   }
 
   :is(#main-content, [role="dialog"]) table:not(.tabla-libre, .markdown-body table) > thead > tr > th {
-    font-size: 0.78rem;
+    font-size: 0.78125rem;                /* 12,5 px */
     font-weight: 500;
     line-height: 1.25rem;
     letter-spacing: normal;
     text-transform: none;
-    color: hsl(var(--muted-foreground));
+    color: hsl(var(--tenue));
     background-color: hsl(var(--tabla-cabecera));
     border-bottom: 1px solid hsl(var(--border));
   }

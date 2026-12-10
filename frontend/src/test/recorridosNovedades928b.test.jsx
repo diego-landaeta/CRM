@@ -308,9 +308,10 @@ describe('Prospectos: los filtros', () => {
     onAssignPending: vi.fn(),
   });
 
-  it('«El filtro de campus» señala «Filtros» solo si dentro está «Proyecto» (más de un campus)', () => {
+  it('«El filtro de campus» señala «Más filtros» solo si dentro está «Proyecto» (más de un campus)', () => {
     const { unmount } = render(<MemoryRouter><LeadsFiltersBar {...props([{ id: 1, nombre: 'Psiko' }, { id: 2, nombre: 'Fono' }])} /></MemoryRouter>);
-    expect(document.querySelector('[data-recorrido="prospectos-campus"]')).toHaveTextContent('Filtros');
+    // Rediseño #1441: el botón se llama «Más filtros» (los de diario van en chips a la vista).
+    expect(document.querySelector('[data-recorrido="prospectos-campus"]')).toHaveTextContent('Más filtros');
     unmount();
     render(<MemoryRouter><LeadsFiltersBar {...props([{ id: 1, nombre: 'Psiko' }])} /></MemoryRouter>);
     expect(document.querySelector('[data-recorrido="prospectos-campus"]')).toBeNull();
