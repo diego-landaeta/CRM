@@ -15,7 +15,7 @@ vi.mock('@/contexts/ProjectContext', () => ({
   useProjectContext: () => ({ activeProject: { id: 1 }, activeIssuerId: null }),
 }));
 
-const permisos = vi.hoisted(() => new Set(['proceso.view', 'reports.mis_informes', 'accounting.por_cobrar', 'whatsapp.usar', 'links_pago.crear']));
+const permisos = vi.hoisted(() => new Set(['proceso.view', 'proceso.trabajar', 'reports.mis_informes', 'accounting.por_cobrar', 'whatsapp.usar', 'links_pago.crear']));
 vi.mock('@/shared/hooks/usePermission', () => ({
   default: () => ({ can: (p) => permisos.has(p) }),
 }));
@@ -32,12 +32,15 @@ vi.mock('@/modules/links-pago/components/CrearLinkAsistente', () => ({
   default: ({ leadId, conversionId }) => <div role="dialog" aria-label="Crear link de pago">{leadId}-{conversionId}</div>,
 }));
 
-const api = vi.hoisted(() => ({ get: vi.fn() }));
+const api = vi.hoisted(() => ({ get: vi.fn(), patch: vi.fn() }));
 vi.mock('@/shared/api/client', () => ({ default: api }));
 
 const { default: ColaDeHoy } = await import('@/shared/components/dashboard/ColaDeHoy');
 
 beforeEach(() => {
+  localStorage.clear();
+  api.patch.mockReset();
+  api.patch.mockResolvedValue({ success: true, data: { id: 10 } });
   api.get.mockReset();
   api.get.mockImplementation(async (url) => {
     if (url.startsWith('/proceso/cola')) {
@@ -76,6 +79,31 @@ describe('la cola de hoy (#1441)', () => {
     fireEvent.click(pestana);
     expect(screen.queryByText('Jorge Pérez')).toBeNull();
     expect(screen.getByText('Marta Ruiz')).toBeInTheDocument();
+  });
+
+  it('«Posponer» pasa el paso a mañana y «Hecho» lo cierra; los dos lo quitan de hoy', async () => {
+    render(<MemoryRouter><ColaDeHoy onAbrir={() => {}} /></MemoryRouter>);
+    await screen.findByText('Jorge Pérez');
+    // En el PC solo la fila elegida (la primera); en el móvil, las dos primeras.
+    expect(screen.getAllByRole('button', { name: /^Posponer a mañana/ }).map((b) => b.getAttribute('aria-label')))
+      .toEqual(['Posponer a mañana: Jorge Pérez', 'Posponer a mañana: Jorge Pérez', 'Posponer a mañana: Marta Ruiz']);
+    fireEvent.click(screen.getAllByRole('button', { name: 'Posponer a mañana: Jorge Pérez' })[0]);
+    await waitFor(() => expect(screen.queryByText('Jorge Pérez')).toBeNull());
+    const [url, datos] = api.patch.mock.calls[0];
+    expect(url).toBe('/proceso/paso-lead/10');
+    expect(datos.fecha_prevista).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+    expect(screen.getByText('Pospuestas').parentElement).toHaveTextContent('Pospuestas 1');
+    fireEvent.click(screen.getAllByRole('button', { name: 'Hecho: Marta Ruiz' })[0]);
+    await waitFor(() => expect(screen.queryByText('Marta Ruiz')).toBeNull());
+    expect(api.patch).toHaveBeenLastCalledWith('/proceso/paso-lead/20', { estado: 'hecho' });
+  });
+
+  it('sin permiso para trabajar la cola, ni «Posponer» ni «Hecho» en sus pasos', async () => {
+    permisos.delete('proceso.trabajar');
+    render(<MemoryRouter><ColaDeHoy onAbrir={() => {}} /></MemoryRouter>);
+    await screen.findByText('Jorge Pérez');
+    expect(screen.queryByRole('button', { name: /^Posponer a mañana/ })).toBeNull();
+    permisos.add('proceso.trabajar');
   });
 
   it('el botón de la fila abre la ficha de esa persona', async () => {

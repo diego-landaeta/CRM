@@ -272,12 +272,14 @@ export default function DashboardPage() {
         // El recorrido guiado de «Hoy» (#928): solo con el botón (CRM#1012).
         actions={(
           <>
-            <VerRecorrido id="hoy-dashboard" />
+            {/* En el móvil, Hoy lleva solo el título y la campana: el recorrido está
+                arriba (el de la pantalla) y «Crear», en Prospectos. */}
+            <span className="max-lg:hidden lg:contents"><VerRecorrido id="hoy-dashboard" /></span>
             {/* De qué campus es lo que se ve: el mismo selector que el del menú (#1441). */}
             <SelectorProyecto filtro className="max-lg:hidden" />
             {/* «Crear» (#1441): un prospecto nuevo, con el mismo formulario que Prospectos. */}
             {can('leads.create') && (
-              <Button type="button" onClick={() => navigate('/prospectos?new=1')}>
+              <Button type="button" className="max-lg:hidden" onClick={() => navigate('/prospectos?new=1')}>
                 <Plus size={16} aria-hidden="true" /> Crear
               </Button>
             )}
