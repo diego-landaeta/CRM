@@ -66,8 +66,11 @@ export function movidasDe(traslados = TRASLADOS_DE_MENU, pestanas = TABS) {
   return traslados.flatMap((t) => t.de.map((d) => {
     // `t.a` va con los nombres de antes del reparto por bloques (#534, parte 3):
     // la sección que se enseña es la de ahora («Conexión» → «Configuración»).
-    const a = reubicar(t.a);
-    const [seccion, entrada = seccion] = a.includes(' › ') ? a.split(' › ') : [a];
+    // Con el menú corto (#1441) puede ser una pestaña de una entrada («Ajustes ›
+    // Conexiones › Webhooks»): la entrada es la última, y lo de antes, dónde está.
+    const partes = reubicar(t.a).split(' › ');
+    const entrada = partes.at(-1);
+    const seccion = partes.length > 1 ? partes.slice(0, -1).join(' › ') : entrada;
     const pestana = pestanas.find((x) => x.to === d.a)?.label;
     return { antes: d.ruta, ahora: d.a, seccion, entrada, pestana };
   }));

@@ -25,6 +25,10 @@ export default function ProspectosLayout() {
           sectionLabel="Prospectos"
           sectionIcon={Users}
           hueco={enLaLista ? setHueco : undefined}
+          // Rediseño #1441: las pestañas de la entrada Prospectos del menú (Proceso
+          // comercial, Convocatorias…). En la lista, la suya la pone la pantalla.
+          conMenu
+          omitir={enLaLista ? ['/prospectos'] : []}
         />
         <div className="flex-1 overflow-y-auto">
           <Outlet />

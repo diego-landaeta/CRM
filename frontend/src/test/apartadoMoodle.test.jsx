@@ -33,7 +33,7 @@ const { NAV_SECTIONS, entradasDeSeccion, canSeeItem, nombreDeSeccion } = await i
 const { crearCan } = await import('@/shared/hooks/usePermission');
 const { rolesDe } = await import('@/shared/lib/roles');
 const { resolverPermisos } = await import('../../../backend/src/modules/permissions/resolver.js');
-const { ORDEN_DENTRO_DEL_BLOQUE, APARTADO_MOODLE } = await import('@/shared/components/layout/bloquesDelMenu');
+const { APARTADO_MOODLE } = await import('@/shared/components/layout/bloquesDelMenu');
 const { default: MoodlePage } = await import('@/modules/moodle/pages/MoodlePage');
 
 afterEach(cleanup);
@@ -55,8 +55,15 @@ function menuDe(role, { roles_extra = [], permisos = null } = {}) {
   return out;
 }
 
-const ORDEN = ORDEN_DENTRO_DEL_BLOQUE['Alumnos y campus'];
-const enOrden = (lista) => lista.every((x, i) => i === 0 || ORDEN.indexOf(lista[i - 1]) < ORDEN.indexOf(x));
+/** Las pantallas de un bloque, también las que son pestañas de una entrada. */
+const pantallasDe = (seccion) => NAV_SECTIONS.find((s) => s.label === seccion).items.flatMap((i) => i.children || [i]);
+// Con el menú corto (#1441) cada entrada recoge pantallas como pestañas: en orden
+// si las entradas de cada una van seguidas y en el orden del bloque.
+const enOrden = (lista) => {
+  const entrada = (x) => NAV_SECTIONS.find((s) => s.label === 'Alumnos y campus').items
+    .findIndex((i) => i.label === x || i.children?.some((c) => c.label === x));
+  return lista.every((x, i) => i === 0 || entrada(lista[i - 1]) <= entrada(x));
+};
 
 describe('el apartado Moodle del menú (Diego, 25/11)', () => {
   it('desde el rediseño (#1441) va en «Alumnos y campus», con los tutores, y está aprobado', () => {
@@ -68,7 +75,7 @@ describe('el apartado Moodle del menú (Diego, 25/11)', () => {
   });
 
   it('trae todo lo de Moodle, en orden de uso, y lo de Moodle ya no está en otro bloque', () => {
-    const moodle = NAV_SECTIONS.find((s) => s.label === 'Alumnos y campus').items;
+    const moodle = pantallasDe('Alumnos y campus');
     const rutas = moodle.map((i) => i.to);
     for (const r of ['/mis-cursos/campus', '/consultas', '/conexion/moodle', '/productos/cursos-moodle', '/productos/pendientes', '/moodle/conexion']) {
       expect(rutas, r).toContain(r);
@@ -82,23 +89,25 @@ describe('el apartado Moodle del menú (Diego, 25/11)', () => {
   });
 
   it('cada entrada conserva su permiso de siempre; la conexión del campus, el de Integraciones', () => {
-    const moodle = NAV_SECTIONS.find((s) => s.label === 'Alumnos y campus').items;
+    const moodle = pantallasDe('Alumnos y campus');
     const por = (to) => moodle.find((i) => i.to === to);
     expect(por('/conexion/moodle').permiso).toBe('moodle.view');
     expect(por('/productos/cursos-moodle').permiso).toBe('moodle.cursos_producto');
     expect(por('/moodle/conexion').permiso).toBe('integrations.view');
-    const integraciones = NAV_SECTIONS.flatMap((s) => s.items).find((i) => i.to === '/finanzas/integraciones' && !i.projectType);
+    const integraciones = NAV_SECTIONS.flatMap((s) => s.items.flatMap((i) => i.children || [i])).find((i) => i.to === '/finanzas/integraciones' && !i.projectType);
     expect(por('/moodle/conexion').roles).toEqual(integraciones.roles);
   });
 
   it('superadmin: todo el apartado, en orden', () => {
-    const m = menuDe('superadmin')['Alumnos y campus'];
+    const menu = menuDe('superadmin');
+    const m = menu['Alumnos y campus'];
     expect(m).toEqual(expect.arrayContaining(['Mi campus', 'Consultas', 'Cursos y alumnos', 'Cursos de Moodle', 'Cursos pendientes', 'Conexión del campus']));
     expect(enOrden(m)).toBe(true);
   });
 
   it('admin: Mi campus, Cursos y alumnos, Cursos de Moodle y la conexión del campus', () => {
-    const m = menuDe('admin')['Alumnos y campus'];
+    const menu = menuDe('admin');
+    const m = menu['Alumnos y campus'];
     expect(m).toEqual(expect.arrayContaining(['Mi campus', 'Cursos y alumnos', 'Cursos de Moodle', 'Conexión del campus']));
     expect(enOrden(m)).toBe(true);
   });
@@ -119,7 +128,8 @@ describe('el apartado Moodle del menú (Diego, 25/11)', () => {
     const REDACTOR = ['tasks.view_own', 'tasks.create', 'tasks.edit', 'facturas_colaborador.subir', 'tutores.mis_cursos', 'consultas.atender'];
     const menu = menuDe('tutor_redactor', { permisos: REDACTOR });
     expect(menu['Alumnos y campus']).toEqual(['Mi campus', 'Consultas']);
-    expect(menu['Mis tareas']).toEqual(expect.arrayContaining(['Mi tablero', 'Historial de tareas']));
+    // Su tablero, arriba, en la entrada Tareas (#1441).
+    expect(menu.Hoy).toEqual(expect.arrayContaining(['Mi tablero', 'Historial de tareas']));
   });
 
   it('a quien no le queda ninguna entrada de Moodle, el bloque no le sale', () => {

@@ -11,7 +11,8 @@ const TABS = [
 export default function CaptacionLayout() {
   return (
     <div className="flex flex-col h-full">
-      <SubNav tabs={TABS} sectionLabel="Captación" sectionIcon={Globe} />
+      {/* `conMenu` (#1441): las pestañas de la entrada del menú (Formularios y web). */}
+      <SubNav tabs={TABS} sectionLabel="Captación" sectionIcon={Globe} conMenu />
       <div className="flex-1 overflow-y-auto">
         <Outlet />
       </div>
