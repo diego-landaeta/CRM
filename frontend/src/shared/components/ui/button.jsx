@@ -4,8 +4,8 @@ import { cva } from 'class-variance-authority';
 import { cn } from '@/shared/lib/utils';
 
 const buttonVariants = cva(
-  // Rediseño #1441: 32 px de alto y letra de 13, como el resto del sistema.
-  'inline-flex items-center justify-center gap-1.5 whitespace-nowrap rounded-md text-[13px] font-medium ring-offset-background transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-50',
+  // Rediseño #1441: 32 px de alto (28 el pequeño), letra de 13, esquinas de 7 px y 7 px entre icono y texto.
+  'inline-flex items-center justify-center gap-[7px] whitespace-nowrap rounded-[7px] text-[13px] font-medium ring-offset-background transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-50',
   {
     variants: {
       variant: {
@@ -19,8 +19,8 @@ const buttonVariants = cva(
       },
       size: {
         default: 'h-8 px-3',
-        sm: 'h-7 rounded-md px-2.5 text-xs',
-        lg: 'h-10 rounded-md px-5 text-sm',
+        sm: 'h-7 px-2.5',
+        lg: 'h-10 px-5 text-sm',
         icon: 'h-8 w-8',
       },
     },

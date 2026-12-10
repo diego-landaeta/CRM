@@ -36,7 +36,7 @@ export default function SubNav({ tabs, sectionLabel, sectionIcon: Icon, hueco }:
         // borde inferior corta por la mitad de la pantalla.
         '-mx-4 -mt-4 mb-4 lg:-mx-6 lg:-mt-6 lg:mb-5',
         // Rediseño #1441: pestañas subrayadas, pegadas a la línea de abajo.
-        'flex items-end gap-1 overflow-x-auto border-b border-border',
+        'flex items-end gap-0.5 overflow-x-auto border-b border-border',
         'bg-background px-4 lg:px-6',
       )}
     >
@@ -55,7 +55,7 @@ export default function SubNav({ tabs, sectionLabel, sectionIcon: Icon, hueco }:
           end={tab.end !== false}
           className={({ isActive }) =>
             cn(
-              '-mb-px flex items-center gap-1.5 border-b-2 px-2.5 py-2.5 text-[13px] font-medium whitespace-nowrap transition-colors',
+              '-mb-px flex items-center gap-1.5 border-b-2 px-2.5 py-3 text-sm font-medium whitespace-nowrap transition-colors',
               isActive
                 ? 'border-foreground text-foreground'
                 : 'border-transparent text-muted-foreground hover:text-foreground',

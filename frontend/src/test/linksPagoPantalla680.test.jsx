@@ -269,7 +269,8 @@ describe('«Crear link de pago» arriba, en las fichas', () => {
     const fs = await import('fs');
     const path = await import('path');
     const leer = (f) => fs.readFileSync(path.resolve(__dirname, '..', f), 'utf8');
-    expect(leer('modules/leads/components/lead-detail/LeadHeaderCard.tsx')).toMatch(/<BotonCrearLink leadId=\{lead\.id\} \/>/);
+    // En la ficha del prospecto, como «Link de pago» (el nombre accesible sigue siendo «Crear link de pago»).
+    expect(leer('modules/leads/components/lead-detail/FichaCabecera.tsx')).toMatch(/<BotonCrearLink leadId=\{lead\.id\} texto="Link de pago" \/>/);
     expect(leer('modules/sales/pages/SaleDetailPage.tsx')).toMatch(/<BotonCrearLink leadId=\{venta\.lead_id\} conversionId=\{venta\.id\} \/>/);
     expect(leer('App.jsx')).toMatch(/path="\/links-pago" element=\{<LinksDePagoPage \/>\}/);
   });

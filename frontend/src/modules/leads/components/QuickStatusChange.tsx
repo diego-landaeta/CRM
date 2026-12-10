@@ -28,9 +28,11 @@ interface Props {
   currentStatus: string;
   responsableId?: number | null;
   onChanged?: (newStatus: string) => void;
+  /** En la ficha: «Convertido» lleva a registrar la venta, en vez de solo avisar. */
+  alConvertir?: () => void;
 }
 
-export default function QuickStatusChange({ leadId, currentStatus, responsableId, onChanged }: Props) {
+export default function QuickStatusChange({ leadId, currentStatus, responsableId, onChanged, alConvertir }: Props) {
   const { user } = useAuth() as { user: { userId: number; role: string } | null };
   const [open, setOpen] = useState(false);
   // El menu se pinta en un portal con posicion fija: dentro de la tabla quedaba
@@ -89,6 +91,7 @@ export default function QuickStatusChange({ leadId, currentStatus, responsableId
   function handleSelect(s: string) {
     if (s === currentStatus) { setOpen(false); return; }
     if (s === 'no_interesado') { setOpen(false); setLossOpen(true); return; }
+    if (s === 'convertido' && alConvertir) { setOpen(false); alConvertir(); return; }
     if (s === 'convertido') {
       toast({
         title: 'Registra la compra desde la ficha',

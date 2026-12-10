@@ -4,6 +4,7 @@ import { Compass } from '@phosphor-icons/react';
 import { useAuth } from '@/contexts/AuthContext';
 import usePermission from '@/shared/hooks/usePermission';
 import RecorridoGuiado from '@/shared/components/ui/RecorridoGuiado';
+import { OpcionMenu } from './MenuAcciones';
 import {
   RECORRIDOS_COBROS, claveRecorrido, pasosPara, tienePermiso, type IdRecorridoCobros,
 } from '@/shared/lib/recorridosCobros';
@@ -48,7 +49,7 @@ function usePuede(): (p: string) => boolean {
   }
 }
 
-export default function VerRecorrido({ id, compacto = false, soloIcono = false, dentroDe }: {
+export default function VerRecorrido({ id, compacto = false, soloIcono = false, comoOpcion = false, dentroDe }: {
   id: IdRecorridoCobros;
   /**
    * El recorrido explica una ventana (el asistente de crear link, el plan de
@@ -64,6 +65,8 @@ export default function VerRecorrido({ id, compacto = false, soloIcono = false, 
   compacto?: boolean;
   /** Solo la brújula, cuadrado de 32 px (junto al buscador del menú). El nombre, en el aria-label y al pasar el ratón. */
   soloIcono?: boolean;
+  /** Como opción de un menú «⋮» (la ficha del prospecto). */
+  comoOpcion?: boolean;
 }) {
   const user = useQuienMira();
   const can = usePuede();
@@ -87,6 +90,12 @@ export default function VerRecorrido({ id, compacto = false, soloIcono = false, 
 
   return (
     <>
+      {comoOpcion ? (
+        <OpcionMenu icono={<Compass size={16} aria-hidden="true" />} onClick={() => setAbierto(true)}
+          title={`Un recorrido paso a paso: ${recorrido.titulo.toLowerCase()}`} ariaLabel={`Ver recorrido: ${recorrido.titulo}`}>
+          Ver recorrido
+        </OpcionMenu>
+      ) : (
       <button
         type="button"
         onClick={() => setAbierto(true)}
@@ -104,6 +113,7 @@ export default function VerRecorrido({ id, compacto = false, soloIcono = false, 
         <Compass size={compacto ? 13 : 14} weight="bold" aria-hidden="true" />{' '}
         {!soloIcono && <span className={compacto ? undefined : 'hidden 2xl:inline'}>Ver recorrido</span>}
       </button>
+      )}
       {/* En el `body`, no aquí: el botón suele ir en la cabecera, que se pinta
           dentro de la barra de arriba, y su `backdrop-blur` encierra lo `fixed`.
           Dentro de ella, en el PC el recuadro salía corrido a la derecha el ancho

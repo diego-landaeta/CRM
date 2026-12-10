@@ -1,5 +1,4 @@
-import { useState, useEffect, useRef } from 'react';
-import type { LeadStatus } from '@/shared/types';
+import { useState, useEffect } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { useLeadDetail } from '../hooks/useLeads';
 import ConversionsTab from '@/modules/conversions/components/ConversionsTab';
@@ -7,10 +6,15 @@ import { useAuth } from '@/contexts/AuthContext';
 import usePermission from '@/shared/hooks/usePermission';
 import client from '@/shared/api/client';
 import { toast } from '@/shared/hooks/useToast';
-import { ArrowClockwise, CurrencyEur, WarningCircle } from '@phosphor-icons/react';
-import { STATUS_LABELS as ESTADO_LABELS } from '@/shared/components/ui/StatusBadge';
+import { ArrowClockwise, WarningCircle } from '@phosphor-icons/react';
 import EmptyState from '@/shared/components/ui/EmptyState';
-import LeadHeaderCard from '../components/lead-detail/LeadHeaderCard';
+import FichaCabecera from '../components/lead-detail/FichaCabecera';
+import FichaEtapas from '../components/lead-detail/FichaEtapas';
+import FichaActividad, { type PestanaFicha } from '../components/lead-detail/FichaActividad';
+import FichaColumnaDatos, { SinMarco } from '../components/lead-detail/FichaColumnaDatos';
+import SeccionPlegable from '@/shared/components/ui/SeccionPlegable';
+import AvanceMoodleBloque from '@/modules/clients/components/AvanceMoodle';
+import { useResumenDeLaFicha } from '../hooks/useResumenDeLaFicha';
 import LeadInfoCard from '../components/lead-detail/LeadInfoCard';
 import LeadProductsCard from '../components/lead-detail/LeadProductsCard';
 // El proceso comercial de esta persona: que paso le toca y por donde va.
@@ -19,11 +23,8 @@ import AgendaDelProspecto from '@/modules/proceso/components/AgendaDelProspecto'
 import ConvocatoriasDelProspecto from '@/modules/convocatorias/components/ConvocatoriasDelProspecto';
 import FeedbackDeLaFicha from '@/modules/feedback/components/FeedbackDeLaFicha';
 import LeadUtmsCard from '../components/lead-detail/LeadUtmsCard';
-import LeadInteractionsCard, { InteractionDialog } from '../components/lead-detail/LeadInteractionsCard';
+import { InteractionDialog } from '../components/lead-detail/LeadInteractionsCard';
 import LeadRemindersCard, { ReminderDialog } from '../components/lead-detail/LeadRemindersCard';
-import LeadTimelineCard from '../components/lead-detail/LeadTimelineCard';
-import LeadSidebar from '../components/lead-detail/LeadSidebar';
-import LeadLossDialog from '../components/lead-detail/LeadLossDialog';
 import LeadReassignDialog from '../components/lead-detail/LeadReassignDialog';
 import MergeLeadDialog from '../components/MergeLeadDialog';
 import LeadEmailDialog from '../components/LeadEmailDialog';
@@ -84,15 +85,10 @@ export default function LeadDetailPage() {
     updateStatus, addInteraction, addReminder, completeReminder, reassign, updateLead,
   } = useLeadDetail(id);
 
-  const [selectedEstado, setSelectedEstado] = useState<LeadStatus | ''>('');
-  const [statusLoading, setStatusLoading] = useState(false);
-  const [lossOpen, setLossOpen] = useState(false);
   const [gestores, setGestores] = useState([]);
-  const scrollTimeoutRef = useRef(null);
-
-  useEffect(() => () => {
-    if (scrollTimeoutRef.current) clearTimeout(scrollTimeoutRef.current);
-  }, []);
+  // La pestaña de la derecha: «Todo» al entrar.
+  const [pestana, setPestana] = useState<PestanaFicha>('todo');
+  const resumen = useResumenDeLaFicha(lead?.id);
 
   const [interactionOpen, setInteractionOpen] = useState(false);
   const [reminderOpen, setReminderOpen] = useState(false);
@@ -117,54 +113,10 @@ export default function LeadDetailPage() {
       .catch(() => toast({ title: 'Error al cargar gestores', variant: 'destructive' }));
   }, [veGestoras, gestores.length]);
 
-  useEffect(() => {
-    if (lead?.estado && !selectedEstado) {
-      setSelectedEstado(lead.estado);
-    }
-  }, [lead, selectedEstado]);
-
-  async function handleEstadoUpdate() {
-    if (!selectedEstado || selectedEstado === lead.estado) return;
-
-    if (selectedEstado === 'convertido') {
-      toast({
-        title: 'Registra la compra',
-        description: 'Ve al apartado "Historial de compras" más abajo y registra la conversión con importe y método de pago.',
-      });
-      if (scrollTimeoutRef.current) clearTimeout(scrollTimeoutRef.current);
-      scrollTimeoutRef.current = setTimeout(() => {
-        document.querySelector('[data-section="compras"]')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
-      }, 100);
-      return;
-    }
-    if (selectedEstado === 'no_interesado') {
-      setLossOpen(true);
-      return;
-    }
-
-    setStatusLoading(true);
-    try {
-      await updateStatus(selectedEstado, `Cambio manual a ${ESTADO_LABELS[selectedEstado]}`);
-      toast({ title: 'Estado actualizado', description: `Cambiado a ${ESTADO_LABELS[selectedEstado]}` });
-    } catch (err) {
-      toast({ title: 'Error', description: err.message, variant: 'destructive' });
-    } finally {
-      setStatusLoading(false);
-    }
-  }
-
-  async function handleLossConfirm(reason) {
-    if (!reason) return;
-    setStatusLoading(true);
-    try {
-      await updateStatus('no_interesado', reason);
-      toast({ title: 'Lead marcado como no interesado', description: `Motivo: ${reason}` });
-      setLossOpen(false);
-    } catch (err) {
-      toast({ title: 'Error', description: err.message, variant: 'destructive' });
-    } finally {
-      setStatusLoading(false);
-    }
+  // «Convertido» se marca registrando la venta: lleva a «Pagos», donde está «Registrar venta».
+  function irARegistrarVenta() {
+    setPestana('pagos');
+    toast({ title: 'Registra la compra', description: 'En «Pagos», registra la venta con su importe y la forma de pago.' });
   }
 
   if (loading) return <LoadingSkeleton />;
@@ -204,16 +156,47 @@ export default function LeadDetailPage() {
   // Lo de siempre (sin cambiar quién puede): con el permiso, y suya o de admin.
   const gestionaVentas = can('conversions.edit') && (user?.role === 'admin' || user?.role === 'superadmin' || lead.responsable_id === user?.id);
 
+  const extras = (
+    <>
+      <SeccionPlegable titulo="Interés y becas" abierta={false}>
+        <SinMarco><LeadProductsCard leadId={lead.id} projectId={lead.project_id} isAdmin={isAdmin} /></SinMarco>
+      </SeccionPlegable>
+      <SeccionPlegable titulo="Origen" abierta={false}>
+        <SinMarco><LeadUtmsCard utms={utms} leadOrigen={lead.origen} /></SinMarco>
+      </SeccionPlegable>
+      <SeccionPlegable titulo={`Recordatorios${reminders.filter((x) => !x.completado).length ? ` · ${reminders.filter((x) => !x.completado).length}` : ''}`} abierta={false}>
+        <SinMarco><LeadRemindersCard reminders={reminders} onOpen={() => setReminderOpen(true)} onComplete={completeReminder} /></SinMarco>
+      </SeccionPlegable>
+      <SeccionPlegable titulo="Correos" abierta={false}>
+        <SinMarco><LeadEmailsCard leadId={lead.id} hasEmail={!!lead.email} onCompose={() => setEmailOpen(true)} refreshKey={emailRefreshKey} /></SinMarco>
+      </SeccionPlegable>
+    </>
+  );
+
+  const pagos = (
+    <>
+      {/* El correo de «¿por qué has desistido?» y lo que contestó (#169, #593). */}
+      <div data-section="compras">
+        <ConversionsTab
+          lead={lead}
+          projectId={lead.project_id}
+          canManage={gestionaVentas}
+          porQueNoBorrar={porQueNoDe('conversions.delete', 'borrar ventas')}
+          porQueNo={gestionaVentas ? null : (porQueNoDe('conversions.edit', 'editar ventas') || 'Es una venta de otra gestora: la gestiona ella o un admin de su campus. Si hay que cambiar algo, pídeselo.')}
+        />
+      </div>
+      <LinksDePagoCard projectId={lead.project_id} leadId={lead.id} productoId={lead.producto_interes_id} />
+      <ImpagoFichaCard leadId={lead.id} />
+      <OtrosPagadoresCard leadId={lead.id} emailDeLaFicha={lead.email} />
+      <ConvocatoriasDelProspecto leadId={lead.id} projectId={lead.project_id} />
+    </>
+  );
+
   return (
-    /* El margen de scroll de lo que señala el recorrido de la ficha (#941): la
-       barra fija de arriba le tapaba el principio al subir. */
-    <div className="space-y-5 [&_[data-recorrido]]:scroll-mt-40 max-sm:[&_[data-recorrido]]:scroll-mt-64">
-      <LeadLossDialog
-        open={lossOpen}
-        onClose={() => setLossOpen(false)}
-        onConfirm={handleLossConfirm}
-        loading={statusLoading}
-      />
+    /* El margen de scroll de lo que señala el recorrido de la ficha (#941). La ficha
+       ocupa todo el hueco, sin el margen de las demás pantallas: dos columnas que
+       llegan a los bordes, como una sola hoja. */
+    <div className="-m-4 bg-card lg:-m-6 [&_[data-recorrido]]:scroll-mt-40 max-sm:[&_[data-recorrido]]:scroll-mt-64">
       <InteractionDialog
         open={interactionOpen}
         onClose={() => setInteractionOpen(false)}
@@ -247,95 +230,78 @@ export default function LeadDetailPage() {
         onSent={() => setEmailRefreshKey(k => k + 1)}
       />
 
-      <LeadHeaderCard
+      <FichaCabecera
         lead={lead}
         isAdmin={isAdmin}
-        onReassign={() => setReassignOpen(true)}
-        onBack={() => navigate('/prospectos')}
+        onEstadoCambiado={() => refetch?.()}
+        onConvertir={irARegistrarVenta}
+        onNota={() => setInteractionOpen(true)}
+        onRecordatorio={() => setReminderOpen(true)}
+        onCorreo={() => setEmailOpen(true)}
+        onReasignar={() => setReassignOpen(true)}
+        onFusionar={() => setMergeOpen(true)}
+        onLlamada={(nota) => addInteraction('llamada', nota)}
+        onWhatsapp={(nota) => addInteraction('whatsapp', nota)}
       />
 
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
-        <div className="lg:col-span-2 space-y-4">
-          <LeadInfoCard lead={lead} onUpdate={updateLead}
-            onLlamada={(nota) => addInteraction('llamada', nota)}
-            onWhatsapp={(nota) => addInteraction('whatsapp', nota)} />
-          {/* El correo de «¿por qué has desistido?» y lo que contestó (#169).
-              El aviso «Te han contestado al feedback» trae aquí, no al panel
-              lateral: sin esto, la gestora llegaba y no veía la respuesta (#593). */}
-          <FeedbackDeLaFicha leadId={lead.id} />
-          <AgendaDelProspecto
-            leadId={lead.id}
-            // Marcar un paso mueve el estado del prospecto: sin esto la
-            // cabecera seguiria diciendo el de antes hasta recargar.
-            alCambiar={() => refetch?.()}
-            projectId={lead.project_id}
-            nombreProyecto={lead.proyecto_nombre}
-            datos={{
-              nombre: lead.nombre,
-              email: lead.email,
-              telefono: lead.telefono,
-              producto: lead.producto_nombre,
-              inicio: lead.fecha_inicio_texto,
-              cierre: lead.fecha_cierre_convocatoria,
-            }}
-            // Queda en su historial, pero como NOTA: copiar no es contactar, y
-            // el recuento de contactos —el que cierra el paso— no suma notas.
-            alCopiar={(nombre) => addInteraction('nota', `Copiado el mensaje «${nombre}»`)}
-            // El correo del paso: se abre la ventana de siempre, pero con su
-            // plantilla ya elegida. Antes había que acordarse de cuál de las
-            // tres de la lista era la de este paso.
-            alCorreo={(plantilla) => { setPlantillaCorreo(plantilla.id); setEmailOpen(true); }}
-          />
-          <LeadProductsCard leadId={lead.id} projectId={lead.project_id} isAdmin={isAdmin} />
-          <ConvocatoriasDelProspecto leadId={lead.id} projectId={lead.project_id} />
-          <LeadUtmsCard utms={utms} leadOrigen={lead.origen} />
-          <LeadInteractionsCard
-            interacciones={interacciones}
-            onOpen={() => setInteractionOpen(true)}
-          />
-          <LeadEmailsCard
-            leadId={lead.id}
-            hasEmail={!!lead.email}
-            onCompose={() => setEmailOpen(true)}
-            refreshKey={emailRefreshKey}
-          />
-          <LinksDePagoCard projectId={lead.project_id} leadId={lead.id} productoId={lead.producto_interes_id} />
-          <OtrosPagadoresCard leadId={lead.id} emailDeLaFicha={lead.email} />
-          <ImpagoFichaCard leadId={lead.id} />
-          <div data-section="compras" data-recorrido="ficha-ventas" className="bg-card p-5 rounded-lg border border-border">
-            <h3 className="font-semibold mb-3 flex items-center gap-2">
-              <CurrencyEur size={16} weight="regular" /> Historial de compras
-            </h3>
-            <ConversionsTab
-              lead={lead}
-              projectId={lead.project_id}
-              canManage={gestionaVentas}
-              porQueNoBorrar={porQueNoDe('conversions.delete', 'borrar ventas')}
-              porQueNo={gestionaVentas ? null : (porQueNoDe('conversions.edit', 'editar ventas') || 'Es una venta de otra gestora: la gestiona ella o un admin de su campus. Si hay que cambiar algo, pídeselo.')}
-            />
-          </div>
-          <LeadRemindersCard
-            reminders={reminders}
-            onOpen={() => setReminderOpen(true)}
-            onComplete={completeReminder}
-          />
-          <LeadTimelineCard timeline={timeline} />
-        </div>
+      <FichaEtapas lead={lead} resumen={resumen} />
 
-        <LeadSidebar
-          lead={lead}
-          interacciones={interacciones}
-          reminders={reminders}
-          isAdmin={isAdmin}
-          selectedEstado={selectedEstado}
-          onSelectedEstadoChange={setSelectedEstado}
-          statusLoading={statusLoading}
-          onEstadoUpdate={handleEstadoUpdate}
-          onOpenInteraction={() => setInteractionOpen(true)}
-          onOpenReminder={() => setReminderOpen(true)}
-          onOpenReassign={() => setReassignOpen(true)}
-          onOpenMerge={() => setMergeOpen(true)}
-        />
+      <div className="grid lg:grid-cols-[380px_1fr]">
+        <div className="min-w-0 border-border lg:border-r">
+          <FichaColumnaDatos
+            lead={lead}
+            resumen={resumen}
+            contacto={<LeadInfoCard lead={lead} onUpdate={updateLead} campana={utms?.utm_campaign} />}
+            proceso={(
+              <AgendaDelProspecto
+                enSeccion
+                leadId={lead.id}
+                // Marcar un paso mueve el estado del prospecto: sin esto la
+                // cabecera seguiria diciendo el de antes hasta recargar.
+                alCambiar={() => refetch?.()}
+                projectId={lead.project_id}
+                nombreProyecto={lead.proyecto_nombre}
+                datos={{
+                  nombre: lead.nombre,
+                  email: lead.email,
+                  telefono: lead.telefono,
+                  producto: lead.producto_nombre,
+                  inicio: lead.fecha_inicio_texto,
+                  cierre: lead.fecha_cierre_convocatoria,
+                }}
+                // Queda en su historial, pero como NOTA: copiar no es contactar, y
+                // el recuento de contactos —el que cierra el paso— no suma notas.
+                alCopiar={(nombre) => addInteraction('nota', `Copiado el mensaje «${nombre}»`)}
+                // El correo del paso: la ventana de siempre, con su plantilla ya elegida.
+                alCorreo={(plantilla) => { setPlantillaCorreo(plantilla.id); setEmailOpen(true); }}
+              />
+            )}
+            extras={extras}
+            onVerPagos={() => setPestana('pagos')}
+            onVerCampus={() => setPestana('campus')}
+            onFusionar={() => setMergeOpen(true)}
+          />
+        </div>
+        <div className="min-w-0">
+          {/* El correo de «¿por qué has desistido?» y lo que contestó (#169): el aviso
+              «Te han contestado al feedback» trae aquí, y se tiene que ver al entrar (#593). */}
+          <div className="px-7 empty:hidden [&>*]:mt-4"><FeedbackDeLaFicha leadId={lead.id} /></div>
+          <FichaActividad
+            pestana={pestana}
+            onPestana={setPestana}
+            interacciones={interacciones}
+            timeline={timeline}
+            reminders={reminders}
+            resumen={resumen}
+            pagos={pagos}
+            campus={(
+              <AvanceMoodleBloque datos={resumen.campus} cargando={resumen.cargando} error={null} onActualizar={resumen.recargar} />
+            )}
+            onNuevaInteraccion={() => setInteractionOpen(true)}
+            onPosponer={() => setReminderOpen(true)}
+            onRecordatorioHecho={completeReminder}
+          />
+        </div>
       </div>
     </div>
   );

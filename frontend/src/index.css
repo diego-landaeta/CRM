@@ -49,7 +49,8 @@
     --muted: 240 5% 96%;
     /* El texto secundario un punto por debajo de zinc-500: así pasa AA también
        sobre el gris de una pastilla, no solo sobre el blanco. */
-    --muted-foreground: 240 4% 42%;
+    --muted-foreground: 240 5% 34%;       /* #52525b: el texto secundario */
+    --tenue: 240 4% 46%;                  /* #71717a: etiquetas, fechas y cabeceras, un punto por debajo */
     --accent: 240 5% 96%;                 /* el fondo al pasar por encima */
     --accent-foreground: 240 6% 10%;
     /* red-700: blanco encima 6,5:1. El mismo rojo que las pastillas «mal». */
@@ -115,6 +116,7 @@
     --secondary-foreground: 240 9% 94%;
     --muted: 240 4% 16%;
     --muted-foreground: 240 5% 68%;       /* #a8a8b1 */
+    --tenue: 240 4% 56%;                  /* #8b8b94 */
     --accent: 240 5% 18%;
     --accent-foreground: 240 9% 94%;
     --destructive: 0 72% 51%;
