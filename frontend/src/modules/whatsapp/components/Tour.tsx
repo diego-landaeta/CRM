@@ -71,7 +71,7 @@ const PASOS: Paso[] = [
     accion: { texto: 'Enlazar mi número', a: '/whatsapp/conexion' },
   },
   {
-    donde: '.wa-barra-lista .cs-search',
+    donde: '.wa-barra-lista .cs-search, .wa-btn-buscar',
     titulo: 'Busca por aquí',
     texto: 'Por nombre o por teléfono. Con muchas conversaciones es más rápido que bajar la lista.',
   },

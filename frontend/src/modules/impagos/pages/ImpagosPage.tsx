@@ -6,6 +6,8 @@ import usePermission from '@/shared/hooks/usePermission';
 import { toast } from '@/shared/hooks/useToast';
 import ConfirmDialog from '@/shared/components/ui/ConfirmDialog';
 import VerRecorrido from '@/shared/components/ui/VerRecorrido';
+import MenuAcciones, { OpcionMenu } from '@/shared/components/ui/MenuAcciones';
+import { useAuth } from '@/contexts/AuthContext';
 import PageHeader from '@/shared/components/ui/PageHeader';
 import { Button } from '@/shared/components/ui/button';
 import { Badge } from '@/shared/components/ui/badge';
@@ -255,6 +257,7 @@ function AjusteFila({ a, puedeCambiar, onGuardado }: { a: AjusteCampus; puedeCam
 export default function ImpagosPage() {
   const { activeProject } = useProjectContext() as { activeProject: { id?: number | null } | null };
   const { can } = usePermission();
+  const miNombre = (useAuth() as { user?: { nombre?: string } | null }).user?.nombre || null;
   const pid = activeProject?.id || null;
   const [datos, setDatos] = useState<Resumen | null>(null);
   const [ajustes, setAjustes] = useState<AjusteCampus[] | null>(null);
@@ -303,6 +306,7 @@ export default function ImpagosPage() {
   const texto = sinTildes(busca.trim());
   const vistas = filas.filter((f) => (!lista || f.lista === lista) && (!texto || sinTildes(f.alumno || '').includes(texto)));
   const elegida = LISTAS.find((l) => l.id === lista) || null;
+  const variosCampus = new Set(filas.map((f) => f.campus)).size > 1;
 
   function exportar() {
     const cabecera = ['Persona', 'Programa', 'Campus', 'Comercial', 'Cuota', 'Importe', 'Desde', 'Situación', 'Nota'];
@@ -324,8 +328,11 @@ export default function ImpagosPage() {
         subtitle="Impagos y suspensiones: las cuotas sin pagar de tus campus, a quién se avisa, a quién se suspende el acceso y a quién se le devuelve."
         actions={(
           <>
-            <VerRecorrido id="impagos" compacto />
-            <Button variant="ghost" onClick={cargar}><ArrowClockwise size={14} aria-hidden /> Recargar</Button>
+            {/* Recargar y el recorrido, en el «⋮»: a la vista, Exportar y crear un link. */}
+            <MenuAcciones etiqueta="Más acciones de Impagos">
+              <OpcionMenu icono={<ArrowClockwise size={16} />} onClick={cargar}>Recargar</OpcionMenu>
+              <VerRecorrido id="impagos" comoOpcion />
+            </MenuAcciones>
             <Button variant="ghost" onClick={exportar} disabled={!vistas.length}>Exportar</Button>
             {can('links_pago.crear') && (
               <Button asChild>
@@ -406,8 +413,13 @@ export default function ImpagosPage() {
                       </Td>
                       <Td className="text-muted-foreground">
                         {f.programa || 'venta'}
-                        {/* El campus y la comercial, en tenue: con varios campus hay que saber de cuál es. */}
-                        <span className="text-tenue"> · {f.campus}{f.comercial ? ` · ${f.comercial}` : ''}</span>
+                        {/* El campus y la comercial, en tenue, solo si dicen algo: con un solo
+                            campus en la lista, o siendo tú la comercial, sobran. */}
+                        {(variosCampus || (f.comercial && f.comercial !== miNombre)) && (
+                          <span className="text-tenue">
+                            {variosCampus ? ` · ${f.campus}` : ''}{f.comercial && f.comercial !== miNombre ? ` · ${f.comercial}` : ''}
+                          </span>
+                        )}
                       </Td>
                       <Td className="text-muted-foreground">{f.cuota != null ? `Cuota ${f.cuota}` : '—'}</Td>
                       <Td numero className="font-medium">{f.importe != null ? formatCurrency(f.importe) : '—'}</Td>
@@ -416,7 +428,7 @@ export default function ImpagosPage() {
                       <Td>
                         <span className="flex items-center gap-2">
                           <Badge variant={f.tono}>{f.situacion}</Badge>
-                          {f.nota && <span className="max-w-[22rem] truncate text-xs text-tenue" title={f.nota}>{f.nota}</span>}
+                          {f.nota && <span className="max-w-[16rem] truncate text-xs text-tenue" title={f.nota}>{f.nota}</span>}
                         </span>
                       </Td>
                       <Td className="pr-5 text-right">

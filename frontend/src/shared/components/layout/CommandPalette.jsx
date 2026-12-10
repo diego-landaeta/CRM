@@ -620,6 +620,24 @@ export default function CommandPalette() {
       .sort((a, b) => b.score - a.score)
       .slice(0, 5);
 
+    // Primero las personas, que es lo que más se busca; luego acciones y pantallas.
+    if (leadResults.length > 0) {
+      const campusDe = (id) => (projects || []).find((p) => Number(p.id) === Number(id))?.nombre;
+      out.push({
+        label: 'Personas',
+        items: leadResults.map((l) => ({
+          type: 'lead',
+          label: l.nombre,
+          // A la derecha, qué es y de qué campus; el correo o el teléfono, al pasar el ratón.
+          sublabel: [l.status === 'convertido' ? 'Cliente' : 'Prospecto', campusDe(l.project_id)].filter(Boolean).join(' · '),
+          title: l.email || l.telefono || `#${l.id}`,
+          to: destinoDePersona(l),
+          // El estado, como píldora junto al nombre: es el dato que ya trae la búsqueda.
+          estado: l.status || null,
+          icon: User,
+        })),
+      });
+    }
     if (actionMatches.length > 0) {
       out.push({
         label: 'Acciones',
@@ -628,23 +646,8 @@ export default function CommandPalette() {
     }
     if (sectionMatches.length > 0) {
       out.push({
-        label: 'Páginas',
+        label: 'Pantallas',
         items: sectionMatches.map((s) => ({ type: 'section', ...s })),
-      });
-    }
-    if (leadResults.length > 0) {
-      out.push({
-        label: 'Personas',
-        items: leadResults.map((l) => ({
-          type: 'lead',
-          label: l.nombre,
-          sublabel: (l.email || l.telefono || `#${l.id}`)
-            + (l.status === 'convertido' ? ' · cliente' : ''),
-          to: destinoDePersona(l),
-          // El estado, como píldora junto al nombre: es el dato que ya trae la búsqueda.
-          estado: l.status || null,
-          icon: User,
-        })),
       });
     }
     if (productResults.length > 0) {
@@ -699,7 +702,7 @@ export default function CommandPalette() {
       sublabel: [c.nombre_corto, c.categoria, legible(c.estado)].filter(Boolean).join(' · '),
     }));
     return out;
-  }, [query, recents, quickActions, projectActions, pages, busca, can, activeProject?.modules, activeProject?.type, activeProject?.sidebar_labels, leadResults, productResults, otros]);
+  }, [query, recents, quickActions, projectActions, pages, busca, can, activeProject?.modules, activeProject?.type, activeProject?.sidebar_labels, leadResults, productResults, otros, projects]);
 
   const flatItems = useMemo(() => groups.flatMap((g) => g.items), [groups]);
 
@@ -769,7 +772,7 @@ export default function CommandPalette() {
             className="h-full min-w-0 w-full bg-transparent text-[15px] outline-none placeholder:text-tenue"
           />
           {searching && <span className="hidden sm:inline text-[11px] text-tenue animate-pulse flex-shrink-0">buscando…</span>}
-          <kbd className="hidden sm:inline-flex flex-shrink-0 items-center rounded border border-border bg-card px-1 text-[11px] font-normal text-tenue">
+          <kbd className="hidden sm:inline-flex flex-shrink-0 items-center rounded border border-border bg-card px-1 font-sans text-[11px] font-normal text-tenue">
             Esc
           </kbd>
         </div>
@@ -809,6 +812,7 @@ export default function CommandPalette() {
                       aria-selected={active}
                       onClick={() => executeItem(item)}
                       onMouseEnter={() => setSelectedIdx(idx)}
+                      title={item.title}
                       className={`flex h-[38px] w-full items-center gap-2.5 px-[18px] text-sm text-foreground transition-colors ${
                         active ? 'bg-info-soft/50' : 'hover:bg-muted/60'
                       }`}
@@ -839,9 +843,9 @@ export default function CommandPalette() {
         {/* Footer */}
         {/* «Esc» ya va arriba, junto a la búsqueda; aquí, moverse, abrir y los atajos. */}
         <div className="hidden sm:flex items-center gap-4 border-t border-border px-[18px] py-[9px] text-xs text-tenue">
-          <span className="flex items-center gap-1"><kbd className="rounded border border-border px-1 text-[11px] font-normal">↑↓</kbd> moverse</span>
-          <span className="flex items-center gap-1"><kbd className="rounded border border-border px-1 text-[11px] font-normal">Enter</kbd> abrir</span>
-          <span className="flex items-center gap-1"><kbd className="rounded border border-border px-1 text-[11px] font-normal">?</kbd> atajos</span>
+          <span className="flex items-center gap-1"><kbd className="rounded border border-border px-1 font-sans text-[11px] font-normal">↑↓</kbd> moverse</span>
+          <span className="flex items-center gap-1"><kbd className="rounded border border-border px-1 font-sans text-[11px] font-normal">Enter</kbd> abrir</span>
+          <span className="flex items-center gap-1"><kbd className="rounded border border-border px-1 font-sans text-[11px] font-normal">?</kbd> atajos</span>
           {activeProject?.nombre && (
             <span className="ml-auto truncate min-w-0">en <strong>{activeProject.nombre}</strong></span>
           )}

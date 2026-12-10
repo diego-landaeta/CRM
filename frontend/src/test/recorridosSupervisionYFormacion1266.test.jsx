@@ -204,7 +204,8 @@ describe('Supervisión de tutores, la pestaña de verdad', () => {
     expect(screen.queryByRole('button', { name: 'Ver recorrido: Mi campus' })).toBeNull();
     unmount();
     pintar('/mis-cursos/campus');
-    expect(await screen.findByRole('button', { name: 'Ver recorrido: Mi campus' }, { timeout: 5000 })).toBeInTheDocument();
+    // En su pestaña, el recorrido va en el «⋮» (rediseño #1441).
+    expect(await screen.findByRole('menuitem', { name: 'Ver recorrido: Mi campus' }, { timeout: 5000 })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Ver recorrido: Supervisión de tutores' })).toBeNull();
   });
 });

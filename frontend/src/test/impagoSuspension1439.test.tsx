@@ -240,7 +240,8 @@ describe('que se entienda: cómo funciona, qué es cada cosa y su recorrido (CRM
     expect(screen.getByTestId('seccion-manana')).toHaveTextContent('Llama hoy');
     verLista(/^Sin suspender/);
     expect(screen.getByTestId('seccion-sin-suspender')).toHaveTextContent('Volver a revisar');
-    expect(screen.getByRole('button', { name: 'Ver recorrido: Impagos y suspensiones' })).toBeInTheDocument();
+    // El recorrido va en el «⋮» de la cabecera (rediseño #1441).
+    expect(screen.getByRole('menuitem', { name: 'Ver recorrido: Impagos y suspensiones' })).toBeInTheDocument();
   });
 
   it('al abrir «Cambiar», una leyenda dice qué es cada opción y cada casilla', async () => {
@@ -256,7 +257,8 @@ describe('que se entienda: cómo funciona, qué es cada cosa y su recorrido (CRM
   it('el recorrido de la pantalla se abre al pulsar y empieza por para qué sirve', async () => {
     respuestas({});
     pagina();
-    const boton = await screen.findByRole('button', { name: 'Ver recorrido: Impagos y suspensiones' });
+    fireEvent.click(await screen.findByRole('button', { name: 'Más acciones de Impagos' }));
+    const boton = screen.getByRole('menuitem', { name: 'Ver recorrido: Impagos y suspensiones' });
     expect(document.getElementById('recorrido-titulo')).toBeNull();
     fireEvent.click(boton);
     expect(document.getElementById('recorrido-titulo')).toHaveTextContent('Para qué sirve');
