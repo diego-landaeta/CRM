@@ -24,6 +24,8 @@ import { CERTIFEX_PANEL } from '@/shared/lib/certifexPanel';
 import { tipoDelMenu } from '@/shared/lib/proyectosIA';
 import { rolesDe } from '@/shared/lib/roles';
 import client from '@/shared/api/client';
+import Iniciales from '@/shared/components/ui/Iniciales';
+import { STATUS_LABELS, STATUS_STYLES } from '@/shared/components/ui/StatusBadge';
 import {
   MagnifyingGlass,
   SquaresFour,
@@ -636,6 +638,8 @@ export default function CommandPalette() {
           sublabel: (l.email || l.telefono || `#${l.id}`)
             + (l.status === 'convertido' ? ' · cliente' : ''),
           to: destinoDePersona(l),
+          // El estado, como píldora junto al nombre: es el dato que ya trae la búsqueda.
+          estado: l.status || null,
           icon: User,
         })),
       });
@@ -742,12 +746,13 @@ export default function CommandPalette() {
 
   let runningIdx = 0;
   return (
-    <div role="dialog" aria-label="Búsqueda rápida" className="fixed inset-0 !m-0 z-[60] flex items-start justify-center pt-[15vh]">
-      <div className="absolute inset-0 bg-black/40" onClick={() => setOpen(false)} />
-      <div className="relative bg-card rounded-xl border border-border shadow-dialog w-full max-w-2xl mx-4 overflow-hidden">
-        {/* Search input */}
-        <div className="flex items-center gap-2 sm:gap-3 px-3 sm:px-5 border-b border-border">
-          <MagnifyingGlass size={16} className="text-muted-foreground flex-shrink-0" />
+    <div role="dialog" aria-label="Búsqueda rápida" className="fixed inset-0 !m-0 z-[60] flex items-start justify-center pt-[110px] max-sm:pt-[12vh]">
+      {/* El velo, del color del texto al 32 %: oscurece sin tapar del todo lo de detrás. */}
+      <div className="absolute inset-0 bg-foreground/[.32]" onClick={() => setOpen(false)} />
+      <div className="relative mx-4 w-full max-w-[640px] overflow-hidden rounded-xl border border-border bg-card shadow-dialog">
+        {/* La búsqueda: 52 px, letra de 15 y la lupa a 18. */}
+        <div className="flex h-[52px] items-center gap-2.5 border-b border-border px-3 sm:px-[18px]">
+          <MagnifyingGlass size={18} className="flex-shrink-0 text-tenue" />
           <input
             ref={inputRef}
             value={query}
@@ -758,34 +763,34 @@ export default function CommandPalette() {
             aria-expanded="true"
             aria-controls="command-palette-results"
             aria-activedescendant={flatItems[selectedIdx] ? `command-palette-opcion-${selectedIdx}` : undefined}
-            className="min-w-0 w-full h-12 bg-transparent text-[15px] outline-none placeholder:text-muted-foreground"
+            className="h-full min-w-0 w-full bg-transparent text-[15px] outline-none placeholder:text-tenue"
           />
-          {searching && <span className="hidden sm:inline text-[10px] text-muted-foreground font-mono animate-pulse flex-shrink-0">buscando…</span>}
-          <kbd className="hidden sm:inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded bg-card text-[11px] text-muted-foreground border border-border flex-shrink-0">
-            ESC
+          {searching && <span className="hidden sm:inline text-[11px] text-tenue animate-pulse flex-shrink-0">buscando…</span>}
+          <kbd className="hidden sm:inline-flex flex-shrink-0 items-center rounded border border-border bg-card px-1 text-[11px] font-normal text-tenue">
+            Esc
           </kbd>
         </div>
 
-        {/* Results */}
-        <div ref={listRef} id="command-palette-results" role="listbox" className="max-h-[400px] overflow-y-auto p-2 sidebar-scroll">
+        {/* Resultados de lado a lado, sin margen alrededor: como las filas de una lista. */}
+        <div ref={listRef} id="command-palette-results" role="listbox" className="max-h-[400px] overflow-y-auto pb-1 sidebar-scroll">
           {flatItems.length === 0 ? (
             <div className="py-10 text-center">
-              <Lightning size={28} weight="regular" className="text-muted-foreground/40 mx-auto mb-2" />
+              <Lightning size={28} weight="regular" className="text-tenue/50 mx-auto mb-2" />
               <p className="text-sm text-muted-foreground" role="status">
                 {!query ? 'Empieza a escribir para buscar.'
                   : searching ? 'Buscando…'
                     : `No hay resultados para “${query}”`}
               </p>
               {query && !searching && (
-                <p className="text-[11px] text-muted-foreground/70 mt-1">
+                <p className="text-xs text-tenue mt-1">
                   Prueba con un nombre, correo, teléfono, número de venta o factura, o el nombre de una pantalla.
                 </p>
               )}
             </div>
           ) : (
             groups.map((group) => (
-              <div key={group.label} className="mb-1">
-                <p className="text-xs font-medium text-muted-foreground px-3 pt-2 pb-1">
+              <div key={group.label}>
+                <p className="px-[18px] pb-1 pt-2.5 text-xs font-medium text-tenue">
                   {group.label}
                 </p>
                 {group.items.map((item) => {
@@ -801,15 +806,24 @@ export default function CommandPalette() {
                       aria-selected={active}
                       onClick={() => executeItem(item)}
                       onMouseEnter={() => setSelectedIdx(idx)}
-                      className={`w-full flex items-center gap-3 px-3 h-9 rounded-md text-[13.5px] transition-colors ${
-                        active ? 'bg-muted text-foreground' : 'text-foreground hover:bg-muted/60'
+                      className={`flex h-[38px] w-full items-center gap-2.5 px-[18px] text-sm text-foreground transition-colors ${
+                        active ? 'bg-info-soft/50' : 'hover:bg-muted/60'
                       }`}
                     >
-                      <Icon size={16} weight="regular" className="flex-shrink-0 text-muted-foreground" />
-                      {/* Rediseño #1441: una línea por resultado; el detalle, a la derecha. */}
-                      <span className="min-w-0 flex-1 truncate text-left">{item.label}</span>
+                      {/* Una persona lleva sus iniciales en gris; lo demás, su icono. */}
+                      {item.type === 'lead'
+                        ? <Iniciales nombre={item.label} tamano="xs" neutro className="h-[22px] w-[22px] text-[9px]" />
+                        : <Icon size={16} weight="regular" className="flex-shrink-0 text-tenue" />}
+                      {/* Rediseño #1441: una línea por resultado; el estado junto al nombre y el detalle, a la derecha. */}
+                      <span className="min-w-0 truncate text-left">{item.label}</span>
+                      {item.estado && (
+                        <span className={`ml-1 inline-flex flex-shrink-0 items-center rounded-[10px] px-2 py-px text-xs font-medium ${STATUS_STYLES[item.estado] || 'bg-muted text-muted-foreground'}`}>
+                          {STATUS_LABELS[item.estado] || item.estado}
+                        </span>
+                      )}
+                      <span className="flex-1" />
                       {item.sublabel && (
-                        <span className="max-w-[45%] truncate text-xs text-muted-foreground">{item.sublabel}</span>
+                        <span className="max-w-[45%] truncate text-[12.5px] text-tenue">{item.sublabel}</span>
                       )}
                     </button>
                   );
@@ -820,11 +834,11 @@ export default function CommandPalette() {
         </div>
 
         {/* Footer */}
-        <div className="hidden sm:flex px-4 py-2 border-t border-border items-center gap-4 text-xs text-muted-foreground">
-          <span className="flex items-center gap-1"><kbd className="px-1 rounded border border-border text-[11px]">↑↓</kbd> navegar</span>
-          <span className="flex items-center gap-1"><kbd className="px-1 rounded border border-border text-[11px]">↵</kbd> seleccionar</span>
-          <span className="flex items-center gap-1"><kbd className="px-1 rounded border border-border text-[11px]">esc</kbd> cerrar</span>
-          <span className="flex items-center gap-1"><kbd className="px-1 rounded border border-border text-[11px]">?</kbd> atajos</span>
+        {/* «Esc» ya va arriba, junto a la búsqueda; aquí, moverse, abrir y los atajos. */}
+        <div className="hidden sm:flex items-center gap-4 border-t border-border px-[18px] py-[9px] text-xs text-tenue">
+          <span className="flex items-center gap-1"><kbd className="rounded border border-border px-1 text-[11px] font-normal">↑↓</kbd> moverse</span>
+          <span className="flex items-center gap-1"><kbd className="rounded border border-border px-1 text-[11px] font-normal">Enter</kbd> abrir</span>
+          <span className="flex items-center gap-1"><kbd className="rounded border border-border px-1 text-[11px] font-normal">?</kbd> atajos</span>
           {activeProject?.nombre && (
             <span className="ml-auto truncate min-w-0">en <strong>{activeProject.nombre}</strong></span>
           )}
