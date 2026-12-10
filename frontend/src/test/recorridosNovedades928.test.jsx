@@ -152,8 +152,15 @@ beforeEach(() => {
 });
 afterEach(() => cleanup());
 
+/** En el «Más» del móvil (#1441) el del menú va dentro de «Ayuda y manual», cerrada. */
+const abrirAyuda = () => {
+  const ayuda = screen.queryByRole('button', { name: 'Ayuda y manual' });
+  if (ayuda?.getAttribute('aria-expanded') === 'false') fireEvent.click(ayuda);
+};
+
 /** Desde la #1012 ninguno sale solo: se abre con su botón. */
 const abrir = async (id) => {
+  abrirAyuda();
   fireEvent.click(await screen.findByRole('button', { name: `Ver recorrido: ${RECORRIDOS_COBROS[id].titulo}` }, { timeout: 3000 }));
 };
 
@@ -213,6 +220,7 @@ describe.each(IDS)('%s: la pantalla de verdad, recorrida entera', (id) => {
     await new Promise((r) => setTimeout(r, 1000));
     const [primero, segundo] = titulos(id, (k) => permisos.has(k));
     expect(screen.queryByRole('dialog', { name: primero })).toBeNull();
+    abrirAyuda();
     fireEvent.click(screen.getByRole('button', { name: `Ver recorrido: ${RECORRIDOS_NOVEDADES[id].titulo}` }));
     fireEvent.click(screen.getByRole('button', { name: /Siguiente/ }));
     expect(screen.getByRole('dialog', { name: segundo })).toBeInTheDocument();

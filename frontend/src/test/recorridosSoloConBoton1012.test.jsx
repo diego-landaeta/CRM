@@ -209,7 +209,7 @@ describe('los recorridos en el «Más» del móvil (#1441)', () => {
     const topbar = fs.readFileSync(path.join(SRC, 'shared/components/layout/Topbar.jsx'), 'utf8');
     expect(topbar).not.toMatch(/BotonRecorrido/);
     const sidebar = fs.readFileSync(path.join(SRC, 'shared/components/layout/Sidebar.jsx'), 'utf8');
-    expect(sidebar).toMatch(/<BotonRecorrido enFilas/);
+    expect(sidebar).toMatch(/<BotonRecorrido\s+enFilas/);
   });
 });
 

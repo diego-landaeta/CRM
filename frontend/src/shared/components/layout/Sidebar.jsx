@@ -64,7 +64,7 @@ import {
   // entrada de su propia seccion: si el encabezado lleva el mismo dibujo
   // que una de sus filas, deja de ordenar y pasa a confundir.
   Flask, House, Funnel, Books, ChalkboardTeacher, Bank, Shuffle, ChartPieSlice, EnvelopeSimple, LinkSimple,
-  Bell, Sliders, MoneyWavy, SidebarSimple, Question,
+  Bell, Sliders, MoneyWavy, SidebarSimple, Question, GearSix,
   // Las entradas y los bloques del menú corto (#1441).
   Tray, CheckSquare, DotsThreeCircle, Info,
 } from '@phosphor-icons/react';
@@ -1220,7 +1220,7 @@ const FILA_MOVIL = 'relative flex items-center gap-3 h-11 px-4 text-sm font-medi
 const CUENTA_MOVIL = 'ml-auto text-sm font-normal tabular-nums text-muted-foreground';
 
 // Exportada para la prueba del menú (#226): una entrada marcada no puede ser un enlace.
-export function NavItem({ to, href, icon: Icon, label, detail, badge, cuentaDeAccion = false, activa, labelOverrides, onClick, collapsed, featured, comingSoon: marcadaProximamente, movil = false }) {
+export function NavItem({ to, href, icon: Icon, label, detail, badge, cuentaDeAccion = false, activa, labelOverrides, onClick, collapsed, featured, comingSoon: marcadaProximamente, movil = false, flecha = false }) {
   const displayLabel = applyLabel(label, labelOverrides);
   const location = useLocation();
   // La marca del propio menú (`comingSoon: true`) o la lista de la beta. Antes
@@ -1320,6 +1320,10 @@ export function NavItem({ to, href, icon: Icon, label, detail, badge, cuentaDeAc
           {badge}
         </span>
       )}
+      {/* En el «Más» (#1441): «›» si la entrada lleva pestañas dentro y no tiene cuenta. */}
+      {movil && flecha && !badge && (
+        <CaretRight size={16} weight="regular" aria-hidden="true" className="ml-auto flex-shrink-0 text-muted-foreground" />
+      )}
     </>
   );
   const clases = (isActive) => (movil ? cn(FILA_MOVIL, isActive && 'bg-muted') : cn(
@@ -1368,6 +1372,8 @@ export default function Sidebar({ onNavigate, collapsed = false, onToggleCollaps
   const [configOpen, setConfigOpen] = useState(false);
   // «Ayuda y manual» en el «Más» del móvil (#1441): cerrada al abrir el «Más».
   const [ayudaAbierta, setAyudaAbierta] = useState(false);
+  const [cuentaAbierta, setCuentaAbierta] = useState(false);
+  const cuentaAvisos = useCuentaDelMenu('avisos') || 0;
   // El recorrido del menú (#928), solo en el menú que se ve: en el PC, el fijo;
   // en el móvil, el del cajón (`onNavigate`). El fijo sigue montado (oculto)
   // en el móvil, y su recorrido se abriría sobre nada.
@@ -1697,8 +1703,8 @@ export default function Sidebar({ onNavigate, collapsed = false, onToggleCollaps
     if (avisos) return { n: avisos, accion: false };
     return { n: 0, accion: false };
   };
-  const pintarEntrada = (e) => {
-    const { n, accion } = cuentaDeLaEntrada(e);
+  const pintarEntrada = (e, { flecha = false, cuenta } = {}) => {
+    const { n, accion } = cuenta !== undefined ? { n: cuenta, accion: false } : cuentaDeLaEntrada(e);
     const destino = destinoDeLaEntrada(e.paginas);
     // Una entrada de una sola pantalla que lleva a otra compilación (Testeo).
     const unica = !e.item.children ? e.item : null;
@@ -1719,6 +1725,7 @@ export default function Sidebar({ onNavigate, collapsed = false, onToggleCollaps
         onClick={onNavigate}
         collapsed={collapsed}
         movil={movil}
+        flecha={flecha}
       />
     );
   };
@@ -1806,9 +1813,66 @@ export default function Sidebar({ onNavigate, collapsed = false, onToggleCollaps
     );
   };
 
+  // El «Más» del móvil (#1441), como en la propuesta: no repite lo que está en la
+  // barra de abajo (Hoy, WhatsApp, Prospectos; Buscar es un botón), abre con «Mi
+  // trabajo» —lo de cada día que queda y los registros que esa persona ve— y
+  // detrás van los demás bloques, con su nombre, para quien los tenga. «Avisos y
+  // ayuda» y la «Mi cuenta» de Ajustes pasan a «Cuenta». Ninguna entrada se pierde:
+  // lo que no está aquí está en la barra.
+  const enLaBarra = (e) => {
+    const destino = destinoDeLaEntrada(e.paginas);
+    return destino === '/' || destino === '/prospectos'
+      || (!!e.item.sinPestanas && e.paginas.some((p) => p.to === '/whatsapp/chat'));
+  };
+  // «›»: la entrada lleva pestañas dentro (más de una pantalla que se abre).
+  const tienePestanasDentro = (e) => !!e.item.children && !e.item.sinPestanas
+    && e.paginas.filter((p) => p.to && !p.href && !p.comingSoon).length > 1;
+  const filaDelMas = (e) => pintarEntrada(e, { flecha: tienePestanasDentro(e) });
+  const entradaMiCuenta = entradasMenu.find((e) => e.seccion.label === BLOQUE_EN_LA_RUEDA && e.item.label === 'Mi cuenta');
+  const entradaAvisos = entradasMenu.find((e) => e.seccion.label === BLOQUE_FUERA_DEL_PC && e.item.label === 'Avisos');
+  const GRUPO_MAS = 'border-b border-border py-2';
+  const ROTULO_MAS = 'px-4 pb-0.5 pt-2 text-xs font-medium text-muted-foreground';
+  const gruposDelMas = () => {
+    const delBloque = (b) => b.entradas.filter((e) => !enLaBarra(e) && e !== entradaMiCuenta);
+    const hoy = bloquesAPintar.find((b) => b.section.label === BLOQUE_SIN_ROTULO);
+    // Con «Registros» (pocas entradas) van todas a «Mi trabajo»; si no, solo Comercial.
+    const deTrabajo = enRegistros ? registrables : registrables.filter((b) => b.section.label === 'Comercial');
+    const resto = bloquesAPintar.filter((b) => b !== hoy && !deTrabajo.includes(b) && b.section.label !== BLOQUE_FUERA_DEL_PC);
+    // Cada bloque, en su caja con su anclaje: el recorrido del menú (#928) y el
+    // general (CRM#1012) siguen encontrando «Hoy», «Comercial» o «Dinero».
+    const cajas = [hoy, ...deTrabajo].filter(Boolean)
+      .map((b) => ({ b, entradas: delBloque(b) }))
+      .filter(({ entradas }) => entradas.length > 0);
+    return (
+      <>
+        {cajas.length > 0 && (
+          <div className={GRUPO_MAS} role="group" aria-labelledby="mas-mi-trabajo">
+            <p id="mas-mi-trabajo" className={ROTULO_MAS}>Mi trabajo</p>
+            {cajas.map(({ b, entradas }) => (
+              <div key={b.section.label} data-recorrido={b === hoy ? 'menu-hoy' : anclaDelBloque(b.section.label)}>
+                {entradas.map(filaDelMas)}
+              </div>
+            ))}
+          </div>
+        )}
+        {resto.map((b) => {
+          const entradas = delBloque(b);
+          if (entradas.length === 0) return null;
+          return (
+            <div key={b.section.label} className={GRUPO_MAS} data-recorrido={anclaDelBloque(b.section.label)}>
+              <p className={ROTULO_MAS}>{applyLabel(nombreDeSeccion(b.section, user), activeProject?.sidebar_labels)}</p>
+              {entradas.map(filaDelMas)}
+            </div>
+          );
+        })}
+      </>
+    );
+  };
+
   const contenidoDelMenu = (
     <>
       {(() => {
+        if (movil) return gruposDelMas();
         if (!enRegistros) {
           return bloquesAPintar.map((b, i) => pintarBloque(b, i, { sinRotulo: !movil && b.section.label === BLOQUE_SIN_ROTULO }));
         }
@@ -1901,8 +1965,6 @@ export default function Sidebar({ onNavigate, collapsed = false, onToggleCollaps
         <div className="flex h-14 flex-none items-center gap-2.5 border-b border-border px-4">
           <h2 className="text-[17px] font-semibold">Más</h2>
           <span className="flex-1" />
-          {/* El recorrido del menú por bloques (#928), aquí también. */}
-          {conRecorrido && <VerRecorrido id="menu-bloques" soloIcono />}
           <SelectorProyecto chip className="min-w-0 flex-shrink" />
         </div>
         {configOpen && activeProject && (
@@ -1914,45 +1976,51 @@ export default function Sidebar({ onNavigate, collapsed = false, onToggleCollaps
           {contenidoDelMenu}
           <div className="py-2" role="group" aria-labelledby="mas-cuenta">
             <p id="mas-cuenta" className="px-4 pb-0.5 pt-2 text-xs font-medium text-muted-foreground">Cuenta</p>
-            <FilaCuenta icon={UserCircle} label="Mi cuenta" onClick={cerrarY(() => navigate('/perfil'))} />
-            {(user?.role === 'admin' || user?.role === 'superadmin' || rolesDe(user).includes('project_manager')) && (
-              <FilaCuenta icon={Gear} label="Configuración del CRM" onClick={cerrarY(() => navigate('/configuracion'))} />
-            )}
-            {(user?.role === 'admin' || user?.role === 'superadmin') && activeProject && !activeProject.isAll && (
-              <FilaCuenta icon={SlidersHorizontal} label={`Configurar ${activeProject.nombre}`} onClick={() => setConfigOpen(true)} />
-            )}
-            {/* «Ayuda y manual» (#1441): los recorridos —antes, la brújula de la cabecera
-                del móvil—, el manual, soporte y pedir acceso. Arriba solo quedan el título
-                y la campana. */}
-            <button
-              type="button"
-              onClick={() => setAyudaAbierta((v) => !v)}
-              aria-expanded={ayudaAbierta}
-              aria-controls="mas-ayuda"
-              className={cn(FILA_MOVIL, 'w-full text-left')}
-            >
-              <Question size={16} weight="regular" className="text-muted-foreground" />
-              <span className="flex-1 truncate">Ayuda y manual</span>
-              <CaretDown size={14} weight="regular" aria-hidden="true" className={cn('text-muted-foreground transition-transform', ayudaAbierta && 'rotate-180')} />
-            </button>
+            {/* Avisos (#1441): la entrada de la campana, con lo que hay sin leer. */}
+            {entradaAvisos && pintarEntrada(entradaAvisos, { cuenta: cuentaAvisos })}
+            {/* «Ayuda y manual»: los recorridos —antes, la brújula de la cabecera del
+                móvil—, el manual, soporte y pedir acceso. */}
+            <FilaQueDespliega icon={Question} label="Ayuda y manual" abierta={ayudaAbierta} id="mas-ayuda" onClick={() => setAyudaAbierta((v) => !v)} />
             {ayudaAbierta && (
-              <div id="mas-ayuda" className="border-l border-border ml-6">
-                <BotonRecorrido enFilas claseFila={FILA_MOVIL} alElegirDePantalla={() => onNavigate?.()} />
+              <div id="mas-ayuda" className="ml-6 border-l border-border">
+                <BotonRecorrido
+                  enFilas
+                  claseFila={FILA_MOVIL}
+                  alElegirDePantalla={() => onNavigate?.()}
+                  extraGeneral={conRecorrido ? <VerRecorrido id="menu-bloques" claseFila={FILA_MOVIL} /> : null}
+                />
                 <FilaCuenta icon={BookOpen} label="Manual del CRM" onClick={cerrarY(() => navigate('/manual'))} />
                 <FilaCuenta icon={Headset} label="Soporte" onClick={cerrarY(() => navigate('/soporte'))} />
                 <FilaCuenta icon={Key} label="Pedir acceso o permiso" onClick={cerrarY(() => abrirPedirAcceso())} />
               </div>
             )}
-            <FilaCuenta icon={theme === 'dark' ? Sun : Moon} label={theme === 'dark' ? 'Modo claro' : 'Modo oscuro'} onClick={() => toggleTheme()} />
-            {location.pathname.startsWith('/manual') && (dockHidden ? (
-              <FilaCuenta icon={Wrench} label="Mostrar flotantes" onClick={showDock} />
-            ) : (
-              <>
-                <FilaCuenta icon={Clock} label="Ocultar flotantes esta sesión" onClick={hideDockSession} />
-                <FilaCuenta icon={EyeSlash} label="Ocultar flotantes siempre" onClick={hideDockPersist} />
-              </>
-            ))}
-            <FilaCuenta icon={SignOut} label="Cerrar sesión" peligro onClick={() => handleLogout()} />
+            {/* «Mi cuenta y preferencias»: lo del menú del avatar del PC y la «Mi
+                cuenta» de Ajustes. */}
+            <FilaQueDespliega icon={GearSix} label="Mi cuenta y preferencias" abierta={cuentaAbierta} id="mas-mi-cuenta" onClick={() => setCuentaAbierta((v) => !v)} />
+            {cuentaAbierta && (
+              <div id="mas-mi-cuenta" className="ml-6 border-l border-border">
+                <FilaCuenta icon={UserCircle} label="Mi cuenta" onClick={cerrarY(() => navigate('/perfil'))} />
+                {entradaMiCuenta?.paginas.filter((p) => p.to && p.to !== '/perfil').map((p) => (
+                  <NavItem key={p.to} to={p.to} icon={p.icon || Sliders} label={p.label} onClick={onNavigate} movil />
+                ))}
+                {(user?.role === 'admin' || user?.role === 'superadmin' || rolesDe(user).includes('project_manager')) && (
+                  <FilaCuenta icon={Gear} label="Configuración del CRM" onClick={cerrarY(() => navigate('/configuracion'))} />
+                )}
+                {(user?.role === 'admin' || user?.role === 'superadmin') && activeProject && !activeProject.isAll && (
+                  <FilaCuenta icon={SlidersHorizontal} label={`Configurar ${activeProject.nombre}`} onClick={() => setConfigOpen(true)} />
+                )}
+                <FilaCuenta icon={theme === 'dark' ? Sun : Moon} label={theme === 'dark' ? 'Modo claro' : 'Modo oscuro'} onClick={() => toggleTheme()} />
+                {location.pathname.startsWith('/manual') && (dockHidden ? (
+                  <FilaCuenta icon={Wrench} label="Mostrar flotantes" onClick={showDock} />
+                ) : (
+                  <>
+                    <FilaCuenta icon={Clock} label="Ocultar flotantes esta sesión" onClick={hideDockSession} />
+                    <FilaCuenta icon={EyeSlash} label="Ocultar flotantes siempre" onClick={hideDockPersist} />
+                  </>
+                ))}
+                <FilaCuenta icon={SignOut} label="Cerrar sesión" peligro onClick={() => handleLogout()} />
+              </div>
+            )}
             <div className={cn(FILA_MOVIL, 'font-normal text-muted-foreground active:bg-transparent')}>
               <span className="flex h-6 w-6 flex-shrink-0 items-center justify-center overflow-hidden rounded-full bg-muted text-[10px] font-semibold text-muted-foreground">
                 {user?.avatar_url ? (
@@ -2265,6 +2333,19 @@ export default function Sidebar({ onNavigate, collapsed = false, onToggleCollaps
         </Portal>
       )}
     </aside>
+  );
+}
+
+/** Una fila del «Más» que despliega lo suyo debajo (#1441): «›» cerrada, «⌄» abierta. */
+function FilaQueDespliega({ icon: Icon, label, abierta, id, onClick }) {
+  return (
+    <button type="button" onClick={onClick} aria-expanded={abierta} aria-controls={abierta ? id : undefined} className={cn(FILA_MOVIL, 'w-full text-left')}>
+      <Icon size={16} weight="regular" className="text-muted-foreground" />
+      <span className="flex-1 truncate">{label}</span>
+      {abierta
+        ? <CaretDown size={16} weight="regular" aria-hidden="true" className="text-muted-foreground" />
+        : <CaretRight size={16} weight="regular" aria-hidden="true" className="text-muted-foreground" />}
+    </button>
   );
 }
 

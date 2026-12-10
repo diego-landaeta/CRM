@@ -127,20 +127,59 @@ describe('la barra de abajo del móvil', () => {
 
 describe('el «Más» del móvil', () => {
   const montarMas = () => render(<MemoryRouter><Sidebar movil onNavigate={() => {}} /></MemoryRouter>);
+  const montarConBarra = () => render(
+    <MemoryRouter><Sidebar movil onNavigate={() => {}} /><BarraInferior masAbierto /></MemoryRouter>,
+  );
+  const user = { id: 3, nombre: 'Laura Méndez', role: 'gestor' };
+  const entradasDeLaGestora = () => entradasDelMenu({ user, can: estado.can, modules: undefined, projectType: undefined, soloColab: false });
 
-  it('enseña las mismas entradas que el menú del PC, y por ellas llega a todas sus pantallas', () => {
-    montarMas();
+  it('entre el «Más» y la barra de abajo están todas las entradas del menú del PC, sin repetir ninguna', () => {
+    montarConBarra();
     const menu = screen.getByRole('navigation', { name: 'Menu principal' });
+    const barraDeAbajo = screen.getByRole('navigation', { name: 'Navegación inferior' });
+    // «Mi cuenta y preferencias» abierta: ahí va la «Mi cuenta» de Ajustes.
+    fireEvent.click(within(menu).getByRole('button', { name: 'Mi cuenta y preferencias' }));
     const enMas = new Set(within(menu).getAllByRole('link').map((a) => a.getAttribute('href')));
+    const enBarra = new Set(within(barraDeAbajo).getAllByRole('link').map((a) => a.getAttribute('href')));
+    // Lo de la barra (Hoy, WhatsApp, Prospectos) no se repite en el «Más» (#1441).
+    expect(enBarra.size).toBe(3);
+    for (const r of enBarra) expect(enMas.has(r), r).toBe(false);
     // Menú corto (#1441): una fila por entrada, que lleva a su primera pantalla; lo
-    // demás son pestañas dentro de su página.
-    const user = { id: 3, nombre: 'Laura Méndez', role: 'gestor' };
-    const entradas = entradasDelMenu({ user, can: estado.can, modules: undefined, projectType: undefined, soloColab: false });
-    expect([...enMas].sort()).toEqual([...new Set(entradas.map((e) => destinoDeLaEntrada(e.paginas)))].sort());
+    // demás son pestañas dentro de su página. Cada una, en el «Más» o en la barra.
+    const entradas = entradasDeLaGestora();
+    for (const e of entradas) {
+      // WhatsApp entra por su chat, que es el atajo de la barra.
+      const d = destinoDeLaEntrada(e.paginas);
+      const porLaBarra = enBarra.has(d) || e.paginas.some((p) => enBarra.has(p.to));
+      expect(enMas.has(d) || porLaBarra, `${e.seccion.label} › ${e.item.label}`).toBe(true);
+    }
     // Y ninguna se pierde: cada pantalla que tiene en el menú es de alguna entrada.
     const visibles = entradasVisiblesDelMenu({ user, can: estado.can, activeProject: { id: 1, nombre: 'Psiko Aprende', tipo: 'educacion' } });
     expect(visibles.length).toBeGreaterThan(entradas.length);
     for (const p of visibles) expect(entradaDeLaRuta(p.to, entradas), p.to).toBeTruthy();
+  });
+
+  it('como en la propuesta: «Mi trabajo» primero, «›» en lo que lleva pestañas y «Avisos y ayuda» dentro de «Cuenta»', () => {
+    montarMas();
+    const menu = screen.getByRole('navigation', { name: 'Menu principal' });
+    // Arriba, el título y el proyecto; los recorridos ya no (van en «Ayuda y manual»).
+    expect(within(menu).queryByRole('button', { name: /^Ver recorrido/ })).toBeNull();
+    const trabajo = within(menu).getByRole('group', { name: 'Mi trabajo' });
+    const filas = within(trabajo).getAllByRole('link').map((a) => a.textContent);
+    // Con todos los permisos no caben en «Registros»: Cobros sigue en Dinero, detrás.
+    const orden = ['Tareas', 'Ventas', 'Clientes'].map((n) => filas.indexOf(n));
+    expect(orden.every((i, k) => i >= 0 && (k === 0 || i > orden[k - 1])), filas.join(', ')).toBe(true);
+    for (const nombre of ['Hoy', 'WhatsApp', 'Prospectos']) expect(filas).not.toContain(nombre);
+    // Ventas lleva pestañas dentro (Ventas, Links de pago…): «›» y ninguna cuenta.
+    expect(within(trabajo).getByRole('link', { name: 'Ventas' }).lastElementChild?.tagName.toLowerCase()).toBe('svg');
+    // «Mi trabajo» es el primer grupo; «Avisos y ayuda» ya no es un grupo aparte.
+    expect(menu.querySelector('[role="group"]')).toBe(trabajo);
+    expect(within(menu).getByRole('link', { name: 'Cobros' })).toBeInTheDocument();
+    expect(within(menu).queryByText('Avisos y ayuda')).toBeNull();
+    const cuenta = within(menu).getByRole('group', { name: 'Cuenta' });
+    expect(within(cuenta).getByRole('link', { name: 'Avisos' })).toBeInTheDocument();
+    // «Mis vistas» solo si el CRM guardara vistas: hoy no las guarda, y no sale.
+    expect(within(menu).queryByText('Mis vistas')).toBeNull();
   });
 
   it('cada bloque lleva su ancla del recorrido y las filas miden 44 px', () => {
@@ -160,13 +199,31 @@ describe('el «Más» del móvil', () => {
     expect(within(cuenta).queryByRole('button', { name: 'Manual del CRM' })).toBeNull();
     fireEvent.click(ayuda);
     expect(ayuda).toHaveAttribute('aria-expanded', 'true');
-    // La brújula que estaba arriba (CRM#1012), aquí: el general siempre, con su ancla.
+    // La brújula que estaba arriba (CRM#1012), aquí: el general siempre, con su ancla,
+    // y el del menú por bloques (#928), que estaba junto al título.
     const recorridos = within(cuenta).getByRole('group', { name: 'Recorridos' });
     expect(recorridos).toHaveAttribute('data-recorrido', 'cabecera-recorrido');
     expect(within(recorridos).getByRole('button', { name: 'Recorrido general' })).toBeInTheDocument();
+    expect(within(recorridos).getByRole('button', { name: /^Ver recorrido: / })).toBeInTheDocument();
+    // Lo del menú del avatar, dentro de «Mi cuenta y preferencias».
+    const miCuenta = within(cuenta).getByRole('button', { name: 'Mi cuenta y preferencias' });
+    expect(within(cuenta).queryByRole('button', { name: 'Cerrar sesión' })).toBeNull();
+    fireEvent.click(miCuenta);
+    expect(miCuenta).toHaveAttribute('aria-expanded', 'true');
     for (const nombre of ['Mi cuenta', 'Manual del CRM', 'Soporte', 'Pedir acceso o permiso', 'Modo oscuro', 'Cerrar sesión']) {
       expect(within(cuenta).getByRole('button', { name: nombre })).toBeInTheDocument();
     }
     expect(within(cuenta).getByText('Laura Méndez · Gestor')).toBeInTheDocument();
+  });
+
+  it('«Avisos» lleva lo que hay sin leer en la campana', () => {
+    try {
+      act(() => publicarCuenta('avisos', 2));
+      montarMas();
+      const cuenta = screen.getByRole('group', { name: 'Cuenta' });
+      expect(within(cuenta).getByRole('link', { name: /^Avisos/ })).toHaveTextContent('Avisos2');
+    } finally {
+      publicarCuenta('avisos', null);
+    }
   });
 });

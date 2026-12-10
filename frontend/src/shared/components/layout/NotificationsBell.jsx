@@ -5,6 +5,7 @@ import { Bell, BellRinging, ChatCircle, Users, CreditCard, Medal, Clock, UserPlu
 import Portal from '@/shared/components/ui/portal';
 import client from '@/shared/api/client';
 import { cn } from '@/shared/lib/utils';
+import { publicarCuenta } from '@/shared/lib/cuentasDelMenu';
 import Pestanas from '@/shared/components/ui/Pestanas';
 
 function fmtRelative(date) {
@@ -198,6 +199,11 @@ export default function NotificationsBell({ collapsed = false, className = '', e
       document.removeEventListener('keydown', onKey);
     };
   }, [open]);
+
+  // La cuenta de «Avisos» en el «Más» del móvil (#1441): la da la campana de la
+  // cabecera del móvil, que está siempre montada; así no se pide dos veces.
+  const sinLeer = items.filter((it) => (it.notifId ? !it.isRead : true)).length;
+  useEffect(() => { if (enMovil) publicarCuenta('avisos', canSee ? sinLeer : null); }, [enMovil, canSee, sinLeer]);
 
   if (!canSee) return null;
 
