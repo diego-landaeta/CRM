@@ -137,18 +137,18 @@ export function haceCuanto(iso: string | null) {
 
 const VISIBLES = 6;
 
-/** El título de un bloque de la portada (rediseño #1441): 14 px en seminegrita, 16 arriba y 24 a los lados; la cuenta, en gris tenue. */
-function Cabecera({ titulo, n }: { titulo: string; n: number }) {
+/**
+ * El título de un bloque de la portada (rediseño #1441): 14 px en seminegrita, 16 arriba y
+ * 24 a los lados. Sin la cuenta: ya está en las cifras de arriba.
+ */
+function Cabecera({ titulo }: { titulo: string }) {
   return (
-    <h2 className="flex items-baseline gap-2 px-4 pb-1.5 pt-4 text-sm font-semibold text-foreground lg:px-6">
-      {titulo}
-      <span className="font-medium tabular-nums text-tenue">{n}</span>
-    </h2>
+    <h2 className="px-4 pb-1.5 pt-4 text-sm font-semibold text-foreground lg:px-6">{titulo}</h2>
   );
 }
 
 /** Una fila de la portada: el avatar de 28 px, quién y qué, y su botón (12 px arriba y abajo, 24 a los lados). */
-const FILA = 'grid grid-cols-[28px_minmax(0,1fr)_auto] items-center gap-3 border-b border-border/60 px-4 py-3 lg:px-6';
+const FILA = 'grid grid-cols-[28px_minmax(0,1fr)_auto] items-center gap-3 border-b border-border/60 px-4 py-3 text-sm lg:px-6';
 
 function VerMas({ total, todas, alternar }: { total: number; todas: boolean; alternar: () => void }) {
   if (total <= VISIBLES) return null;
@@ -164,7 +164,7 @@ export function PorCorregir({ entregas }: { entregas: EntregaPorCorregir[] }) {
   const vistas = todas ? entregas : entregas.slice(0, VISIBLES);
   return (
     <div data-recorrido="mi-campus-corregir" data-testid="por-corregir">
-      <Cabecera titulo="Por corregir" n={entregas.length} />
+      <Cabecera titulo="Por corregir" />
       {entregas.length === 0 ? (
         <p className="flex items-center gap-1.5 border-b border-border/60 px-4 pb-3 text-[13px] text-muted-foreground lg:px-6">
           <CheckCircle size={13} weight="fill" className="text-success" aria-hidden /> Ninguna entrega esperando nota.
@@ -177,8 +177,8 @@ export function PorCorregir({ entregas }: { entregas: EntregaPorCorregir[] }) {
               <div className="min-w-0">
                 <p className="truncate font-semibold text-foreground">{e.alumno || 'Alumno'}</p>
                 <p className="truncate text-[13px] text-muted-foreground">{e.tarea || 'Tarea'}</p>
-                <p className="mt-0.5 truncate text-xs text-tenue">
-                  {e.campus} · {e.curso || `Curso ${e.cursoId}`}{e.entregadaAt ? ` · entregada ${haceCuanto(e.entregadaAt)}` : ''}
+                <p className="mt-0.5 truncate text-xs text-tenue" title={e.campus}>
+                  {e.curso || `Curso ${e.cursoId}`}{e.entregadaAt ? ` · entregada ${haceCuanto(e.entregadaAt)}` : ''}
                 </p>
               </div>
               {e.soloDesdeMoodle ? (
@@ -240,19 +240,21 @@ function ConsultaPorResponder({ c, plazoHoras, respondida, enMoodle, destacada =
       <div className={cn(FILA, 'border-b-0')}>
         <Iniciales nombre={c.alumno_nombre} neutro className="h-7 w-7 text-[11px]" />
         <div className="min-w-0">
-          <p className="truncate font-semibold text-foreground">{c.alumno_nombre || 'Alumno'}</p>
+          {/* El nombre abre la conversación entera. */}
+          <Link to={`/consultas/${c.id}`} title="Abrir la conversación entera"
+            className="block truncate font-semibold text-foreground hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+            {c.alumno_nombre || 'Alumno'}
+          </Link>
           {c.ultimo_mensaje && (
             <p className="line-clamp-2 text-[13px] text-muted-foreground">«{c.ultimo_mensaje}»</p>
           )}
-          <p className="mt-0.5 truncate text-xs text-tenue">
-            {c.campus}{c.curso_nombre ? ` · ${c.curso_nombre}` : ''}
-            {desde && <> · <span className={fueraDePlazo ? 'font-medium text-destructive' : ''}>espera {haceCuanto(desde)}</span></>}
+          {/* El curso y cuánto espera; el campus, al pasar por encima (o si no hay curso). */}
+          <p className="mt-0.5 truncate text-xs text-tenue" title={c.campus || undefined}>
+            {c.curso_nombre || c.campus}
+            {desde && <> · <span className={fueraDePlazo ? 'font-medium text-destructive' : ''} title={fueraDePlazo ? `Lleva más de ${plazoHoras} h esperando` : undefined}>{haceCuanto(desde)}</span></>}
           </p>
         </div>
         <div className="flex shrink-0 items-center gap-1.5">
-          <Button size="sm" variant="ghost" asChild>
-            <Link to={`/consultas/${c.id}`}>Abrir</Link>
-          </Button>
           {enMoodle !== undefined ? (
             <a href={enMoodle || '#'} target="_blank" rel="noopener noreferrer" title={SOLO_DESDE_MOODLE} className={enlaceMoodle}>
               Responder en Moodle <ArrowSquareOut size={12} aria-hidden />
@@ -296,7 +298,7 @@ export function PorResponder({ consultas, plazoHoras, error, respondida, soloMoo
   const vistas = todas ? lista : lista.slice(0, VISIBLES);
   return (
     <div data-recorrido="mi-campus-responder" data-testid="por-responder">
-      <Cabecera titulo="Consultas sin responder" n={lista.length} />
+      <Cabecera titulo="Consultas sin responder" />
       {error ? (
         <p className="border-b border-border/60 px-4 pb-3 text-[13px] text-muted-foreground lg:px-6">{error} <Link to="/consultas" className="font-medium text-primary hover:underline">Ir a Consultas</Link></p>
       ) : consultas === null ? (

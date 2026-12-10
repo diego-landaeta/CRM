@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '@/contexts/AuthContext';
-import { Bell, BellRinging, ChatCircle, Users, CreditCard, Certificate, Clock, UserPlus } from '@phosphor-icons/react';
+import { Bell, BellRinging, ChatCircle, Users, CreditCard, Medal, Clock, UserPlus } from '@phosphor-icons/react';
 import Portal from '@/shared/components/ui/portal';
 import client from '@/shared/api/client';
 import { cn } from '@/shared/lib/utils';
@@ -25,7 +25,7 @@ function iconoDe(it) {
   if (/^lead-/.test(t)) return UserPlus;
   if (/assign|asign|lead/.test(t)) return Users;
   if (/pay|pago|cobro|venta|conversion/.test(t)) return CreditCard;
-  if (/diploma|certif/.test(t)) return Certificate;
+  if (/diploma|certif/.test(t)) return Medal;
   if (/remind|recordatorio|^rem-/.test(t)) return Clock;
   return Bell;
 }
@@ -161,9 +161,11 @@ export default function NotificationsBell({ collapsed = false, className = '', e
       const vw = window.innerWidth;
       const vh = window.innerHeight;
       const width = Math.min(desiredWidth, vw - margin * 2);
-      let top = rect.bottom + 6;
+      // Al lado del buscador del menú (#1441), a la altura de la raya de la cabecera:
+      // sale por encima de la campana, junto al borde del menú. En otro sitio, debajo.
+      let top = enLateral ? Math.max(margin, rect.top - 4) : rect.bottom + 6;
       // En el menú de la izquierda se abre hacia la derecha; arriba a la derecha, hacia la izquierda.
-      let left = rect.left < vw / 2 ? rect.left - 4 : rect.right - width;
+      let left = rect.left < vw / 2 ? rect.left - 5 : rect.right - width;
       if (left < margin) left = margin;
       if (left + width + margin > vw) left = vw - width - margin;
       const maxHeight = 360;
@@ -179,7 +181,7 @@ export default function NotificationsBell({ collapsed = false, className = '', e
       window.removeEventListener('resize', compute);
       window.removeEventListener('scroll', compute, true);
     };
-  }, [open]);
+  }, [open, enLateral]);
 
   useEffect(() => {
     if (!open) return;
@@ -300,7 +302,7 @@ export default function NotificationsBell({ collapsed = false, className = '', e
                           onClick={() => handleItemClick(it)}
                           className={cn(
                             'grid w-full grid-cols-[28px_minmax(0,1fr)] gap-2.5 border-b border-border/60 px-4 py-3 text-left text-[13px] transition-colors',
-                            sinLeer ? 'bg-info-soft/50 hover:bg-info-soft/70' : 'hover:bg-muted/50',
+                            sinLeer ? 'bg-seleccion hover:bg-info-soft' : 'hover:bg-muted/50',
                           )}
                         >
                           {/* Lo vencido o urgente, con el icono en rojo: el círculo sigue gris. */}
@@ -327,7 +329,7 @@ export default function NotificationsBell({ collapsed = false, className = '', e
             <button
               type="button"
               onClick={() => { setOpen(false); navigate('/notificaciones'); }}
-              className="block w-full px-4 py-2.5 text-left text-[13px] text-primary-text hover:underline"
+              className="block w-full px-4 py-2.5 text-left text-[13px] text-primary hover:underline"
             >
               Ver todos los avisos
             </button>

@@ -46,7 +46,7 @@ export function CifraFranja({ titulo, cifra, detalle, ayuda }: {
   return (
     <div className="min-w-0 px-4 py-3.5 lg:px-6" title={ayuda}>
       <p className="truncate text-[12.5px] text-muted-foreground">{titulo}</p>
-      <p className="mt-0.5 text-xl font-semibold tabular-nums leading-tight tracking-[-0.01em]">{cifra}</p>
+      <p className="mt-0.5 text-xl font-semibold tabular-nums leading-[1.45] tracking-[-0.01em]">{cifra}</p>
       {detalle != null && <p className="truncate text-xs text-tenue">{detalle}</p>}
     </div>
   );
