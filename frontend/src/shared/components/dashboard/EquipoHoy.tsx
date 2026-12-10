@@ -72,8 +72,10 @@ export default function EquipoHoy({ projectId = null, projectIds = null }: Props
   if (!puede || !filas || filas.length === 0) return null;
 
   return (
-    <section aria-labelledby="hoy-equipo-titulo" data-recorrido="hoy-equipo" className="rounded-lg border border-border bg-card">
-      <div className="flex items-center justify-between px-4 pt-3.5 pb-2">
+    // Rediseño #1441: sin tarjeta; vive en la columna de la derecha, que ya trae su raya.
+    // Título a 16/22, cabecera de 36 px en gris de fondo y filas de 44.
+    <section aria-labelledby="hoy-equipo-titulo" data-recorrido="hoy-equipo" className="bg-card">
+      <div className="flex items-center justify-between px-4 pb-1.5 pt-4 lg:px-[22px]">
         <h2 id="hoy-equipo-titulo" className="text-sm font-semibold">El equipo hoy</h2>
         {conCola && (
           <button type="button" onClick={() => navigate('/prospectos/cola')} className="text-xs font-medium text-muted-foreground hover:text-foreground">
@@ -81,42 +83,42 @@ export default function EquipoHoy({ projectId = null, projectIds = null }: Props
           </button>
         )}
       </div>
-      <table className="w-full text-[13px]">
-        <thead className="border-y border-border bg-muted/40">
+      <table className="w-full border-collapse text-[13.5px]">
+        <thead>
           <tr>
-            <th className="px-4 py-1.5 text-left text-xs font-medium text-muted-foreground">Gestora</th>
-            {conCola && <th className="px-2 py-1.5 text-left text-xs font-medium text-muted-foreground">Cola</th>}
-            <th className="px-4 py-1.5 text-right text-xs font-medium text-muted-foreground">Hechas</th>
+            <th className="h-9 whitespace-nowrap border-b border-border bg-background px-3.5 pl-4 text-left text-[12.5px] font-medium text-tenue lg:pl-[22px]">Gestora</th>
+            {conCola && <th className="h-9 whitespace-nowrap border-b border-border bg-background px-3.5 text-left text-[12.5px] font-medium text-tenue">Cola</th>}
+            <th className="h-9 whitespace-nowrap border-b border-border bg-background px-3.5 text-right text-[12.5px] font-medium text-tenue">Hechas</th>
           </tr>
         </thead>
-        <tbody className="divide-y divide-border">
+        <tbody>
           {filas.map((f) => {
             const total = f.quedan == null ? null : f.hechas + f.quedan;
             const pct = total ? Math.round((f.hechas / total) * 100) : 0;
             return (
-              <tr key={f.id}>
-                <td className="px-4 py-2">
-                  <span className="flex min-w-0 items-center gap-2">
-                    <span className="flex h-6 w-6 flex-shrink-0 items-center justify-center rounded-full bg-muted text-[10px] font-semibold text-muted-foreground">
+              <tr key={f.id} className="[&>td]:h-11 [&>td]:border-b [&>td]:border-border/60">
+                <td className="px-3.5 pl-4 lg:pl-[22px]">
+                  <span className="flex min-w-0 items-center gap-[9px] font-medium">
+                    <span className="grid h-6 w-6 flex-shrink-0 place-items-center rounded-full bg-muted text-[10px] font-semibold text-muted-foreground">
                       {iniciales(f.nombre)}
                     </span>
-                    <span className="truncate font-medium">{f.nombre}</span>
+                    <span className="truncate">{f.nombre}</span>
                   </span>
                 </td>
                 {conCola && (
-                  <td className="w-24 px-2 py-2">
+                  <td className="px-3.5">
                     {total != null && (
                       <span
-                        className="block h-1.5 w-full overflow-hidden rounded-full bg-muted"
+                        className="block h-1.5 w-[72px] overflow-hidden rounded-[3px] bg-muted"
                         role="img"
                         aria-label={`${f.hechas} de ${total}`}
                       >
-                        <span className="block h-full rounded-full bg-foreground/70" style={{ width: `${pct}%` }} />
+                        <span className="block h-full bg-muted-foreground" style={{ width: `${pct}%` }} />
                       </span>
                     )}
                   </td>
                 )}
-                <td className="whitespace-nowrap px-4 py-2 text-right tabular-nums">
+                <td className="whitespace-nowrap px-3.5 text-right tabular-nums">
                   {total != null ? `${f.hechas} de ${total}` : f.hechas}
                 </td>
               </tr>

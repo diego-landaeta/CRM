@@ -26,10 +26,13 @@ import { cn } from '@/shared/lib/utils';
  *  - backTo / backLabel: el enlace de vuelta de las pantallas que cuelgan de
  *    otra (las ocho de Configuracion). Dentro del marco va encima del titulo,
  *    pequeno, que es donde se busca el camino de vuelta.
+ *  - detalle: un dato corto que SÍ se ve al lado del título, en gris (el día en
+ *    «Hoy»). El subtítulo no se ve en la barra; este sí, y solo lo pone quien lo pide.
  */
 export default function PageHeader({
   title,
   subtitle = null,
+  detalle = null,
   actions = null,
   breadcrumbs = null,
   backTo = null,
@@ -76,7 +79,11 @@ export default function PageHeader({
           )}
           {/* Rediseño #1441: en la barra, solo el título; el subtítulo, al pasar
               el ratón y para lectores de pantalla (la barra no se parte en dos). */}
-          <h1 className="truncate text-[15px] font-semibold leading-tight max-lg:text-[17px]" title={typeof subtitle === 'string' ? subtitle : undefined}>{title}</h1>
+          {/* Con detalle, título y dato en una línea, a 10 px (letra de 13, gris tenue). */}
+          <div className="flex min-w-0 items-baseline gap-2.5">
+            <h1 className="truncate text-[15px] font-semibold leading-tight max-lg:text-[17px]" title={typeof subtitle === 'string' ? subtitle : undefined}>{title}</h1>
+            {detalle && <span className="min-w-0 truncate text-[13px] text-tenue">{detalle}</span>}
+          </div>
           {subtitle && <p className="sr-only">{subtitle}</p>}
         </div>
         {actions && (
@@ -102,6 +109,7 @@ export default function PageHeader({
         {volver && <div className="mb-1">{volver}</div>}
         {breadcrumbs && <div className="mb-1">{breadcrumbs}</div>}
         <h1 className="text-titulo truncate">{title}</h1>
+        {detalle && <p className="text-[13px] text-tenue">{detalle}</p>}
         {subtitle && (
           <p className="text-muted-foreground text-secundario mt-0.5 truncate">{subtitle}</p>
         )}

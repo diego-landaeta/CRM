@@ -5,7 +5,7 @@ import client from '@/shared/api/client';
 import { useProjectContext } from '@/contexts/ProjectContext';
 import usePermission from '@/shared/hooks/usePermission';
 import { ponerAmbito } from '@/shared/lib/ambitoInforme';
-import { cn } from '@/shared/lib/utils';
+import { Button } from '@/shared/components/ui/button';
 
 /**
  * «NECESITA TU ATENCIÓN» (rediseño #1441). Lo que espera a alguien, sacado de
@@ -153,43 +153,37 @@ export default function NecesitaTuAtencion() {
   const cargando = pendientes > 0;
 
   return (
-    <section aria-labelledby="hoy-atencion-titulo" data-recorrido="hoy-atencion" className="rounded-lg border border-border bg-card">
-      <h2 id="hoy-atencion-titulo" className="px-4 pt-3.5 pb-2 text-sm font-semibold">Necesita tu atención</h2>
+    // Rediseño #1441: sin tarjeta; es la columna de la izquierda, con el título a
+    // 16/24 y filas de 12/24 separadas por una raya fina (16 a los lados en el móvil).
+    <section aria-labelledby="hoy-atencion-titulo" data-recorrido="hoy-atencion" className="bg-card">
+      <h2 id="hoy-atencion-titulo" className="px-4 pb-1.5 pt-4 text-sm font-semibold lg:px-6">Necesita tu atención</h2>
       {visibles.length > 0 && (
-        <ul className="divide-y divide-border border-t border-border">
+        <ul>
           {visibles.map((f, i) => (
-            <li key={f.clave} className="flex items-center gap-3 px-4 py-3">
-              <span className="flex h-8 w-8 flex-shrink-0 items-center justify-center rounded-md bg-muted text-muted-foreground">
+            <li key={f.clave} className="grid grid-cols-[28px_1fr_auto] items-center gap-3 border-b border-border/60 px-4 py-3 lg:px-6">
+              <span className="grid h-7 w-7 place-items-center rounded-[7px] bg-muted text-muted-foreground">
                 <f.icono size={16} aria-hidden="true" />
               </span>
-              <div className="min-w-0 flex-1">
-                <p className="truncate text-sm font-medium">{f.titulo}</p>
+              <div className="min-w-0">
+                <p className="truncate text-sm font-semibold">{f.titulo}</p>
                 <p className="truncate text-[13px] text-muted-foreground">{f.detalle}</p>
               </div>
-              <button
-                type="button"
-                onClick={() => navigate(f.a)}
-                className={cn(
-                  'inline-flex h-7 flex-shrink-0 items-center rounded-md px-2.5 text-xs font-medium transition-colors',
-                  i === 0
-                    ? 'bg-primary text-primary-foreground hover:bg-primary/90'
-                    : 'border border-border bg-card hover:bg-muted',
-                )}
-              >
+              {/* Un solo botón azul por zona: el de la primera fila. */}
+              <Button type="button" size="sm" variant={i === 0 ? 'default' : 'outline'} onClick={() => navigate(f.a)}>
                 {f.boton}
-              </button>
+              </Button>
             </li>
           ))}
         </ul>
       )}
       {cargando && visibles.length === 0 && (
-        <div className="space-y-2 border-t border-border px-4 py-3" aria-hidden="true">
+        <div className="space-y-2 px-4 py-3 lg:px-6" aria-hidden="true">
           <div className="h-4 w-2/3 animate-pulse rounded bg-muted" />
           <div className="h-4 w-1/2 animate-pulse rounded bg-muted" />
         </div>
       )}
       {!cargando && visibles.length === 0 && (
-        <p className="flex items-center gap-2 border-t border-border px-4 py-3 text-[13px] text-muted-foreground">
+        <p className="flex items-center gap-2 border-b border-border/60 px-4 py-3 text-[13px] text-muted-foreground lg:px-6">
           <CheckCircle size={16} className="text-success" aria-hidden="true" />
           Nada pendiente por aquí. Todo al día.
         </p>

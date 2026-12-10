@@ -32,6 +32,8 @@ export interface CifrasDeHoyProps {
   stats: { sin_asignar?: number } | null;
   /** De `/leads/today`. */
   today: { nuevos_hoy?: number; nuevos_mes?: number; inactivos?: number } | null;
+  /** En la columna de la derecha (la de una gestora): de dos en dos, sin franja. */
+  enPanel?: boolean;
 }
 
 interface Cifras { cobrado: number; cobros: number; ventas: number; vendido: number }
@@ -44,11 +46,12 @@ const cuantos = (n: number, uno: string, varios: string) => `${numero(n)} ${Numb
 
 function Tarjeta({ titulo, cifra, detalle, ayuda }: { titulo: string; cifra: string; detalle: string; ayuda: string }) {
   return (
-    // Rediseño #1441: una celda de la franja (sin borde propio; las líneas las pone la franja).
-    <div className="bg-card px-4 py-3" title={ayuda}>
-      <p className="text-[13px] text-muted-foreground">{titulo}</p>
-      <p className="mt-0.5 text-2xl font-semibold tabular-nums leading-tight">{cifra}</p>
-      <p className="mt-0.5 text-xs text-muted-foreground">{detalle}</p>
+    // Rediseño #1441: una celda de la franja, 14 px arriba y abajo y 24 a los lados
+    // (16 en el móvil). Las rayas entre celdas las pone la franja.
+    <div className="min-w-0 px-4 py-3.5 lg:px-6" title={ayuda}>
+      <p className="truncate text-[12.5px] text-muted-foreground">{titulo}</p>
+      <p className="mt-0.5 text-xl font-semibold tabular-nums leading-tight tracking-[-0.01em]">{cifra}</p>
+      <p className="truncate text-xs text-tenue">{detalle}</p>
     </div>
   );
 }
@@ -74,7 +77,7 @@ function Alerta({ icono: Icono, cifra, texto, ayuda, onClick }: {
   );
 }
 
-export default function CifrasDeHoy({ stats, today }: CifrasDeHoyProps) {
+export default function CifrasDeHoy({ stats, today, enPanel = false }: CifrasDeHoyProps) {
   const navigate = useNavigate();
   const { activeProject, activeIssuerId } = useProjectContext();
   const [mes, setMes] = useState<Cifras | null>(null);
@@ -111,9 +114,19 @@ export default function CifrasDeHoy({ stats, today }: CifrasDeHoyProps) {
 
   return (
     // `data-recorrido`: los sitios que señala el recorrido de «Hoy» (#928).
-    // Rediseño #1441: una franja; el fondo de borde asoma por el hueco de 1 px entre celdas.
-    // En el móvil van de dos en dos: si la última cifra queda sola, ocupa la fila entera.
-    <section aria-label="Las cifras de hoy" data-recorrido="hoy-cifras" className="grid grid-cols-2 gap-px overflow-hidden rounded-lg border border-border bg-border max-lg:[&>*:nth-last-child(2):nth-child(odd)]:col-span-2 lg:grid-flow-col lg:auto-cols-fr lg:grid-cols-none">
+    // Rediseño #1441: una franja a todo el ancho, con raya abajo y una fina entre
+    // celdas. En el móvil (y en la columna de una gestora) van de dos en dos: si la
+    // última cifra queda sola, ocupa la fila entera.
+    <section
+      aria-label="Las cifras de hoy"
+      data-recorrido="hoy-cifras"
+      className={cn(
+        'grid grid-cols-2 bg-card [&>*]:border-border/60',
+        enPanel
+          ? '[&>*]:border-b [&>*:nth-child(odd)]:border-r [&>*:nth-last-child(2):nth-child(odd)]:col-span-2 [&>*:nth-last-child(2):nth-child(odd)]:border-r-0'
+          : 'border-b border-border max-lg:[&>*]:border-b max-lg:[&>*:nth-child(odd)]:border-r max-lg:[&>*:nth-last-child(2):nth-child(odd)]:col-span-2 max-lg:[&>*:nth-last-child(2):nth-child(odd)]:border-r-0 lg:flex lg:[&>*+*]:border-l lg:[&>*]:flex-1',
+      )}
+    >
       {mes && (
         <Tarjeta
           titulo="Cobrado"
@@ -144,7 +157,7 @@ export default function CifrasDeHoy({ stats, today }: CifrasDeHoyProps) {
         detalle={`este mes · ${numero(today?.nuevos_hoy || 0)} hoy`}
         ayuda="Prospectos entrados este mes, por su fecha de solicitud."
       />
-      <div data-recorrido="hoy-alertas" className="col-span-2 flex flex-col justify-center gap-1 bg-card px-2 py-2 lg:col-span-1">
+      <div data-recorrido="hoy-alertas" className={cn('col-span-2 flex flex-col justify-center gap-1 !border-b-0 px-2 py-2 max-lg:!border-r-0', enPanel ? '!border-r-0' : 'lg:px-4')}>
         <Alerta
           icono={UserMinus}
           cifra={Number(stats?.sin_asignar || 0)}
