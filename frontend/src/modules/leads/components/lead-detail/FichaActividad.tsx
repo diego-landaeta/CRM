@@ -1,4 +1,4 @@
-import { useMemo, type ReactNode } from 'react';
+import { useMemo, useState, type ReactNode } from 'react';
 import {
   Phone, WhatsappLogo, EnvelopeSimple, NotePencil, CreditCard, Check, ArrowsClockwise, PencilSimple,
   ChartLineUp, Clock, Bell,
@@ -83,6 +83,18 @@ function FilaSuceso({ s }: { s: Suceso }) {
 }
 
 /**
+ * Lo que toca hacer ya con esta persona: la primera cuota vencida o, si no hay, el
+ * recordatorio que ya pasó (o es de hoy) más antiguo. Lo usan el «Pendiente» del PC
+ * y el del móvil.
+ */
+export function loQuePende(resumen: ResumenDeLaFicha, reminders: Reminder[]) {
+  const vencida = resumen.cuotas.find((c) => cuotaVencida(c));
+  const recordatorio = reminders.filter((r) => !r.completado && (yaPaso(r.fecha_recordatorio) || haceCuanto(r.fecha_recordatorio) === 'hoy'))
+    .sort((a, b) => ts(a.fecha_recordatorio) - ts(b.fecha_recordatorio))[0];
+  return { vencida, recordatorio };
+}
+
+/**
  * Lo que toca hacer ya con esta persona, encima de todo: una cuota vencida o un
  * recordatorio que ya pasó. Solo uno, el más urgente; si no hay nada, no sale.
  */
@@ -90,9 +102,7 @@ function Pendiente({ resumen, reminders, onIrAPagos, onPosponer, onHecho }: {
   resumen: ResumenDeLaFicha; reminders: Reminder[];
   onIrAPagos: () => void; onPosponer: () => void; onHecho: (id: number) => void;
 }) {
-  const vencida = resumen.cuotas.find((c) => cuotaVencida(c));
-  const recordatorio = reminders.filter((r) => !r.completado && (yaPaso(r.fecha_recordatorio) || haceCuanto(r.fecha_recordatorio) === 'hoy'))
-    .sort((a, b) => ts(a.fecha_recordatorio) - ts(b.fecha_recordatorio))[0];
+  const { vencida, recordatorio } = loQuePende(resumen, reminders);
   if (!vencida && !recordatorio) return null;
   const caja = 'mx-7 mb-1 mt-4 flex items-center gap-3 rounded-[10px] border border-border px-4 py-3.5';
   const ghost = 'inline-flex h-7 items-center gap-[7px] rounded-[7px] px-2.5 text-[13px] font-medium text-muted-foreground transition-colors hover:bg-muted hover:text-foreground';
@@ -190,6 +200,56 @@ export default function FichaActividad({
           </div>
         </PanelPestana>
       )}
+    </div>
+  );
+}
+
+type FiltroActividad = 'todo' | 'notas' | 'llamadas' | 'whatsapp';
+
+/**
+ * «Actividad» de la ficha en el móvil: la misma lista que «Todo» en el PC, con sus
+ * filtros (Notas, Llamadas, WhatsApp). Lo que hay que hacer ya va en «Resumen», y
+ * pagos y campus tienen su pestaña.
+ */
+export function ActividadEnMovil({ interacciones, timeline, resumen, onNuevaInteraccion }: {
+  interacciones: Interaction[];
+  timeline: TimelineItem[];
+  resumen: ResumenDeLaFicha;
+  onNuevaInteraccion: () => void;
+}) {
+  const [filtro, setFiltro] = useState<FiltroActividad>('todo');
+  const sucesos = useMemo(() => sucesosDeLaFicha(interacciones, timeline, resumen), [interacciones, timeline, resumen]);
+  const tipo: Record<Exclude<FiltroActividad, 'todo'>, Interaction['tipo']> = { notas: 'nota', llamadas: 'llamada', whatsapp: 'whatsapp' };
+  const lista = filtro === 'todo'
+    ? sucesos
+    : sucesos.filter((s) => s.id.startsWith('i-') && interacciones.find((i) => `i-${i.id}` === s.id)?.tipo === tipo[filtro]);
+  const vacio: Record<FiltroActividad, string> = {
+    todo: 'Aún no ha pasado nada con esta persona.', notas: 'Sin notas.', llamadas: 'Sin llamadas apuntadas.', whatsapp: 'Sin WhatsApp apuntados.',
+  };
+  return (
+    <div className="min-w-0">
+      <Pestanas<FiltroActividad>
+        etiqueta="Qué actividad se ve"
+        className="px-4"
+        activa={filtro}
+        onCambiar={setFiltro}
+        pestanas={[
+          { clave: 'todo', texto: 'Todo' },
+          { clave: 'notas', texto: 'Notas' },
+          { clave: 'llamadas', texto: 'Llamadas' },
+          { clave: 'whatsapp', texto: 'WhatsApp' },
+        ]}
+      />
+      <PanelPestana className="px-4">
+        <div className="flex justify-end pt-3">
+          <button type="button" onClick={onNuevaInteraccion} className="text-[13px] font-medium text-primary hover:underline">+ Nueva interacción</button>
+        </div>
+        {lista.length ? (
+          <ul>{lista.map((s) => <FilaSuceso key={s.id} s={s} />)}</ul>
+        ) : (
+          <p className="py-10 text-center text-[13px] text-muted-foreground">{vacio[filtro]}</p>
+        )}
+      </PanelPestana>
     </div>
   );
 }
