@@ -743,11 +743,11 @@ export default function CommandPalette() {
   let runningIdx = 0;
   return (
     <div role="dialog" aria-label="Búsqueda rápida" className="fixed inset-0 !m-0 z-[60] flex items-start justify-center pt-[15vh]">
-      <div className="absolute inset-0 bg-black/40 backdrop-blur-sm" onClick={() => setOpen(false)} />
-      <div className="relative bg-card rounded-lg border border-border shadow-dialog w-full max-w-xl mx-4 overflow-hidden">
+      <div className="absolute inset-0 bg-black/40" onClick={() => setOpen(false)} />
+      <div className="relative bg-card rounded-xl border border-border shadow-dialog w-full max-w-2xl mx-4 overflow-hidden">
         {/* Search input */}
         <div className="flex items-center gap-2 sm:gap-3 px-3 sm:px-5 border-b border-border">
-          <MagnifyingGlass size={18} className="text-muted-foreground flex-shrink-0" />
+          <MagnifyingGlass size={16} className="text-muted-foreground flex-shrink-0" />
           <input
             ref={inputRef}
             value={query}
@@ -758,10 +758,10 @@ export default function CommandPalette() {
             aria-expanded="true"
             aria-controls="command-palette-results"
             aria-activedescendant={flatItems[selectedIdx] ? `command-palette-opcion-${selectedIdx}` : undefined}
-            className="min-w-0 w-full h-12 sm:h-14 bg-transparent text-sm outline-none placeholder:text-muted-foreground"
+            className="min-w-0 w-full h-12 bg-transparent text-[15px] outline-none placeholder:text-muted-foreground"
           />
           {searching && <span className="hidden sm:inline text-[10px] text-muted-foreground font-mono animate-pulse flex-shrink-0">buscando…</span>}
-          <kbd className="hidden sm:inline-flex items-center gap-0.5 px-2 py-1 rounded-md bg-muted text-[10px] font-medium text-muted-foreground border border-border flex-shrink-0">
+          <kbd className="hidden sm:inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded bg-card text-[11px] text-muted-foreground border border-border flex-shrink-0">
             ESC
           </kbd>
         </div>
@@ -785,7 +785,7 @@ export default function CommandPalette() {
           ) : (
             groups.map((group) => (
               <div key={group.label} className="mb-1">
-                <p className="text-xs font-medium text-muted-foreground/60 px-3 py-1.5">
+                <p className="text-xs font-medium text-muted-foreground px-3 pt-2 pb-1">
                   {group.label}
                 </p>
                 {group.items.map((item) => {
@@ -801,18 +801,16 @@ export default function CommandPalette() {
                       aria-selected={active}
                       onClick={() => executeItem(item)}
                       onMouseEnter={() => setSelectedIdx(idx)}
-                      className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-md text-[13px] transition-colors ${
-                        active ? 'bg-primary/10 text-primary' : 'text-foreground hover:bg-muted'
+                      className={`w-full flex items-center gap-3 px-3 h-9 rounded-md text-[13.5px] transition-colors ${
+                        active ? 'bg-muted text-foreground' : 'text-foreground hover:bg-muted/60'
                       }`}
                     >
-                      <Icon size={16} weight={active ? 'duotone' : 'regular'} className="flex-shrink-0" />
-                      <div className="flex-1 min-w-0 text-left">
-                        <span className="font-medium block truncate">{item.label}</span>
-                        {item.sublabel && (
-                          <span className="text-[11px] text-muted-foreground truncate block">{item.sublabel}</span>
-                        )}
-                      </div>
-                      <ArrowRight size={12} className="ml-auto opacity-30 flex-shrink-0" />
+                      <Icon size={16} weight="regular" className="flex-shrink-0 text-muted-foreground" />
+                      {/* Rediseño #1441: una línea por resultado; el detalle, a la derecha. */}
+                      <span className="min-w-0 flex-1 truncate text-left">{item.label}</span>
+                      {item.sublabel && (
+                        <span className="max-w-[45%] truncate text-xs text-muted-foreground">{item.sublabel}</span>
+                      )}
                     </button>
                   );
                 })}
@@ -822,11 +820,11 @@ export default function CommandPalette() {
         </div>
 
         {/* Footer */}
-        <div className="hidden sm:flex px-4 py-2.5 border-t border-border items-center gap-4 text-[10px] text-muted-foreground">
-          <span className="flex items-center gap-1"><kbd className="px-1.5 py-0.5 rounded bg-muted border border-border font-medium">↑↓</kbd> navegar</span>
-          <span className="flex items-center gap-1"><kbd className="px-1.5 py-0.5 rounded bg-muted border border-border font-medium">↵</kbd> seleccionar</span>
-          <span className="flex items-center gap-1"><kbd className="px-1.5 py-0.5 rounded bg-muted border border-border font-medium">esc</kbd> cerrar</span>
-          <span className="flex items-center gap-1"><kbd className="px-1.5 py-0.5 rounded bg-muted border border-border font-medium">?</kbd> atajos</span>
+        <div className="hidden sm:flex px-4 py-2 border-t border-border items-center gap-4 text-xs text-muted-foreground">
+          <span className="flex items-center gap-1"><kbd className="px-1 rounded border border-border text-[11px]">↑↓</kbd> navegar</span>
+          <span className="flex items-center gap-1"><kbd className="px-1 rounded border border-border text-[11px]">↵</kbd> seleccionar</span>
+          <span className="flex items-center gap-1"><kbd className="px-1 rounded border border-border text-[11px]">esc</kbd> cerrar</span>
+          <span className="flex items-center gap-1"><kbd className="px-1 rounded border border-border text-[11px]">?</kbd> atajos</span>
           {activeProject?.nombre && (
             <span className="ml-auto truncate min-w-0">en <strong>{activeProject.nombre}</strong></span>
           )}

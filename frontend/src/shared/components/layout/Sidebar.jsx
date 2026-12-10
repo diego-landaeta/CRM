@@ -1555,8 +1555,8 @@ export default function Sidebar({ onNavigate, collapsed = false, onToggleCollaps
         collapsed ? 'w-16 p-2' : 'w-60 lg:w-64 px-3 py-3'
       )}
     >
-      {/* La cabecera, en una fila (rediseño #1441): el logo pequeño, la marca y
-          su versión, y a la derecha configurar la marca y plegar el menú. Antes
+      {/* La cabecera, en una fila (rediseño #1441): el logo del proyecto, su nombre y
+          la versión, y a la derecha configurar la marca y plegar el menú. Antes
           eran tres bloques apilados (logo grande, nombre, «Configurar esta
           marca»): media pantalla antes de la primera entrada. Configurar sigue
           igual, para los mismos (admin y superadmin), ahora como icono. */}
@@ -1572,7 +1572,12 @@ export default function Sidebar({ onNavigate, collapsed = false, onToggleCollaps
         )}
         {!collapsed && (
           <div className="flex min-w-0 flex-1 items-center gap-1.5">
-            <span className="font-semibold text-sm text-foreground truncate">{MARCA}</span>
+            {/* Rediseño #1441: al lado del logo, el nombre de lo que se está viendo (el
+                proyecto o la empresa), como en la propuesta; la marca del CRM, solo con
+                «Todos los proyectos» y al pasar el ratón. */}
+            <span className="font-semibold text-sm text-foreground truncate" title={MARCA}>
+              {activeIssuer?.nombreCorto || activeIssuer?.nombre || (activeProject && activeProject.id !== -1 && !activeProject.isAll ? activeProject.nombre : null) || MARCA}
+            </span>
             {/* La versión, la de Novedades (25/11): antes «BETA 1.0.0». */}
             {ETIQUETA_VERSION && (
               <span

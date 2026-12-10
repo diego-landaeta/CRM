@@ -219,16 +219,16 @@ export default function NotificationsBell({ collapsed = false, className = '' })
             style={{ position: 'fixed', top: pos.top, left: pos.left, width: pos.width }}
             className="bg-card border border-border rounded-xl shadow-popover z-[60] overflow-hidden animate-in fade-in zoom-in-95 duration-150"
           >
-            <header className="flex items-center justify-between px-4 py-3 border-b border-border">
+            <header className="flex items-center justify-between px-4 pt-3 pb-2.5 border-b border-border">
               <div>
                 <h3 className="font-semibold text-sm">Notificaciones</h3>
-                <p className="text-[11px] text-muted-foreground">
+                <p className="text-xs text-muted-foreground">
                   {unread === 0 ? 'Todo al día' : `${unread} sin atender`}
                 </p>
               </div>
               <button
                 onClick={() => { setOpen(false); navigate('/notificaciones'); }}
-                className="text-[11px] font-bold text-primary hover:underline flex items-center gap-1"
+                className="text-xs font-medium text-primary-text hover:underline flex items-center gap-1"
               >
                 Ver todas <ArrowRight size={10} weight="bold" />
               </button>
@@ -237,8 +237,8 @@ export default function NotificationsBell({ collapsed = false, className = '' })
             <div className="max-h-[360px] overflow-y-auto">
               {items.length === 0 ? (
                 <div className="px-4 py-10 text-center">
-                  <Bell size={28} className="mx-auto text-muted-foreground/40 mb-2" weight="thin" />
-                  <p className="text-xs text-muted-foreground">No tienes notificaciones nuevas</p>
+                  <Bell size={20} className="mx-auto text-muted-foreground mb-2" />
+                  <p className="text-[13px] text-muted-foreground">No tienes notificaciones nuevas</p>
                 </div>
               ) : (
                 <ul className="divide-y divide-border">
@@ -247,8 +247,8 @@ export default function NotificationsBell({ collapsed = false, className = '' })
                       <button
                         onClick={() => handleItemClick(it)}
                         className={cn(
-                          'w-full text-left px-4 py-3 hover:bg-muted/50 transition-colors flex items-start gap-3',
-                          it.notifId && !it.isRead ? 'bg-primary/5' : ''
+                          'w-full text-left px-4 py-2.5 hover:bg-muted/50 transition-colors flex items-start gap-3',
+                          it.notifId && !it.isRead ? 'bg-info-soft/60' : ''
                         )}
                       >
                         <span className={cn(
@@ -256,9 +256,11 @@ export default function NotificationsBell({ collapsed = false, className = '' })
                           it.kind === 'overdue' ? 'bg-destructive' : it.kind === 'urgent' ? 'bg-warning' : 'bg-info',
                         )} />
                         <div className="min-w-0 flex-1">
-                          <p className="text-sm font-semibold leading-tight">{it.title}</p>
-                          <p className="text-xs text-muted-foreground truncate">{it.body}</p>
-                          <p className="text-[10px] text-muted-foreground/70 mt-0.5">{fmtRelative(it.when)}</p>
+                          {/* Rediseño #1441: título y, debajo, el detalle con su cuándo en una línea. */}
+                          <p className="text-[13.5px] font-medium leading-snug">{it.title}</p>
+                          <p className="text-[13px] text-muted-foreground truncate">
+                            {it.body}{it.body && it.when ? ' · ' : ''}{fmtRelative(it.when)}
+                          </p>
                         </div>
                       </button>
                     </li>
