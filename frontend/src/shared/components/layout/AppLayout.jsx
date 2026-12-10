@@ -522,6 +522,7 @@ import BarraInferior from './BarraInferior';
 import PresentadorRecorrido from './PresentadorRecorrido';
 import RecorridoDeLaDireccion from './RecorridoDeLaDireccion';
 import { CabeceraProvider } from './CabeceraContext';
+import { ProveedorPestanasDelMenu, BarraDePestanasDelMenu } from './PestanasDelMenu';
 
 const FloatingDock = lazy(() => import('./FloatingDock'));
 const ShortcutsFAB = lazy(() => import('./ShortcutsFAB'));
@@ -682,6 +683,9 @@ export default function AppLayout() {
 
   return (
     <CabeceraProvider>
+    {/* Las pestañas de cada entrada del menú (#1441): la pantalla que trae las suyas
+        avisa, y la barra de arriba del contenido se aparta. */}
+    <ProveedorPestanasDelMenu>
     {/* En el móvil el fondo es blanco, como las barras de arriba y de abajo (#1441). */}
     <div className="min-h-screen bg-lienzo max-lg:bg-card">
       {/* Skip-to-content (a11y) — visible solo con foco por teclado */}
@@ -737,6 +741,9 @@ export default function AppLayout() {
           // queda tapado. El chat de WhatsApp mide este relleno para su alto.
           className="p-4 max-lg:pb-[calc(5rem+env(safe-area-inset-bottom))] lg:p-6 focus:outline-none"
         >
+        {/* Las pestañas de la entrada del menú en la que se está (#1441), en las
+            pantallas que no traen su propia barra. */}
+        <BarraDePestanasDelMenu />
         {/* El aviso de la facturación pausada (#765). Fuera del `key` de la ruta:
             no parpadea al cambiar de pantalla. Sin permiso o apagada, no pinta nada. */}
         <Suspense fallback={null}>
@@ -799,6 +806,7 @@ export default function AppLayout() {
         </Suspense>
       )}
     </div>
+    </ProveedorPestanasDelMenu>
     </CabeceraProvider>
   );
 }

@@ -263,7 +263,8 @@ describe('quién ve qué', () => {
   });
 
   it('el menú: un bloque que esa persona no tiene no se pinta y su paso se salta', async () => {
-    // Una gestora sin Finanzas ni Configuración.
+    // Una gestora sin Dinero ni lo de «Más» (#1441: Configuración pasó a Ajustes, y su
+    // «Mi cuenta» sí la tiene).
     yo.current = { id: 41, role: 'gestor', nombre: 'Marta' };
     for (const p of ['leads.view', 'ventas.view', 'proceso.view']) permisos.add(p);
     render(PANTALLAS['menu-bloques'].pintar());
@@ -272,7 +273,7 @@ describe('quién ve qué', () => {
     await screen.findByRole('dialog', { name: 'El menú, por bloques' }, { timeout: 3000 });
     const vistos = recorrer(8);
     expect(vistos).not.toContain('Dinero');
-    expect(vistos).not.toContain('Configuración');
+    expect(vistos).not.toContain('Más');
     expect(vistos).toContain('El bloque Hoy');
     expect(vistos.at(-1)).toBe('Y listo');
   });

@@ -100,7 +100,9 @@ export default function FinanzasLayout() {
 
   return (
     <div className="flex flex-col h-full">
-      {conSubmenu && <SubNav tabs={tabs} sectionLabel={enCobros ? 'Cobros' : 'Finanzas'} sectionIcon={Calculator} />}
+      {/* `conMenu` (#1441): fuera de Cobros (que ya trae las suyas) y de IA, las pestañas
+          de la entrada del menú en la que se está: Resumen, Facturación o Pagos y equipo. */}
+      {conSubmenu && <SubNav tabs={tabs} sectionLabel={enCobros ? 'Cobros' : 'Finanzas'} sectionIcon={Calculator} conMenu={!enCobros && !enIA} />}
       {/* El relleno del contenido pasa a esta caja, con el mismo aire de antes: el
           `overflow` recorta en el borde del relleno, y así una pantalla de borde a
           borde (márgenes negativos, Impagos) no sale cortada por los lados. */}

@@ -38,7 +38,7 @@ vi.mock('@/shared/components/layout/SelectorProyecto', () => ({
   default: ({ chip }) => <button type="button" data-chip={chip ? 'si' : 'no'}>Psiko Aprende</button>,
 }));
 
-import Sidebar, { entradasVisiblesDelMenu } from '@/shared/components/layout/Sidebar';
+import Sidebar, { entradasVisiblesDelMenu, entradasDelMenu, destinoDeLaEntrada, entradaDeLaRuta } from '@/shared/components/layout/Sidebar';
 import BarraInferior from '@/shared/components/layout/BarraInferior';
 
 beforeEach(() => { estado.can = () => true; localStorage.clear(); });
@@ -102,16 +102,19 @@ describe('la barra de abajo del móvil', () => {
 describe('el «Más» del móvil', () => {
   const montarMas = () => render(<MemoryRouter><Sidebar movil onNavigate={() => {}} /></MemoryRouter>);
 
-  it('enseña las mismas pantallas que el menú del PC, ni una más ni una menos', () => {
+  it('enseña las mismas entradas que el menú del PC, y por ellas llega a todas sus pantallas', () => {
     montarMas();
     const menu = screen.getByRole('navigation', { name: 'Menu principal' });
-    // Los grupos (Prospectos, WhatsApp…) se abren para ver sus pantallas.
-    for (const b of within(menu).queryAllByRole('button', { expanded: false })) fireEvent.click(b);
     const enMas = new Set(within(menu).getAllByRole('link').map((a) => a.getAttribute('href')));
-    const visibles = new Set(entradasVisiblesDelMenu({
-      user: { id: 3, nombre: 'Laura Méndez', role: 'gestor' }, can: estado.can, activeProject: { id: 1, nombre: 'Psiko Aprende', tipo: 'educacion' },
-    }).map((e) => e.to));
-    expect([...enMas].sort()).toEqual([...visibles].sort());
+    // Menú corto (#1441): una fila por entrada, que lleva a su primera pantalla; lo
+    // demás son pestañas dentro de su página.
+    const user = { id: 3, nombre: 'Laura Méndez', role: 'gestor' };
+    const entradas = entradasDelMenu({ user, can: estado.can, modules: undefined, projectType: undefined, soloColab: false });
+    expect([...enMas].sort()).toEqual([...new Set(entradas.map((e) => destinoDeLaEntrada(e.paginas)))].sort());
+    // Y ninguna se pierde: cada pantalla que tiene en el menú es de alguna entrada.
+    const visibles = entradasVisiblesDelMenu({ user, can: estado.can, activeProject: { id: 1, nombre: 'Psiko Aprende', tipo: 'educacion' } });
+    expect(visibles.length).toBeGreaterThan(entradas.length);
+    for (const p of visibles) expect(entradaDeLaRuta(p.to, entradas), p.to).toBeTruthy();
   });
 
   it('cada bloque lleva su ancla del recorrido y las filas miden 44 px', () => {

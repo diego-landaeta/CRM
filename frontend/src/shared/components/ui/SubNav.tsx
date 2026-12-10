@@ -3,6 +3,7 @@ import { cn } from '@/shared/lib/utils';
 import { useAuth } from '@/contexts/AuthContext';
 import usePermission from '@/shared/hooks/usePermission';
 import { rutaPermitida } from '@/shared/components/layout/Sidebar';
+import { useHayPestanasPropias, usePestanasDelMenu } from '@/shared/components/layout/PestanasDelMenu';
 
 interface Tab {
   label: string;
@@ -18,9 +19,35 @@ interface Props {
   sectionIcon?: any;
   /** Un sitio al principio de la fila para pestañas que pone la propia pantalla (Prospectos: Lista / Equipo). */
   hueco?: (el: HTMLElement | null) => void;
+  /**
+   * Rediseño #1441: enseña las pestañas de la entrada del menú en la que se está
+   * (lo que antes colgaba de ella), en lugar de `tabs`. Si la ruta no es de una
+   * entrada con pestañas, se queda con `tabs`.
+   */
+  conMenu?: boolean;
+  /** Con `conMenu`, las rutas que no se enseñan (las que ya pone la pantalla en el hueco). */
+  omitir?: string[];
 }
 
-export default function SubNav({ tabs, sectionLabel, sectionIcon: Icon, hueco }: Props) {
+/**
+ * La barra de pestañas de una pantalla. Avisa de que está (`useHayPestanasPropias`)
+ * para que la barra de la entrada del menú, encima del contenido, no salga también.
+ */
+export default function SubNav({ tabs, sectionLabel, sectionIcon, hueco, conMenu = false, omitir }: Props) {
+  useHayPestanasPropias();
+  const delMenu = usePestanasDelMenu() as { esGrupo: boolean; pestanas: Tab[] } | null;
+  if (conMenu && delMenu?.esGrupo) {
+    const fuera = omitir || [];
+    const suyas = delMenu.pestanas.filter((t) => !fuera.includes(t.to));
+    // Una sola pestaña no es una fila de pestañas: sin hueco que rellenar, nada.
+    if (suyas.length < 2 && !hueco) return null;
+    return <BarraDePestanas tabs={suyas} sectionLabel={sectionLabel} sectionIcon={sectionIcon} hueco={hueco} />;
+  }
+  return <BarraDePestanas tabs={tabs} sectionLabel={sectionLabel} sectionIcon={sectionIcon} hueco={hueco} />;
+}
+
+/** La fila de pestañas en sí, sin avisar a nadie: la usa también la barra de la entrada del menú. */
+export function BarraDePestanas({ tabs, sectionLabel, sectionIcon: Icon, hueco }: Omit<Props, 'conMenu' | 'omitir'>) {
   // Una pestaña que lleva a una pantalla sin permiso no se enseña (#631): con la
   // misma regla que el menú y la ruta. Antes Finanzas enseñaba a todos Nóminas,
   // Integraciones o Por cobrar, y al pulsar llegaba el 403. Sin el mapa de
