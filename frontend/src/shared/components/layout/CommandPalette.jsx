@@ -769,7 +769,7 @@ export default function CommandPalette() {
             className="h-full min-w-0 w-full bg-transparent text-[15px] outline-none placeholder:text-tenue"
           />
           {searching && <span className="hidden sm:inline text-[11px] text-tenue animate-pulse flex-shrink-0">buscando…</span>}
-          <kbd className="hidden sm:inline-flex flex-shrink-0 items-center rounded border border-border bg-card px-1 text-[11px] font-normal text-tenue">
+          <kbd className="hidden sm:inline-flex flex-shrink-0 items-center rounded border border-border bg-card px-1 font-sans text-[11px] font-normal text-tenue">
             Esc
           </kbd>
         </div>
@@ -840,9 +840,9 @@ export default function CommandPalette() {
         {/* Footer */}
         {/* «Esc» ya va arriba, junto a la búsqueda; aquí, moverse, abrir y los atajos. */}
         <div className="hidden sm:flex items-center gap-4 border-t border-border px-[18px] py-[9px] text-xs text-tenue">
-          <span className="flex items-center gap-1"><kbd className="rounded border border-border px-1 text-[11px] font-normal">↑↓</kbd> moverse</span>
-          <span className="flex items-center gap-1"><kbd className="rounded border border-border px-1 text-[11px] font-normal">Enter</kbd> abrir</span>
-          <span className="flex items-center gap-1"><kbd className="rounded border border-border px-1 text-[11px] font-normal">?</kbd> atajos</span>
+          <span className="flex items-center gap-1"><kbd className="rounded border border-border px-1 font-sans text-[11px] font-normal">↑↓</kbd> moverse</span>
+          <span className="flex items-center gap-1"><kbd className="rounded border border-border px-1 font-sans text-[11px] font-normal">Enter</kbd> abrir</span>
+          <span className="flex items-center gap-1"><kbd className="rounded border border-border px-1 font-sans text-[11px] font-normal">?</kbd> atajos</span>
           {activeProject?.nombre && (
             <span className="ml-auto truncate min-w-0">en <strong>{activeProject.nombre}</strong></span>
           )}
