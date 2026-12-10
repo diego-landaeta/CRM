@@ -106,8 +106,9 @@ describe('la cabecera de pantalla', () => {
     expect(hueco.className).toMatch(/sm:flex-nowrap/);
     const bloqueDelTitulo = screen.getByRole('heading', { level: 1 }).closest('div.min-w-0.flex-1');
     expect(bloqueDelTitulo.className).toMatch(/max-sm:min-w-40/);
-    // El selector, solo en el PC: en el móvil está en «Más».
-    expect(screen.getByRole('button', { name: 'Fono Aprende' }).className).toMatch(/max-lg:hidden/);
+    // El selector de proyecto ya no va en la cabecera (#1441): en el PC está arriba
+    // del menú lateral y en el móvil, en «Más».
+    expect(screen.queryByRole('button', { name: 'Fono Aprende' })).toBeNull();
   });
 
   it('al salir de la pantalla la barra deja de darla por ocupada', () => {
