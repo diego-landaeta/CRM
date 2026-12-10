@@ -79,10 +79,11 @@ describe('getSidebarLabelCatalog', () => {
   // concreto —que cambia cada vez que se reordena— sino que el catalogo
   // clasifique bien lo que le den. Tarea #70.
   it('un item suelto se clasifica como item', () => {
-    const principal = catalog.find((s) => s.section === 'Hoy');
-    expect(principal).toBeTruthy();
-    const dashboard = principal.labels.find((l) => l.label === 'Dashboard');
-    expect(dashboard).toEqual({ label: 'Dashboard', type: 'item' });
+    // Con el menú corto (#1441) el Dashboard es una pestaña de «Hoy»; Diplomas sigue suelta.
+    const alumnos = catalog.find((s) => s.section === 'Alumnos y campus');
+    expect(alumnos).toBeTruthy();
+    const diplomas = alumnos.labels.find((l) => l.label === 'Diplomas');
+    expect(diplomas).toEqual({ label: 'Diplomas', type: 'item' });
   });
 
   it('un item con hijos sale como group, y sus hijos como child', () => {
