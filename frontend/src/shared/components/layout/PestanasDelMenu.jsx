@@ -77,12 +77,13 @@ export function usePestanasDelMenu() {
 /**
  * La barra de pestañas de la entrada, encima del contenido, en las pantallas que
  * no traen la suya. «Hoy» no la lleva: la portada tiene sus propias pestañas, y
- * la cola y el seguimiento la enseñan para volver.
+ * la cola y el seguimiento la enseñan para volver. La ficha de algo (una ruta con
+ * su número: /prospectos/9001, /clientes/12…) tampoco: trae su vuelta y sus pestañas.
  */
 export function BarraDePestanasDelMenu() {
   const { pathname } = useLocation();
   const propias = useContext(Contexto)?.propias || 0;
   const delMenu = usePestanasDelMenu();
-  if (propias > 0 || pathname === '/' || !delMenu || delMenu.pestanas.length < 2) return null;
+  if (propias > 0 || pathname === '/' || /\/\d+(\/|$)/.test(pathname) || !delMenu || delMenu.pestanas.length < 2) return null;
   return <BarraDePestanas tabs={delMenu.pestanas} sectionLabel={delMenu.entrada.label} />;
 }
