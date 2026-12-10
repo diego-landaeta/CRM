@@ -170,6 +170,7 @@ export default function ColaDeHoy({ projectId = null, projectIds = null, onAbrir
   const { can } = usePermission();
   const puede = can('proceso.view');
   const conActividad = can('reports.mis_informes');
+  const llevaEquipo = can('ventas.view_equipo');
   const veCobros = can('accounting.por_cobrar');
   const veWhatsapp = can('whatsapp.usar') || can('whatsapp.supervisar');
   const linksEncendidos = useLinksPagoEncendidos();
@@ -239,11 +240,12 @@ export default function ColaDeHoy({ projectId = null, projectIds = null, onAbrir
         // A una gestora el servidor le da solo su fila; con más de una (quien
         // lleva equipo) «Hechas» no es suyo y no se enseña aquí.
         const gente = (act?.filas || []).filter((f) => f.user_id != null);
-        setHechas(gente.length === 1 ? Number(gente[0].personas || 0) : null);
+        // Sin fila, una gestora no ha atendido a nadie todavía: 0, no «nada».
+        setHechas(gente.length === 1 ? Number(gente[0].personas || 0) : (gente.length === 0 && !llevaEquipo ? 0 : null));
       })
       .catch(() => { if (vivo) setHechas(null); });
     return () => { vivo = false; };
-  }, [conActividad, activeProject?.id, activeIssuerId]);
+  }, [conActividad, llevaEquipo, activeProject?.id, activeIssuerId]);
 
   // Primero lo que espera dinero, luego quien ha escrito, luego la cola (en su orden).
   const todas = useMemo(() => [...cobros, ...mensajes, ...(cola || [])], [cobros, mensajes, cola]);
