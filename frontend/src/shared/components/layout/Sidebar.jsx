@@ -973,8 +973,13 @@ export function entradasDeSeccion(section, { user, can, modules, projectType, so
     .filter((item) => (item.agrupa ? item.children.some(ve) : ve(item)))
     // Quien solo supervisa tutores (UX 28/11, CRM#1266): en «Mi campus» no hay nada
     // suyo por corregir, así que el detalle dice lo que sí encuentra. La regla es la
-    // misma con la que la pantalla le abre la pestaña «Supervisión de tutores».
-    .map((item) => (item.detailSoloSupervisa && soloSupervisaTutores(can) ? { ...item, detail: item.detailSoloSupervisa } : item));
+    // misma con la que la pantalla le abre la pestaña «Supervisión de tutores». Vale
+    // también para «Mi campus» dentro de una entrada que agrupa (#1441).
+    .map((item) => {
+      const supervisa = soloSupervisaTutores(can);
+      const conDetalle = (it) => (it.detailSoloSupervisa && supervisa ? { ...it, detail: it.detailSoloSupervisa } : it);
+      return item.children ? { ...conDetalle(item), children: item.children.map(conDetalle) } : conDetalle(item);
+    });
 }
 
 /**
