@@ -1,5 +1,5 @@
 import { useState, useRef, useEffect } from 'react';
-import { CaretDown } from '@phosphor-icons/react';
+import { FunnelSimple, CaretDown } from '@phosphor-icons/react';
 import { useProjectContext } from '@/contexts/ProjectContext';
 import Portal from '@/shared/components/ui/portal';
 import { cn } from '@/shared/lib/utils';
@@ -27,7 +27,7 @@ const LOGO = MARCA.split(' ')[0];
  */
 // `chip`: el del «Más» del móvil (#1441), una píldora de una línea, sin logo.
 // `lateral`: la cabecera del menú en el PC (#1441): el logo, el nombre y la flecha, sin borde.
-export default function SelectorProyecto({ compacto = false, chip = false, lateral = false, className }) {
+export default function SelectorProyecto({ compacto = false, chip = false, lateral = false, filtro = false, className }) {
   const { activeProject, projects, switchProject, activeIssuer, switchIssuer } = useProjectContext();
   const [abierto, setAbierto] = useState(false);
   const [pos, setPos] = useState(null);
@@ -128,6 +128,8 @@ export default function SelectorProyecto({ compacto = false, chip = false, later
   let ultimaSociedad;
 
   return (
+    // `filtro`: el mismo selector como botón de la cabecera de una pantalla (Hoy, #1441).
+    // El recorrido busca el primero que se ve, que es el del menú.
     <div className={cn('relative min-w-0', className)} data-recorrido="cabecera-proyecto">
       <button
         type="button"
@@ -142,11 +144,17 @@ export default function SelectorProyecto({ compacto = false, chip = false, later
           'outline-none transition-colors hover:bg-muted',
           'focus:border-ring focus:ring-2 focus:ring-ring/20',
           lateral ? 'h-9 w-full min-w-0 gap-[9px] border-transparent bg-transparent px-1.5 text-sm font-semibold hover:bg-lienzo/70'
+          : filtro ? 'h-8 min-w-0 gap-[7px] rounded-[7px] px-3'
           : chip ? 'h-7 min-w-0 gap-1.5 px-2.5 font-normal text-muted-foreground'
             : compacto ? 'h-8 w-8 justify-center' : 'min-h-8 min-w-0 gap-2 py-0.5 pl-1 pr-2',
         )}
       >
-        {lateral ? (
+        {filtro ? (
+          <>
+            <FunnelSimple size={16} weight="regular" aria-hidden="true" className="shrink-0" />
+            <span className="min-w-0 max-w-[14rem] truncate">{etiquetaActual}</span>
+          </>
+        ) : lateral ? (
           <>
             <span aria-hidden="true" className="grid h-6 w-6 flex-none place-items-center rounded-[6px] bg-foreground text-[9px] font-bold tracking-tight text-background">{LOGO}</span>
             <span className="min-w-0 truncate">{etiquetaActual}</span>
@@ -158,7 +166,7 @@ export default function SelectorProyecto({ compacto = false, chip = false, later
             <CaretDown size={14} weight="regular" className="shrink-0" />
           </>
         ) : <ProjectAvatar project={activeProject} size="sm" />}
-        {!compacto && !chip && !lateral && (
+        {!compacto && !chip && !lateral && !filtro && (
           <>
             {/* La cuenta va DEBAJO, no al lado. En la misma linea le quitaba el
                 ancho al nombre y «CEDIA Investigacion y Desarrollo» se quedaba
