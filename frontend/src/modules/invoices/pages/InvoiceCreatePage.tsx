@@ -7,7 +7,7 @@ import client from '@/shared/api/client';
 import { CURRENCIES } from '../currencies';
 import { invoicesApi, NO_SE_CAMBIA_EMITIDA } from '../api/invoices.api';
 import AvisoFechaEnOrden, { motivoFueraDeOrden, type MargenFecha, type HuecoSerie } from '../components/AvisoFechaEnOrden';
-import type { Issuer, InvoiceItem } from '../api/invoices.api';
+import type { Issuer, InvoiceItem, CambioFecha } from '../api/invoices.api';
 import { emitirPreguntandoSiPasa } from '../lib/masQueLoCobrado';
 import { conversionsApi, type Conversion } from '@/modules/conversions/api/conversions.api';
 import { toast } from '@/shared/hooks/useToast';
@@ -32,6 +32,20 @@ interface LeadHit { id: number; nombre: string; email?: string | null; telefono?
 // salían con punto («360.00 €») justo en la pantalla donde se hace la factura.
 const importe = (n: number | string | null | undefined) =>
   (Number(n) || 0).toLocaleString('es-ES', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+
+const CAMPO_CAMBIO_LABEL: Record<string, string> = { fecha_emision: 'Fecha de emisión', fecha_pago: 'Fecha de pago', numero: 'Número' };
+function enHoraDeMadrid(fecha: string | null | undefined): string {
+  if (!fecha) return '—';
+  const d = new Date(fecha);
+  if (Number.isNaN(d.getTime())) return '—';
+  return d.toLocaleString('es-ES', { timeZone: 'Europe/Madrid', day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' });
+}
+function lineaDelCambio(c: CambioFecha): string {
+  const quien = c.usuario_nombre ? ` por ${c.usuario_nombre}` : '';
+  const cuando = ` el ${enHoraDeMadrid(c.creado_at)}`;
+  const campo = CAMPO_CAMBIO_LABEL[c.campo] || c.campo;
+  return `${campo}: de ${c.valor_anterior ?? '—'} a ${c.valor_nuevo ?? '—'}${quien}${cuando}`;
+}
 
 export default function InvoiceCreatePage() {
   const { activeProject, projects } = useProjectContext() as {
@@ -113,6 +127,7 @@ export default function InvoiceCreatePage() {
   const [fechaPago, setFechaPago] = useState('');
   const [fechasIniciales, setFechasIniciales] = useState({ emision: '', pago: '' });
   const [margenFecha, setMargenFecha] = useState<MargenFecha>(null);
+  const [cambiosFecha, setCambiosFecha] = useState<CambioFecha[]>([]);
   const [huecosSerie, setHuecosSerie] = useState<HuecoSerie[]>([]);
   const [numeroEditado, setNumeroEditado] = useState<number | null>(null);
   // Al cambiar el número en la edición, el margen de fechas es el del número
@@ -465,6 +480,7 @@ export default function InvoiceCreatePage() {
         setFechaPago(d10(f.fecha_pago));
         setFechasIniciales({ emision: d10(f.fecha_emision), pago: d10(f.fecha_pago) });
         setMargenFecha(f.margen_fecha ?? null);
+        setCambiosFecha(f.cambios_fecha ?? []);
         setHuecosSerie(f.huecos_serie ?? []);
         setNumeroEditado(f.numero ?? null);
       setDocTipo(f.tipo === 'proforma' ? 'proforma' : 'factura');
@@ -1057,6 +1073,14 @@ export default function InvoiceCreatePage() {
               huecos={huecosSerie} numeroActual={Number(numeroManual) || numeroEditado}
               onUsarHueco={esProforma || esRect ? undefined : (n) => setNumeroManual(String(n))}
               onUsarFecha={(f) => setFechaEmision(f)} />
+          )}
+          {editId && cambiosFecha.length > 0 && (
+            <section aria-label="Cambios" className="space-y-1.5">
+              <h3 className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground">Cambios</h3>
+              <ol className="space-y-1.5 text-sm">
+                {cambiosFecha.map((c, i) => <li key={i} className="pl-3 border-l-2 border-border">{lineaDelCambio(c)}</li>)}
+              </ol>
+            </section>
           )}
           <Field label="Pie de pago" htmlFor="factura-pie">
             <textarea autoComplete="off" id="factura-pie" value={piePago} onChange={(e) => setPiePago(e.target.value)} rows={2} placeholder="IBAN, vencimiento…" className={`${inputClass} h-auto py-2 resize-none`} />

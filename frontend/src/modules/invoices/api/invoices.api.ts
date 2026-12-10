@@ -85,6 +85,14 @@ export interface InvoiceSequence {
   ultimo_numero: number;
 }
 
+export interface CambioFecha {
+  campo: 'fecha_emision' | 'fecha_pago' | 'numero';
+  valor_anterior: string | null;
+  valor_nuevo: string | null;
+  creado_at: string;
+  usuario_nombre: string | null;
+}
+
 export interface Invoice {
   id: number;
   codigo: string | null;
@@ -95,6 +103,8 @@ export interface Invoice {
   /** Entre qué fechas puede ir la de emisión (la serie va en orden). Solo en GET /invoices/:id. */
   margen_fecha?: import('../components/AvisoFechaEnOrden').MargenFecha;
   huecos_serie?: import('../components/AvisoFechaEnOrden').HuecoSerie[];
+  /** Registro visible de cada cambio de fecha o de número (CRM#935). Solo en GET /invoices/:id. */
+  cambios_fecha?: CambioFecha[];
   cliente_nombre: string;
   /** 'empresa' o 'particular'. Decide el rótulo del cliente en el PDF. */
   cliente_tipo?: string | null;
