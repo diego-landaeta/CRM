@@ -18,7 +18,7 @@ import RangoRapido, { rangoDe } from '@/shared/components/ui/RangoRapido';
 import { esProyectoIA } from '@/shared/lib/proyectosIA';
 import useUrlFilters from '@/shared/hooks/useUrlFilters';
 import useAmbitoEnUrl from '@/shared/hooks/useAmbitoEnUrl';
-import { enteroDeUrl, fechaDeUrl, repartoDeUrl } from '@/modules/sales/lib/filtrosEnUrl';
+import { enteroDeUrl, fechaDeUrl, repartoDeUrl, booleanoDeUrl } from '@/modules/sales/lib/filtrosEnUrl';
 
 // Los filtros de la pantalla, en la dirección (#1194): recargar, volver atrás
 // desde la ficha de una venta o pasar el enlace los conserva. Lo que vale lo de
@@ -26,7 +26,7 @@ import { enteroDeUrl, fechaDeUrl, repartoDeUrl } from '@/modules/sales/lib/filtr
 // Las fechas: sin `desde`/`hasta` en la dirección, las de siempre (este mes, o
 // el año en curso en un proyecto IA). Borrar una a mano es «sin fecha» y se
 // escribe `SIN_FECHA`: si se quitara de la dirección volvería la de siempre.
-const FILTROS = { desde: '', hasta: '', gestora: '', curso: '', reparto: 'todas' };
+const FILTROS = { desde: '', hasta: '', gestora: '', curso: '', reparto: 'todas', cobradoDeMas: '' };
 const SIN_FECHA = 'no';
 const fechaDeLaDireccion = (valor: string, porDefecto: string) => (
   valor === SIN_FECHA ? '' : (fechaDeUrl(valor) || porDefecto)
@@ -69,8 +69,10 @@ const sumaDias = (d, n) => { const x = new Date(d); x.setDate(x.getDate() + n); 
   pastilla naranja vacia. Se calcula de lo pagado contra el total, que es lo
   que significaba.
 */
-function estadoDe(total: unknown, pagado: unknown): 'pagado' | 'parcial' | 'pendiente' {
+function estadoDe(total: unknown, pagado: unknown): 'pagado' | 'parcial' | 'pendiente' | 'cobrado de más' {
   const t = Number(total || 0), p = Number(pagado || 0);
+  // CRM#1433: por encima del total, aparte (antes caía dentro de «pagado»).
+  if (t > 0 && p > t + 0.005) return 'cobrado de más';
   if (t > 0 && p >= t - 0.005) return 'pagado';
   if (p > 0) return 'parcial';
   return 'pendiente';
@@ -189,6 +191,9 @@ export default function IncomePage({ title = 'Ingresos', subtitlePrefix = 'Todas
   // Todas · Solo compartidas · Solo enteras (#163): las ventas atendidas entre
   // dos gestoras, aparte. El servidor filtra; la parte de cada una no cambia.
   const filterCompartidas = repartoDeUrl(filtros.reparto);
+  // CRM#1433: ventas con más cobrado que su importe total, para revisarlas.
+  const filterCobradoDeMas = booleanoDeUrl(filtros.cobradoDeMas);
+  const setFilterCobradoDeMas = (v: boolean) => setFiltros({ cobradoDeMas: v ? 'true' : '' });
   const [page, setPage] = useState(1);
   const [total, setTotal] = useState(0);
   const [totales, setTotales] = useState({
@@ -260,7 +265,7 @@ export default function IncomePage({ title = 'Ingresos', subtitlePrefix = 'Todas
   // de cuotas: era el de las fechas de antes.
   useEffect(() => { setCuotas([]); setVerCuotas(false); },
     [projectIdParam, issuerIdParam, effectiveResponsableId, filterCompartidas, rango.from, rango.to]);
-  useEffect(() => { setPage(1); }, [projectIdParam, issuerIdParam, effectiveResponsableId, filterCurso, filterCompartidas, rango.from, rango.to]);
+  useEffect(() => { setPage(1); }, [projectIdParam, issuerIdParam, effectiveResponsableId, filterCurso, filterCompartidas, filterCobradoDeMas, rango.from, rango.to]);
 
   useEffect(() => {
     /**
@@ -287,6 +292,7 @@ export default function IncomePage({ title = 'Ingresos', subtitlePrefix = 'Todas
         if (filterCompartidas !== 'todas') params.compartidas = filterCompartidas;
         if (rango.from) params.from = rango.from;
         if (rango.to) params.to = rango.to;
+        if (filterCobradoDeMas) params.cobradoDeMas = 'true';
         const res = await client.get('/conversions', { params });
         // Con fechas, la lista de abajo son ventas + cuotas facturadas del
         // periodo. Se pide aparte porque une dos tablas y pagina sobre la union.
@@ -317,7 +323,7 @@ export default function IncomePage({ title = 'Ingresos', subtitlePrefix = 'Todas
       } finally { if (!cancelado) setLoading(false); }
     })();
     return () => { cancelado = true; };
-  }, [projectIdParam, issuerIdParam, reloadKey, effectiveResponsableId, page, filterCurso, filterCompartidas, rango.from, rango.to]);
+  }, [projectIdParam, issuerIdParam, reloadKey, effectiveResponsableId, page, filterCurso, filterCompartidas, filterCobradoDeMas, rango.from, rango.to]);
 
   async function abrirCuotas() {
     if (verCuotas) { setVerCuotas(false); return; }
@@ -611,6 +617,19 @@ export default function IncomePage({ title = 'Ingresos', subtitlePrefix = 'Todas
               <option value="enteras">Solo de una gestora</option>
             </select>
           </span>
+          {/* CRM#1433: ventas con más cobrado que su importe total, para revisarlas. */}
+          <span className="inline-flex items-center gap-2">
+            <label className="text-xs font-semibold text-muted-foreground" htmlFor="filtro-cobrado-de-mas">Estado de cobro:</label>
+            <select
+              id="filtro-cobrado-de-mas"
+              value={filterCobradoDeMas ? 'cobrado_de_mas' : 'todas'}
+              onChange={(e) => setFilterCobradoDeMas(e.target.value === 'cobrado_de_mas')}
+              className="h-9 px-3 rounded-md border border-border bg-card text-sm font-medium"
+            >
+              <option value="todas">Todas</option>
+              <option value="cobrado_de_mas">Cobrado de más</option>
+            </select>
+          </span>
           {/* Aqui habia OTRO RangoRapido, ademas del de la fila «Rápido:»: salian
               dos filas de «Hoy · Ayer · …» en Ingresos y en Ventas, que es esta
               misma pantalla (#223, #234). Queda el de su fila. */}
@@ -620,7 +639,7 @@ export default function IncomePage({ title = 'Ingresos', subtitlePrefix = 'Todas
           <label className="text-xs font-semibold text-muted-foreground">Hasta:</label>
           <input type="date" value={rango.to} onChange={(e) => setRango({ ...rango, to: e.target.value })}
             className="h-9 px-2 rounded-md border border-border bg-card text-sm" />
-          {(viewUserId !== 'all' || filterCurso !== 'all' || filterCompartidas !== 'todas' || rango.from !== rangoPorDefecto.from || rango.to !== rangoPorDefecto.to) && (
+          {(viewUserId !== 'all' || filterCurso !== 'all' || filterCompartidas !== 'todas' || filterCobradoDeMas || rango.from !== rangoPorDefecto.from || rango.to !== rangoPorDefecto.to) && (
             // Limpia también la dirección (el campus no: ese se cambia arriba).
             <button type="button" onClick={() => setFiltros.reset()} className="text-[11px] text-primary hover:underline">
               Quitar filtros
@@ -978,6 +997,7 @@ export default function IncomePage({ title = 'Ingresos', subtitlePrefix = 'Todas
                     <td className="px-4 py-3">
                       <span className={`px-2 py-0.5 rounded text-[10px] font-medium ${
                         r.estado === 'pagado' ? 'bg-success-soft text-success-soft-foreground' :
+                        r.estado === 'cobrado de más' ? 'bg-destructive-soft text-destructive-soft-foreground' :
                         r.estado === 'parcial' ? 'bg-warning-soft text-warning-soft-foreground' :
                         'bg-warning-soft text-warning-soft-foreground'
                       }`}>{r.estado}</span>
@@ -1005,6 +1025,7 @@ export default function IncomePage({ title = 'Ingresos', subtitlePrefix = 'Todas
                   </div>
                   <span className={`px-2 py-0.5 rounded text-[10px] font-medium flex-shrink-0 ${
                     r.estado === 'pagado' ? 'bg-success-soft text-success-soft-foreground' :
+                    r.estado === 'cobrado de más' ? 'bg-destructive-soft text-destructive-soft-foreground' :
                     r.estado === 'parcial' ? 'bg-warning-soft text-warning-soft-foreground' :
                     'bg-warning-soft text-warning-soft-foreground'
                   }`}>{r.estado}</span>

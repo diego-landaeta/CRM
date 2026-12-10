@@ -177,7 +177,10 @@ export async function filas(req, res, next) {
     const r = await conversionModel.filasDelPeriodo({
       ...(await proyectosDelAmbito(req)), from, to, responsableId,
       producto: req.query.producto ? String(req.query.producto) : null,
-      compartidas: leerCompartidas(req.query.compartidas), page, limit,
+      compartidas: leerCompartidas(req.query.compartidas),
+      // CRM#1433: ventas con más cobrado que su total, para revisarlas.
+      cobradoDeMas: req.query.cobradoDeMas === 'true' ? 'true' : null,
+      page, limit,
     });
     res.json({ success: true, data: r.filas,
       pagination: { total: r.total, page, limit, totalPages: Math.max(1, Math.ceil(r.total / limit)) } });
@@ -223,6 +226,16 @@ export async function addPayment(req, res, next) {
     if (!parsed.success) throw new AppError(parsed.error.errors[0].message, 400, 'VALIDATION_ERROR');
     const result = await conversionService.addPayment(id, parsed.data, { userId: req.user.userId });
     res.status(201).json({ success: true, data: result });
+  } catch (err) { next(err); }
+}
+
+export async function movePayment(req, res, next) {
+  try {
+    const paymentId = parseInt(req.params.paymentId);
+    const destinoId = parseInt(req.params.destinoId);
+    if (isNaN(paymentId) || isNaN(destinoId)) throw new AppError('ID invalido', 400, 'INVALID_ID');
+    const result = await conversionService.movePayment(paymentId, destinoId);
+    res.json({ success: true, data: result });
   } catch (err) { next(err); }
 }
 

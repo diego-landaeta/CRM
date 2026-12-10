@@ -16,6 +16,7 @@ router.use(verifyToken);
 router.param('id', ventaPorId);
 router.param('instId', cuotaPorId);
 router.param('paymentId', pagoPorId);
+router.param('destinoId', ventaPorId);
 router.param('refundId', devolucionPorId);
 router.param('leadId', prospectoPorId);
 
@@ -46,6 +47,8 @@ router.post('/:id/payments', puede('conversions.cobros'), ctrl.addPayment);
 // El gestor puede borrar pagos de leads asignados a él. Admin/superadmin siempre.
 // Ownership se valida dentro del controller.
 router.delete('/payments/:paymentId', puede('conversions.cobros'), ctrl.removePayment);
+// Mover un cobro a otra venta, cuando se apuntó en la equivocada (CRM#1433/CRM-ISEIE#1024).
+router.patch('/payments/:paymentId/mover/:destinoId', puede('conversions.cobros'), ctrl.movePayment);
 
 // Cuotas (CRM-183)
 router.get('/:id/installments', puede('conversions.view'), ctrl.listInstallments);
