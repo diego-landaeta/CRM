@@ -73,7 +73,7 @@ import { usePorQueNo } from '@/shared/lib/faltaPermiso';
 import { getLeadPriority, getPriorityStyle } from '../lib/leadPriority';
 import { getLeadExportColumns } from '../lib/leadFormat';
 import { hoyEnMadrid, cuandoEntro, cuandoToca } from '@/shared/lib/fechas';
-import { etiquetaCampusPais, nombreDelPais } from '@/shared/lib/paises';
+import { etiquetaCampusPais } from '@/shared/lib/paises';
 import { formatFecha } from '../lib/leadFormat';
 import { Button } from '@/shared/components/ui/button';
 import { Badge } from '@/shared/components/ui/badge';
@@ -1100,11 +1100,9 @@ export default function LeadsPage() {
                     )}
                   </Td>
                   <Td className="text-muted-foreground">
+                    {/* Solo el canal (rediseño #1441). El país se filtra en «Más filtros»
+                        y se ve en la ficha; con varios campus, en la columna Proyecto. */}
                     {CHANNEL_LABELS[lead.origen] || lead.origen || <span className="text-tenue">—</span>}
-                    {/* Con un solo campus no hay columna de campus: el país va aquí (#221). */}
-                    {!showProjectColumn && lead.pais_origen && (
-                      <span className="text-tenue"> · {nombreDelPais(lead.pais_origen)}</span>
-                    )}
                   </Td>
                   <Td className="tabular-nums text-muted-foreground">
                     {lead.created_at ? (
