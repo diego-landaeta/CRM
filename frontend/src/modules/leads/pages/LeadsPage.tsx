@@ -89,6 +89,7 @@ import UltimoLeadAsignado from '../components/UltimoLeadAsignado';
 import LoQueTocaHoyYManana from '../components/LoQueTocaHoyYManana';
 // El recorrido guiado de la pantalla (#928): señala, paso a paso, cada parte.
 import VerRecorrido from '@/shared/components/ui/VerRecorrido';
+import useEsMovil from '@/shared/hooks/useEsMovil';
 import { useIdsDelAmbito, useProyectosDelAmbito } from '@/shared/hooks/useAmbito';
 
 
@@ -272,6 +273,7 @@ export default function LeadsPage() {
   const [bulkLoading, setBulkLoading] = useState(false);
   const [searchParams, setSearchParams] = useSearchParams();
   const huecoPestanas = useContext(HuecoPestanas);
+  const esMovil = useEsMovil();
   const [quickFilter, setQuickFilterState] = useState(searchParams.get('qf') || ''); // '' | 'urgent' | 'overdue' | 'today' | 'no-contact'
 
   // Filtros rápidos que YA filtran por estado internamente → no se combinan
@@ -700,37 +702,11 @@ export default function LeadsPage() {
   // Casilla, seis de datos y «⋮»; las tres de pantalla ancha; campus y gestora si salen.
   const columnas = 8 + 3 + (showProjectColumn ? 1 : 0) + (veGestoras ? 1 : 0);
 
-  return (
-    /* De borde a borde (rediseño #1441): las barras y la tabla llegan a los
-       lados de la pantalla, como las pestañas. Se deshace el relleno del
-       contenido (AppLayout: p-4 lg:p-6) y, debajo de las pestañas, su margen
-       (SubNav: mb-4 lg:mb-5).
-       El margen de scroll de lo que señala el recorrido: la barra fija de
-       arriba no le tapa el principio. */
-    <div className={'-mx-4 -mb-4 lg:-mx-6 lg:-mb-6 [&_[data-recorrido]]:scroll-mt-40 max-sm:[&_[data-recorrido]]:scroll-mt-64'
-      + (huecoPestanas ? ' -mt-4 lg:-mt-5' : '')}>
-      <LeadFormDialog open={formOpen} onClose={() => setFormOpen(false)} onSubmit={handleCreateLead} lead={null} />
-      {configTab && activeProject && (
-        <Suspense fallback={null}>
-          <ProjectSettingsDialog
-            project={activeProject}
-            initialTab={configTab}
-            onClose={() => setConfigTab(null)}
-            onSaved={() => { /* refrescado por contexto */ }}
-          />
-        </Suspense>
-      )}
-
-      {/* Header compacto: titulo + acciones en la misma fila, todo h-9 */}
-      <PageHeader
-        title="Prospectos"
-        subtitle="Explora y gestiona tus clientes potenciales"
-        actions={(
-          <>
-          {/* Rediseño #1441: «Importar» y «Exportar» a la vista, como botones discretos;
-              Wasapi, la configuración y el recorrido, en el «⋮». Mismos permisos y
-              mismo comportamiento que cuando eran botones sueltos. */}
-          {vista === 'lista' && (
+  // Rediseño #1441: «Importar» y «Exportar» a la vista, como botones discretos;
+  // Wasapi, la configuración y el recorrido, en el «⋮». Mismos permisos y mismo
+  // comportamiento que cuando eran botones sueltos. En el móvil la cabecera lleva
+  // solo el «+», como la propuesta: estas acciones van al final de la lista.
+  const accionesDeLaLista = vista === 'lista' ? (
           <>
             {esAdmin && can('leads.create') && (
               <Button variant="ghost" onClick={() => setCsvImportOpen(true)} title="Importar prospectos desde un CSV">
@@ -769,8 +745,37 @@ export default function LeadsPage() {
                 </>
               )}
             </MenuAcciones>
-            </>
-          )}
+          </>
+  ) : null;
+
+  return (
+    /* De borde a borde (rediseño #1441): las barras y la tabla llegan a los
+       lados de la pantalla, como las pestañas. Se deshace el relleno del
+       contenido (AppLayout: p-4 lg:p-6) y, debajo de las pestañas, su margen
+       (SubNav: mb-4 lg:mb-5).
+       El margen de scroll de lo que señala el recorrido: la barra fija de
+       arriba no le tapa el principio. */
+    <div className={'-mx-4 -mb-4 lg:-mx-6 lg:-mb-6 [&_[data-recorrido]]:scroll-mt-40 max-sm:[&_[data-recorrido]]:scroll-mt-64'
+      + (huecoPestanas ? ' -mt-4 lg:-mt-5' : '')}>
+      <LeadFormDialog open={formOpen} onClose={() => setFormOpen(false)} onSubmit={handleCreateLead} lead={null} />
+      {configTab && activeProject && (
+        <Suspense fallback={null}>
+          <ProjectSettingsDialog
+            project={activeProject}
+            initialTab={configTab}
+            onClose={() => setConfigTab(null)}
+            onSaved={() => { /* refrescado por contexto */ }}
+          />
+        </Suspense>
+      )}
+
+      {/* Header compacto: titulo + acciones en la misma fila, todo h-9 */}
+      <PageHeader
+        title="Prospectos"
+        subtitle="Explora y gestiona tus clientes potenciales"
+        actions={(
+          <>
+          {!esMovil && accionesDeLaLista}
           {can('leads.create') && (
           // En el móvil, solo el «+» en un botón cuadrado (rediseño #1441).
           <Button data-recorrido="prospectos-nuevo" onClick={() => setFormOpen(true)} aria-label="Nuevo prospecto" className="max-sm:w-8 max-sm:px-0">
@@ -1174,7 +1179,7 @@ export default function LeadsPage() {
             <div
               key={lead.id}
               onClick={() => setDrawerLeadId(lead.id)}
-              className="grid cursor-pointer grid-cols-[36px_minmax(0,1fr)_auto_auto] items-center gap-3 border-b border-border/60 px-4 py-3.5 transition-colors active:bg-muted/50"
+              className="grid cursor-pointer grid-cols-[36px_minmax(0,1fr)_auto_auto] items-center gap-3 border-b border-border/60 px-4 py-3.5 text-[14px] leading-[1.45] transition-colors active:bg-muted/50"
             >
               <Iniciales nombre={lead.nombre} tamano="md" neutro className="text-[11px]" />
               <div className="min-w-0">
@@ -1185,7 +1190,7 @@ export default function LeadsPage() {
               </div>
               <div className="text-right">
                 <StatusBadge status={lead.estado} />
-                <div className={'mt-[3px] text-xs tabular-nums ' + (toca?.vencido ? 'font-medium text-destructive' : 'text-tenue')}>
+                <div className={'mt-[3px] text-[12px] tabular-nums ' + (toca?.vencido ? 'font-medium text-destructive' : 'text-tenue')}>
                   {toca ? toca.texto : '—'}
                 </div>
               </div>
@@ -1249,6 +1254,14 @@ export default function LeadsPage() {
           </nav>
         )}
       </div>
+
+      {/* En el móvil, lo que en el PC va junto a «Nuevo prospecto» (#1441). */}
+      {esMovil && accionesDeLaLista && (
+        <div className="flex items-center gap-2 border-t border-border px-4 py-2.5">
+          <span className="flex-1 text-[13px] text-tenue">Más acciones</span>
+          {accionesDeLaLista}
+        </div>
+      )}
 
       {/* LO QUE TOCA, HOY Y MAÑANA. Diego, 18/11 (PR #883): se queda en
           Prospectos, debajo de la lista, que ahora abre primero; y separado en
