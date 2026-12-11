@@ -42,12 +42,12 @@ export default function Topbar({ className }) {
         className,
       )}
     >
-      {/* Una fila de 56 px en el móvil y en el PC. En el móvil (#1441) el menú y el
+      {/* Una fila de 56 px en el móvil (55 y su raya, como la propuesta). En el móvil (#1441) el menú y el
           selector de proyecto viven en «Más», en la barra de abajo: aquí quedan el
           título, los botones de la pantalla y la campana. Antes eran dos filas
           porque el selector se montaba encima de «Nuevo» (#106). */}
       {/* En el PC, 52 px: el título y los botones de la pantalla, nada más (#1441). */}
-      <div className="flex min-h-14 items-center gap-x-2.5 gap-y-2 px-4 py-2 lg:min-h-[52px] lg:px-6 lg:py-0">
+      <div className="flex min-h-[55px] items-center gap-x-2.5 gap-y-2 px-4 py-2 lg:min-h-[52px] lg:px-6 lg:py-0">
 
         {/* El hueco que usa `PageHeader`. Va siempre montado —aunque no se vea—
             para que la pantalla lo encuentre en cuanto se pinta. */}

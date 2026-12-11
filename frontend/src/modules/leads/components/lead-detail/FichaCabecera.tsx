@@ -81,14 +81,14 @@ export default function FichaCabecera({
       onClick={() => (hayAnterior ? navigate(-1) : navigate('/prospectos'))}
       aria-label="Volver a la página anterior"
       title="Volver a la página anterior"
-      className={`grid h-8 w-8 flex-none${movil ? ' -ml-2' : ''} place-items-center rounded-[7px] text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring`}
+      className={`grid h-8 w-8 flex-none${movil ? ' -ml-2 text-foreground' : ' text-muted-foreground'} place-items-center rounded-[7px] transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring`}
     >
       <CaretLeft size={16} aria-hidden="true" />
     </button>
   );
 
   const menu = (
-    <MenuAcciones className={movil ? '-mr-2' : undefined}>
+    <MenuAcciones className={movil ? '-mr-2' : undefined} botonClassName={movil ? 'text-foreground' : undefined}>
       {movil && onDatos && (
         <>
           <OpcionMenu icono={<IdentificationCard size={16} aria-hidden="true" />} onClick={onDatos}>Datos de contacto</OpcionMenu>
