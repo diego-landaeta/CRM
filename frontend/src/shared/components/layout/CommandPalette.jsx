@@ -587,7 +587,8 @@ export default function CommandPalette() {
             type: 'recent',
             // Movido: con los nombres que este campus da a su menú, desde los de serie.
             label: r.movido ? nombreMovido(applyLabel(r.movido.entrada, activeProject?.sidebar_labels), r.movido.pestana) : r.label,
-            sublabel: r.movido ? applyLabel(r.movido.seccion, activeProject?.sidebar_labels) : r.sublabel,
+            // La sección puede tener varias partes («Ajustes › Conexiones»): el nombre del campus, en cada una.
+            sublabel: r.movido ? r.movido.seccion.split(' › ').map((s) => applyLabel(s, activeProject?.sidebar_labels)).join(' › ') : r.sublabel,
             movido: r.movido,
             to: r.to,
             tipo: r.tipo,
