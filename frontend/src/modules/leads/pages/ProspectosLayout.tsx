@@ -3,6 +3,7 @@ import { Outlet, useLocation } from 'react-router-dom';
 import { Users, ListBullets, Kanban, UsersThree } from '@phosphor-icons/react';
 import SubNav from '@/shared/components/ui/SubNav';
 import { HuecoPestanas } from '../lib/huecoPestanas';
+import useEsMovil from '@/shared/hooks/useEsMovil';
 
 const TABS = [
   { label: 'Lista', to: '/prospectos', icon: ListBullets },
@@ -20,10 +21,14 @@ export default function ProspectosLayout() {
   // la vuelta y sus propias pestañas (Todo, Notas, Llamadas…).
   const enUnaFicha = /\/prospectos\/\d+/.test(pathname);
   const [hueco, setHueco] = useState<HTMLElement | null>(null);
+  // En el móvil, la lista va como la propuesta (#1441): sin la fila de pestañas
+  // arriba. Las pestañas (Lista / Equipo, Pipeline, Proceso comercial…) no se
+  // pierden: bajan al final de la lista.
+  const pestanasAbajo = useEsMovil() && enLaLista;
   return (
     <HuecoPestanas.Provider value={enLaLista ? hueco : null}>
       <div className="flex flex-col h-full">
-        {!enUnaFicha && <SubNav
+        {!enUnaFicha && !pestanasAbajo && <SubNav
           tabs={enLaLista ? TABS.slice(1) : TABS}
           sectionLabel="Prospectos"
           sectionIcon={Users}
@@ -38,6 +43,11 @@ export default function ProspectosLayout() {
             (la lista: la fila «Cuándo toca» salía cortada arriba y la tabla, metida). */}
         <div className="-mx-4 -mt-4 -mb-4 flex-1 overflow-y-auto px-4 pb-4 pt-4 lg:-mx-6 lg:-mt-5 lg:-mb-6 lg:px-6 lg:pb-6 lg:pt-5">
           <Outlet />
+          {pestanasAbajo && (
+            <div className="-mx-4 -mb-4 border-t border-border [&>nav]:m-0 [&>nav]:border-b-0">
+              <SubNav tabs={TABS.slice(1)} sectionLabel="Prospectos" sectionIcon={Users} hueco={setHueco} conMenu omitir={['/prospectos']} />
+            </div>
+          )}
         </div>
       </div>
     </HuecoPestanas.Provider>

@@ -10,7 +10,7 @@
 
 import { useEffect, useState, type ReactNode, type SelectHTMLAttributes } from 'react';
 import {
-  MagnifyingGlass, X, WarningCircle, Users, Sliders, ArrowClockwise, CaretDown,
+  MagnifyingGlass, X, WarningCircle, Users, Sliders, FunnelSimple, ArrowClockwise, CaretDown,
 } from '@phosphor-icons/react';
 import SearchableSelect from '@/shared/components/ui/SearchableSelect';
 import DateRangeFilter from './DateRangeFilter';
@@ -252,7 +252,7 @@ export default function LeadsFiltersBar(props: Props) {
       )}
       <Chip
         activo={!!filterEstado}
-        icono={<Sliders size={16} aria-hidden="true" className="sm:hidden" />}
+        icono={<FunnelSimple size={16} aria-hidden="true" className="sm:hidden" />}
         aria-haspopup="dialog"
         onClick={abrir}
         onQuitar={filterEstado ? () => setFilterEstado('') : undefined}
