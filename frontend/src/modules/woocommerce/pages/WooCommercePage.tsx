@@ -349,20 +349,20 @@ export default function WooCommercePage() {
         />
         {/* Cada campo con su nombre: el texto de ejemplo desaparece al rellenarlo (QA de la #1409). */}
         <label className="block text-xs">
-          <span className="font-bold uppercase text-muted-foreground">Dirección de la tienda</span>
+          <span className="font-medium text-muted-foreground">Dirección de la tienda</span>
           <input value={form.store_url} onChange={e => setForm({ ...form, store_url: e.target.value })} placeholder="https://tu-tienda.com" className="mt-1 w-full h-10 px-3 rounded-lg border border-border bg-muted/30 text-sm" />
         </label>
         <label className="block text-xs">
-          <span className="font-bold uppercase text-muted-foreground">Clave de cliente</span>
+          <span className="font-medium text-muted-foreground">Clave de cliente</span>
           <input value={form.consumer_key} onChange={e => setForm({ ...form, consumer_key: e.target.value })} placeholder="Consumer key (ck_...)" className="mt-1 w-full h-10 px-3 rounded-lg border border-border bg-muted/30 text-sm font-mono text-xs" />
         </label>
         <label className="block text-xs">
-          <span className="font-bold uppercase text-muted-foreground">Clave secreta de cliente</span>
+          <span className="font-medium text-muted-foreground">Clave secreta de cliente</span>
           <input value={form.consumer_secret} onChange={e => setForm({ ...form, consumer_secret: e.target.value })} type="password" placeholder={creds ? '(sin cambios — dejar vacio para mantener)' : 'Consumer secret (cs_...)'} className="mt-1 w-full h-10 px-3 rounded-lg border border-border bg-muted/30 text-sm font-mono text-xs" />
         </label>
 
         <label className="block text-xs">
-          <span className="font-bold uppercase text-muted-foreground">Divisa por defecto</span>
+          <span className="font-medium text-muted-foreground">Divisa por defecto</span>
           <select
             value={form.default_currency}
             onChange={e => setForm({ ...form, default_currency: e.target.value })}
@@ -382,7 +382,7 @@ export default function WooCommercePage() {
           </label>
           {form.auto_sync_enabled && (
             <label className="block text-xs">
-              <span className="font-bold uppercase text-muted-foreground">Cada cuantos minutos</span>
+              <span className="font-medium text-muted-foreground">Cada cuantos minutos</span>
               <input type="number" min="5" max="1440" value={form.sync_interval_minutes} onChange={e => setForm({ ...form, sync_interval_minutes: Number(e.target.value) })} className="mt-1 w-32 h-9 px-3 rounded-lg border border-border bg-muted/30 text-sm" />
             </label>
           )}
@@ -390,9 +390,9 @@ export default function WooCommercePage() {
         </div>
 
         <div className="pt-3 border-t border-border space-y-2">
-          <h4 className="text-xs font-bold uppercase text-muted-foreground">WordPress REST API (para ACF / CPTs)</h4>
+          <h4 className="text-xs font-medium text-muted-foreground">WordPress REST API (para ACF / CPTs)</h4>
           <label className="block text-xs">
-            <span className="font-bold uppercase text-muted-foreground">Usuario de WordPress</span>
+            <span className="font-medium text-muted-foreground">Usuario de WordPress</span>
             <input
               value={form.wp_user}
               onChange={e => setForm({ ...form, wp_user: e.target.value })}
@@ -401,7 +401,7 @@ export default function WooCommercePage() {
             />
           </label>
           <label className="block text-xs">
-            <span className="font-bold uppercase text-muted-foreground">Contraseña de aplicación</span>
+            <span className="font-medium text-muted-foreground">Contraseña de aplicación</span>
             <input
               value={form.wp_app_password}
               onChange={e => setForm({ ...form, wp_app_password: e.target.value })}
@@ -412,7 +412,7 @@ export default function WooCommercePage() {
           </label>
 
           <label className="block text-xs">
-            <span className="font-bold uppercase text-muted-foreground">Estrategia de origen</span>
+            <span className="font-medium text-muted-foreground">Estrategia de origen</span>
             <select
               value={form.source_strategy}
               onChange={e => setForm({ ...form, source_strategy: e.target.value as SourceStrategy })}
@@ -457,7 +457,7 @@ export default function WooCommercePage() {
 
           {form.source_strategy === 'wc_plus_cpt' && (
             <label className="block text-xs">
-              <span className="font-bold uppercase text-muted-foreground">CPT endpoints (uno por línea — sin /wp/v2/)</span>
+              <span className="font-medium text-muted-foreground">CPT endpoints (uno por línea — sin /wp/v2/)</span>
               <textarea
                 value={form.cpt_endpoints.join('\n')}
                 onChange={e => setForm({ ...form, cpt_endpoints: e.target.value.split(/\r?\n/).map(s => s.trim()).filter(Boolean) })}
@@ -484,7 +484,7 @@ export default function WooCommercePage() {
           {form.scraper_enabled && (
             <>
               <label className="block text-xs">
-                <span className="font-bold uppercase text-muted-foreground">Formato extraído</span>
+                <span className="font-medium text-muted-foreground">Formato extraído</span>
                 <select
                   value={form.scrape_strategy}
                   onChange={e => setForm({ ...form, scrape_strategy: e.target.value as ScrapeStrategy })}
@@ -519,7 +519,7 @@ export default function WooCommercePage() {
 
               {/* Test URL */}
                 <div className="p-3 rounded-lg bg-warning-soft border border-warning/30">
-                 <p className="text-[11px] font-bold text-warning-soft-foreground uppercase mb-1">Probar scraper en una URL</p>
+                 <p className="text-[11px] font-medium text-warning-soft-foreground mb-1">Probar scraper en una URL</p>
                 <div className="flex gap-2">
                   <input
                     value={testUrl}
@@ -641,7 +641,7 @@ export default function WooCommercePage() {
 
           {previewData.scraped && previewData.scraped.url_used && (
             <div className="p-3 rounded-lg bg-info-soft border border-info/30 text-xs">
-              <div className="font-bold text-info-soft-foreground uppercase mb-1">SEO page detectada (recomendada para url_info)</div>
+              <div className="font-medium text-info-soft-foreground mb-1">SEO page detectada (recomendada para url_info)</div>
               <code className="text-info break-all">{previewData.scraped.url_used}</code>          
               <p className="mt-1 text-info/80">
                 Para que el CRM use ESTE link en vez del de WC (que tiene sufijo numérico tipo <code>-2105-2</code>),
@@ -654,7 +654,7 @@ export default function WooCommercePage() {
           <div className="space-y-4">
             {Array.from(new Set(previewData.targets.filter(t => t.type !== 'array_subfield' && t.type !== 'wildcard_object').map(t => t.group))).map((group) => (
               <div key={group}>
-                <h4 className="text-[11px] font-bold uppercase text-muted-foreground mb-2">{group}</h4>
+                <h4 className="text-[11px] font-medium text-muted-foreground mb-2">{group}</h4>
                 <div className="space-y-1.5">
                   {previewData.targets!.filter(t => t.group === group && t.type !== 'array_subfield' && t.type !== 'wildcard_object').map((target) => {
                     const cur = mapping[target.key];
@@ -802,7 +802,7 @@ export default function WooCommercePage() {
             {/* Desktop table */}
             <div className="hidden md:block overflow-x-auto">
               <table className="w-full text-sm">
-                <thead className="bg-muted/40 text-[11px] uppercase text-muted-foreground"><tr>
+                <thead className="bg-muted/40 text-[11px] text-muted-foreground"><tr>
                   <th className="text-left px-4 py-2.5 font-bold">Inicio</th>
                   <th className="text-center px-4 py-2.5 font-bold">Estado</th>
                   <th className="text-right px-4 py-2.5 font-bold">Fetched</th>

@@ -57,7 +57,7 @@ export default function RefundDialog({ open, conversion, onClose, onSaved }: Pro
 
   return (
     <div className="fixed inset-0 !m-0 z-[80] flex items-center justify-center sm:p-4">
-      <div className="fixed inset-0 !m-0 bg-black/60 backdrop-blur-sm" onClick={onClose} />
+      <div className="fixed inset-0 !m-0 bg-black/40" onClick={onClose} />
       <div role="dialog" className="relative bg-card sm:rounded-lg border border-border w-full max-w-md flex flex-col">
         <div className="px-5 py-4 border-b border-border flex items-start gap-3">
           <div className="w-9 h-9 rounded-md bg-warning-soft text-warning-soft-foreground flex items-center justify-center flex-shrink-0">
@@ -66,7 +66,7 @@ export default function RefundDialog({ open, conversion, onClose, onSaved }: Pro
           <div className="min-w-0 flex-1">
             <h3 className="font-semibold text-base flex items-center gap-2">
               Registrar devolución
-              <span className="text-[9px] font-bold px-1.5 py-0.5 rounded bg-warning-soft text-warning-soft-foreground uppercase tracking-wide">Fase prueba</span>
+              <span className="text-[9px] font-medium px-1.5 py-0.5 rounded bg-warning-soft text-warning-soft-foreground">Fase prueba</span>
             </h3>
             <p className="text-xs text-muted-foreground truncate">
               {conversion.producto_contratado} · Pagado: {pagado.toFixed(2)}€

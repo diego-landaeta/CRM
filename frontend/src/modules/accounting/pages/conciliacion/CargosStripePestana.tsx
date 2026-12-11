@@ -230,7 +230,7 @@ export default function CargosStripePestana() {
               </div>
               <div className="text-right">
                 <p className="font-semibold tabular-nums">{formatCurrency(c.importe)}</p>
-                {c.seguro && <span className="inline-block mt-0.5 text-[11px] font-semibold px-2 py-0.5 rounded-full bg-success-soft text-success-soft-foreground">Seguro</span>}
+                {c.seguro && <span className="inline-block mt-0.5 text-[11px] font-medium px-2 py-0.5 rounded-full bg-success-soft text-success-soft-foreground">Seguro</span>}
               </div>
             </div>
 

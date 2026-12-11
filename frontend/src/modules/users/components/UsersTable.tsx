@@ -121,18 +121,18 @@ export default function UsersTable({
         <table className="w-full text-normal">
           <thead className="bg-muted/50 border-b">
             <tr>
-              <th className="px-4 py-2.5 text-left text-tabla uppercase text-muted-foreground whitespace-nowrap">Usuario</th>
-              <th className="px-4 py-2.5 text-left text-tabla uppercase text-muted-foreground whitespace-nowrap hidden min-[1800px]:table-cell">Email</th>
-              <th className="px-4 py-2.5 text-left text-tabla uppercase text-muted-foreground whitespace-nowrap">Rol</th>
-              <th className="px-4 py-2.5 text-left text-tabla uppercase text-muted-foreground whitespace-nowrap">Proyectos</th>
-              <th className="px-4 py-2.5 text-left text-tabla uppercase text-muted-foreground whitespace-nowrap hidden min-[1800px]:table-cell">Última conexión</th>
-              <th className="px-4 py-2.5 text-left text-tabla uppercase text-muted-foreground whitespace-nowrap">Estado</th>
+              <th className="px-4 py-2.5 text-left text-tabla text-muted-foreground whitespace-nowrap">Usuario</th>
+              <th className="px-4 py-2.5 text-left text-tabla text-muted-foreground whitespace-nowrap hidden min-[1800px]:table-cell">Email</th>
+              <th className="px-4 py-2.5 text-left text-tabla text-muted-foreground whitespace-nowrap">Rol</th>
+              <th className="px-4 py-2.5 text-left text-tabla text-muted-foreground whitespace-nowrap">Proyectos</th>
+              <th className="px-4 py-2.5 text-left text-tabla text-muted-foreground whitespace-nowrap hidden min-[1800px]:table-cell">Última conexión</th>
+              <th className="px-4 py-2.5 text-left text-tabla text-muted-foreground whitespace-nowrap">Estado</th>
               {/* Fija a la derecha (#221): editar y desactivar siempre a la vista, aunque
                   la tabla tenga que desplazarse. Necesita fondo opaco para tapar lo que pasa
                   por debajo: el de la tarjeta con el mismo gris al 50 % encima, que es el
                   color que se ve en el resto de la cabecera. El borde (token del CRM, sin
                   colores a mano) la separa de lo que se desliza por debajo. */}
-              <th className="sticky right-0 bg-card bg-gradient-to-r from-muted/50 to-muted/50 border-l border-border px-4 py-2.5 text-right text-tabla uppercase text-muted-foreground whitespace-nowrap">Acciones</th>
+              <th className="sticky right-0 bg-card bg-gradient-to-r from-muted/50 to-muted/50 border-l border-border px-4 py-2.5 text-right text-tabla text-muted-foreground whitespace-nowrap">Acciones</th>
             </tr>
           </thead>
           <tbody>

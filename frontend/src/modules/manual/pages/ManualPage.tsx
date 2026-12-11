@@ -219,7 +219,7 @@ export default function ManualPage() {
           <nav className="space-y-5">
             {NAV_GROUPS.map(group => (
               <div key={group.label}>
-                <p className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground/60 px-2 mb-2">
+                <p className="text-[10px] font-medium text-muted-foreground/60 px-2 mb-2">
                   {group.label}
                 </p>
                 <div className="space-y-0.5">
@@ -298,7 +298,7 @@ export default function ManualPage() {
             ].map(item => (
               <div key={item.label} className="px-4 py-4 first:pl-0">
                 <div className="text-2xl font-bold tabular-nums tracking-tight">{item.kpi}</div>
-                <div className="text-[11px] uppercase tracking-wider text-muted-foreground/70 mt-0.5">{item.label}</div>
+                <div className="text-[11px] text-muted-foreground/70 mt-0.5">{item.label}</div>
               </div>
             ))}
           </div>
@@ -1065,7 +1065,7 @@ export default function ManualPage() {
         {/* ── ATAJOS ── */}
         <SectionHeader id="atajos" icon={Keyboard} label="Atajos de teclado" color="indigo"
           description="Navega el CRM sin levantar las manos del teclado" />
-        <p className="text-xs font-bold uppercase text-muted-foreground/60 mt-3 mb-1.5">Generales</p>
+        <p className="text-xs font-medium text-muted-foreground/60 mt-3 mb-1.5">Generales</p>
         <div className="rounded-xl border border-border overflow-hidden mb-3">
           {[
             { keys: ['Ctrl', 'K'], desc: 'Abre la paleta de búsqueda rápida — navega a cualquier sección o busca un prospecto, cliente o producto' },
@@ -1087,7 +1087,7 @@ export default function ManualPage() {
           ))}
         </div>
 
-        <p className="text-xs font-bold uppercase text-muted-foreground/60 mt-3 mb-1.5">Navegación rápida (pulsa G luego la tecla)</p>
+        <p className="text-xs font-medium text-muted-foreground/60 mt-3 mb-1.5">Navegación rápida (pulsa G luego la tecla)</p>
         <div className="rounded-xl border border-border overflow-hidden mb-3">
           {[
             { keys: ['G', 'D'], desc: 'Ir a Dashboard' },
@@ -1112,7 +1112,7 @@ export default function ManualPage() {
           ))}
         </div>
 
-        <p className="text-xs font-bold uppercase text-muted-foreground/60 mt-3 mb-1.5">Acciones contextuales</p>
+        <p className="text-xs font-medium text-muted-foreground/60 mt-3 mb-1.5">Acciones contextuales</p>
         <div className="rounded-xl border border-border overflow-hidden mb-3">
           {[
             { keys: ['N'], desc: 'Crear nuevo según la página actual (prospecto en /leads, producto en /products, etc.)' },

@@ -220,7 +220,7 @@ export default function CursosPendientesPage() {
       ) : (
         <div className="overflow-x-auto rounded-lg border border-border bg-card">
           <table className="w-full text-sm">
-            <thead className="bg-muted/50 text-[11px] uppercase text-muted-foreground">
+            <thead className="bg-muted/50 text-[11px] text-muted-foreground">
               <tr>
                 <th className="px-4 py-2.5 text-left font-bold">Formación</th>
                 <th className="px-3 py-2.5 text-right font-bold">Alumnas</th>

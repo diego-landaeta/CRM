@@ -31,10 +31,10 @@ function fecha(d: string | null) {
 }
 
 function Tienda({ c }: { c: Campus }) {
-  if (!c.conectado) return <span className="text-[10px] font-bold px-2 py-1 rounded-full bg-muted text-muted-foreground">Sin conectar</span>;
-  if (!c.activo) return <span className="text-[10px] font-bold px-2 py-1 rounded-full bg-warning-soft text-warning-soft-foreground">Conectada · pausada</span>;
+  if (!c.conectado) return <span className="text-[10px] font-medium px-2 py-1 rounded-full bg-muted text-muted-foreground">Sin conectar</span>;
+  if (!c.activo) return <span className="text-[10px] font-medium px-2 py-1 rounded-full bg-warning-soft text-warning-soft-foreground">Conectada · pausada</span>;
   return (
-    <span className="inline-flex items-center gap-1 text-[10px] font-bold px-2 py-1 rounded-full bg-success-soft text-success-soft-foreground">
+    <span className="inline-flex items-center gap-1 text-[10px] font-medium px-2 py-1 rounded-full bg-success-soft text-success-soft-foreground">
       <CheckCircle size={10} weight="fill" /> Conectada
     </span>
   );

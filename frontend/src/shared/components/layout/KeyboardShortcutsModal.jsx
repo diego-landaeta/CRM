@@ -80,7 +80,7 @@ export default function KeyboardShortcutsModal({ open, onClose }) {
             {GROUPS.map((group) => (
               <div key={group.label}>
                 <div className="mb-2.5">
-                  <p className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground/60">
+                  <p className="text-xs font-medium text-muted-foreground/60">
                     {group.label}
                   </p>
                   {group.description && (

@@ -133,7 +133,7 @@ export default function PaymentDialog({ open, onClose, conversion, onPaid }: Pay
     return (
       <Portal>
         <div role="dialog" className="fixed inset-0 !m-0 z-[80] flex items-center justify-center sm:p-4">
-          <div className="fixed inset-0 !m-0 bg-black/50 backdrop-blur-sm" onClick={onClose} />
+          <div className="fixed inset-0 !m-0 bg-black/40" onClick={onClose} />
           <div className="relative bg-card rounded-lg border border-border w-full max-w-md mx-4 p-6 space-y-3">
             <div className="flex items-center justify-between">
               <h2 className="text-lg font-semibold">Cobro registrado</h2>
@@ -155,7 +155,7 @@ export default function PaymentDialog({ open, onClose, conversion, onPaid }: Pay
   return (
     <Portal>
       <div role="dialog" className="fixed inset-0 !m-0 z-[80] flex items-center justify-center sm:p-4">
-        <div className="fixed inset-0 !m-0 bg-black/50 backdrop-blur-sm" onClick={onClose} />
+        <div className="fixed inset-0 !m-0 bg-black/40" onClick={onClose} />
         <div className="relative bg-card rounded-lg border border-border w-full max-w-md mx-4 p-6">
           <div className="flex items-center justify-between mb-4">
             <div>

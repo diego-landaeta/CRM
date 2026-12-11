@@ -912,7 +912,7 @@ function FormularioConversion({ open, onClose, lead, projectId, onCreated, produ
   return (
     <Portal>
       <div role="dialog" className="fixed inset-0 !m-0 z-[70] flex items-center justify-center sm:p-4">
-        <div className="fixed inset-0 !m-0 bg-black/50 backdrop-blur-sm" onClick={finishAndClose} />
+        <div className="fixed inset-0 !m-0 bg-black/40" onClick={finishAndClose} />
         <div className="relative bg-card rounded-lg border border-border w-full max-w-lg mx-4 p-6 overflow-y-auto max-h-[90vh]">
           <div className="flex items-center justify-between mb-4">
             <div>
@@ -1089,7 +1089,7 @@ function FormularioConversion({ open, onClose, lead, projectId, onCreated, produ
             {useMultiItem && (
               <div className="border border-border rounded-md p-3 space-y-2 bg-muted/20">
                 <div className="flex items-center justify-between">
-                  <p className="mb-1.5 px-1 text-tabla uppercase text-muted-foreground">Productos contratados ({items.length})</p>
+                  <p className="mb-1.5 px-1 text-tabla text-muted-foreground">Productos contratados ({items.length})</p>
                   <button type="button"
                     onClick={() => { setItems([]); }}
                     className="px-1 text-secundario text-muted-foreground hover:text-foreground">Volver a producto único</button>
@@ -1143,7 +1143,7 @@ function FormularioConversion({ open, onClose, lead, projectId, onCreated, produ
             {/* ADICIONALES (CRM#1298): la apostilla, con su precio editable. */}
             {productoApostilla && (
               <div className="border border-border rounded-md p-3 space-y-2 bg-muted/20" data-recorrido="venta-adicionales">
-                <p className="px-1 text-tabla uppercase text-muted-foreground">Adicionales</p>
+                <p className="px-1 text-tabla text-muted-foreground">Adicionales</p>
                 <label className="flex items-start gap-2 text-sm cursor-pointer">
                   <input type="checkbox" className="mt-1"
                     checked={apostilla.on}
@@ -1477,7 +1477,7 @@ function FormularioConversion({ open, onClose, lead, projectId, onCreated, produ
             {form.metodo_pago === 'fraccionado' && (
               <div className="space-y-3 p-3 rounded-lg bg-warning-soft border border-warning/30">
                 <div className="flex items-center justify-between flex-wrap gap-2">
-                  <div className="px-1 text-tabla uppercase text-warning-soft-foreground">
+                  <div className="px-1 text-tabla text-warning-soft-foreground">
                     Plan de cuotas
                   </div>
                   {installmentsDirty && (
@@ -1518,7 +1518,7 @@ function FormularioConversion({ open, onClose, lead, projectId, onCreated, produ
                     {/* En el móvil cada cuota va en dos líneas (importe arriba,
                         vencimiento debajo) y la cabecera sobra: los campos dicen
                         qué son. En pantalla ancha, una línea por cuota (#106). */}
-                    <div className="hidden sm:grid grid-cols-[40px_1fr_140px] gap-fila text-tabla uppercase text-muted-foreground px-1">
+                    <div className="hidden sm:grid grid-cols-[40px_1fr_140px] gap-fila text-tabla text-muted-foreground px-1">
                       <span>#</span>
                       <span>Importe (EUR)</span>
                       <span>Vencimiento</span>

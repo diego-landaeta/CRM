@@ -376,7 +376,7 @@ export default function InvoiceForm({ onGenerated, initialValues }: InvoiceFormP
         </div>
 
         {/* Desktop header */}
-        <div className="hidden sm:grid grid-cols-12 gap-2 text-[11px] font-semibold text-muted-foreground uppercase tracking-wide px-1 mb-2">
+        <div className="hidden sm:grid grid-cols-12 gap-2 text-[11px] font-medium text-muted-foreground px-1 mb-2">
           <span className="col-span-6">Descripción</span>
           <span className="col-span-2 text-center">Cantidad</span>
           <span className="col-span-2 text-center">Precio (€)</span>

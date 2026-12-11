@@ -99,8 +99,8 @@ export function EquiposConfig() {
                 <span className={`w-2.5 h-2.5 rounded-full ${boardColor(t.color).dot}`} aria-hidden />
                 <span className="font-semibold truncate">{t.name}</span>
                 <span className="text-xs text-muted-foreground truncate">· {t.empresa}</span>
-                {etiquetaDeTipo(t.tipo) && <span className="text-[10px] uppercase font-semibold text-muted-foreground">{etiquetaDeTipo(t.tipo)}</span>}
-                {!t.is_active && <span className="text-[10px] uppercase font-semibold text-muted-foreground">Archivado</span>}
+                {etiquetaDeTipo(t.tipo) && <span className="text-[10px] font-medium text-muted-foreground">{etiquetaDeTipo(t.tipo)}</span>}
+                {!t.is_active && <span className="text-[10px] font-medium text-muted-foreground">Archivado</span>}
               </span>
               <span className="text-xs text-muted-foreground flex items-center gap-1"><Users size={13} /> {t.miembros}</span>
             </button>
@@ -154,7 +154,7 @@ function Detalle({ equipo, alCambiar }: { equipo: Team; alCambiar: () => void })
           quién cierra una tarea no lo dice su equipo, sino si tiene supervisor. */}
 
       <div className="space-y-2">
-        <h4 className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Cargos (de más a menos nivel)</h4>
+        <h4 className="text-xs font-medium text-muted-foreground">Cargos (de más a menos nivel)</h4>
         <ul className="space-y-1">
           {equipo.cargos.map((c) => (
             <li key={c.id} className={`flex items-center gap-2 text-sm ${c.is_active ? '' : 'opacity-60'}`}>
@@ -183,7 +183,7 @@ function Detalle({ equipo, alCambiar }: { equipo: Team; alCambiar: () => void })
       </div>
 
       <div className="space-y-2">
-        <h4 className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Quién está</h4>
+        <h4 className="text-xs font-medium text-muted-foreground">Quién está</h4>
         {miembros.length === 0 && <p className="text-sm text-muted-foreground">Nadie todavía.</p>}
         <ul className="space-y-1">
           {miembros.map((m) => (

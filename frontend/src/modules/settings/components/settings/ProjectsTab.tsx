@@ -8,6 +8,9 @@ import ProjectDialog from './ProjectDialog';
 import { lista } from '@/shared/lib/lista';
 import { ProjectAvatar } from '@/shared/components/ui/ProjectAvatar';
 import usePermission from '@/shared/hooks/usePermission';
+import { Button } from '@/shared/components/ui/button';
+import { Badge } from '@/shared/components/ui/badge';
+import { CabeceraAjuste, FilaAjuste } from './FilaAjuste';
 
 export default function ProjectsTab() {
   const { user, refreshUser } = useAuth();
@@ -34,53 +37,41 @@ export default function ProjectsTab() {
   useEffect(() => { load(); }, []);
 
   return (
-    <div className="space-y-5">
-      <div className="flex items-center justify-between">
-        <div>
-          <h2 className="text-seccion">Proyectos</h2>
-          <p className="text-normal text-muted-foreground mt-0.5">Campus y empresas del CRM</p>
-        </div>
-        {canCreate && (
-          <button onClick={() => { setEditing(null); setDialogOpen(true); }} className="inline-flex items-center gap-2 h-9 px-4 rounded-lg bg-primary text-primary-foreground text-sm font-semibold hover:bg-primary/90 whitespace-nowrap flex-shrink-0">
+    <div>
+      <CabeceraAjuste
+        titulo="Proyectos"
+        descripcion="Campus y empresas del CRM"
+        acciones={canCreate && (
+          <Button onClick={() => { setEditing(null); setDialogOpen(true); }}>
             <Plus size={14} weight="bold" /> <span className="hidden sm:inline">Nuevo proyecto</span><span className="sm:hidden">Nuevo</span>
-          </button>
+          </Button>
         )}
-      </div>
+      />
 
       {loading ? (
         <SkeletonTable rows={3} columns={1} />
       ) : (
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+        <div className="space-y-3.5">
           {projects.map((p) => (
-            <div key={p.id} className="bg-card rounded-lg border border-border overflow-hidden hover:border-foreground/20 transition-colors">
-              <div className="p-5 flex items-start gap-4">
-                <ProjectAvatar project={p} size="lg" soloIniciales />
-                <div className="flex-1 min-w-0">
-                  <div className="flex items-center gap-2 flex-wrap">
-                    <p className="font-bold text-sm truncate">{p.nombre}</p>
-                    <span className={`px-1.5 py-0.5 rounded text-secundario font-medium ${p.type === 'ia' ? 'bg-primary/10 text-primary' : 'bg-info-soft text-info-soft-foreground'}`}>{p.type}</span>
-                    <span className={`px-1.5 py-0.5 rounded text-secundario font-medium ${p.active ? 'bg-success-soft text-success' : 'bg-destructive-soft text-destructive'}`}>
-                      {p.active ? 'activo' : 'inactivo'}
-                    </span>
-                  </div>
-                  <p className="text-secundario text-muted-foreground font-mono">/{p.slug}</p>
-                  <p className="text-secundario text-muted-foreground mt-1">
-                    {p.producto_label_plural || 'Productos'} &middot; Alerta {p.dias_alerta_inactividad}d
-                  </p>
-                </div>
-              </div>
+            <FilaAjuste
+              key={p.id}
+              avatar={<ProjectAvatar project={p} size="tile" soloIniciales />}
+              titulo={p.nombre}
+              detalle={<>
+                <span className="font-mono">/{p.slug}</span> · {p.producto_label_plural || 'Productos'} · Alerta {p.dias_alerta_inactividad}d
+              </>}
+            >
+              <Badge variant={p.type === 'ia' ? 'secondary' : 'default'}>{p.type}</Badge>
+              <Badge variant={p.active ? 'exito' : 'destructive'}>{p.active ? 'activo' : 'inactivo'}</Badge>
               {canCreate && (
-                <div className="border-t border-border bg-muted/20 px-5 py-2.5 flex items-center justify-between">
-                  <span className="text-secundario text-muted-foreground">Gestión completa del proyecto</span>
-                  <button onClick={() => setConfigProject(p)} className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-primary text-primary-foreground text-xs font-bold hover:bg-primary/90 shadow">
-                    <Gear size={13} weight="bold" /> Configurar
-                  </button>
-                </div>
+                <Button variant="outline" size="sm" onClick={() => setConfigProject(p)} title="Gestión completa del proyecto">
+                  <Gear size={13} /> Configurar
+                </Button>
               )}
-            </div>
+            </FilaAjuste>
           ))}
           {projects.length === 0 && (
-            <p className="text-sm text-muted-foreground col-span-2 text-center py-8">No hay proyectos</p>
+            <p className="py-8 text-center text-sm text-muted-foreground">No hay proyectos</p>
           )}
         </div>
       )}

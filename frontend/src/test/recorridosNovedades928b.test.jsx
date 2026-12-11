@@ -165,9 +165,14 @@ describe('los recorridos de las novedades del 18/11, segunda tanda (#928)', () =
   });
 });
 
-/** Desde la #1012 ninguno sale solo: se abre con su botón. */
+/** Desde la #1012 ninguno sale solo: se abre con su botón. En «Mi campus» va en el «⋮» (rediseño #1441). */
 const abrir = async (id) => {
   const r = RECORRIDOS_COBROS[id];
+  if (id === 'mi-campus') {
+    fireEvent.click(await screen.findByRole('button', { name: 'Más acciones de Mi campus' }, { timeout: 3000 }));
+    fireEvent.click(screen.getByRole('menuitem', { name: `Ver recorrido: ${r.titulo}` }));
+    return;
+  }
   fireEvent.click(await screen.findByRole('button', { name: `Ver recorrido: ${r.titulo}` }, { timeout: 3000 }));
 };
 
@@ -308,9 +313,10 @@ describe('Prospectos: los filtros', () => {
     onAssignPending: vi.fn(),
   });
 
-  it('«El filtro de campus» señala «Filtros» solo si dentro está «Proyecto» (más de un campus)', () => {
+  it('«El filtro de campus» señala «Más filtros» solo si dentro está «Proyecto» (más de un campus)', () => {
     const { unmount } = render(<MemoryRouter><LeadsFiltersBar {...props([{ id: 1, nombre: 'Psiko' }, { id: 2, nombre: 'Fono' }])} /></MemoryRouter>);
-    expect(document.querySelector('[data-recorrido="prospectos-campus"]')).toHaveTextContent('Filtros');
+    // Rediseño #1441: el botón se llama «Más filtros» (los de diario van en chips a la vista).
+    expect(document.querySelector('[data-recorrido="prospectos-campus"]')).toHaveTextContent('Más filtros');
     unmount();
     render(<MemoryRouter><LeadsFiltersBar {...props([{ id: 1, nombre: 'Psiko' }])} /></MemoryRouter>);
     expect(document.querySelector('[data-recorrido="prospectos-campus"]')).toBeNull();

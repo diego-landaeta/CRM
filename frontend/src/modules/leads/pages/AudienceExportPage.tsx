@@ -100,7 +100,7 @@ export default function AudienceExportPage() {
           >
             <Funnel size={14} weight="bold" /> Filtros
             {(wizard.filters.statuses.length + wizard.filters.canales.length) > 0 && (
-              <span className="text-[10px] font-semibold bg-primary text-primary-foreground rounded-full px-1.5 py-0.5">
+              <span className="text-[10px] font-medium bg-primary text-primary-foreground rounded-full px-1.5 py-0.5">
                 {wizard.filters.statuses.length + wizard.filters.canales.length}
               </span>
             )}

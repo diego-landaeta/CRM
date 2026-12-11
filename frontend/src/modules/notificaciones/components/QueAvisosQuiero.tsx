@@ -89,7 +89,7 @@ function Seccion({
         onClick={() => setAbierta((v) => !v)}
         className="w-full px-4 h-10 flex items-center justify-between gap-3 bg-muted/30 hover:bg-muted/50 transition-colors text-left focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary/40"
       >
-        <span className="text-xs font-bold uppercase tracking-wider text-muted-foreground">{titulo}</span>
+        <span className="text-xs font-medium text-muted-foreground">{titulo}</span>
         <span className="inline-flex items-center gap-2 text-xs text-muted-foreground">
           <span className={n > 0 ? 'font-semibold text-foreground' : ''}>{resumen}</span>
           <CaretDown size={12} weight="bold" className={`transition-transform ${abierta ? 'rotate-180' : ''}`} />

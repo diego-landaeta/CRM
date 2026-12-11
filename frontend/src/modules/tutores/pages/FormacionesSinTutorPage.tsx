@@ -268,7 +268,7 @@ export default function FormacionesSinTutorPage() {
                           mezclarian con las de ahora y nadie sabria cual
                           genera comision y cual no. */}
                       {f.antes_del_corte && (
-                        <span className="ml-1.5 rounded bg-muted px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">
+                        <span className="ml-1.5 rounded bg-muted px-1.5 py-0.5 text-[10px] font-medium text-muted-foreground">
                           antes del corte
                         </span>
                       )}

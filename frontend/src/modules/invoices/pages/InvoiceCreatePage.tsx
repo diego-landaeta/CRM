@@ -837,16 +837,16 @@ export default function InvoiceCreatePage() {
 
       {/* Conceptos */}
       <div className="bg-card border border-border rounded-lg p-4 space-y-2">
-        <p className="mb-1.5 px-1 text-tabla uppercase text-muted-foreground">Conceptos</p>
+        <p className="mb-1.5 px-1 text-tabla text-muted-foreground">Conceptos</p>
         {/* Cabecera de columnas para que se entienda qué es cada campo. En el
             móvil sobra: cada línea va en dos filas (el concepto arriba; la
             cantidad, el precio y el subtotal debajo) y los campos dicen qué son
             (#106). */}
         <div className="hidden sm:grid grid-cols-12 gap-fila items-center px-0.5">
-          <span className="col-span-6 text-tabla uppercase text-muted-foreground">Concepto</span>
-          <span className="col-span-2 text-tabla uppercase text-muted-foreground text-center">Cantidad</span>
-          <span className="col-span-2 text-tabla uppercase text-muted-foreground text-right">Precio unit.</span>
-          <span className="col-span-2 text-tabla uppercase text-muted-foreground text-right">Subtotal</span>
+          <span className="col-span-6 text-tabla text-muted-foreground">Concepto</span>
+          <span className="col-span-2 text-tabla text-muted-foreground text-center">Cantidad</span>
+          <span className="col-span-2 text-tabla text-muted-foreground text-right">Precio unit.</span>
+          <span className="col-span-2 text-tabla text-muted-foreground text-right">Subtotal</span>
         </div>
         {items.map((it, idx) => {
           const subtotal = (Number(it.cantidad) || 0) * (Number(it.precio_unitario) || 0);
@@ -1021,7 +1021,7 @@ export default function InvoiceCreatePage() {
       {/* Aviso: se va a emitir sin asociar a una venta. */}
       {avisoVenta && (
         <div className="fixed inset-0 z-[90] flex items-center justify-center p-4" onClick={() => setAvisoVenta(false)}>
-          <div className="fixed inset-0 bg-black/60 backdrop-blur-sm" />
+          <div className="fixed inset-0 bg-black/40" />
           <div role="dialog" className="relative bg-card rounded-xl border border-border w-full max-w-md p-5" onClick={(e) => e.stopPropagation()}>
             <h3 className="font-semibold text-base mb-1">Este documento no está asociado a ninguna venta</h3>
             {leadConvs.length > 0 ? (

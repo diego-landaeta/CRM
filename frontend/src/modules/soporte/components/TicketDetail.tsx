@@ -80,7 +80,7 @@ export default function TicketDetail({ id, enPanel = false }: {
       <header className="space-y-2">
         <div className="flex items-center gap-2 flex-wrap">
           <KindIcon size={14} weight="duotone" className="text-muted-foreground" />
-          <span className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">{kind.label}</span>
+          <span className="text-[10px] font-medium text-muted-foreground">{kind.label}</span>
           <span className="text-[10px] font-mono text-muted-foreground">#{ticket.id}</span>
           {!mueveEstado && <span className={`text-[10px] font-bold px-1.5 py-0.5 rounded ${TONE_BG[status.tone]}`}>{status.label}</span>}
           <span className={`text-[10px] font-bold px-1.5 py-0.5 rounded ${TONE_BG[severity.tone]}`}>{severity.label}</span>
@@ -93,7 +93,7 @@ export default function TicketDetail({ id, enPanel = false }: {
         <h3 className="text-base font-semibold leading-snug">{ticket.title}</h3>
         {mueveEstado && (
           <div className="flex items-center gap-2" data-recorrido="soporte-estado">
-            <span className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">Estado</span>
+            <span className="text-[10px] font-medium text-muted-foreground">Estado</span>
             <div className="w-44"><EstadoTicket ticket={ticket} onCambiado={(t) => (t ? setTicket(t) : cargar())} /></div>
           </div>
         )}
@@ -136,13 +136,13 @@ export default function TicketDetail({ id, enPanel = false }: {
         <Campo titulo="¿Por qué importa?" texto={ticket.whyItMatters} />
         {ticket.url && (
           <div>
-            <h4 className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground mb-0.5">URL de la página</h4>
+            <h4 className="text-[10px] font-medium text-muted-foreground mb-0.5">URL de la página</h4>
             <a href={ticket.url} target="_blank" rel="noopener noreferrer" className="text-xs font-mono text-primary break-all hover:underline">{ticket.url}</a>
           </div>
         )}
         {ticket.attachments?.length > 0 && (
           <div>
-            <h4 className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground mb-1">Adjuntos</h4>
+            <h4 className="text-[10px] font-medium text-muted-foreground mb-1">Adjuntos</h4>
             <ul className="flex flex-wrap gap-1.5">
               {ticket.attachments.map((a) => (
                 <li key={a.id ?? a.name}>
@@ -161,7 +161,7 @@ export default function TicketDetail({ id, enPanel = false }: {
       </section>
 
       <section className="space-y-2" aria-label="Conversación">
-        <h4 className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">
+        <h4 className="text-[10px] font-medium text-muted-foreground">
           Conversación {comentarios.length > 0 && `(${comentarios.length})`}
         </h4>
         {comentarios.length === 0 && <p className="text-xs text-muted-foreground">Nadie ha respondido todavía.</p>}
@@ -195,7 +195,7 @@ function Campo({ titulo, texto, mono = false }: { titulo: string; texto?: string
   if (!texto) return null;
   return (
     <div>
-      <h4 className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground mb-0.5">{titulo}</h4>
+      <h4 className="text-[10px] font-medium text-muted-foreground mb-0.5">{titulo}</h4>
       <p className={`whitespace-pre-wrap ${mono ? 'font-mono text-xs' : ''}`}>{texto}</p>
     </div>
   );

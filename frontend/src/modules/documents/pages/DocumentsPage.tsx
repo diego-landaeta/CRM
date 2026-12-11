@@ -79,7 +79,7 @@ function PreviewModal({ doc, onClose }: PreviewModalProps) {
   }
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm p-4">
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
       <div role="dialog" aria-modal="true" aria-labelledby="doc-preview-title" className="bg-card rounded-xl border border-border shadow-2xl flex flex-col w-full max-w-5xl max-h-[92vh]">
         {/* Header */}
         <div className="flex items-center justify-between px-5 py-3.5 border-b border-border shrink-0">
@@ -309,10 +309,10 @@ export default function DocumentsPage() {
                 <table className="w-full text-sm">
                   <thead className="border-b border-border bg-muted/30">
                     <tr>
-                      <th className="text-left px-4 py-3 font-semibold text-xs text-muted-foreground uppercase tracking-wide">Número</th>
-                      <th className="text-left px-4 py-3 font-semibold text-xs text-muted-foreground uppercase tracking-wide">Tipo</th>
-                      <th className="text-left px-4 py-3 font-semibold text-xs text-muted-foreground uppercase tracking-wide">Cliente / Alumno</th>
-                      <th className="text-left px-4 py-3 font-semibold text-xs text-muted-foreground uppercase tracking-wide">Fecha</th>
+                      <th className="text-left px-4 py-3 font-medium text-xs text-muted-foreground">Número</th>
+                      <th className="text-left px-4 py-3 font-medium text-xs text-muted-foreground">Tipo</th>
+                      <th className="text-left px-4 py-3 font-medium text-xs text-muted-foreground">Cliente / Alumno</th>
+                      <th className="text-left px-4 py-3 font-medium text-xs text-muted-foreground">Fecha</th>
                       <th className="px-4 py-3"><span className="sr-only">Acciones</span></th>
                     </tr>
                   </thead>

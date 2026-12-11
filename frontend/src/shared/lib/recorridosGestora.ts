@@ -33,7 +33,7 @@ import { FINAL_RECORRIDO as FINAL } from '@/shared/lib/recorridosComun';
  * «Registrar venta» (en CRM-ISEIE, Clientes es la lista con su buscador).
  */
 const EN_ESTE_CRM = {
-  fichaCabecera: 'El nombre, el estado y de qué campus viene. A la derecha, lo que se hace con la ficha entera: link de pago, proforma, fusionar un duplicado y, si llevas el equipo, reasignar o compartir.',
+  fichaCabecera: 'El nombre, el estado y de qué campus viene. A la derecha: apuntar una nota, WhatsApp, llamar y link de pago. En «⋮», la proforma, un recordatorio, fusionar un duplicado y, si llevas el equipo, reasignar o compartir.',
   colaEquipo: 'Con una empresa elegida arriba, baja a un campus concreto. Y si llevas el equipo, mira la cola de una gestora o la de todas juntas.',
   clientesAccesos: 'Solicitud de admisión, Por cobrar, Ventas y Reportes',
 };
@@ -111,12 +111,11 @@ export const RECORRIDOS_GESTORA: Record<IdRecorridoGestora, RecorridoGestora> = 
     titulo: 'La ficha del prospecto',
     permiso: 'leads.view',
     pantalla: [
-      'modules/leads/components/lead-detail/LeadHeaderCard.tsx',
+      'modules/leads/components/lead-detail/FichaCabecera.tsx',
       'modules/leads/components/lead-detail/LeadInfoCard.tsx',
       'modules/proceso/components/AgendaDelProspecto.tsx',
-      'modules/leads/components/lead-detail/LeadInteractionsCard.tsx',
+      'modules/leads/components/lead-detail/FichaActividad.tsx',
       'modules/leads/pages/LeadDetailPage.tsx',
-      'modules/leads/components/lead-detail/LeadSidebar.tsx',
     ],
     pasos: [
       {
@@ -131,7 +130,7 @@ export const RECORRIDOS_GESTORA: Record<IdRecorridoGestora, RecorridoGestora> = 
       {
         donde: anclaje('ficha-datos'),
         titulo: 'Sus datos',
-        texto: 'Contacto, programa de interés y lo demás. «Llamar» y WhatsApp abren la conversación y la dejan apuntada en su historial.',
+        texto: 'Teléfono, correo, país y por dónde llegó; «Editar» los cambia. Debajo, su venta y sus cuotas. «Llamar» y «WhatsApp», arriba, abren la conversación y la dejan apuntada en su historial.',
       },
       {
         donde: anclaje('ficha-proceso'),
@@ -141,17 +140,17 @@ export const RECORRIDOS_GESTORA: Record<IdRecorridoGestora, RecorridoGestora> = 
       {
         donde: anclaje('ficha-interacciones'),
         titulo: 'Interacciones',
-        texto: 'Las llamadas, los WhatsApp y las notas, de la más nueva a la más antigua. «+ Nueva interacción» apunta otra.',
+        texto: 'Todo lo que ha pasado con esta persona, de lo más nuevo a lo más viejo: llamadas, WhatsApp, notas, cambios y pagos. Las pestañas lo separan; «Nota», arriba, apunta otra.',
       },
       {
         donde: anclaje('ficha-ventas'),
         titulo: 'Historial de compras',
-        texto: 'Sus ventas, con lo cobrado y lo que falta de cada una. Si lo llevas tú, desde aquí se registran y se editan. Justo encima, sus links de pago.',
+        texto: 'En «Pagos», sus ventas con lo cobrado y lo que falta de cada una. Si lo llevas tú, ahí se registran y se editan, y debajo están sus links de pago.',
       },
       {
         donde: anclaje('ficha-estado'),
         titulo: 'Cambiar estado',
-        texto: 'Elige el estado nuevo y pulsa «Actualizar»; «No interesado» te pide el motivo. Debajo, apuntar una interacción o un recordatorio sin bajar a buscarlo.',
+        texto: 'Pulsa el estado, junto al nombre, y elige el nuevo. «No interesado» te pide el motivo y «Convertido» te lleva a registrar la venta.',
       },
       {
         titulo: 'Y listo',

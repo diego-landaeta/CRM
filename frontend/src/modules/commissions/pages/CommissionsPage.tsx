@@ -53,7 +53,7 @@ function Tarjeta({ label, value, hint, tono }: { label: string; value: string; h
   const color = tono === 'pendiente' ? 'text-warning-soft-foreground' : tono === 'pagado' ? 'text-success' : '';
   return (
     <div className="rounded-2xl bg-card border border-border p-5">
-      <div className="text-[11px] uppercase tracking-wider font-bold text-muted-foreground mb-2">{label}</div>
+      <div className="text-xs font-medium text-muted-foreground mb-2">{label}</div>
       <div className={`text-xl sm:text-2xl font-semibold tabular-nums tracking-tight [overflow-wrap:anywhere] ${color}`}>{value}</div>
       {hint && <div className="text-xs text-muted-foreground mt-1">{hint}</div>}
     </div>

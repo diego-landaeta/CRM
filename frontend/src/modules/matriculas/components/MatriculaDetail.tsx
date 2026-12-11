@@ -371,7 +371,7 @@ export default function MatriculaDetail({ matricula, onClose, onChange, onEstado
 
             {/* Datos de la persona, con botón para copiar. */}
             <section aria-label="Datos de la persona">
-              <h3 className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground mb-2">Datos de la persona</h3>
+              <h3 className="text-[11px] font-medium text-muted-foreground mb-2">Datos de la persona</h3>
               <dl className="divide-y divide-border rounded-lg border border-border">
                 {datos.map(({ etiqueta, valor }) => (
                   <div key={etiqueta} className="flex items-center justify-between gap-3 px-3 py-2">
@@ -393,7 +393,7 @@ export default function MatriculaDetail({ matricula, onClose, onChange, onEstado
 
             {/* Documentos: miniaturas, visor y «Reemplazar». */}
             <section aria-label="Documentos">
-              <h3 className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground mb-2">Documentos</h3>
+              <h3 className="text-[11px] font-medium text-muted-foreground mb-2">Documentos</h3>
               <div className="grid grid-cols-2 gap-3">
                 {DOCUMENTOS.map(({ clave, nombre, tipo, campo }) => {
                   const guardada = m[campo] as string | undefined;
@@ -402,7 +402,7 @@ export default function MatriculaDetail({ matricula, onClose, onChange, onEstado
                   const fallo = fallidos[tipo];
                   return (
                     <div key={clave} className="border border-border rounded-xl p-2.5 space-y-2">
-                      <p className="text-[11px] font-bold uppercase text-muted-foreground">{nombre}</p>
+                      <p className="text-[11px] font-medium text-muted-foreground">{nombre}</p>
                       {url && !fallo ? (
                         <button type="button" onClick={() => abrirVisor(nombre, tipo, campo)}
                           aria-label={`Ver ${nombre}`}
@@ -444,7 +444,7 @@ export default function MatriculaDetail({ matricula, onClose, onChange, onEstado
 
             {/* Vínculos: su prospecto, su venta y su gestora. */}
             <section aria-label="Vínculos">
-              <h3 className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground mb-2">Vínculos</h3>
+              <h3 className="text-[11px] font-medium text-muted-foreground mb-2">Vínculos</h3>
               <dl className="grid grid-cols-3 gap-2 text-sm">
                 <div><dt className="text-[11px] text-muted-foreground">Prospecto</dt>
                   <dd>{m.lead_id ? <Link to={`/prospectos/${m.lead_id}`} className="text-primary hover:underline inline-flex items-center gap-1">Ver prospecto <ArrowSquareOut size={12} /></Link> : <span className="text-muted-foreground">Sin prospecto</span>}</dd></div>
@@ -488,7 +488,7 @@ export default function MatriculaDetail({ matricula, onClose, onChange, onEstado
             {/* Las facturas de la venta (13/11/2026): número, fecha, importe, estado y su PDF. */}
             {verFacturas && m.conversion_id ? (
               <section aria-label="Facturas de la venta">
-                <h3 className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground mb-2">Facturas de la venta</h3>
+                <h3 className="text-[11px] font-medium text-muted-foreground mb-2">Facturas de la venta</h3>
                 {facturas === null ? (
                   <p className="text-xs text-muted-foreground">Cargando…</p>
                 ) : facturas.length === 0 ? (
@@ -502,7 +502,7 @@ export default function MatriculaDetail({ matricula, onClose, onChange, onEstado
                         </span>
                         <span className="text-xs text-muted-foreground tabular-nums">{fechaFactura(f.fecha_emision)}</span>
                         <span className="ml-auto tabular-nums">{importeFactura(f)}</span>
-                        <span className="text-[10px] font-bold uppercase text-muted-foreground">{ESTADO_FACTURA[f.estado] || f.estado}</span>
+                        <span className="text-[10px] font-medium text-muted-foreground">{ESTADO_FACTURA[f.estado] || f.estado}</span>
                         <button type="button" onClick={() => { invoicesApi.openPdf(f.id).catch(() => toast({ title: 'No se ha podido abrir la factura', variant: 'destructive' })); }}
                           aria-label={`Abrir la factura ${f.codigo}`} title="Abrir el PDF"
                           className="p-1 rounded text-primary hover:bg-muted focus:outline-none focus:ring-2 focus:ring-primary/40">
@@ -517,7 +517,7 @@ export default function MatriculaDetail({ matricula, onClose, onChange, onEstado
 
             {/* Historial. */}
             <section aria-label="Historial">
-              <h3 className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground mb-2">Historial</h3>
+              <h3 className="text-[11px] font-medium text-muted-foreground mb-2">Historial</h3>
               {historial.length ? (
                 <ol className="space-y-1.5 text-sm">
                   {historial.map((h, i) => <li key={i} className="pl-3 border-l-2 border-border">{h}</li>)}
@@ -527,19 +527,19 @@ export default function MatriculaDetail({ matricula, onClose, onChange, onEstado
 
             {/* Lo que se apunta a mano (ya estaba en la ficha). */}
             <section aria-label="Datos a mano" className="space-y-3">
-              <h3 className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground">A mano</h3>
+              <h3 className="text-[11px] font-medium text-muted-foreground">A mano</h3>
               <div className="grid grid-cols-2 gap-3">
                 <label className="block text-xs">
-                  <span className="font-bold uppercase text-muted-foreground">DNI</span>
+                  <span className="font-medium text-muted-foreground">DNI</span>
                   <input value={m.dni || ''} onChange={e => { tocado.current = true; setM({ ...m, dni: e.target.value }); }} className={CAMPO} />
                 </label>
                 <label className="block text-xs">
-                  <span className="font-bold uppercase text-muted-foreground">Título</span>
+                  <span className="font-medium text-muted-foreground">Título</span>
                   <input value={m.titulo || ''} onChange={e => { tocado.current = true; setM({ ...m, titulo: e.target.value }); }} className={CAMPO} />
                 </label>
               </div>
               <label className="block text-xs">
-                <span className="font-bold uppercase text-muted-foreground">Notas</span>
+                <span className="font-medium text-muted-foreground">Notas</span>
                 <textarea value={m.notas || ''} onChange={e => { tocado.current = true; setM({ ...m, notas: e.target.value }); }} rows={2}
                   className="mt-1 w-full px-3 py-2 rounded-lg border border-border bg-muted/30 text-sm focus:outline-none focus:ring-2 focus:ring-primary/40" />
               </label>

@@ -252,7 +252,7 @@ function TarjetaTipo({ tipo, estado, alAbrir, conCampus }: {
           <h3 className="font-bold leading-tight">{tipo.titulo}</h3>
           <p className="text-sm text-muted-foreground">{tipo.queHace}</p>
         </div>
-        <span className="inline-flex shrink-0 items-center gap-1 rounded-full border border-border px-2 py-0.5 text-xs font-semibold">
+        <span className="inline-flex shrink-0 items-center gap-1 rounded-full border border-border px-2 py-0.5 text-xs font-medium">
           <Flecha size={12} weight="bold" aria-hidden />
           {direccion}
         </span>

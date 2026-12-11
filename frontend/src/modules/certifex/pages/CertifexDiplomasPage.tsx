@@ -1491,7 +1491,7 @@ export default function CertifexDiplomasPage({ soloLectura = false, soloEmitir =
           ))}
         </CardSection>
         <CardSection className="flex flex-wrap items-end gap-3">
-          <label className="flex flex-col gap-1 text-[11px] font-medium uppercase tracking-wide text-muted-foreground">
+          <label className="flex flex-col gap-1 text-[11px] font-medium text-muted-foreground">
             Campus
             <Select<string>
               value={centro}
@@ -1501,7 +1501,7 @@ export default function CertifexDiplomasPage({ soloLectura = false, soloEmitir =
               options={[{ value: '', label: 'Todos los campus' }, ...(campus ?? []).map((c) => ({ value: c.codigo, label: c.nombre }))]}
             />
           </label>
-          <div className="flex flex-col gap-1 text-[11px] font-medium uppercase tracking-wide text-muted-foreground">
+          <div className="flex flex-col gap-1 text-[11px] font-medium text-muted-foreground">
             Formación
             {centro ? (
               <SearchableSelect
@@ -1520,12 +1520,12 @@ export default function CertifexDiplomasPage({ soloLectura = false, soloEmitir =
           </div>
           {conFechas && (
             <>
-              <label className="flex flex-col gap-1 text-[11px] font-medium uppercase tracking-wide text-muted-foreground">
+              <label className="flex flex-col gap-1 text-[11px] font-medium text-muted-foreground">
                 {fechaRotulo} desde
                 <input type="date" value={desde} max={hasta || undefined} onChange={(e) => setDesde(e.target.value)}
                   className="h-9 rounded-md border border-border bg-background px-2 text-sm normal-case text-foreground outline-none dark:[color-scheme:dark] focus:border-primary focus:ring-2 focus:ring-primary/20" />
               </label>
-              <label className="flex flex-col gap-1 text-[11px] font-medium uppercase tracking-wide text-muted-foreground">
+              <label className="flex flex-col gap-1 text-[11px] font-medium text-muted-foreground">
                 hasta
                 <input type="date" value={hasta} min={desde || undefined} onChange={(e) => setHasta(e.target.value)}
                   className="h-9 rounded-md border border-border bg-background px-2 text-sm normal-case text-foreground outline-none dark:[color-scheme:dark] focus:border-primary focus:ring-2 focus:ring-primary/20" />
@@ -1570,7 +1570,7 @@ export default function CertifexDiplomasPage({ soloLectura = false, soloEmitir =
           ) : (
             <TablaDesplazable>
               <table className="w-full min-w-[860px] text-sm">
-                <thead className="bg-muted/40 text-[11px] uppercase tracking-wide text-muted-foreground">
+                <thead className="bg-muted/40 text-[11px] text-muted-foreground">
                   <tr className="border-b border-border">
                     <Th className="pl-4">Alumno</Th>
                     <Th>Formación</Th>
@@ -1691,7 +1691,7 @@ export default function CertifexDiplomasPage({ soloLectura = false, soloEmitir =
             ) : (
               <TablaDesplazable>
                 <table className="w-full min-w-[980px] text-sm">
-                  <thead className="bg-muted/40 text-[11px] uppercase tracking-wide text-muted-foreground">
+                  <thead className="bg-muted/40 text-[11px] text-muted-foreground">
                     <tr className="border-b border-border">
                       {!soloLectura && <th className="w-10 px-4 py-2 text-left"><Casilla id="diplomas-elegir-todas" etiqueta="Elegir toda la página" marcada={todas} alCambiar={() => setElegidas(todas ? new Set() : new Set(filasClave))} /></th>}
                       <Th className={soloLectura ? 'pl-4' : undefined}>Nombre para el diploma</Th>
@@ -1789,7 +1789,7 @@ export default function CertifexDiplomasPage({ soloLectura = false, soloEmitir =
           ) : (
             <TablaDesplazable>
               <table className="w-full min-w-[980px] text-sm">
-                <thead className="bg-muted/40 text-[11px] uppercase tracking-wide text-muted-foreground">
+                <thead className="bg-muted/40 text-[11px] text-muted-foreground">
                   <tr className="border-b border-border">
                     {/* El aviso de rechazo es de administración: quien solo emite, aquí solo mira. */}
                     {administra && <th className="w-10 px-4 py-2 text-left"><Casilla id="diplomas-elegir-todas" etiqueta="Elegir toda la página" marcada={todas} alCambiar={() => setElegidas(todas ? new Set() : new Set(filasClave))} /></th>}
@@ -1845,7 +1845,7 @@ export default function CertifexDiplomasPage({ soloLectura = false, soloEmitir =
         ) : (
           <TablaDesplazable>
             <table className="w-full min-w-[980px] text-sm">
-              <thead className="bg-muted/40 text-[11px] uppercase tracking-wide text-muted-foreground">
+              <thead className="bg-muted/40 text-[11px] text-muted-foreground">
                 <tr className="border-b border-border">
                   {pestana === 'enviados' && !soloLectura && <th className="w-10 px-4 py-2 text-left"><Casilla id="diplomas-elegir-todas" etiqueta="Elegir toda la página" marcada={todas} alCambiar={() => setElegidas(todas ? new Set() : new Set(filasClave))} /></th>}
                   <Th className={pestana === 'revocados' || pestana === 'revertidos' || soloLectura ? 'pl-4' : undefined}>Alumno</Th>
@@ -2344,7 +2344,7 @@ function BloquePorAvisar({ filas, nombreCampus, elegidas, alternar, todas, ocupa
       </div>
       <TablaDesplazable>
         <table className="mt-2 w-full min-w-[860px] text-sm">
-          <thead className="text-[11px] uppercase tracking-wide text-muted-foreground">
+          <thead className="text-[11px] text-muted-foreground">
             <tr className="border-b border-border">
               {!soloLectura && <th className="w-10 px-4 py-2 text-left"><Casilla id="diplomas-aviso-todas" etiqueta="Elegir todos los pendientes de aviso" marcada={marcadas.length === filas.length} alCambiar={todas} /></th>}
               <Th className={soloLectura ? 'pl-4' : undefined}>Nombre en el diploma</Th>
@@ -2568,7 +2568,7 @@ export function DialogoNuevoDiploma({ campus, alCerrar, alCrear, inicial = null 
   return (
     <Portal>
       <div className="fixed inset-0 !m-0 z-[80] flex items-center justify-center sm:p-4">
-        <div className="fixed inset-0 !m-0 bg-black/60 backdrop-blur-sm" onClick={() => !creando && alCerrar()} />
+        <div className="fixed inset-0 !m-0 bg-black/40" onClick={() => !creando && alCerrar()} />
         <form
           ref={ref}
           role="dialog"
@@ -2826,7 +2826,7 @@ export function DialogoEditar({ c, alCerrar, alGuardar, alCambiarFirma, puedeSin
   return (
     <Portal>
       <div className="fixed inset-0 !m-0 z-[80] flex items-center justify-center sm:p-4">
-        <div className="fixed inset-0 !m-0 bg-black/60 backdrop-blur-sm" onClick={intentarCerrar} />
+        <div className="fixed inset-0 !m-0 bg-black/40" onClick={intentarCerrar} />
         <form
           ref={ref}
           role="dialog"
@@ -3040,7 +3040,7 @@ export function DialogoCorregir({ d, campo = 'alumno_nombre', ocupado, error, al
   return (
     <Portal>
       <div className="fixed inset-0 !m-0 z-[80] flex items-center justify-center sm:p-4">
-        <div className="fixed inset-0 !m-0 bg-black/60 backdrop-blur-sm" onClick={alCancelar} />
+        <div className="fixed inset-0 !m-0 bg-black/40" onClick={alCancelar} />
         <form
           ref={ref}
           role="dialog"

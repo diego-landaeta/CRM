@@ -516,7 +516,7 @@ export default function RegisterSaleDialog({ open, onClose, project, onSaved, mo
     return (
       <Portal>
         <div className="fixed inset-0 z-[80] flex items-center justify-center p-4">
-          <div className="fixed inset-0 bg-black/60 backdrop-blur-sm" onClick={onClose} />
+          <div className="fixed inset-0 bg-black/40" onClick={onClose} />
           <div role="dialog" aria-modal="true" className="relative bg-card rounded-lg border border-border w-full max-w-md p-5 space-y-3">
             <div className="flex items-center justify-between">
               <h3 className="font-semibold text-base">Venta registrada</h3>
@@ -536,7 +536,7 @@ export default function RegisterSaleDialog({ open, onClose, project, onSaved, mo
   return (
     <Portal>
       <div className="fixed inset-0 z-[80] flex items-center justify-center p-4">
-        <div className="fixed inset-0 bg-black/60 backdrop-blur-sm" onClick={onClose} />
+        <div className="fixed inset-0 bg-black/40" onClick={onClose} />
         <div role="dialog" aria-modal="true" className="relative bg-card rounded-lg border border-border w-full max-w-lg flex flex-col max-h-[90vh]">
           <div className="px-5 py-4 border-b border-border flex items-start gap-3">
             <div className="w-9 h-9 rounded-md bg-success-soft text-success-soft-foreground flex items-center justify-center flex-shrink-0">
@@ -880,7 +880,7 @@ export default function RegisterSaleDialog({ open, onClose, project, onSaved, mo
               {metodo === 'fraccionado' && (
                 <div className="space-y-3 p-3 rounded-md border border-border bg-muted/20">
                   <div className="flex items-center justify-between gap-2">
-                    <span className="px-1 text-tabla uppercase text-muted-foreground">Plan de cuotas</span>
+                    <span className="px-1 text-tabla text-muted-foreground">Plan de cuotas</span>
                     <button type="button"
                       onClick={() => { setInstallmentsDirty(false); }}
                       className="text-secundario text-primary hover:underline">
@@ -904,7 +904,7 @@ export default function RegisterSaleDialog({ open, onClose, project, onSaved, mo
                       {/* En el móvil cada cuota va en dos líneas (fecha arriba,
                           importe debajo) y la cabecera sobra: los campos dicen
                           qué son. En pantalla ancha, una línea por cuota (#106). */}
-                      <div className="hidden sm:grid grid-cols-[40px_1fr_1fr] gap-fila text-tabla uppercase text-muted-foreground px-1">
+                      <div className="hidden sm:grid grid-cols-[40px_1fr_1fr] gap-fila text-tabla text-muted-foreground px-1">
                         <span>#</span><span>Vencimiento</span><span className="text-right">Importe €</span>
                       </div>
                       {installments.map((it, idx) => (

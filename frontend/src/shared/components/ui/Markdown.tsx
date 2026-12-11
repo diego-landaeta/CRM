@@ -46,7 +46,7 @@ export default function Markdown({ children }: { children: string }) {
           h1: ({ children: c }) => <h3 className="text-base font-bold mt-4 first:mt-0">{c}</h3>,
           h2: ({ children: c }) => <h4 className="text-sm font-bold mt-4 first:mt-0">{c}</h4>,
           h3: ({ children: c }) => (
-            <h5 className="text-xs font-bold uppercase tracking-wide text-muted-foreground mt-4 first:mt-0">{c}</h5>
+            <h5 className="text-xs font-semibold text-muted-foreground mt-4 first:mt-0">{c}</h5>
           ),
           p: ({ children: c }) => <p className="leading-relaxed">{c}</p>,
           strong: ({ children: c }) => <strong className="font-bold text-foreground">{c}</strong>,

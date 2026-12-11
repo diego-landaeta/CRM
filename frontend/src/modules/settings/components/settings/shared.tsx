@@ -1,31 +1,52 @@
 import {
   Users, Folder, Key, Envelope, ShieldCheck, PlugsConnected, Globe, ListChecks,
-  ChatCircleText, Lightning, Tree, Receipt, EnvelopeOpen, CalendarBlank, type Icon,
+  ChatCircleText, Lightning, Tree, Receipt, EnvelopeOpen, CalendarBlank,
+  Plug, ChatCircle, GraduationCap, Shield, NoteBlank, ArrowClockwise, TextAlignLeft,
+  Question, Sun, type Icon,
 } from '@phosphor-icons/react';
 export interface SettingsTab {
   id: string;
   label: string;
   icon: Icon;
   to?: string;
+  /** El bloque del submenú en el que sale. */
+  grupo: string;
 }
 
+// El submenú de Ajustes (#1441), por bloques: Trabajo, Equipo, Sistema y lo propio.
+// Cada bloque empieza por sus entradas de siempre en el rediseño, en su orden, y
+// sigue con las que ya había: no se quita ninguna. «Conexiones» y «Reparto de
+// prospectos» se llaman como en el menú (`bloquesDelMenu.js`).
+// Las entradas con `to` llevan a su pantalla; las demás se abren aquí al lado.
 export const TABS: SettingsTab[] = [
-  { id: 'projects',     label: 'Proyectos',           icon: Folder },
-  { id: 'users',        label: 'Usuarios',            icon: Users },
-  { id: 'availability', label: 'Disponibilidad',      icon: CalendarBlank },
-  { id: 'roles',        label: 'Roles y Permisos',    icon: ShieldCheck,    to: '/configuracion/roles' },
-  { id: 'fields',       label: 'Campos personalizados',icon: ListChecks,     to: '/configuracion/campos' },
-  { id: 'cat-tree',     label: 'Árbol de categorías', icon: Tree,           to: '/productos/categorias' },
-  { id: 'channels',     label: 'Canales',             icon: ChatCircleText, to: '/configuracion/canales' },
-  { id: 'proceso',      label: 'Proceso comercial',   icon: ListChecks,     to: '/prospectos/proceso' },
-  { id: 'forms',        label: 'Formularios',         icon: Globe },
-  { id: 'webhooks',     label: 'Webhooks',            icon: PlugsConnected, to: '/conexion/webhooks' },
-  { id: 'sequences',    label: 'Email seguimiento',   icon: Envelope,       to: '/secuencias-email' },
-  { id: 'templates',    label: 'Plantillas email',    icon: EnvelopeOpen,   to: '/configuracion/plantillas-email' },
-  { id: 'shortcuts',    label: 'Atajos rápidos',      icon: Lightning,      to: '/configuracion/atajos' },
-  { id: 'documents',    label: 'Numeración docs',     icon: Receipt,        to: '/configuracion/documentos' },
-  { id: 'apis',         label: 'APIs globales',       icon: Key },
-  { id: 'security',     label: 'Seguridad',           icon: ShieldCheck },
+  { id: 'conexiones',   label: 'Conexiones',          icon: Plug,           grupo: 'Trabajo' },
+  { id: 'reparto',      label: 'Reparto de prospectos', icon: Users,        to: '/conexion/asignacion-leads', grupo: 'Trabajo' },
+  { id: 'whatsapp',     label: 'WhatsApp',            icon: ChatCircle,     to: '/whatsapp/conexion', grupo: 'Trabajo' },
+  { id: 'moodle',       label: 'Campus Moodle',       icon: GraduationCap,  to: '/moodle/conexion', grupo: 'Trabajo' },
+  { id: 'webhooks',     label: 'Webhooks',            icon: PlugsConnected, to: '/conexion/webhooks', grupo: 'Trabajo' },
+  { id: 'projects',     label: 'Proyectos',           icon: Folder,         grupo: 'Trabajo' },
+  { id: 'fields',       label: 'Campos personalizados',icon: ListChecks,    to: '/configuracion/campos', grupo: 'Trabajo' },
+  { id: 'cat-tree',     label: 'Árbol de categorías', icon: Tree,           to: '/productos/categorias', grupo: 'Trabajo' },
+  { id: 'channels',     label: 'Canales',             icon: ChatCircleText, to: '/configuracion/canales', grupo: 'Trabajo' },
+  { id: 'proceso',      label: 'Proceso comercial',   icon: ListChecks,     to: '/prospectos/proceso', grupo: 'Trabajo' },
+  { id: 'forms',        label: 'Formularios',         icon: Globe,          grupo: 'Trabajo' },
+  { id: 'shortcuts',    label: 'Atajos rápidos',      icon: Lightning,      to: '/configuracion/atajos', grupo: 'Trabajo' },
+  { id: 'users',        label: 'Usuarios',            icon: Users,          grupo: 'Equipo' },
+  { id: 'roles',        label: 'Roles y permisos',    icon: Shield,         to: '/configuracion/roles', grupo: 'Equipo' },
+  { id: 'availability', label: 'Disponibilidad',      icon: CalendarBlank,  grupo: 'Equipo' },
+  { id: 'claves',       label: 'Claves y variables',  icon: Key,            to: '/configuracion/claves', grupo: 'Sistema' },
+  { id: 'correos',      label: 'Correos',             icon: NoteBlank,      to: '/correos', grupo: 'Sistema' },
+  { id: 'scheduled',    label: 'Tareas programadas',  icon: ArrowClockwise, to: '/configuracion/tareas-programadas', grupo: 'Sistema' },
+  // El registro; quien no lo puede ver y sí el estado de las piezas, al estado
+  // (`/status`): `destinoDe` en SettingsPage.
+  { id: 'registro',     label: 'Registro y estado',   icon: TextAlignLeft,  to: '/registro', grupo: 'Sistema' },
+  { id: 'solicitudes',  label: 'Solicitudes de cambio', icon: Question,     to: '/solicitudes-cambio', grupo: 'Sistema' },
+  { id: 'apis',         label: 'APIs globales',       icon: Key,            grupo: 'Sistema' },
+  { id: 'sequences',    label: 'Email seguimiento',   icon: Envelope,       to: '/secuencias-email', grupo: 'Sistema' },
+  { id: 'templates',    label: 'Plantillas email',    icon: EnvelopeOpen,   to: '/configuracion/plantillas-email', grupo: 'Sistema' },
+  { id: 'documents',    label: 'Numeración docs',     icon: Receipt,        to: '/configuracion/documentos', grupo: 'Sistema' },
+  { id: 'security',     label: 'Seguridad',           icon: ShieldCheck,    grupo: 'Sistema' },
+  { id: 'account',      label: 'Mi cuenta y preferencias', icon: Sun,       to: '/perfil', grupo: 'Personal' },
 ];
 
 export const ROLE_STYLES: Record<string, string> = {

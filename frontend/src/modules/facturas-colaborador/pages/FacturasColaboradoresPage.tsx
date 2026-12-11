@@ -338,7 +338,7 @@ function DelMes({ empresas, empresa, quien }: { empresas: EmpresaDelGrupo[]; emp
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full text-tabla">
-              <thead className="bg-muted/50 text-left text-xs uppercase tracking-wide text-muted-foreground">
+              <thead className="bg-muted/50 text-left text-xs text-muted-foreground">
                 <tr>
                   <th className="px-2 py-2">Colaborador</th><th className="px-2 py-2">Área</th><th className="px-2 py-2">Empresa</th>
                   <th className="px-2 py-2 text-right">Acordado</th><th className="px-2 py-2">Correo</th><th className="px-2 py-2">Enlace</th><th className="px-2 py-2">Factura</th>
@@ -366,13 +366,13 @@ function DelMes({ empresas, empresa, quien }: { empresas: EmpresaDelGrupo[]; emp
                       {f.motivo_anulacion && <div className="text-xs text-muted-foreground mt-0.5">«{f.motivo_anulacion}»</div>}
                       {/* Recibida y sin validar (CRM#710): primero se valida, después se paga. */}
                       {f.subida_at && !f.anulada_at && !f.validada_at && (
-                        <div className="mt-0.5"><span className="rounded-full px-2 py-0.5 text-xs font-semibold whitespace-nowrap bg-warning-soft text-warning-soft-foreground">Por validar</span></div>
+                        <div className="mt-0.5"><span className="rounded-full px-2 py-0.5 text-xs font-medium whitespace-nowrap bg-warning-soft text-warning-soft-foreground">Por validar</span></div>
                       )}
                       {/* El pago, que no se mezcla con el estado de la factura (segunda parte). */}
                       {f.pagada_at && (
                         <div className="mt-0.5">
                           <span title={`${f.forma_pago ? FORMA_PAGO_ES[f.forma_pago] : 'Pago'}${f.referencia_pago ? ` · ref. ${f.referencia_pago}` : ''}`}
-                            className="rounded-full px-2 py-0.5 text-xs font-semibold whitespace-nowrap bg-success-soft text-success-soft-foreground">
+                            className="rounded-full px-2 py-0.5 text-xs font-medium whitespace-nowrap bg-success-soft text-success-soft-foreground">
                             Pagada {diaDelPago(f.pagada_at)}
                           </span>
                           <ConfirmacionDelPago f={f} />
@@ -526,7 +526,7 @@ function Colaboradores({ empresas, empresa, quien }: { empresas: EmpresaDelGrupo
               <li key={r.id} className="flex flex-wrap items-center gap-2 py-1.5">
                 <span className="font-medium">{r.nombre}</span>
                 <span className="text-xs text-muted-foreground truncate max-w-[16rem]" title={r.email}>{r.email}</span>
-                {!r.active && <span className="rounded-full px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide bg-warning-soft text-warning-soft-foreground">Desactivada</span>}
+                {!r.active && <span className="rounded-full px-2 py-0.5 text-[10px] font-medium bg-warning-soft text-warning-soft-foreground">Desactivada</span>}
                 <Button size="sm" variant="outline" className="ml-auto" onClick={() => setParaRedactora(r)}>
                   <Plus size={13} weight="bold" className="mr-1.5" /> Crear su ficha
                 </Button>
@@ -550,7 +550,7 @@ function Colaboradores({ empresas, empresa, quien }: { empresas: EmpresaDelGrupo
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full text-tabla">
-              <thead className="bg-muted/50 text-left text-xs uppercase tracking-wide text-muted-foreground">
+              <thead className="bg-muted/50 text-left text-xs text-muted-foreground">
                 <tr>
                   <th className="px-3 py-2">Nombre</th><th className="px-3 py-2">Área</th><th className="px-3 py-2">Empresas</th>
                   <th className="px-3 py-2">Acordado</th><th className="px-3 py-2">Correo</th><th className="px-3 py-2">Estado</th><th className="px-3 py-2" />
@@ -572,9 +572,9 @@ function Colaboradores({ empresas, empresa, quien }: { empresas: EmpresaDelGrupo
                     <td className="px-3 py-2 text-xs text-muted-foreground"><div className="max-w-[14rem] truncate" title={c.email}>{c.email}</div></td>
                     <td className="px-3 py-2">
                       {/* Una baja de un mes que no ha llegado: sigue activo hasta entonces. */}
-                      {c.activo && !c.baja_desde && <span className="rounded-full px-2 py-0.5 text-xs font-semibold bg-success-soft text-success-soft-foreground">Activo</span>}
-                      {c.activo && c.baja_desde && <span className="rounded-full px-2 py-0.5 text-xs font-semibold bg-warning-soft text-warning-soft-foreground whitespace-nowrap">Activo · baja desde {mesEscrito(c.baja_desde)}</span>}
-                      {!c.activo && <span className="rounded-full px-2 py-0.5 text-xs font-semibold bg-destructive-soft text-destructive-soft-foreground whitespace-nowrap">Baja desde {mesEscrito(c.baja_desde)}</span>}
+                      {c.activo && !c.baja_desde && <span className="rounded-full px-2 py-0.5 text-xs font-medium bg-success-soft text-success-soft-foreground">Activo</span>}
+                      {c.activo && c.baja_desde && <span className="rounded-full px-2 py-0.5 text-xs font-medium bg-warning-soft text-warning-soft-foreground whitespace-nowrap">Activo · baja desde {mesEscrito(c.baja_desde)}</span>}
+                      {!c.activo && <span className="rounded-full px-2 py-0.5 text-xs font-medium bg-destructive-soft text-destructive-soft-foreground whitespace-nowrap">Baja desde {mesEscrito(c.baja_desde)}</span>}
                     </td>
                     <td className="px-3 py-2">
                       {/* Iconos, como en «Del mes»: con la columna Correo, los botones con texto no cabían en un portátil. */}

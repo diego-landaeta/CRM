@@ -368,7 +368,7 @@ export default function ProductsPage() {
             </>)}
 
             <div className="p-3 border-t space-y-2">
-              <div className="text-[11px] text-muted-foreground uppercase tracking-wide">Estado</div>
+              <div className="text-[11px] text-muted-foreground">Estado</div>
               <div className="flex gap-1">
                 {(['all', 'active', 'inactive'] as const).map((s) => (
                   <button

@@ -153,7 +153,7 @@ export default function UiPreviewHomePage() {
   return (
     <div className="space-y-6 max-w-7xl mx-auto">
       <div className="flex flex-col gap-2">
-        <p className="text-xs font-semibold uppercase tracking-[0.14em] text-primary">
+        <p className="text-xs font-medium text-primary">
           REDISENO en testeo
         </p>
         <h1 className="text-2xl font-semibold tracking-tight">Redisenio de interfaz CRM</h1>

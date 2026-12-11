@@ -218,7 +218,7 @@ export default function WebhookDetailPage() {
       />
 
       <section className="bg-card border border-border rounded-2xl p-4 space-y-3">
-        <h3 className="text-sm font-bold uppercase text-muted-foreground">Datos básicos</h3>
+        <h3 className="text-sm font-medium text-muted-foreground">Datos básicos</h3>
         <label className="block">
           <span className="text-xs font-bold text-muted-foreground">Nombre interno</span>
           <input
@@ -256,7 +256,7 @@ export default function WebhookDetailPage() {
 
       {url && (
         <section className="bg-card border border-border rounded-2xl p-4 space-y-3">
-          <h3 className="text-sm font-bold uppercase text-muted-foreground">Endpoint del webhook (JSON)</h3>
+          <h3 className="text-sm font-medium text-muted-foreground">Endpoint del webhook (JSON)</h3>
           <div className="flex gap-2">
             <code className="flex-1 p-2.5 bg-muted/40 rounded text-xs overflow-x-auto break-all">{url}</code>
             <button onClick={() => copy(url)} className="h-9 w-9 inline-flex items-center justify-center rounded bg-muted hover:bg-muted/70" aria-label="Copiar URL">
@@ -280,7 +280,7 @@ export default function WebhookDetailPage() {
 
       {mailhookUrl && (
         <section className="bg-card border border-border rounded-2xl p-4 space-y-3">
-          <h3 className="text-sm font-bold uppercase text-muted-foreground flex items-center gap-2">
+          <h3 className="text-sm font-medium text-muted-foreground flex items-center gap-2">
             📧 Endpoint del mailhook (email entrante)
           </h3>
           <div className="flex gap-2">
@@ -331,7 +331,7 @@ export default function WebhookDetailPage() {
       )}
 
       <section className="bg-card border border-border rounded-2xl p-4 space-y-3">
-        <h3 className="text-sm font-bold uppercase text-muted-foreground">Listen mode</h3>
+        <h3 className="text-sm font-medium text-muted-foreground">Listen mode</h3>
         <ListenModePanel
           webhookId={webhook.id}
           listening={listening}
@@ -342,7 +342,7 @@ export default function WebhookDetailPage() {
 
       {samplePayload && (
         <section className="bg-card border border-border rounded-2xl p-4 space-y-3">
-          <h3 className="text-sm font-bold uppercase text-muted-foreground">Mapeo del payload</h3>
+          <h3 className="text-sm font-medium text-muted-foreground">Mapeo del payload</h3>
           <PayloadMapper
             payload={samplePayload}
             mapping={mapping}

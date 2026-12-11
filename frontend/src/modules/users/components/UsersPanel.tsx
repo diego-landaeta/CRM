@@ -272,11 +272,12 @@ export default function UsersPanel() {
   }
 
   return (
-    <div className="space-y-5">
-      <div className="flex items-center justify-between gap-4">
+    <div className="space-y-3.5">
+      {/* La misma cabecera que los demás bloques de Configuración. */}
+      <div className="flex items-start justify-between gap-4">
         <div className="min-w-0">
-          <h2 className="text-seccion">Gestión de usuarios</h2>
-          <p className="text-normal text-muted-foreground mt-0.5">Quién entra al CRM, con qué rol y en qué proyectos</p>
+          <h2 className="text-[15px] font-semibold leading-tight">Gestión de usuarios</h2>
+          <p className="mt-0.5 text-[13px] text-muted-foreground">Quién entra al CRM, con qué rol y en qué proyectos</p>
         </div>
         <div className="flex flex-wrap items-center justify-end gap-2">
           {/* Probar los correos bloqueados en Brevo (CRM#856): solo al pulsarlo. */}
@@ -284,7 +285,7 @@ export default function UsersPanel() {
           <button
             onClick={() => setDialogo({ modo: 'crear' })}
             aria-label="Crear usuario"
-            className="flex-shrink-0 flex items-center gap-2 h-9 px-3 sm:px-4 rounded-md bg-primary text-primary-foreground text-sm font-semibold hover:bg-primary/90 transition-colors"
+            className="flex-shrink-0 flex items-center gap-1.5 h-8 px-3 rounded-md bg-primary text-primary-foreground text-[13px] font-medium hover:bg-primary/90 transition-colors"
           >
             <Plus size={14} weight="bold" /> <span className="hidden sm:inline">Crear usuario</span>
           </button>
