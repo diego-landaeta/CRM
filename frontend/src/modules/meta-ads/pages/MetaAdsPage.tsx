@@ -75,7 +75,9 @@ export default function MetaAdsPage() {
   const [dashboard, setDashboard] = useState<MetaDashboard | null>(null);
   const [roi, setRoi] = useState<MetaRoiRow[]>([]);
   const [syncing, setSyncing] = useState(false);
-  const [tab, setTab] = useState<'campaigns' | 'products' | 'roi' | 'manual' | 'config'>('campaigns');
+  // `?pestana=config` abre la configuración: así llega desde Ajustes › Conexiones (#1441).
+  const [tab, setTab] = useState<'campaigns' | 'products' | 'roi' | 'manual' | 'config'>(
+    () => (typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('pestana') === 'config' ? 'config' : 'campaigns'));
   const [productsView, setProductsView] = useState<any[]>([]);
   const [associateOpen, setAssociateOpen] = useState<MetaCampaign | null>(null);
   const [associateAdSetOpen, setAssociateAdSetOpen] = useState<MetaAdSet | null>(null);
