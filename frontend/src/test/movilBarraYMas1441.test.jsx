@@ -184,6 +184,9 @@ describe('el «Más» del móvil', () => {
     expect(within(cuenta).getByRole('link', { name: 'Avisos' })).toBeInTheDocument();
     // «Mis vistas» solo si el CRM guardara vistas: hoy no las guarda, y no sale.
     expect(within(menu).queryByText('Mis vistas')).toBeNull();
+    // Ajustes no es un grupo: lo de la rueda va dentro de «Mi cuenta y preferencias», con su anclaje.
+    expect(within(menu).queryByText('Ajustes')).toBeNull();
+    expect(within(cuenta).getByRole('button', { name: 'Mi cuenta y preferencias' }).closest('[data-recorrido]')).toHaveAttribute('data-recorrido', 'menu-ajustes');
   });
 
   it('cada bloque lleva su ancla del recorrido y las filas miden 44 px', () => {

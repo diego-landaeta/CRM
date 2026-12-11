@@ -1151,7 +1151,7 @@ function ExternalPanelItem({ panel, collapsed, onClick, movil = false }) {
           collapsed ? 'justify-center h-9' : 'gap-2.5 px-2.5 h-8',
         )}
       >
-        <Icon size={movil ? 16 : 18} weight="regular" className={movil ? 'text-muted-foreground' : undefined} />
+        <Icon size={movil ? 16 : 18} weight="regular" className={movil ? 'text-tenue' : undefined} />
         {!collapsed && (
           <>
             <span className="truncate">{panel.label}</span>
@@ -1183,7 +1183,7 @@ function ExternalPanelItem({ panel, collapsed, onClick, movil = false }) {
           {isActive && !collapsed && (
             <span aria-hidden="true" className="hidden" />
           )}
-          <Icon size={16} weight="regular" className={isActive && !movil ? 'text-foreground' : movil ? 'text-muted-foreground' : 'text-tenue'} />
+          <Icon size={16} weight="regular" className={isActive && !movil ? 'text-foreground' : 'text-tenue'} />
           {!collapsed && <span className="truncate">{panel.label}</span>}
         </>
       )}
@@ -1220,7 +1220,7 @@ const ITEM_PC_OFF = 'text-muted-foreground hover:bg-lienzo/70 hover:text-foregro
 const CUENTA_PC = 'ml-auto text-xs font-semibold tabular-nums text-primary';
 const CUENTA_PC_TENUE = 'ml-auto text-xs font-medium tabular-nums text-tenue';
 const FILA_MOVIL = 'relative flex items-center gap-3 h-11 px-4 text-sm font-medium text-foreground transition-colors active:bg-muted';
-const CUENTA_MOVIL = 'ml-auto text-sm font-normal tabular-nums text-muted-foreground';
+const CUENTA_MOVIL = 'ml-auto text-sm font-normal tabular-nums text-tenue';
 
 // Exportada para la prueba del menú (#226): una entrada marcada no puede ser un enlace.
 export function NavItem({ to, href, icon: Icon, label, detail, badge, cuentaDeAccion = false, activa, labelOverrides, onClick, collapsed, featured, comingSoon: marcadaProximamente, movil = false, flecha = false }) {
@@ -1268,7 +1268,7 @@ export function NavItem({ to, href, icon: Icon, label, detail, badge, cuentaDeAc
           />
         )}
         <span className="relative">
-          <Icon size={16} weight="regular" className={isActive && !movil ? 'text-foreground' : movil ? 'text-muted-foreground' : 'text-tenue'} />
+          <Icon size={16} weight="regular" className={isActive && !movil ? 'text-foreground' : 'text-tenue'} />
           {collapsed && badge && (
             <span className="absolute -top-1 -right-1.5 min-w-[14px] h-3.5 px-1 rounded-full bg-primary text-primary-foreground text-[8px] font-bold flex items-center justify-center">
               {badge > 9 ? '9+' : badge}
@@ -1300,7 +1300,7 @@ export function NavItem({ to, href, icon: Icon, label, detail, badge, cuentaDeAc
   const pintar = (isActive) => (
     <>
       <span className="relative">
-        <Icon size={16} weight="regular" className={isActive && !movil ? 'text-foreground' : movil ? 'text-muted-foreground' : 'text-tenue'} />
+        <Icon size={16} weight="regular" className={isActive && !movil ? 'text-foreground' : 'text-tenue'} />
         {collapsed && badge && (
           <span className="absolute -top-1 -right-1.5 min-w-[14px] h-3.5 px-1 rounded-full bg-primary text-primary-foreground text-[8px] font-bold flex items-center justify-center">
             {badge > 9 ? '9+' : badge}
@@ -1325,7 +1325,7 @@ export function NavItem({ to, href, icon: Icon, label, detail, badge, cuentaDeAc
       )}
       {/* En el «Más» (#1441): «›» si la entrada lleva pestañas dentro y no tiene cuenta. */}
       {movil && flecha && !badge && (
-        <CaretRight size={16} weight="regular" aria-hidden="true" className="ml-auto flex-shrink-0 text-muted-foreground" />
+        <CaretRight size={16} weight="regular" aria-hidden="true" className="ml-auto flex-shrink-0 text-tenue" />
       )}
     </>
   );
@@ -1760,7 +1760,7 @@ export default function Sidebar({ onNavigate, collapsed = false, onToggleCollaps
     if (movil) {
       return (
         <div key={section.label} className="border-b border-border py-2" data-recorrido={anclaDelBloque(section.label)}>
-          <p className="px-4 pb-0.5 pt-2 text-xs font-medium text-muted-foreground">{sectionLabel}</p>
+          <p className="px-4 pb-0.5 pt-2 text-[12px] font-medium leading-[1.45] text-tenue">{sectionLabel}</p>
           {entradas.map(pintarEntrada)}
         </div>
       );
@@ -1833,14 +1833,21 @@ export default function Sidebar({ onNavigate, collapsed = false, onToggleCollaps
   const filaDelMas = (e) => pintarEntrada(e, { flecha: tienePestanasDentro(e) });
   const entradaMiCuenta = entradasMenu.find((e) => e.seccion.label === BLOQUE_EN_LA_RUEDA && e.item.label === 'Mi cuenta');
   const entradaAvisos = entradasMenu.find((e) => e.seccion.label === BLOQUE_FUERA_DEL_PC && e.item.label === 'Avisos');
+  const deLaRueda = entradasMenu.filter((e) => e.seccion.label === BLOQUE_EN_LA_RUEDA && e !== entradaMiCuenta && !enLaBarra(e));
   const GRUPO_MAS = 'border-b border-border py-2';
-  const ROTULO_MAS = 'px-4 pb-0.5 pt-2 text-xs font-medium text-muted-foreground';
+  const ROTULO_MAS = 'px-4 pb-0.5 pt-2 text-[12px] font-medium leading-[1.45] text-tenue';
   const gruposDelMas = () => {
     const delBloque = (b) => b.entradas.filter((e) => !enLaBarra(e) && e !== entradaMiCuenta);
     const hoy = bloquesAPintar.find((b) => b.section.label === BLOQUE_SIN_ROTULO);
     // Con «Registros» (pocas entradas) van todas a «Mi trabajo»; si no, solo Comercial.
-    const deTrabajo = enRegistros ? registrables : registrables.filter((b) => b.section.label === 'Comercial');
-    const resto = bloquesAPintar.filter((b) => b !== hoy && !deTrabajo.includes(b) && b.section.label !== BLOQUE_FUERA_DEL_PC);
+    // Como en la propuesta: Ventas y Clientes (Comercial) y Cobros (Dinero) primero; el resto, detrás.
+    const PRIMERO = ['Comercial', 'Dinero'];
+    const deTrabajo = enRegistros
+      ? [...registrables.filter((b) => PRIMERO.includes(b.section.label)), ...registrables.filter((b) => !PRIMERO.includes(b.section.label))]
+      : registrables.filter((b) => b.section.label === 'Comercial');
+    // Ajustes (lo de la rueda del PC) va dentro de «Mi cuenta y preferencias», en «Cuenta».
+    const resto = bloquesAPintar.filter((b) => b !== hoy && !deTrabajo.includes(b)
+      && b.section.label !== BLOQUE_FUERA_DEL_PC && b.section.label !== BLOQUE_EN_LA_RUEDA);
     // Cada bloque, en su caja con su anclaje: el recorrido del menú (#928) y el
     // general (CRM#1012) siguen encontrando «Hoy», «Comercial» o «Dinero».
     const cajas = [hoy, ...deTrabajo].filter(Boolean)
@@ -1895,7 +1902,7 @@ export default function Sidebar({ onNavigate, collapsed = false, onToggleCollaps
             {fijosArriba.map((b, i) => pintarBloque(b, i, { sinRotulo: !movil }))}
             {movil ? (
               <div className="border-b border-border py-2">
-                <p className="px-4 pb-0.5 pt-2 text-xs font-medium text-muted-foreground">Registros</p>
+                <p className="px-4 pb-0.5 pt-2 text-[12px] font-medium leading-[1.45] text-tenue">Registros</p>
                 {cajas}
               </div>
             ) : collapsed ? (
@@ -1931,7 +1938,7 @@ export default function Sidebar({ onNavigate, collapsed = false, onToggleCollaps
       {Array.isArray(activeProject?.external_panels) && activeProject.external_panels.length > 0 && (
         <div className={movil ? 'border-b border-border py-2' : cn(collapsed ? 'space-y-1' : 'space-y-0.5')}>
           {movil ? (
-            <p className="px-4 pb-0.5 pt-2 text-xs font-medium text-muted-foreground">Externos</p>
+            <p className="px-4 pb-0.5 pt-2 text-[12px] font-medium leading-[1.45] text-tenue">Externos</p>
           ) : !collapsed ? (
             <p className="px-2 pb-1 pt-3.5 text-xs font-medium text-tenue">
               Externos
@@ -1978,7 +1985,7 @@ export default function Sidebar({ onNavigate, collapsed = false, onToggleCollaps
         <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
           {contenidoDelMenu}
           <div className="py-2" role="group" aria-labelledby="mas-cuenta">
-            <p id="mas-cuenta" className="px-4 pb-0.5 pt-2 text-xs font-medium text-muted-foreground">Cuenta</p>
+            <p id="mas-cuenta" className="px-4 pb-0.5 pt-2 text-[12px] font-medium leading-[1.45] text-tenue">Cuenta</p>
             {/* Avisos (#1441): la entrada de la campana, con lo que hay sin leer. */}
             {entradaAvisos && pintarEntrada(entradaAvisos, { cuenta: cuentaAvisos })}
             {/* «Ayuda y manual»: los recorridos —antes, la brújula de la cabecera del
@@ -1999,6 +2006,8 @@ export default function Sidebar({ onNavigate, collapsed = false, onToggleCollaps
             )}
             {/* «Mi cuenta y preferencias»: lo del menú del avatar del PC y la «Mi
                 cuenta» de Ajustes. */}
+            {/* Con el anclaje del bloque Ajustes: sus entradas (Sistema, Conexiones…) van dentro. */}
+            <div data-recorrido={anclaDelBloque(BLOQUE_EN_LA_RUEDA)}>
             <FilaQueDespliega icon={GearSix} label="Mi cuenta y preferencias" abierta={cuentaAbierta} id="mas-mi-cuenta" onClick={() => setCuentaAbierta((v) => !v)} />
             {cuentaAbierta && (
               <div id="mas-mi-cuenta" className="ml-6 border-l border-border">
@@ -2006,6 +2015,7 @@ export default function Sidebar({ onNavigate, collapsed = false, onToggleCollaps
                 {entradaMiCuenta?.paginas.filter((p) => p.to && p.to !== '/perfil').map((p) => (
                   <NavItem key={p.to} to={p.to} icon={p.icon || Sliders} label={p.label} onClick={onNavigate} movil />
                 ))}
+                {deLaRueda.map((e) => pintarEntrada(e))}
                 {(user?.role === 'admin' || user?.role === 'superadmin' || rolesDe(user).includes('project_manager')) && (
                   <FilaCuenta icon={Gear} label="Configuración del CRM" onClick={cerrarY(() => navigate('/configuracion'))} />
                 )}
@@ -2024,7 +2034,8 @@ export default function Sidebar({ onNavigate, collapsed = false, onToggleCollaps
                 <FilaCuenta icon={SignOut} label="Cerrar sesión" peligro onClick={() => handleLogout()} />
               </div>
             )}
-            <div className={cn(FILA_MOVIL, 'font-normal text-muted-foreground active:bg-transparent')}>
+            </div>
+            <div className={cn(FILA_MOVIL, 'text-muted-foreground active:bg-transparent')}>
               <span className="flex h-6 w-6 flex-shrink-0 items-center justify-center overflow-hidden rounded-full bg-muted text-[10px] font-semibold text-muted-foreground">
                 {user?.avatar_url ? (
                   <img src={`${(import.meta.env.BASE_URL || '/crm/').replace(/\/$/, '')}/api/users/${user.id}/avatar`} alt="" width={24} height={24} loading="lazy" decoding="async" className="h-full w-full object-cover" />
@@ -2343,11 +2354,11 @@ export default function Sidebar({ onNavigate, collapsed = false, onToggleCollaps
 function FilaQueDespliega({ icon: Icon, label, abierta, id, onClick }) {
   return (
     <button type="button" onClick={onClick} aria-expanded={abierta} aria-controls={abierta ? id : undefined} className={cn(FILA_MOVIL, 'w-full text-left')}>
-      <Icon size={16} weight="regular" className="text-muted-foreground" />
+      <Icon size={16} weight="regular" className="text-tenue" />
       <span className="flex-1 truncate">{label}</span>
       {abierta
-        ? <CaretDown size={16} weight="regular" aria-hidden="true" className="text-muted-foreground" />
-        : <CaretRight size={16} weight="regular" aria-hidden="true" className="text-muted-foreground" />}
+        ? <CaretDown size={16} weight="regular" aria-hidden="true" className="text-tenue" />
+        : <CaretRight size={16} weight="regular" aria-hidden="true" className="text-tenue" />}
     </button>
   );
 }
@@ -2356,7 +2367,7 @@ function FilaQueDespliega({ icon: Icon, label, abierta, id, onClick }) {
 function FilaCuenta({ icon: Icon, label, onClick, peligro = false }) {
   return (
     <button type="button" onClick={onClick} className={cn(FILA_MOVIL, 'w-full text-left', peligro && 'text-destructive')}>
-      <Icon size={16} weight="regular" className={peligro ? 'text-destructive' : 'text-muted-foreground'} />
+      <Icon size={16} weight="regular" className={peligro ? 'text-destructive' : 'text-tenue'} />
       <span className="truncate">{label}</span>
     </button>
   );
