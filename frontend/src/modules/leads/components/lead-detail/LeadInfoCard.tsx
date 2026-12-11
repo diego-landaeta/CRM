@@ -140,14 +140,14 @@ export default function LeadInfoCard({ lead, onUpdate, campana, detalleOrigen }:
           // Las etiquetas que la gestora tiene en SU WhatsApp (#138): no son el estado
           // del CRM, por eso van con borde y sin relleno, como en el chat.
           (lead.etiquetas_wa || []).length > 0 && ['WhatsApp', (
-            <span className="flex flex-wrap gap-1.5">
+            <span key="wa" className="flex flex-wrap gap-1.5">
               {(lead.etiquetas_wa || []).map((e) => (
                 <span key={`${e.instancia}-${e.waId}`} title="Puesta desde WhatsApp, no desde el CRM"
                   className="inline-flex items-center rounded-full border border-border px-2 text-xs text-muted-foreground">{e.nombre}</span>
               ))}
             </span>
           )],
-          lead.notas && ['Notas', <span className="whitespace-pre-line">{lead.notas}</span>],
+          lead.notas && ['Notas', <span key="notas" className="whitespace-pre-line">{lead.notas}</span>],
         ]} />
       ) : (
         // Las piezas comunes, como en «Nuevo prospecto» (#106).
