@@ -130,6 +130,8 @@ export const REUBICACIONES = [
   // ALUMNOS Y CAMPUS.
   ['Tutores › Mi campus', 'Alumnos y campus › Mi campus › Mi campus'],
   ['Tutores › Consultas', 'Alumnos y campus › Mi campus › Consultas'],
+  // Subir al campus (tutoras redactoras, Diego 11/12): con Mi campus y Consultas.
+  ['Tutores › Subir al campus', 'Alumnos y campus › Mi campus › Subir al campus'],
   ['Tutores', 'Alumnos y campus › Tutores'],
   ['Catálogo › Cursos de Moodle', 'Alumnos y campus › Cursos de Moodle › Cursos de Moodle'],
   ['Conexión › Moodle', 'Alumnos y campus › Cursos de Moodle › Cursos y alumnos'],
@@ -180,6 +182,7 @@ export const NOMBRES_DE_REPARTOS_ANTERIORES = [
   ['Comercial › Apostillas', 'Comercial › Clientes › Apostillas'],
   ['Moodle › Mi campus', 'Alumnos y campus › Mi campus › Mi campus'],
   ['Moodle › Cursos de Moodle', 'Alumnos y campus › Cursos de Moodle › Cursos de Moodle'],
+  ['Moodle › Subir al campus', 'Alumnos y campus › Mi campus › Subir al campus'],
 ];
 
 /** El orden de los bloques. Los que no estén aquí van al final, en su orden. */
