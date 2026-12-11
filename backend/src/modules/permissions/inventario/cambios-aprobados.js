@@ -286,6 +286,7 @@ CAMBIOS_POR_DATOS.push({
  * antes y las de ahora, y la foto del menú (`menuPorPerfil423.test.jsx`) solo
  * deja pasar estas diferencias. `+` aparece, `-` desaparece.
  */
+const ENTRADA_IMPAGOS = ['+ Finanzas › Impagos y suspensiones'];
 const PRODUCTOS_PARA_TODOS = ['+ Académico › Productos', '+ Académico › Productos por categoría'];
 
 export const CAMBIOS_DE_MENU = [
@@ -737,6 +738,50 @@ export const CAMBIOS_DE_MENU = [
       .map((perfil) => [perfil, ['+ Moodle › Conexión del campus']])),
     rutas: { 'Moodle › Conexión del campus': 'GET /api/integrations/' },
     aprobadoPor: 'Diego, 25/11',
+  },
+  {
+    id: 'menu-google-ads-54',
+    que: '«Publicidad › Google Ads»: campañas, grupos y anuncios de Google con su gasto, y los prospectos, ventas y coste por venta que han traído al CRM (CRM#54). La ve quien tiene `google_ads.view`, clave nueva: admin, soporte y project manager de serie, cada uno en sus campus. Sincronizar a mano y asociar una campaña a otro campus, `google_ads.edit` (admin y soporte).',
+    motivo: 'CRM#54: el CRM no sabía nada de Google Ads; ni gasto, ni campañas. Sustituye a «Campañas › Google Ads», que enseñaba «Aún no conectado» (#216).',
+    perfiles: {
+      superadmin: ['+ Publicidad › Google Ads'],
+      admin: ['+ Publicidad › Google Ads'],
+      soporte: ['+ Publicidad › Google Ads'],
+      project_manager: ['+ Publicidad › Google Ads'],
+      'gestora+admin': ['+ Publicidad › Google Ads'],
+    },
+    rutas: {
+      'Publicidad › Google Ads': 'GET /api/google-ads/estado',
+    },
+    aprobadoPor: 'Diego, 27/11',
+  },
+  {
+    id: 'menu-tareas-programadas',
+    que: '«Sistema › Módulos y tareas programadas», nueva: cada tarea programada con su encendido, su ritmo y su hora, cuándo corrió y cómo le fue. Solo el super admin (`tareas_programadas.view`, clave nueva).',
+    motivo: 'CRM#1276 (Diego, 28/11): «una pantalla Módulos y tareas programadas en Configuración, solo para superadmin». Es una pantalla nueva con su permiso y su ruta nuevos: nadie pierde nada.',
+    perfiles: { superadmin: ['+ Sistema › Módulos y tareas programadas'] },
+    rutas: { 'Sistema › Módulos y tareas programadas': 'GET /api/tareas-programadas/' },
+    aprobadoPor: 'Diego, 28/11',
+  },  {
+    id: 'menu-impagos-1439',
+    que: '«Finanzas › Impagos y suspensiones», nueva: las cuotas que vencen hoy sin pagar, las que se suspenden mañana, los alumnos suspendidos en Moodle por impago, los reactivados y lo que se dejó sin suspender (CRM#1439). La ve quien tiene `impagos.view`, clave nueva: admin, gestora (lo suyo), soporte y project manager de serie, cada uno en sus campus. Encender la suspensión de un campus es otra clave (`impagos.ajustes`), que ningún rol trae de serie.',
+    motivo: 'CRM#1439 (Carlos, 07/12, tablero #1394): «vista en Cobros: vencen hoy, se suspenden mañana, suspendidos por impago y reactivados». Pantalla y permiso nuevos: nadie pierde nada.',
+    perfiles: {
+      superadmin: ENTRADA_IMPAGOS,
+      admin: ENTRADA_IMPAGOS,
+      soporte: ENTRADA_IMPAGOS,
+      gestora: ENTRADA_IMPAGOS,
+      project_manager: ENTRADA_IMPAGOS,
+      'gestora+admin': ENTRADA_IMPAGOS,
+      'gestora+tutor': ENTRADA_IMPAGOS,
+      'gestora con factura_manager': ENTRADA_IMPAGOS,
+      'gestora con editar_fechas_factura': ENTRADA_IMPAGOS,
+      'gestora con usa_mcp': ENTRADA_IMPAGOS,
+      'gestora con diplomas.view': ENTRADA_IMPAGOS,
+      'gestora con tasks.close': ENTRADA_IMPAGOS,
+    },
+    rutas: { 'Finanzas › Impagos y suspensiones': 'GET /api/impagos/resumen' },
+    aprobadoPor: 'Diego, 08/12',
   },
 ];
 
