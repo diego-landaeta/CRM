@@ -1278,7 +1278,7 @@ export function NavItem({ to, href, icon: Icon, label, detail, badge, cuentaDeAc
         {!collapsed && (
           <span className="min-w-0 flex-1">
             <span className="block truncate">{displayLabel}</span>
-            {/* Que hay dentro, en pequeño. Es lo que pide la maqueta: el nombre
+            {/* Que hay dentro, en pequeño. Es lo que pide el diseño: el nombre
                 de una pantalla no dice si es la que buscas —«Captacion» puede
                 ser cuatro cosas—, y la segunda linea lo resuelve sin abrir. */}
             {MOSTRAR_SUBTITULOS && detail && (
@@ -1310,7 +1310,7 @@ export function NavItem({ to, href, icon: Icon, label, detail, badge, cuentaDeAc
       {!collapsed && (
         <span className="min-w-0 flex-1">
           <span className="block truncate">{displayLabel}</span>
-          {/* Que hay dentro, en pequeño. Es lo que pide la maqueta: el nombre
+          {/* Que hay dentro, en pequeño. Es lo que pide el diseño: el nombre
               de una pantalla no dice si es la que buscas —«Captacion» puede
               ser cuatro cosas—, y la segunda linea lo resuelve sin abrir. */}
           {MOSTRAR_SUBTITULOS && detail && (
