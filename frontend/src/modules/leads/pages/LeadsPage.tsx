@@ -986,7 +986,7 @@ export default function LeadsPage() {
       {/* La tabla, de borde a borde y sin recuadro (rediseño #1441). */}
       <div data-recorrido="prospectos-lista">
         {/* Desktop table */}
-        <div className="hidden md:block overflow-x-auto">
+        <div className="relative hidden md:block overflow-x-auto">
           <Tabla envolver={false}>
             <thead>
               <tr>
