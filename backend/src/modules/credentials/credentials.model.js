@@ -228,6 +228,10 @@ export function secretoVisible(value) {
     try {
       const o = JSON.parse(texto);
       if (o && typeof o.token === 'string' && o.token.length >= 4) return o.token;
+      // Certifex (CRM#1206): la cola de la clave del CRM; sin clave (solo el secreto de
+      // los avisos), nada: ese secreto no se enseña ni a trozos.
+      if (o && typeof o.clave === 'string' && o.clave.length >= 4) return o.clave;
+      if (o && typeof o.webhook_secreto === 'string') return '····';
       // La app de Meta (CRM#1209): la cola del secreto, no la del JSON.
       if (o && typeof o.app_secret === 'string' && o.app_secret.length >= 4) return o.app_secret;
       // Cuenta de servicio de Google (GA4, Search Console): el ID de la clave, que es
