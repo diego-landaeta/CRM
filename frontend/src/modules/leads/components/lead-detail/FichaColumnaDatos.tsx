@@ -32,7 +32,6 @@ export default function FichaColumnaDatos({
   onVerCampus: () => void;
   onFusionar: () => void;
 }) {
-  const porQueNoFusionar = usePorQueNo()('leads.edit', 'fusionar duplicados');
   const venta = resumen.ventas[0];
   const cuotas = resumen.cuotas;
   const pendientes = cuotas.filter((c) => !cuotaCobrada(c));
@@ -105,52 +104,69 @@ export default function FichaColumnaDatos({
 
       {(venta || resumen.diplomas.length > 0) && (
         <SeccionPlegable titulo="Diploma" abierta={false}>
-          {resumen.diplomas.length ? (
-            <ul className="grid gap-2 text-[13px]">
-              {resumen.diplomas.map((d) => {
-                const l = leerDiplomaDeLaFicha(d);
-                return (
-                  <li key={d.matricula_id} className="flex items-start justify-between gap-2">
-                    <span className="min-w-0">{d.curso_nombre || 'Curso sin nombre'}<span className="block text-xs text-tenue">{l.detalle}</span></span>
-                    <EtiquetaDiploma lectura={l} className="shrink-0" />
-                  </li>
-                );
-              })}
-            </ul>
-          ) : <p className="text-[13px] text-tenue">Se pide cuando termine el curso.</p>}
+          <DiplomasDeLaFicha resumen={resumen} />
         </SeccionPlegable>
       )}
 
-      {/* Abierta si este prospecto es un duplicado: es lo primero que hay que resolver. */}
-      <SeccionPlegable titulo="Duplicados y fusión" abierta={Boolean(lead.lead_duplicado_de)}>
-        <div className="grid gap-2 text-[13px]">
-          {lead.lead_duplicado_de ? (
-            <p role="alert" className="text-warning-soft-foreground">
-              Este correo ya estaba en el CRM.{' '}
-              <Link to={`/prospectos/${lead.lead_duplicado_de}`} className="font-medium underline">Ver el original #{lead.lead_duplicado_de}</Link>
-            </p>
-          ) : (
-            <p className="text-tenue">Si esta persona está dos veces, júntalas: se unen sus interacciones, recordatorios y ventas.</p>
-          )}
-          <div>
-            {porQueNoFusionar ? (
-              <AccionNoPermitida porque={porQueNoFusionar} testId="fusionar-no-permitido"
-                className="inline-flex h-7 items-center rounded-[7px] border border-border px-2.5 text-[13px] font-medium opacity-50">
-                Fusionar duplicado
-              </AccionNoPermitida>
-            ) : (
-              <button type="button" onClick={onFusionar}
-                title="Fusionar este prospecto con un duplicado (combina interacciones, recordatorios, ventas, etc)"
-                className="inline-flex h-7 items-center rounded-[7px] border border-border bg-card px-2.5 text-[13px] font-medium hover:bg-muted">
-                Fusionar duplicado
-              </button>
-            )}
-          </div>
-        </div>
-      </SeccionPlegable>
+      <SeccionDuplicados lead={lead} onFusionar={onFusionar} />
 
       {extras}
     </div>
+  );
+}
+
+/** Los diplomas de la persona, o cuándo se piden. En la columna del PC y en «Campus» del móvil. */
+export function DiplomasDeLaFicha({ resumen }: { resumen: ResumenDeLaFicha }) {
+  if (!resumen.diplomas.length) return <p className="text-[13px] text-tenue">Se pide cuando termine el curso.</p>;
+  return (
+    <ul className="grid gap-2 text-[13px]">
+      {resumen.diplomas.map((d) => {
+        const l = leerDiplomaDeLaFicha(d);
+        return (
+          <li key={d.matricula_id} className="flex items-start justify-between gap-2">
+            <span className="min-w-0">{d.curso_nombre || 'Curso sin nombre'}<span className="block text-xs text-tenue">{l.detalle}</span></span>
+            <EtiquetaDiploma lectura={l} className="shrink-0" />
+          </li>
+        );
+      })}
+    </ul>
+  );
+}
+
+/**
+ * «Duplicados y fusión». Abierta si este prospecto es un duplicado: es lo primero que
+ * hay que resolver. En la columna del PC; en el móvil, en «Datos de contacto» (el «⋮»)
+ * y, si es un duplicado, también arriba de «Resumen».
+ */
+export function SeccionDuplicados({ lead, onFusionar }: { lead: Lead; onFusionar: () => void }) {
+  const porQueNoFusionar = usePorQueNo()('leads.edit', 'fusionar duplicados');
+  return (
+    <SeccionPlegable titulo="Duplicados y fusión" abierta={Boolean(lead.lead_duplicado_de)}>
+      <div className="grid gap-2 text-[13px]">
+        {lead.lead_duplicado_de ? (
+          <p role="alert" className="text-warning-soft-foreground">
+            Este correo ya estaba en el CRM.{' '}
+            <Link to={`/prospectos/${lead.lead_duplicado_de}`} className="font-medium underline">Ver el original #{lead.lead_duplicado_de}</Link>
+          </p>
+        ) : (
+          <p className="text-tenue">Si esta persona está dos veces, júntalas: se unen sus interacciones, recordatorios y ventas.</p>
+        )}
+        <div>
+          {porQueNoFusionar ? (
+            <AccionNoPermitida porque={porQueNoFusionar} testId="fusionar-no-permitido"
+              className="inline-flex h-7 items-center rounded-[7px] border border-border px-2.5 text-[13px] font-medium opacity-50">
+              Fusionar duplicado
+            </AccionNoPermitida>
+          ) : (
+            <button type="button" onClick={onFusionar}
+              title="Fusionar este prospecto con un duplicado (combina interacciones, recordatorios, ventas, etc)"
+              className="inline-flex h-7 items-center rounded-[7px] border border-border bg-card px-2.5 text-[13px] font-medium hover:bg-muted">
+              Fusionar duplicado
+            </button>
+          )}
+        </div>
+      </div>
+    </SeccionPlegable>
   );
 }
 

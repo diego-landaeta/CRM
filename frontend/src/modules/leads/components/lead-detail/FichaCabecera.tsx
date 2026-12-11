@@ -3,7 +3,7 @@ import { createPortal } from 'react-dom';
 import { useLocation, useNavigate } from 'react-router-dom';
 import {
   CaretLeft, NotePencil, WhatsappLogo, Phone, ChatCircle, FileText, GitMerge, CalendarCheck,
-  EnvelopeSimple, UserSwitch, BookmarkSimple,
+  EnvelopeSimple, UserSwitch, BookmarkSimple, IdentificationCard,
 } from '@phosphor-icons/react';
 import { useCabecera } from '@/shared/components/layout/CabeceraContext';
 import MenuAcciones, { OpcionMenu, SeparadorMenu } from '@/shared/components/ui/MenuAcciones';
@@ -27,10 +27,14 @@ const BOTON = 'inline-flex h-8 items-center gap-[7px] whitespace-nowrap rounded-
  * La cabecera de la ficha, en la barra de arriba: volver, la persona, su estado (que
  * se cambia ahí mismo), de qué campus es y quién la lleva; a la derecha, lo que se
  * hace con ella. Lo que no cabe como botón va al «⋮».
+ *
+ * En el móvil (`movil`) la barra lleva solo volver y el «⋮»: la persona y sus botones
+ * van debajo, en la ficha (FichaMovil). El «⋮» es el mismo, con «Datos de contacto»
+ * delante.
  */
 export default function FichaCabecera({
   lead, isAdmin, onEstadoCambiado, onConvertir, onNota, onRecordatorio, onCorreo, onReasignar, onFusionar,
-  onInteres, aviso, onLlamada, onWhatsapp,
+  onInteres, aviso, onLlamada, onWhatsapp, movil = false, onDatos,
 }: {
   lead: Lead;
   isAdmin: boolean;
@@ -48,6 +52,10 @@ export default function FichaCabecera({
   aviso?: { texto: string; clase: string } | null;
   onLlamada?: (nota: string) => Promise<unknown> | unknown;
   onWhatsapp?: (nota: string) => Promise<unknown> | unknown;
+  /** En el móvil: solo volver y el «⋮». */
+  movil?: boolean;
+  /** En el móvil, la primera opción del «⋮»: sus datos de contacto, que no caben en la ficha. */
+  onDatos?: () => void;
 }) {
   const navigate = useNavigate();
   const { can, veGestoras } = usePermission();
@@ -67,17 +75,64 @@ export default function FichaCabecera({
   const campus = lead.proyecto_nombre ? etiquetaCampusPais(lead.proyecto_nombre, lead.pais_origen) : null;
   const responsable = lead.responsable_nombre ? `asignado a ${lead.responsable_nombre}` : 'sin asignar';
 
-  const contenido: ReactNode = (
+  const volver = (
+    <button
+      type="button"
+      onClick={() => (hayAnterior ? navigate(-1) : navigate('/prospectos'))}
+      aria-label="Volver a la página anterior"
+      title="Volver a la página anterior"
+      className={`grid h-8 w-8 flex-none${movil ? ' -ml-2' : ''} place-items-center rounded-[7px] text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring`}
+    >
+      <CaretLeft size={16} aria-hidden="true" />
+    </button>
+  );
+
+  const menu = (
+    <MenuAcciones className={movil ? '-mr-2' : undefined}>
+      {movil && onDatos && (
+        <>
+          <OpcionMenu icono={<IdentificationCard size={16} aria-hidden="true" />} onClick={onDatos}>Datos de contacto</OpcionMenu>
+          <SeparadorMenu />
+        </>
+      )}
+      <OpcionMenu icono={<CalendarCheck size={16} aria-hidden="true" />} onClick={onRecordatorio}>Programar recordatorio</OpcionMenu>
+      {lead.email && <OpcionMenu icono={<EnvelopeSimple size={16} aria-hidden="true" />} onClick={onCorreo}>Enviar correo</OpcionMenu>}
+      <OpcionMenu icono={<FileText size={16} aria-hidden="true" />} title="Emitir una proforma (presupuesto) para este prospecto, sin convertir"
+        onClick={() => navigate(`/finanzas/facturas/nueva?tipo=proforma&leadId=${lead.id}`)}>Emitir proforma</OpcionMenu>
+      {onInteres && <OpcionMenu icono={<BookmarkSimple size={16} aria-hidden="true" />} onClick={onInteres}>Añadir programa de interés</OpcionMenu>}
+      <SeparadorMenu />
+      {reasigna && <OpcionMenu icono={<UserSwitch size={16} aria-hidden="true" />} onClick={onReasignar}>Reasignar</OpcionMenu>}
+      {/* Por permiso, no por rol (#423): también la líder de equipo, dentro del suyo (CRM#1105). */}
+      {can('conversions.reparto') && (
+        <Suspense fallback={null}><CompartirVentaBoton leadId={lead.id} comoOpcion /></Suspense>
+      )}
+      {isAdmin && lead.responsable_id && (
+        <OpcionMenu icono={<ChatCircle size={16} aria-hidden="true" />} title="Chatear con el responsable sobre este prospecto"
+          onClick={() => navigate(`/mensajes?chatWith=${lead.responsable_id}&leadId=${lead.id}`)}>Mensaje al responsable</OpcionMenu>
+      )}
+      {/* Sin `leads.edit` el servidor no deja fusionar: apagado y dice qué falta (CRM#1341). */}
+      {porQueNoFusionar ? (
+        <AccionNoPermitida porque={porQueNoFusionar} ariaLabel="Fusionar duplicado (no disponible)" testId="fusionar-cabecera-no-permitido"
+          className="flex h-8 w-full items-center gap-2 rounded-md px-2 text-[13px] opacity-50">
+          <GitMerge size={16} aria-hidden="true" /> Fusionar duplicado
+        </AccionNoPermitida>
+      ) : (
+        <OpcionMenu icono={<GitMerge size={16} aria-hidden="true" />} onClick={onFusionar} title="Fusionar con otro prospecto duplicado">Fusionar duplicado</OpcionMenu>
+      )}
+      <SeparadorMenu />
+      <VerRecorrido id="prospecto-ficha" comoOpcion />
+    </MenuAcciones>
+  );
+
+  const contenido: ReactNode = movil ? (
+    <div className="flex min-w-0 flex-1 items-center">
+      {volver}
+      <span className="flex-1" />
+      {menu}
+    </div>
+  ) : (
     <div data-recorrido="ficha-cabecera" className="flex min-w-0 flex-1 flex-wrap items-center gap-2.5 sm:flex-nowrap">
-      <button
-        type="button"
-        onClick={() => (hayAnterior ? navigate(-1) : navigate('/prospectos'))}
-        aria-label="Volver a la página anterior"
-        title="Volver a la página anterior"
-        className="grid h-8 w-8 flex-none place-items-center rounded-[7px] text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-      >
-        <CaretLeft size={16} aria-hidden="true" />
-      </button>
+      {volver}
       <span aria-hidden="true" className="grid h-[30px] w-[30px] flex-none place-items-center rounded-full bg-muted text-[11px] font-semibold text-muted-foreground">
         {getInitials(lead.nombre)}
       </span>
@@ -113,34 +168,7 @@ export default function FichaCabecera({
         <Suspense fallback={null}>
           <BotonCrearLink leadId={lead.id} texto="Link de pago" />
         </Suspense>
-        <MenuAcciones>
-          <OpcionMenu icono={<CalendarCheck size={16} aria-hidden="true" />} onClick={onRecordatorio}>Programar recordatorio</OpcionMenu>
-          {lead.email && <OpcionMenu icono={<EnvelopeSimple size={16} aria-hidden="true" />} onClick={onCorreo}>Enviar correo</OpcionMenu>}
-          <OpcionMenu icono={<FileText size={16} aria-hidden="true" />} title="Emitir una proforma (presupuesto) para este prospecto, sin convertir"
-            onClick={() => navigate(`/finanzas/facturas/nueva?tipo=proforma&leadId=${lead.id}`)}>Emitir proforma</OpcionMenu>
-          {onInteres && <OpcionMenu icono={<BookmarkSimple size={16} aria-hidden="true" />} onClick={onInteres}>Añadir programa de interés</OpcionMenu>}
-          <SeparadorMenu />
-          {reasigna && <OpcionMenu icono={<UserSwitch size={16} aria-hidden="true" />} onClick={onReasignar}>Reasignar</OpcionMenu>}
-          {/* Por permiso, no por rol (#423): también la líder de equipo, dentro del suyo (CRM#1105). */}
-          {can('conversions.reparto') && (
-            <Suspense fallback={null}><CompartirVentaBoton leadId={lead.id} comoOpcion /></Suspense>
-          )}
-          {isAdmin && lead.responsable_id && (
-            <OpcionMenu icono={<ChatCircle size={16} aria-hidden="true" />} title="Chatear con el responsable sobre este prospecto"
-              onClick={() => navigate(`/mensajes?chatWith=${lead.responsable_id}&leadId=${lead.id}`)}>Mensaje al responsable</OpcionMenu>
-          )}
-          {/* Sin `leads.edit` el servidor no deja fusionar: apagado y dice qué falta (CRM#1341). */}
-          {porQueNoFusionar ? (
-            <AccionNoPermitida porque={porQueNoFusionar} ariaLabel="Fusionar duplicado (no disponible)" testId="fusionar-cabecera-no-permitido"
-              className="flex h-8 w-full items-center gap-2 rounded-md px-2 text-[13px] opacity-50">
-              <GitMerge size={16} aria-hidden="true" /> Fusionar duplicado
-            </AccionNoPermitida>
-          ) : (
-            <OpcionMenu icono={<GitMerge size={16} aria-hidden="true" />} onClick={onFusionar} title="Fusionar con otro prospecto duplicado">Fusionar duplicado</OpcionMenu>
-          )}
-          <SeparadorMenu />
-          <VerRecorrido id="prospecto-ficha" comoOpcion />
-        </MenuAcciones>
+        {menu}
       </div>
     </div>
   );
