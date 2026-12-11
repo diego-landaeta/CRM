@@ -139,6 +139,9 @@ describe('el «Más» del móvil', () => {
     const barraDeAbajo = screen.getByRole('navigation', { name: 'Navegación inferior' });
     // «Mi cuenta y preferencias» abierta: ahí va la «Mi cuenta» de Ajustes.
     fireEvent.click(within(menu).getByRole('button', { name: 'Mi cuenta y preferencias' }));
+    // «Ayuda y manual» abierta: ahí van el manual y soporte (filas que navegan, no enlaces).
+    fireEvent.click(within(menu).getByRole('button', { name: 'Ayuda y manual' }));
+    const porAyuda = { '/manual': 'Manual del CRM', '/soporte': 'Soporte' };
     const enMas = new Set(within(menu).getAllByRole('link').map((a) => a.getAttribute('href')));
     const enBarra = new Set(within(barraDeAbajo).getAllByRole('link').map((a) => a.getAttribute('href')));
     // Lo de la barra (Hoy, WhatsApp, Prospectos) no se repite en el «Más» (#1441).
@@ -151,7 +154,8 @@ describe('el «Más» del móvil', () => {
       // WhatsApp entra por su chat, que es el atajo de la barra.
       const d = destinoDeLaEntrada(e.paginas);
       const porLaBarra = enBarra.has(d) || e.paginas.some((p) => enBarra.has(p.to));
-      expect(enMas.has(d) || porLaBarra, `${e.seccion.label} › ${e.item.label}`).toBe(true);
+      const enAyuda = !!porAyuda[d] && !!within(menu).queryByRole('button', { name: porAyuda[d] });
+      expect(enMas.has(d) || porLaBarra || enAyuda, `${e.seccion.label} › ${e.item.label}`).toBe(true);
     }
     // Y ninguna se pierde: cada pantalla que tiene en el menú es de alguna entrada.
     const visibles = entradasVisiblesDelMenu({ user, can: estado.can, activeProject: { id: 1, nombre: 'Psiko Aprende', tipo: 'educacion' } });
