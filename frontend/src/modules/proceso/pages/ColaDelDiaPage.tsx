@@ -68,7 +68,7 @@ function Contador({ icon: Icon, etiqueta, valor, tono, activo, onClick }: any) {
         + (activo ? 'border-primary bg-primary/5' : 'border-border bg-card hover:bg-muted/50')
       }
     >
-      <div className={'flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wide ' + tono}>
+      <div className={'flex items-center gap-1.5 text-[11px] font-medium' + tono}>
         <Icon size={13} /> {etiqueta}
       </div>
       <div className="mt-1 text-2xl font-bold tabular-nums">{valor}</div>
@@ -541,7 +541,7 @@ export default function ColaDelDiaPage() {
 
       {!cargando && grupos.length > 1 && (
         <div data-recorrido="cola-por-paso" className="flex flex-wrap items-center gap-1.5">
-          <span className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground/60">
+          <span className="text-[11px] font-medium text-muted-foreground/60">
             Por paso
           </span>
           <button
@@ -623,7 +623,7 @@ export default function ColaDelDiaPage() {
                       Diego: «esto no se entiende de los pasos · falta poner la
                       cantidad de seguimiento que es». */}
                   <span className="mt-0.5 flex w-[4.5rem] shrink-0 flex-col items-center justify-center rounded-md bg-muted px-1.5 py-1 text-muted-foreground">
-                    <span className="text-[9px] font-semibold uppercase tracking-wide leading-none">Paso</span>
+                    <span className="text-[9px] font-medium leading-none">Paso</span>
                     <span className="text-sm font-bold tabular-nums leading-tight">{p.orden}</span>
                   </span>
 
@@ -647,7 +647,7 @@ export default function ColaDelDiaPage() {
                         </span>
                       )}
                       <span className={
-                        'rounded px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wide '
+                        'rounded px-1.5 py-0.5 text-[10px] font-medium'
                         + (c.urgente
                           ? 'bg-destructive-soft text-destructive-soft-foreground'
                           : 'bg-muted text-muted-foreground')

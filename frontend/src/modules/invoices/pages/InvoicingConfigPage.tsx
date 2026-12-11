@@ -270,7 +270,7 @@ export default function InvoicingConfigPage() {
 
         {editingIssuer && (
           <div className="border border-primary/40 rounded-md p-4 space-y-2 bg-primary/5">
-            <h4 className="text-xs font-bold uppercase text-muted-foreground">{editingIssuer.id ? 'Editar empresa' : 'Nueva empresa'}</h4>
+            <h4 className="text-xs font-medium text-muted-foreground">{editingIssuer.id ? 'Editar empresa' : 'Nueva empresa'}</h4>
             <div className="grid grid-cols-2 gap-2">
               <input placeholder="Razón social *" value={editingIssuer.razon_social || ''} onChange={e => setEditingIssuer({ ...editingIssuer, razon_social: e.target.value })} className="h-9 px-2 rounded border border-border bg-background text-sm" />
               <input placeholder="NIF / CIF *" value={editingIssuer.nif || ''} onChange={e => setEditingIssuer({ ...editingIssuer, nif: e.target.value })} className="h-9 px-2 rounded border border-border bg-background text-sm" />

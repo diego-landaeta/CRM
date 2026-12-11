@@ -204,7 +204,7 @@ function PlansTab({ project, ambito, deUnCampus }: TabProps) {
           {/* Desktop table */}
           <div className="hidden md:block bg-card border border-border rounded-2xl overflow-x-auto">
             <table className="w-full text-sm">
-              <thead className="bg-muted/40 text-[11px] uppercase text-muted-foreground"><tr>
+              <thead className="bg-muted/40 text-[11px] text-muted-foreground"><tr>
                 <th className="text-left px-4 py-2.5 font-bold">Usuario</th>
                 <th className="text-right px-4 py-2.5 font-bold">Fijo €/mes</th>
                 <th className="text-right px-4 py-2.5 font-bold">€/hora</th>
@@ -276,11 +276,11 @@ function PlanEditor({ plan, users, onSave, onClose }: PlanEditorProps) {
         </div>
         <div className="p-5 space-y-3">
           <label className="block text-xs">
-            <span className="font-bold uppercase text-muted-foreground">Fijo €/mes (opcional)</span>
+            <span className="font-medium text-muted-foreground">Fijo €/mes (opcional)</span>
             <input type="number" step="0.01" value={p.modo_fijo ?? ''} onChange={e => setP({ ...p, modo_fijo: e.target.value === '' ? null : Number(e.target.value) })} className="mt-1 w-full h-10 px-3 rounded-lg border border-border bg-muted/30 text-sm" />
           </label>
           <label className="block text-xs">
-            <span className="font-bold uppercase text-muted-foreground">€/hora (opcional)</span>
+            <span className="font-medium text-muted-foreground">€/hora (opcional)</span>
             <input type="number" step="0.01" value={p.modo_horas ?? ''} onChange={e => setP({ ...p, modo_horas: e.target.value === '' ? null : Number(e.target.value) })} className="mt-1 w-full h-10 px-3 rounded-lg border border-border bg-muted/30 text-sm" />
           </label>
           <label className="flex items-center gap-2 text-sm">
@@ -291,7 +291,7 @@ function PlanEditor({ plan, users, onSave, onClose }: PlanEditorProps) {
           <p className="text-xs text-warning bg-warning-soft p-2 rounded">Combinacion fijo+horas es poco comun, asegurate de que es lo que quieres</p>
           )}
           <label className="block text-xs">
-            <span className="font-bold uppercase text-muted-foreground">Notas</span>
+            <span className="font-medium text-muted-foreground">Notas</span>
             <textarea value={p.notas || ''} onChange={e => setP({ ...p, notas: e.target.value })} rows={2} className="mt-1 w-full px-3 py-2 rounded-lg border border-border bg-muted/30 text-sm" />
           </label>
           <div className="flex justify-end gap-2 pt-3 border-t border-border">
@@ -360,7 +360,7 @@ function PeriodsTab({ project, ambito, deUnCampus }: TabProps) {
           {/* Desktop table */}
           <div className="hidden lg:block bg-card border border-border rounded-2xl overflow-x-auto">
             <table className="w-full text-sm">
-              <thead className="bg-muted/40 text-[11px] uppercase text-muted-foreground"><tr>
+              <thead className="bg-muted/40 text-[11px] text-muted-foreground"><tr>
                 <th className="text-left px-4 py-2.5 font-bold">Usuario</th>
                 <th className="text-right px-4 py-2.5 font-bold">Fijo</th>
                 <th className="text-right px-4 py-2.5 font-bold">Horas</th>
@@ -480,7 +480,7 @@ function HoursTab({ project, ambito, deUnCampus }: TabProps) {
           {/* Desktop table */}
           <div className="hidden md:block bg-card border border-border rounded-2xl overflow-x-auto">
             <table className="w-full text-sm">
-              <thead className="bg-muted/40 text-[11px] uppercase text-muted-foreground"><tr>
+              <thead className="bg-muted/40 text-[11px] text-muted-foreground"><tr>
                 <th className="text-left px-4 py-2.5 font-bold">Fecha</th>
                 <th className="text-left px-4 py-2.5 font-bold">Usuario</th>
                 <th className="text-right px-4 py-2.5 font-bold">Horas</th>

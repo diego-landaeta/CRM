@@ -458,7 +458,7 @@ export default function StripePaymentsPage() {
                   <td className="px-3 py-2">
                     {p.disputed ? (
                       <button onClick={() => setDisputeDialog(p)} data-recorrido="stripe-disputa"
-                        className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-warning-soft text-warning-soft-foreground hover:bg-warning-soft/70"
+                        className="text-[10px] font-medium px-2 py-0.5 rounded-full bg-warning-soft text-warning-soft-foreground hover:bg-warning-soft/70"
                         title="Ver detalle de disputa">
                         DISPUTA ↗
                       </button>
@@ -633,7 +633,7 @@ function DisputeDialog({ payment, onClose, onUpdated }: { payment: Payment; onCl
 
           {/* Tu decisión */}
           <div className="border-t border-border pt-3">
-            <label className="text-xs font-semibold uppercase text-muted-foreground">Tu decisión interna</label>
+            <label className="text-xs font-medium text-muted-foreground">Tu decisión interna</label>
             <div className="grid grid-cols-2 gap-2 mt-2">
               {MY_DECISION_OPTIONS.map(opt => (
                 <button key={opt.value} onClick={() => setDecision(opt.value)}
@@ -645,7 +645,7 @@ function DisputeDialog({ payment, onClose, onUpdated }: { payment: Payment; onCl
           </div>
 
           <div>
-            <label className="text-xs font-semibold uppercase text-muted-foreground">Notas internas</label>
+            <label className="text-xs font-medium text-muted-foreground">Notas internas</label>
             <textarea value={notes} onChange={(e) => setNotes(e.target.value)} rows={3}
               placeholder="Por qué decidiste eso, evidencia que vas a usar, etc."
               className="w-full mt-1 px-3 py-2 rounded-md border border-border bg-background text-sm" />
@@ -682,15 +682,15 @@ const ESTADOS_PAGO: Record<string, string> = {
 };
 
 function StatusBadge({ status, disputed, refunded }: { status: string; disputed: boolean; refunded: boolean }) {
-  if (disputed) return <span className="text-[10px] font-bold uppercase px-2 py-0.5 rounded-full bg-warning-soft text-warning-soft-foreground">Disputa</span>;
-  if (refunded) return <span className="text-[10px] font-bold uppercase px-2 py-0.5 rounded-full bg-primary/10 text-primary">Reembolso</span>;
+  if (disputed) return <span className="text-[10px] font-medium px-2 py-0.5 rounded-full bg-warning-soft text-warning-soft-foreground">Disputa</span>;
+  if (refunded) return <span className="text-[10px] font-medium px-2 py-0.5 rounded-full bg-primary/10 text-primary">Reembolso</span>;
   const map: Record<string, string> = {
     succeeded: 'bg-success-soft text-success-soft-foreground',
     failed: 'bg-destructive-soft text-destructive-soft-foreground',
     pending: 'bg-info-soft text-info-soft-foreground',
   };
   return (
-    <span className={`text-[10px] font-bold uppercase px-2 py-0.5 rounded-full ${map[status] || 'bg-muted text-muted-foreground'}`}>
+    <span className={`text-[10px] font-medium px-2 py-0.5 rounded-full ${map[status] || 'bg-muted text-muted-foreground'}`}>
       {ESTADOS_PAGO[status] || status}
     </span>
   );

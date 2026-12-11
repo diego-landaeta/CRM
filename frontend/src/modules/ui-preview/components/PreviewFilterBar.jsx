@@ -51,7 +51,7 @@ function activePills(filters, options, defaults) {
 function SelectField({ label, value, onChange, options }) {
   return (
     <label className="grid gap-1.5">
-      <span className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
+      <span className="text-[11px] font-medium text-muted-foreground">
         {label}
       </span>
       <select
@@ -192,7 +192,7 @@ export default function PreviewFilterBar({
               <div className="max-h-[70vh] overflow-y-auto p-3">
                 <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
                   <label className="grid gap-1.5 md:col-span-2 xl:col-span-3">
-                    <span className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
+                    <span className="text-[11px] font-medium text-muted-foreground">
                       Busqueda
                     </span>
                     <div className="relative">
@@ -217,7 +217,7 @@ export default function PreviewFilterBar({
                   {showDateRange && (
                     <>
                       <label className="grid gap-1.5">
-                        <span className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">Desde</span>
+                        <span className="text-[11px] font-medium text-muted-foreground">Desde</span>
                         <input
                           type="date"
                           value={value.dateFrom || ''}
@@ -226,7 +226,7 @@ export default function PreviewFilterBar({
                         />
                       </label>
                       <label className="grid gap-1.5">
-                        <span className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">Hasta</span>
+                        <span className="text-[11px] font-medium text-muted-foreground">Hasta</span>
                         <input
                           type="date"
                           value={value.dateTo || ''}

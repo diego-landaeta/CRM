@@ -269,11 +269,11 @@ export default function ConversionsTab({ lead, projectId, canManage, porQueNo, p
                   <div className="min-w-0 sm:flex-1 sm:min-w-[12rem]">
                     <div className="flex flex-wrap items-center gap-2 mb-1">
                       <h3 className="font-semibold">{c.producto_contratado}</h3>
-                      {pagado && <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-success-soft text-success-soft-foreground"><CheckCircle size={10} weight="fill" /> Pagado</span>}
-                      {vencido && <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-destructive-soft text-destructive-soft-foreground"><WarningCircle size={10} weight="fill" /> Vencido</span>}
-                      {!pagado && !vencido && <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold bg-warning-soft text-warning-soft-foreground">Pendiente</span>}
+                      {pagado && <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-medium bg-success-soft text-success-soft-foreground"><CheckCircle size={10} weight="fill" /> Pagado</span>}
+                      {vencido && <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-medium bg-destructive-soft text-destructive-soft-foreground"><WarningCircle size={10} weight="fill" /> Vencido</span>}
+                      {!pagado && !vencido && <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-medium bg-warning-soft text-warning-soft-foreground">Pendiente</span>}
                       {c.baja_fecha && (
-                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-muted text-muted-foreground"
+                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-medium bg-muted text-muted-foreground"
                           title={`Alumno de baja desde el ${formatDate(c.baja_fecha)}`}>
                           <UserMinus size={10} weight="bold" /> {String(c.baja_fecha).slice(0, 10) > hoyEnMadrid() ? 'Baja programada' : 'De baja'}
                         </span>
@@ -342,7 +342,7 @@ export default function ConversionsTab({ lead, projectId, canManage, porQueNo, p
                         >
                           <ArrowCounterClockwise size={14} weight="bold" />
                           Devolver
-                          <span className="text-[8px] font-bold uppercase opacity-70">test</span>
+                          <span className="text-[8px] font-medium opacity-70">test</span>
                         </button>
                       )}
                       {porQueNoBorrar ? (
@@ -459,7 +459,7 @@ export default function ConversionsTab({ lead, projectId, canManage, porQueNo, p
                   <div className="mt-3 pt-3 border-t border-warning/30">
                     <div className="flex items-center gap-2 mb-2">
                       <ArrowCounterClockwise size={12} className="text-warning" weight="bold" />
-                      <span className="text-[10px] font-bold uppercase text-warning-soft-foreground">
+                      <span className="text-[10px] font-medium text-warning-soft-foreground">
                         Devoluciones registradas — fase de prueba
                       </span>
                       <span className="text-[10px] text-muted-foreground ml-auto">
@@ -530,7 +530,7 @@ export default function ConversionsTab({ lead, projectId, canManage, porQueNo, p
       {/* Dialog eliminar conversión con motivo obligatorio para auditoría */}
       {pendingConversion !== null && (
         <div className="fixed inset-0 !m-0 z-[80] flex items-center justify-center p-4" onClick={() => setPendingConversion(null)}>
-          <div className="fixed inset-0 bg-black/60 backdrop-blur-sm" />
+          <div className="fixed inset-0 bg-black/40" />
           <div role="dialog" className="relative bg-card rounded-lg border border-border w-full max-w-md p-5" onClick={(e) => e.stopPropagation()}>
             <h4 className="font-semibold text-base mb-1">Eliminar compra</h4>
             <p className="text-xs text-muted-foreground mb-4">
@@ -581,7 +581,7 @@ export default function ConversionsTab({ lead, projectId, canManage, porQueNo, p
       )}
       {bajaConv && (
         <div className="fixed inset-0 !m-0 z-[80] flex items-center justify-center p-4" onClick={() => setBajaConv(null)}>
-          <div className="fixed inset-0 bg-black/60 backdrop-blur-sm" />
+          <div className="fixed inset-0 bg-black/40" />
           <div role="dialog" aria-modal="true" aria-label={`Baja del alumno: ${bajaConv.producto_contratado}`}
             className="relative w-full max-w-lg max-h-[90vh] overflow-y-auto" onClick={(e) => e.stopPropagation()}>
             <button type="button" onClick={() => setBajaConv(null)} aria-label="Cerrar"
@@ -778,7 +778,7 @@ function CuotasInline({ conversionId, canManage, refreshKey, onManage }:
   return (
     <div className="mt-3 border-t border-border pt-3">
       <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1 mb-2">
-        <span className="text-[10px] font-bold uppercase text-muted-foreground flex items-center gap-1">
+        <span className="text-[10px] font-medium text-muted-foreground flex items-center gap-1">
           <Coins size={12} weight="bold" /> Plan de cuotas — {pagadas}/{cuotas.length} pagadas
         </span>
         {canManage && (

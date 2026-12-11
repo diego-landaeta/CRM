@@ -117,18 +117,18 @@ export default function AlumnosDeFormacion({ productId, campusId }: { productId:
                       <span className="text-xs text-muted-foreground" title={a.detalle_fin}>
                         {a.fin_acceso ? `${a.estado === 'terminado' ? 'Acabó' : a.estado === 'baja' ? 'Baja el' : 'Hasta'} ${fechaCorta(a.fin_acceso)}` : 'Sin fecha'}
                       </span>
-                      <span className={cn('rounded-full px-2 py-0.5 text-[11px] font-semibold',
+                      <span className={cn('rounded-full px-2 py-0.5 text-[11px] font-medium',
                         a.estado === 'activo' ? 'bg-primary/10 text-primary'
                           : a.estado === 'baja' ? 'bg-warning-soft text-warning-soft-foreground' : 'bg-muted text-muted-foreground')}>
                         {textoEstado(a)}
                       </span>
                       {a.estado === 'activo' && a.fecha_baja && (
-                        <span className="rounded-full bg-warning-soft px-2 py-0.5 text-[11px] font-semibold text-warning-soft-foreground">
+                        <span className="rounded-full bg-warning-soft px-2 py-0.5 text-[11px] font-medium text-warning-soft-foreground">
                           Baja el {fechaCorta(a.fecha_baja)}
                         </span>
                       )}
                       {a.pago && a.estado === 'activo' && (
-                        <span className={cn('rounded-full px-2 py-0.5 text-[11px] font-semibold', TONO_PAGO[a.pago])}>{TEXTO_PAGO[a.pago]}</span>
+                        <span className={cn('rounded-full px-2 py-0.5 text-[11px] font-medium', TONO_PAGO[a.pago])}>{TEXTO_PAGO[a.pago]}</span>
                       )}
                       <ArrowSquareOut size={13} aria-label="Abrir la venta" className="text-muted-foreground" />
                     </span>

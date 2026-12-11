@@ -431,7 +431,7 @@ export default function LeadsUiPreviewPage() {
 
           <div className="overflow-x-auto">
             <table className="w-full min-w-[940px] text-sm">
-              <thead className="bg-muted/40 text-xs uppercase tracking-wide text-muted-foreground">
+              <thead className="bg-muted/40 text-xs text-muted-foreground">
                 <tr>
                   <th className="px-4 py-3 text-left font-semibold">Prospecto</th>
                   <th className="px-4 py-3 text-left font-semibold">Estado</th>

@@ -88,11 +88,11 @@ function Pastillas<T extends string>({ valor, opciones, onChange, cuenta }: {
 
 function Etiqueta({ fila }: { fila: Fila }) {
   if (fila.devuelto > 0) {
-    return <span className="inline-flex items-center rounded-full bg-destructive-soft px-2 py-0.5 text-[11px] font-semibold text-destructive-soft-foreground">Devuelto</span>;
+    return <span className="inline-flex items-center rounded-full bg-destructive-soft px-2 py-0.5 text-[11px] font-medium text-destructive-soft-foreground">Devuelto</span>;
   }
   return fila.renovacion
-    ? <span className="inline-flex items-center rounded-full bg-info-soft px-2 py-0.5 text-[11px] font-semibold text-info-soft-foreground">Renovación</span>
-    : <span className="inline-flex items-center rounded-full bg-success-soft px-2 py-0.5 text-[11px] font-semibold text-success-soft-foreground">Alta</span>;
+    ? <span className="inline-flex items-center rounded-full bg-info-soft px-2 py-0.5 text-[11px] font-medium text-info-soft-foreground">Renovación</span>
+    : <span className="inline-flex items-center rounded-full bg-success-soft px-2 py-0.5 text-[11px] font-medium text-success-soft-foreground">Alta</span>;
 }
 
 export default function CobrosDeIA({ projectId, nombre }: { projectId: number; nombre?: string }) {
@@ -163,11 +163,11 @@ export default function CobrosDeIA({ projectId, nombre }: { projectId: number; n
       <div className="bg-card border border-border rounded-xl p-4 space-y-3">
         <div className="flex flex-wrap items-center gap-x-6 gap-y-3">
           <div className="space-y-1">
-            <div className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">Tipo de cobro</div>
+            <div className="text-[11px] font-medium text-muted-foreground">Tipo de cobro</div>
             <Pastillas valor={tipo} opciones={TIPOS as any} onChange={(v) => { setTipo(v); setPage(1); }} cuenta={(id) => cuentas[id]} />
           </div>
           <div className="space-y-1">
-            <div className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">Plan</div>
+            <div className="text-[11px] font-medium text-muted-foreground">Plan</div>
             <Pastillas valor={plan} opciones={PLANES as any} onChange={(v) => { setPlan(v); setPage(1); }} />
           </div>
         </div>
@@ -225,7 +225,7 @@ export default function CobrosDeIA({ projectId, nombre }: { projectId: number; n
         ) : (
           <table className="tabla-cifras w-full text-[13px]">
             <thead className="bg-muted/50 border-b">
-              <tr className="text-left text-[11px] uppercase tracking-wide text-muted-foreground">
+              <tr className="text-left text-[11px] text-muted-foreground">
                 <th className="px-4 py-2.5 font-semibold">Fecha</th>
                 <th className="px-4 py-2.5 font-semibold">Cliente</th>
                 <th className="px-4 py-2.5 font-semibold">Tipo</th>

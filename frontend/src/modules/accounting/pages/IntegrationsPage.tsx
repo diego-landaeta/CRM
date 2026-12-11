@@ -157,7 +157,11 @@ export default function IntegrationsPage() {
     conexión, en ese campus. Con varios campus a la vista, primero se elige el
     campus; al pintarse sus tarjetas, se baja hasta la pedida y se marca.
   */
-  const [marcada, setMarcada] = useState<Seccion | null>(null);
+  // Y desde Ajustes › Conexiones (#1441), `?seccion=stripe|paypal|ga4`: la misma bajada.
+  const [marcada, setMarcada] = useState<Seccion | null>(() => {
+    const s = params.get('seccion');
+    return s === 'stripe' || s === 'paypal' || s === 'ga4' ? s : null;
+  });
   const irA = (campusId: number | null, seccion: Seccion) => {
     setMarcada(seccion);
     if (campusId && campusId !== pid && switchProject) switchProject(campusId);
@@ -187,7 +191,7 @@ export default function IntegrationsPage() {
         title={(
           <span className="flex items-center gap-2">
             Integraciones
-            <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-warning-soft text-warning-soft-foreground">PRUEBAS</span>
+            <span className="px-2 py-0.5 rounded-full text-[10px] font-medium bg-warning-soft text-warning-soft-foreground">PRUEBAS</span>
           </span>
         ) as unknown as string}
         subtitle={vistaGeneral
@@ -667,7 +671,7 @@ function StripeLinksCard({ projectId }: { projectId: number }) {
           <h3 className="font-semibold text-base flex flex-wrap items-center gap-2">
             Links de pago
             {SOLO_EN_PRUEBAS && (
-              <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-warning-soft text-warning-soft-foreground">PRUEBAS</span>
+              <span className="px-2 py-0.5 rounded-full text-[10px] font-medium bg-warning-soft text-warning-soft-foreground">PRUEBAS</span>
             )}
           </h3>
           <p className="text-xs text-muted-foreground">
@@ -1484,12 +1488,12 @@ function PluginDelCrm({ projectId, alConectar }: { projectId: number; alConectar
           </p>
         </div>
         {conectado ? (
-          <span className="inline-flex items-center gap-1 rounded-full bg-success-soft px-2 py-1 text-[11px] font-bold text-success-soft-foreground">
+          <span className="inline-flex items-center gap-1 rounded-full bg-success-soft px-2 py-1 text-[11px] font-medium text-success-soft-foreground">
             <CheckCircle size={12} weight="fill" aria-hidden />
             {estado.ultimo_aviso_at ? `Conectado · último aviso ${fmt(estado.ultimo_aviso_at)}` : 'Conectado · sin mensajes todavía'}
           </span>
         ) : (
-          <span className="rounded-full bg-muted px-2 py-1 text-[11px] font-bold text-muted-foreground">Sin conectar</span>
+          <span className="rounded-full bg-muted px-2 py-1 text-[11px] font-medium text-muted-foreground">Sin conectar</span>
         )}
       </div>
       {conectado && pendiente && (
@@ -1650,33 +1654,33 @@ function GuiaPluginDelCrm({ conectado }: { conectado: boolean }) {
 // faltan funciones. No es verde: «Mi campus» o las notas saldrían vacías.
 function StatusPill({ data, aviso = false, sinConexion = false }: { data: Integration | null; aviso?: boolean; sinConexion?: boolean }) {
   if (!data?.has_secret) return (
-    <span className="text-[10px] font-bold px-2 py-1 rounded-full bg-muted text-muted-foreground">
+    <span className="text-[10px] font-medium px-2 py-1 rounded-full bg-muted text-muted-foreground">
       Sin configurar
     </span>
   );
   // CRM#1253: lo último que sabemos es que el campus no acepta el token, pase lo que pase con la última prueba.
   if (sinConexion) return (
-    <span className="inline-flex items-center gap-1 text-[10px] font-bold px-2 py-1 rounded-full bg-destructive-soft text-destructive-soft-foreground whitespace-nowrap">
+    <span className="inline-flex items-center gap-1 text-[10px] font-medium px-2 py-1 rounded-full bg-destructive-soft text-destructive-soft-foreground whitespace-nowrap">
       <WarningCircle size={10} weight="fill" /> Sin conexión: el token no vale
     </span>
   );
   if (data.last_test_status === 'success' && aviso) return (
-    <span className="inline-flex items-center gap-1 text-[10px] font-bold px-2 py-1 rounded-full bg-warning-soft text-warning-soft-foreground whitespace-nowrap">
+    <span className="inline-flex items-center gap-1 text-[10px] font-medium px-2 py-1 rounded-full bg-warning-soft text-warning-soft-foreground whitespace-nowrap">
       <WarningCircle size={10} weight="fill" /> Faltan funciones
     </span>
   );
   if (data.last_test_status === 'success') return (
-    <span className="inline-flex items-center gap-1 text-[10px] font-bold px-2 py-1 rounded-full bg-success-soft text-success-soft-foreground">
+    <span className="inline-flex items-center gap-1 text-[10px] font-medium px-2 py-1 rounded-full bg-success-soft text-success-soft-foreground">
       <CheckCircle size={10} weight="fill" /> Conectado
     </span>
   );
   if (data.last_test_status === 'error') return (
-    <span className="inline-flex items-center gap-1 text-[10px] font-bold px-2 py-1 rounded-full bg-destructive-soft text-destructive-soft-foreground">
+    <span className="inline-flex items-center gap-1 text-[10px] font-medium px-2 py-1 rounded-full bg-destructive-soft text-destructive-soft-foreground">
       <WarningCircle size={10} weight="fill" /> Error
     </span>
   );
   return (
-    <span className="text-[10px] font-bold px-2 py-1 rounded-full bg-info-soft text-info-soft-foreground">
+    <span className="text-[10px] font-medium px-2 py-1 rounded-full bg-info-soft text-info-soft-foreground">
       Guardado · sin probar
     </span>
   );

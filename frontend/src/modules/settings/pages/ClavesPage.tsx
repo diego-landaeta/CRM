@@ -235,7 +235,7 @@ Lo que la use dejara de funcionar en cuanto se despliegue. ¿Seguir?`)) return;
         ) : (
           <table className="w-full text-sm">
             <thead className="bg-muted/50">
-              <tr className="text-[11px] uppercase text-muted-foreground">
+              <tr className="text-[11px] text-muted-foreground">
                 <th className="text-left font-bold px-4 py-2.5">Servicio</th>
                 <th className="text-left font-bold px-4 py-2.5">Proyecto</th>
                 <th className="text-left font-bold px-4 py-2.5">Entorno</th>

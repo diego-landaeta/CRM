@@ -7,6 +7,7 @@ import {
 import SubNav from '@/shared/components/ui/SubNav';
 import BetaDisclaimer from '@/shared/components/ui/BetaDisclaimer';
 import { esProyectoIA } from '@/shared/lib/proyectosIA';
+import { SOLO_EN_PRUEBAS } from '@/shared/lib/soloEnPruebas';
 
 export const TABS = [
   { label: 'Dashboard', to: '/finanzas', icon: ChartBar },
@@ -63,20 +64,49 @@ const EN_IA = new Set([
   '/finanzas/integraciones',
 ]);
 
+/**
+ * COBROS (rediseño #1441): lo que se cobra y lo que no, en una sola fila de
+ * pestañas. En cualquiera de estas pantallas la barra enseña solo estas, sin
+ * iconos. Las rutas no cambian: cada pestaña es la pantalla de siempre, y el
+ * resto de Finanzas sigue en el menú. «PayPal y banco», solo donde sale en el
+ * menú (#766, en pruebas).
+ */
+export const PESTANAS_COBROS = [
+  { label: 'Cuotas', to: '/finanzas/por-cobrar' },
+  { label: 'Impagos', to: '/finanzas/impagos' },
+  { label: 'Disputas', to: '/finanzas/disputas' },
+  { label: 'Conciliación', to: '/finanzas/conciliacion', end: false },
+  ...(SOLO_EN_PRUEBAS ? [{ label: 'PayPal y banco', to: '/finanzas/cobros-externos' }] : []),
+  { label: 'Pagos Stripe', to: '/finanzas/pagos-stripe' },
+];
+
+/** ¿Es una pantalla de Cobros? También las pestañas de dentro de Conciliación. */
+export function esDeCobros(pathname: string) {
+  const ruta = pathname.replace(/\/$/, '');
+  return PESTANAS_COBROS.some((t) => ruta === t.to || ruta.startsWith(`${t.to}/`));
+}
+
 export default function FinanzasLayout() {
   const { pathname } = useLocation();
   const conSubmenu = !SIN_SUBMENU.includes(pathname.replace(/\/$/, ''));
   const { activeProject } = useProjectContext() as { activeProject: { type?: string } | null };
   // Solo en pruebas (`shared/lib/proyectosIA`): en /crm, las pestañas de siempre.
-  const tabs = esProyectoIA(activeProject)
+  const enIA = esProyectoIA(activeProject);
+  const enCobros = !enIA && esDeCobros(pathname);
+  const tabs = enIA
     // En IA los cobros no entran por Stripe: la pestaña se llama como lo que enseña.
     ? TABS.filter((t) => EN_IA.has(t.to)).map((t) => (t.to === '/finanzas/pagos-stripe' ? { ...t, label: 'Cobros' } : t))
-    : TABS;
+    : enCobros ? PESTANAS_COBROS : TABS;
 
   return (
     <div className="flex flex-col h-full">
-      {conSubmenu && <SubNav tabs={tabs} sectionLabel="Finanzas" sectionIcon={Calculator} />}
-      <div className="flex-1 overflow-y-auto">
+      {/* `conMenu` (#1441): fuera de Cobros (que ya trae las suyas) y de IA, las pestañas
+          de la entrada del menú en la que se está: Resumen, Facturación o Pagos y equipo. */}
+      {conSubmenu && <SubNav tabs={tabs} sectionLabel={enCobros ? 'Cobros' : 'Finanzas'} sectionIcon={Calculator} conMenu={!enCobros && !enIA} />}
+      {/* El relleno del contenido pasa a esta caja, con el mismo aire de antes: el
+          `overflow` recorta en el borde del relleno, y así una pantalla de borde a
+          borde (márgenes negativos, Impagos) no sale cortada por los lados. */}
+      <div className={'flex-1 overflow-y-auto -mx-4 px-4 lg:-mx-6 lg:px-6' + (conSubmenu ? ' -mt-4 pt-4 lg:-mt-5 lg:pt-5' : '')}>
         <Outlet />
       </div>
     </div>

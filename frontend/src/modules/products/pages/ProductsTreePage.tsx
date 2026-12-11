@@ -200,7 +200,7 @@ export default function ProductsTreePage() {
             {!loadingTree && general && arboles.map((c) => (
               <div key={c.id} className="mt-1">
                 <div
-                  className={`py-1.5 px-3 rounded text-xs font-semibold uppercase tracking-wide cursor-pointer ${
+                  className={`py-1.5 px-3 rounded text-xs font-medium cursor-pointer ${
                     campusSel === c.id && !selected ? 'bg-primary/15 text-primary' : 'text-muted-foreground hover:bg-muted/50'
                   }`}
                   onClick={() => elegir(c.id, null)}

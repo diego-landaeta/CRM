@@ -217,7 +217,7 @@ export default function InvoiceTemplateEditorPage() {
         {/* Panel izquierdo: plantillas + paleta + propiedades */}
         <div className="w-64 shrink-0 space-y-3">
           <div className="bg-card border border-border rounded-lg p-3">
-            <h3 className="text-xs font-bold uppercase text-muted-foreground mb-2">Plantillas</h3>
+            <h3 className="text-xs font-medium text-muted-foreground mb-2">Plantillas</h3>
             <div className="space-y-1 mb-2">
               {templates.length === 0 && <p className="text-[11px] text-muted-foreground italic">Sin plantillas. Creá una nueva abajo.</p>}
               {templates.map((t) => (
@@ -232,7 +232,7 @@ export default function InvoiceTemplateEditorPage() {
                 </div>
               ))}
             </div>
-            <p className="text-[10px] font-semibold uppercase text-muted-foreground mb-1">Nueva desde…</p>
+            <p className="text-[10px] font-medium text-muted-foreground mb-1">Nueva desde…</p>
             <div className="grid grid-cols-1 gap-1">
               <button onClick={() => newTemplate('estandar')} className="inline-flex items-center gap-1 h-7 px-2 rounded bg-primary text-primary-foreground text-[11px] font-semibold justify-center"><Plus size={12} weight="bold"/>Estándar (España)</button>
               <button onClick={() => newTemplate('extranjero')} className="h-7 px-2 rounded border border-border text-[11px] hover:bg-muted">Cliente extranjero</button>
@@ -241,7 +241,7 @@ export default function InvoiceTemplateEditorPage() {
           </div>
 
           <div className="bg-card border border-border rounded-lg p-3">
-            <h3 className="text-xs font-bold uppercase text-muted-foreground mb-2">Añadir bloque</h3>
+            <h3 className="text-xs font-medium text-muted-foreground mb-2">Añadir bloque</h3>
             <div className="grid grid-cols-2 gap-1.5">
               {PALETTE.map((tp) => (
                 <button key={tp} onClick={() => addBlock(tp)} className="h-8 px-2 rounded border border-border text-[11px] hover:bg-muted text-left truncate">{BLOCK_LABELS[tp]}</button>
@@ -252,7 +252,7 @@ export default function InvoiceTemplateEditorPage() {
           {selected && (
             <div className="bg-card border border-border rounded-lg p-3 space-y-2">
               <div className="flex items-center justify-between">
-                <h3 className="text-xs font-bold uppercase text-muted-foreground">{BLOCK_LABELS[selected.type]}</h3>
+                <h3 className="text-xs font-medium text-muted-foreground">{BLOCK_LABELS[selected.type]}</h3>
                 <button onClick={() => { setLayout((l) => l.filter((b) => b.id !== selected.id)); setSelectedId(null); }} className="text-destructive text-[11px] inline-flex items-center gap-1"><Trash size={12}/>Quitar</button>
               </div>
               <label className="block text-[11px]">Tamaño de fuente
@@ -271,7 +271,7 @@ export default function InvoiceTemplateEditorPage() {
               )}
               {selected.type === 'items' && (
                 <div className="space-y-1.5 border-t border-border/60 pt-2">
-                  <p className="text-[10px] font-semibold uppercase text-muted-foreground">Encabezados de columna</p>
+                  <p className="text-[10px] font-medium text-muted-foreground">Encabezados de columna</p>
                   <div className="grid grid-cols-2 gap-1.5">
                     <input value={selected.cols?.desc ?? ''} onChange={(e) => patch(selected.id, { cols: { ...selected.cols, desc: e.target.value } })} placeholder="Descripción" className="h-8 px-2 rounded border border-border bg-background text-xs" />
                     <input value={selected.cols?.cant ?? ''} onChange={(e) => patch(selected.id, { cols: { ...selected.cols, cant: e.target.value } })} placeholder="Cant." className="h-8 px-2 rounded border border-border bg-background text-xs" />

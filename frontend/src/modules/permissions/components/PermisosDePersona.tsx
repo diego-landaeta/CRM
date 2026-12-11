@@ -127,7 +127,7 @@ export default function PermisosDePersona({ userId, onClose, enLinea = false }: 
     <Portal>
       {/* Encima de la ficha del usuario (z-70), por eso z-80. */}
       <div className="fixed inset-0 !m-0 z-[80] flex items-start justify-center overflow-y-auto p-4 sm:p-8" role="dialog" aria-modal="true" aria-labelledby="permisos-titulo">
-        <div className="fixed inset-0 !m-0 bg-black/50 backdrop-blur-sm" onClick={onClose} />
+        <div className="fixed inset-0 !m-0 bg-black/40" onClick={onClose} />
         <div className="relative w-full max-w-3xl space-y-4 rounded-2xl border border-border bg-card p-4 shadow-xl sm:p-5">
           <header className="flex items-start justify-between gap-3">
             <div className="min-w-0">

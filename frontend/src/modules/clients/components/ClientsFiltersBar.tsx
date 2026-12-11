@@ -125,7 +125,7 @@ export default function ClientsFiltersBar(props: Props) {
           <Funnel size={14} weight={activePills.length > 0 ? 'fill' : 'bold'} />
           Filtros
           {activePills.length > 0 && (
-            <span className="ml-1 px-1.5 py-0.5 rounded-full bg-primary text-primary-foreground text-[10px] font-bold leading-none">
+            <span className="ml-1 px-1.5 py-0.5 rounded-full bg-primary text-primary-foreground text-[10px] font-medium leading-none">
               {activePills.length}
             </span>
           )}
@@ -244,7 +244,7 @@ export default function ClientsFiltersBar(props: Props) {
 function Section({ title, children }: { title: string; children: React.ReactNode }) {
   return (
     <div className="px-3 py-2.5 border-b border-border last:border-b-0">
-      <p className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground mb-2">{title}</p>
+      <p className="text-[10px] font-medium text-muted-foreground mb-2">{title}</p>
       <div className="space-y-1.5">{children}</div>
     </div>
   );

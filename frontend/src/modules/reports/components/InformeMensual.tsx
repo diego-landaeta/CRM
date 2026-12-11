@@ -173,7 +173,7 @@ function Panel({ issuerInicial }: { issuerInicial: number | null }) {
       ) : datos && (
         <div className="grid grid-cols-1 xl:grid-cols-2 gap-4" data-recorrido="informe-tablas">
           <div className="overflow-x-auto">
-            <h4 className="text-xs font-semibold uppercase text-muted-foreground mb-1 flex items-center gap-1.5"><UsersThree size={13} /> Por equipo</h4>
+            <h4 className="text-xs font-medium text-muted-foreground mb-1 flex items-center gap-1.5"><UsersThree size={13} /> Por equipo</h4>
             <table className="w-full text-sm">
               <thead className="text-xs text-muted-foreground border-b border-border">
                 <tr><th className="px-2 py-1.5 text-left font-medium">Equipo</th>{CABECERA}</tr>
@@ -191,7 +191,7 @@ function Panel({ issuerInicial }: { issuerInicial: number | null }) {
             {datos.equipos.length === 0 && <p className="text-sm text-muted-foreground py-2">Sin ventas ni cobros en {datos.mes}.</p>}
           </div>
           <div className="overflow-x-auto">
-            <h4 className="text-xs font-semibold uppercase text-muted-foreground mb-1">Por comercial</h4>
+            <h4 className="text-xs font-medium text-muted-foreground mb-1">Por comercial</h4>
             <table className="w-full text-sm">
               <thead className="text-xs text-muted-foreground border-b border-border">
                 <tr><th className="px-2 py-1.5 text-left font-medium">Comercial</th>{CABECERA}</tr>

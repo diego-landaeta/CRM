@@ -178,7 +178,7 @@ export default function SoportePage() {
         {tickets.length > 0 && (
           <div className="overflow-x-auto">
             <table className="w-full text-sm">
-              <thead className="bg-muted/40 text-[11px] uppercase tracking-wider text-muted-foreground">
+              <thead className="bg-muted/40 text-[11px] text-muted-foreground">
                 <tr>
                   <th className="text-left font-semibold px-3 py-2">Ticket</th>
                   <th className="text-left font-semibold px-3 py-2">Estado</th>
@@ -228,7 +228,7 @@ export default function SoportePage() {
 function Cifra({ titulo, valor, nota }: { titulo: string; valor: string; nota: string }) {
   return (
     <div className="rounded-lg border border-border bg-card p-3">
-      <p className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">{titulo}</p>
+      <p className="text-[11px] font-medium text-muted-foreground">{titulo}</p>
       <p className="text-xl font-bold tabular-nums mt-0.5">{valor}</p>
       <p className="text-[11px] text-muted-foreground">{nota}</p>
     </div>

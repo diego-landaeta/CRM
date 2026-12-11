@@ -259,7 +259,7 @@ describe('el botón del rayo no tapa el de tickets', () => {
     const rayo = leer('shared/components/layout/ShortcutsFAB.tsx');
     const tickets = leer('modules/soporte/components/TicketsLauncher.tsx');
     expect(tickets).toMatch(/fixed bottom-5 right-5 z-50 w-12/);
-    const right = Number(rayo.match(/fixed bottom-4 right-(\d+) z-\[57\]/)?.[1]);
+    const right = Number(rayo.match(/fixed bottom-4 [^"`]*?\bright-(\d+) z-\[57\]/)?.[1]);
     // Tailwind: right-N = N × 4 px. El de tickets llega hasta 20 + 48 = 68 px del borde.
     expect(right * 4).toBeGreaterThan(68);
   });

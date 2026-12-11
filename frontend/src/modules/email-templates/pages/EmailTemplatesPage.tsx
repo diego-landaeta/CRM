@@ -129,7 +129,7 @@ export default function EmailTemplatesPage() {
                         creyendo que toca solo el suyo. */}
                     {t.project_id === null && (
                       <span title="Común a todos los proyectos"
-                        className="shrink-0 text-[10px] font-semibold uppercase tracking-wide px-1.5 py-0.5 rounded bg-primary/10 text-primary">
+                        className="shrink-0 text-[10px] font-medium px-1.5 py-0.5 rounded bg-primary/10 text-primary">
                         De la casa
                       </span>
                     )}

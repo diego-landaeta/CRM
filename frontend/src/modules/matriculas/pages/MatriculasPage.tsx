@@ -345,7 +345,7 @@ export default function MatriculasPage() {
           { label: 'Rechazadas', value: stats.rechazadas, color: '#dc2626' },
         ].map(k => (
           <div key={k.label} className="bg-card border border-border rounded-xl p-3 border-b-2" style={{ borderBottomColor: k.color }}>
-            <p className="text-[11px] font-bold uppercase text-muted-foreground">{k.label}</p>
+            <p className="text-[11px] font-medium text-muted-foreground">{k.label}</p>
             <p className="text-xl font-extrabold mt-0.5" style={{ color: k.color }}>{k.value || 0}</p>
           </div>
         ))}
@@ -387,7 +387,7 @@ export default function MatriculasPage() {
             {/* Desktop table */}
             <div className="hidden md:block overflow-x-auto">
               <table className="w-full text-sm">
-                <thead className="bg-muted/40 text-[11px] uppercase text-muted-foreground">
+                <thead className="bg-muted/40 text-[11px] text-muted-foreground">
                   <tr>
                     {/* Las columnas de Diego (#199): Persona · Curso · Campus · Recibida · Estado · Documentos · Venta */}
                     <th className="text-left px-4 py-2.5 font-bold">Persona</th>

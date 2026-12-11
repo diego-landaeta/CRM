@@ -41,17 +41,17 @@ const INTEGRATIONS: ReadonlyArray<Integration> = [
 
 function StatusBadge({ status }: { status: Status }) {
   if (status === 'ok') return (
-       <span className="flex items-center gap-1.5 text-xs font-semibold text-success-soft-foreground bg-success-soft border border-success/30 px-2.5 py-1 rounded-full">
+       <span className="flex items-center gap-1.5 text-xs font-medium text-success-soft-foreground bg-success-soft border border-success/30 px-2.5 py-1 rounded-full">
       <CheckCircle size={13} weight="fill" /> Configurado
     </span>
   );
   if (status === 'missing') return (
-    <span className="flex items-center gap-1.5 text-xs font-semibold text-warning-soft-foreground bg-warning-soft border border-warning/30 px-2.5 py-1 rounded-full">
+    <span className="flex items-center gap-1.5 text-xs font-medium text-warning-soft-foreground bg-warning-soft border border-warning/30 px-2.5 py-1 rounded-full">
       <WarningCircle size={13} weight="fill" /> Sin credenciales
     </span>
   );
   return (
-    <span className="flex items-center gap-1.5 text-xs font-semibold text-muted-foreground bg-muted border border-border px-2.5 py-1 rounded-full">
+    <span className="flex items-center gap-1.5 text-xs font-medium text-muted-foreground bg-muted border border-border px-2.5 py-1 rounded-full">
       <WarningCircle size={13} /> Comprobando…
     </span>
   );

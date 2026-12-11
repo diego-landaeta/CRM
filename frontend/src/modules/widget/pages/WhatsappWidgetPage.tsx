@@ -141,7 +141,7 @@ export default function WhatsappWidgetPage() {
       <div data-recorrido="widget-codigo" className="bg-card border border-border rounded-lg p-5 space-y-3">
         <div className="flex items-center justify-between">
           <h3 className="font-semibold text-sm">Código para tu sitio web</h3>
-          <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-success-soft text-success-soft-foreground">
+          <span className="text-[10px] font-medium px-2 py-0.5 rounded-full bg-success-soft text-success-soft-foreground">
             {activeInWidget.length} gestoras activas
           </span>
         </div>

@@ -119,7 +119,7 @@ export default function LinksDePagoCard({ leadId, conversionId, conRecorrido = f
         <h3 className="font-semibold flex items-center gap-2">
           <LinkSimple size={16} weight="regular" aria-hidden="true" /> Links de pago
           {SOLO_EN_PRUEBAS && (
-            <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-warning-soft text-warning-soft-foreground">PRUEBAS</span>
+            <span className="px-2 py-0.5 rounded-full text-[10px] font-medium bg-warning-soft text-warning-soft-foreground">PRUEBAS</span>
           )}
         </h3>
         <span className="flex flex-wrap items-center gap-2">

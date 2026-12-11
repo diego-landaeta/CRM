@@ -287,7 +287,7 @@ CAMBIOS_POR_DATOS.push({
  * deja pasar estas diferencias. `+` aparece, `-` desaparece.
  */
 const ENTRADA_IMPAGOS = ['+ Finanzas › Impagos y suspensiones'];
-const PRODUCTOS_PARA_TODOS = ['+ Académico › Productos', '+ Académico › Productos por categoría'];
+const PRODUCTOS_PARA_TODOS = ['+ Catálogo › Productos', '+ Catálogo › Productos por categoría'];
 
 export const CAMBIOS_DE_MENU = [
   {
@@ -669,8 +669,8 @@ export const CAMBIOS_DE_MENU = [
       'gestora con tasks.close': PRODUCTOS_PARA_TODOS,
     },
     rutas: {
-      'Académico › Productos': 'GET /api/products/',
-      'Académico › Productos por categoría': 'GET /api/products/',
+      'Catálogo › Productos': 'GET /api/products/',
+      'Catálogo › Productos por categoría': 'GET /api/products/',
     },
     aprobadoPor: 'Pendiente de Diego (menú por permiso)',
   },

@@ -96,7 +96,7 @@ export default function TicketsLauncher() {
       >
         {open ? <X size={18} weight="bold" /> : <Ticket size={20} weight="regular" />}
         {!open && unread > 0 && (
-         <span className="absolute -top-0.5 -right-0.5 min-w-[16px] h-4 px-1 rounded-full bg-warning text-warning-foreground text-[9px] font-bold flex items-center justify-center border-2 border-card">
+         <span className="absolute -top-0.5 -right-0.5 min-w-[16px] h-4 px-1 rounded-full bg-warning text-warning-foreground text-[9px] font-medium flex items-center justify-center border-2 border-card">
           </span>
         )}
       </button>
@@ -223,7 +223,7 @@ function TicketCard({ ticket, onOpen }: { ticket: TicketDato; onOpen: () => void
     >
       <header className="flex items-center gap-2 mb-1.5 flex-wrap">
         <KindIcon size={14} weight="duotone" className="text-muted-foreground" />
-        <span className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">{kind.label}</span>
+        <span className="text-[10px] font-medium text-muted-foreground">{kind.label}</span>
         <span className="text-[10px] font-mono text-muted-foreground">#{ticket.id}</span>
         {!administra && <span className={`text-[10px] font-bold px-1.5 py-0.5 rounded ${TONE_BG[status.tone]}`}>{status.label}</span>}
         <span className={`text-[10px] font-bold px-1.5 py-0.5 rounded ${TONE_BG[severity.tone]}`}>{severity.label}</span>

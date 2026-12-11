@@ -55,8 +55,9 @@ export function ProjectAvatar({ project, size = 'md', soloIniciales = false }) {
   const theme = useOptionalTheme();
 
   const [falloImagen, setFalloImagen] = useState(false);
-  const dim = size === 'lg' ? 'w-12 h-12' : size === 'sm' ? 'w-7 h-7' : 'w-8 h-8';
-  const imgSize = size === 'lg' ? 48 : size === 'sm' ? 20 : 24;
+  // `tile`: 40 px, el hueco del icono en las filas de Configuración.
+  const dim = size === 'lg' ? 'w-12 h-12' : size === 'tile' ? 'w-10 h-10' : size === 'sm' ? 'w-7 h-7' : 'w-8 h-8';
+  const imgSize = size === 'lg' ? 48 : size === 'tile' ? 40 : size === 'sm' ? 20 : 24;
 
   useEffect(() => {
     setFalloImagen(false);
@@ -97,7 +98,7 @@ export function ProjectAvatar({ project, size = 'md', soloIniciales = false }) {
 
   if (project?.emoji && !soloIniciales) {
     return (
-      <div className={`${dim} rounded-lg bg-primary/10 flex items-center justify-center flex-shrink-0 ${size === 'lg' ? 'text-2xl' : size === 'sm' ? 'text-base' : 'text-lg'}`}>
+      <div className={`${dim} rounded-lg bg-primary/10 flex items-center justify-center flex-shrink-0 ${size === 'lg' ? 'text-2xl' : size === 'tile' ? 'text-xl' : size === 'sm' ? 'text-base' : 'text-lg'}`}>
         {project.emoji}
       </div>
     );
@@ -106,7 +107,7 @@ export function ProjectAvatar({ project, size = 'md', soloIniciales = false }) {
   // Sin logo y sin emoji (o fallo al cargar imagen): marcador de iniciales con su color.
   return (
     <div
-      className={`${dim} rounded-lg ${tonoDe(project?.nombre)} flex items-center justify-center flex-shrink-0 font-bold ${size === 'lg' ? 'text-base' : size === 'sm' ? 'text-[10px]' : 'text-[11px]'} tracking-tight`}
+      className={`${dim} rounded-lg ${tonoDe(project?.nombre)} flex items-center justify-center flex-shrink-0 font-bold ${size === 'lg' ? 'text-base' : size === 'tile' ? 'text-[13px]' : size === 'sm' ? 'text-[10px]' : 'text-[11px]'} tracking-tight`}
       title={project?.nombre || ''}
     >
       {inicialesDe(project?.nombre)}

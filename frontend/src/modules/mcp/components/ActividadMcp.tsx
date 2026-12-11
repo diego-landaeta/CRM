@@ -95,7 +95,7 @@ export default function ActividadMcp() {
         <div className="overflow-x-auto">
           <table className="w-full text-sm">
             <thead className="bg-muted/50">
-              <tr className="text-[11px] uppercase text-muted-foreground">
+              <tr className="text-[11px] text-muted-foreground">
                 <th className="text-left font-bold px-4 py-2.5">Cuándo</th>
                 <th className="text-left font-bold px-4 py-2.5">Quién</th>
                 <th className="text-left font-bold px-4 py-2.5">Conexión</th>

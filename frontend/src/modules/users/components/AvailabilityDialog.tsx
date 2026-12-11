@@ -134,7 +134,7 @@ export default function AvailabilityDialog({ user, estadoInicial, onClose, onCha
     <>
       <Portal>
         <div className="fixed inset-0 !m-0 z-[70] flex items-center justify-center sm:p-4">
-          <div className="fixed inset-0 !m-0 bg-black/50 backdrop-blur-sm" onClick={onClose} />
+          <div className="fixed inset-0 !m-0 bg-black/40" onClick={onClose} />
           <div
             role="dialog"
             aria-modal="true"
