@@ -73,7 +73,7 @@ import { usePorQueNo } from '@/shared/lib/faltaPermiso';
 import { getLeadPriority, getPriorityStyle } from '../lib/leadPriority';
 import { getLeadExportColumns } from '../lib/leadFormat';
 import { hoyEnMadrid, cuandoEntro, cuandoToca } from '@/shared/lib/fechas';
-import { etiquetaCampusPais, nombreDelPais } from '@/shared/lib/paises';
+import { etiquetaCampusPais } from '@/shared/lib/paises';
 import { formatFecha } from '../lib/leadFormat';
 import { Button } from '@/shared/components/ui/button';
 import { Badge } from '@/shared/components/ui/badge';
@@ -772,10 +772,10 @@ export default function LeadsPage() {
             </>
           )}
           {can('leads.create') && (
-          <Button data-recorrido="prospectos-nuevo" onClick={() => setFormOpen(true)}>
+          // En el móvil, solo el «+» en un botón cuadrado (rediseño #1441).
+          <Button data-recorrido="prospectos-nuevo" onClick={() => setFormOpen(true)} aria-label="Nuevo prospecto" className="max-sm:w-8 max-sm:px-0">
             <Plus size={16} aria-hidden="true" />
             <span className="hidden sm:inline">Nuevo prospecto</span>
-            <span className="sm:hidden">Nuevo</span>
           </Button>
           )}
           </>
@@ -878,7 +878,7 @@ export default function LeadsPage() {
 
       {/* LA LISTA. Se esconde (no se desmonta) en «Equipo», para no perder la
           página, la selección ni los filtros al volver. */}
-      <div hidden={vista !== 'lista'} className="bg-card" role="tabpanel" aria-label="Lista">
+      <div id="lista-de-prospectos" hidden={vista !== 'lista'} className="bg-card" role="tabpanel" aria-label="Lista">
 
       {/* LOS TRAMOS, A LA VISTA. Diego, 24/09: «esto debe funcionar
           directamente, tuve que tocarlo para verlo [...] sí o sí mostrar todos
@@ -886,7 +886,7 @@ export default function LeadsPage() {
           descubrir no lo usa nadie, y este es el que ordena la mañana. Desde el
           rediseño #1441 están aquí todos, con su cuenta (antes, cuatro aquí y el
           resto dentro de «Filtros»). Las cuentas son de toda la base (#132). */}
-      <div id="lista-de-prospectos" className="flex flex-wrap items-center gap-1.5 border-b border-border px-4 py-2.5 lg:px-6">
+      <div className="flex flex-wrap items-center gap-1.5 border-b border-border px-4 py-2.5 max-sm:hidden lg:px-6">
         <span className="mr-1 text-[12.5px] text-tenue">
           Cuándo toca
         </span>
@@ -1100,11 +1100,9 @@ export default function LeadsPage() {
                     )}
                   </Td>
                   <Td className="text-muted-foreground">
+                    {/* Solo el canal (rediseño #1441). El país se filtra en «Más filtros»
+                        y se ve en la ficha; con varios campus, en la columna Proyecto. */}
                     {CHANNEL_LABELS[lead.origen] || lead.origen || <span className="text-tenue">—</span>}
-                    {/* Con un solo campus no hay columna de campus: el país va aquí (#221). */}
-                    {!showProjectColumn && lead.pais_origen && (
-                      <span className="text-tenue"> · {nombreDelPais(lead.pais_origen)}</span>
-                    )}
                   </Td>
                   <Td className="tabular-nums text-muted-foreground">
                     {lead.created_at ? (
@@ -1162,7 +1160,7 @@ export default function LeadsPage() {
         </div>
 
         {/* Mobile cards */}
-        <div className="md:hidden divide-y divide-border">
+        <div className="md:hidden">
           {loading && leads.length === 0 && (
             <div className="p-8 text-center">
               <div className="w-8 h-8 border-4 border-primary/30 border-t-primary rounded-full animate-spin mx-auto" />
@@ -1171,32 +1169,27 @@ export default function LeadsPage() {
           {filteredLeads.map((lead) => {
             const toca = cuandoToca(lead.next_reminder_at);
             return (
+            /* Rediseño #1441: iniciales, nombre y programa; a la derecha, el estado
+               y el siguiente paso. Pulsar abre el panel; el «⋮», las acciones. */
             <div
               key={lead.id}
               onClick={() => setDrawerLeadId(lead.id)}
-              className="space-y-2 px-4 py-3 cursor-pointer active:bg-muted/50 transition-colors"
+              className="grid cursor-pointer grid-cols-[36px_minmax(0,1fr)_auto_auto] items-center gap-3 border-b border-border/60 px-4 py-3.5 transition-colors active:bg-muted/50"
             >
-              <div className="flex items-center justify-between gap-2">
-                <div className="flex items-center gap-[9px] min-w-0">
-                  <Iniciales nombre={lead.nombre} tamano="xs" neutro />
-                  <span className="text-[13.5px] font-medium truncate">{lead.nombre}</span>
+              <Iniciales nombre={lead.nombre} tamano="md" neutro className="text-[11px]" />
+              <div className="min-w-0">
+                <div className="truncate text-sm font-semibold">{lead.nombre}</div>
+                <div className="truncate text-[13px] text-muted-foreground">
+                  {lead.producto_interes || CHANNEL_LABELS[lead.origen] || lead.origen || 'Por definir'}
                 </div>
+              </div>
+              <div className="text-right">
                 <StatusBadge status={lead.estado} />
+                <div className={'mt-[3px] text-xs tabular-nums ' + (toca?.vencido ? 'font-medium text-destructive' : 'text-tenue')}>
+                  {toca ? toca.texto : '—'}
+                </div>
               </div>
-              <p className="text-[13px] text-muted-foreground truncate">{lead.email}</p>
-              <div className="flex items-center gap-2 flex-wrap text-xs text-muted-foreground">
-                <span>{CHANNEL_LABELS[lead.origen] || lead.origen || '—'}</span>
-                {lead.last_interaction_at && (
-                  <span>Último: <span className="text-foreground">{formatFecha(lead.last_interaction_at)}</span></span>
-                )}
-                {toca && (
-                  <span className={toca.vencido ? 'font-medium text-destructive' : undefined}>
-                    Siguiente: <span className="font-medium">{toca.texto}</span>
-                  </span>
-                )}
-              </div>
-              <div className="flex items-center justify-between">
-                <span className="text-xs text-tenue">{lead.responsable_nombre || 'Sin asignar'}</span>
+              <div className="-my-2 -mr-2" onClick={(e) => e.stopPropagation()}>
                 <QuickActions comoMenu lead={lead} onFichaRapida={() => setDrawerLeadId(lead.id)} onMarkContacted={handleMarkContacted} onConvert={handleConvert} onLogInteraction={handleLogInteraction} onCreateReminder={handleCreateReminder} onEnrollSequence={(l) => setEnrollLeadId(l.id)} onSoftDelete={puedeEliminar(lead) ? (l) => setDeletingLead(l) : undefined} motivoNoEliminar={puedeEliminar(lead) ? undefined : (lead.motivo_no_eliminar || porQueNo('leads.delete', 'borrar prospectos') || undefined)} onReportSpam={(user?.role === 'superadmin' || user?.role === 'admin') ? (l) => setReportingSpamLead(l) : undefined} templates={waTemplates} projectName={activeProject?.nombre} onEditTemplates={() => navigate('/whatsapp/plantillas')} />
               </div>
             </div>
