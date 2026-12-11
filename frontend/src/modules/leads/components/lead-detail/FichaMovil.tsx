@@ -1,5 +1,5 @@
 import { useEffect, useState, type ReactNode } from 'react';
-import { ChatCircle, LinkSimple, Note, Phone, X } from '@phosphor-icons/react';
+import { ChatCircle, LinkSimple, NoteBlank, Phone, X } from '@phosphor-icons/react';
 import Chip from '@/shared/components/ui/Chip';
 import { PanelPestana } from '@/shared/components/ui/Pestanas';
 import Portal from '@/shared/components/ui/portal';
@@ -223,7 +223,7 @@ export default function FichaMovil({
       <Redondo key="whatsapp" icono={<ChatCircle size={16} aria-hidden="true" />} texto="WhatsApp" onClick={contactar.abrirWhatsapp} disabled={contactar.abriendoWa}
         title="Abrir la conversación en el CRM" />
     ),
-    <Redondo key="nota" icono={<Note size={16} aria-hidden="true" />} texto="Nota" onClick={onNota} title="Apuntar una nota, una llamada o un contacto" />,
+    <Redondo key="nota" icono={<NoteBlank size={16} aria-hidden="true" />} texto="Nota" onClick={onNota} title="Apuntar una nota, una llamada o un contacto" />,
     puedeCobrar && (
       <Redondo key="cobrar" primario icono={<LinkSimple size={16} aria-hidden="true" />} texto="Cobrar" etiqueta="Cobrar: crear un link de pago"
         onClick={() => setCobrar(true)} />

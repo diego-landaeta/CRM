@@ -95,7 +95,8 @@ describe('la cabecera de pantalla', () => {
       </MemoryRouter>,
     );
     const fila = screen.getByRole('banner').firstElementChild;
-    expect(fila.className).toMatch(/min-h-14/);
+    // 56 px con su raya: 55 de fila y 1 de borde.
+    expect(fila.className).toMatch(/min-h-\[55px\]/);
     expect(fila.className).not.toMatch(/(^|\s)flex-wrap/);
     const hueco = screen.getByRole('heading', { level: 1 }).closest('div.min-w-0.flex-1').parentElement;
     expect(hueco.className).toMatch(/flex-1/);
