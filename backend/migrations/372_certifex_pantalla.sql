@@ -1,4 +1,4 @@
--- 368 · Certifex desde Integraciones, sin `.env` (CRM#1206)
+-- 372 · Certifex desde Integraciones, sin `.env` (CRM#1206)
 --
 -- Norma del 27/11: nada de `.env` para lo que se puede poner en la pantalla.
 -- Hasta ahora la conexión con Certifex (CERTIFEX_API_URL, CERTIFEX_CRM_CLAVE,
