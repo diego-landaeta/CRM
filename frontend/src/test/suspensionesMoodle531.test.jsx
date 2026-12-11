@@ -49,7 +49,7 @@ describe('#531 · el estado en Moodle de la ficha', () => {
     expect(screen.getAllByText('Motivo según el CRM: Cuota vencida sin pagar desde el 01/11/2026')).toHaveLength(1);
     expect(screen.getByText('Afecta a: Curso de prueba')).toBeTruthy();
     expect(screen.getByText('Historial de cambios (2)')).toBeTruthy();
-    expect(screen.getByText(/desde una integración \(Make…\)/)).toBeTruthy();
+    expect(screen.getByText(/por el servicio web \(impago del CRM, Make…\)/)).toBeTruthy();
     expect(screen.getByText('Pagó el 09/11/2026')).toBeTruthy();
   });
 

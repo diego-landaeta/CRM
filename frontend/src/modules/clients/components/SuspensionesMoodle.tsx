@@ -20,7 +20,9 @@ import type { CambioDeEstado, EstadoEnCampus, SuspensionesMoodle } from '../api/
   la ficha lo presenta como «según el CRM».
 */
 
-const VIA: Record<string, string> = { ws: 'desde una integración (Make…)', cli: 'por un script', web: 'a mano en Moodle' };
+// 'ws' es el servicio web de Moodle: lo usa el propio CRM al suspender por impago (#1439) y lo
+// usan las integraciones como Make. Antes decía solo «Make…» y el impago del CRM parecía ajeno.
+const VIA: Record<string, string> = { ws: 'por el servicio web (impago del CRM, Make…)', cli: 'por un script', web: 'a mano en Moodle' };
 
 type QueSeSuspende = { cuenta: boolean; cursos: { id: number; nombre: string | null }[] };
 
