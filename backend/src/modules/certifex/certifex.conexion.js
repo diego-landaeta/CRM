@@ -70,7 +70,7 @@ export async function filaDeLaConexion() {
     );
     return { fila: rows[0] || null, faltaMigracion: false };
   } catch (err) {
-    // 22P02: el enum aún no tiene `certifex` (migración 368 sin aplicar).
+    // 22P02: el enum aún no tiene `certifex` (migración 372 sin aplicar).
     if (err?.code === '22P02' || err?.code === '42P01') return { fila: null, faltaMigracion: true };
     throw err;
   }

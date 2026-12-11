@@ -137,7 +137,7 @@ export async function guardar(req, res, next) {
     res.json({ success: true, data: await estado(req.projectId) });
   } catch (err) {
     if (err?.code === '42P01') {
-      return next(new AppError('Falta aplicar la migración 368 en este servidor: hasta entonces los ajustes salen del .env.', 409, 'FALTA_MIGRACION'));
+      return next(new AppError('Falta aplicar la migración 372 en este servidor: hasta entonces los ajustes salen del .env.', 409, 'FALTA_MIGRACION'));
     }
     next(err);
   }

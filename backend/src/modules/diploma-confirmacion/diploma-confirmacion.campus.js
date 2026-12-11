@@ -32,7 +32,7 @@ export function ponerAjustesCampus(filas, proyectos = campus) {
   campus = proyectos || [];
 }
 
-/** Lee las filas y los campus y los deja en memoria. Sin la migración 368, nada: manda el `.env`. */
+/** Lee las filas y los campus y los deja en memoria. Sin la migración 372, nada: manda el `.env`. */
 export async function refrescarAjustesCampus() {
   try {
     const [{ rows: filas }, { rows: proyectos }] = await Promise.all([

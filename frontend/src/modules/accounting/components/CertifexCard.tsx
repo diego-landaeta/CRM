@@ -186,7 +186,7 @@ export default function CertifexCard() {
       <div className="p-5 space-y-4 text-sm">
         {data.falta_migracion && (
           <p role="alert" className="text-xs p-2 rounded-md bg-warning-soft text-warning-soft-foreground">
-            Falta aplicar la migración 368 en este servidor: hasta entonces Certifex solo se conecta con el .env y aquí no se puede guardar.
+            Falta aplicar la migración 372 en este servidor: hasta entonces Certifex solo se conecta con el .env y aquí no se puede guardar.
           </p>
         )}
         {data.conectada && (

@@ -27,7 +27,7 @@ import { proyectosDeCentro } from './certifex.programa.js';
  */
 
 const FALTA_MIGRACION = new AppError(
-  'Falta aplicar la migración 368 en este servidor: hasta entonces Certifex solo se conecta con el .env.',
+  'Falta aplicar la migración 372 en este servidor: hasta entonces Certifex solo se conecta con el .env.',
   409, 'FALTA_MIGRACION');
 
 const sinBarra = (s) => String(s || '').trim().replace(/\/+$/, '');
