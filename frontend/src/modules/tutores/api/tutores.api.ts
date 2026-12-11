@@ -254,6 +254,16 @@ export interface MiCampusAlumno {
   id: number; nombre: string | null; email: string | null; ultimoAcceso: string | null; mensajeUrl: string;
   /** % del curso hecho según Moodle (#532); null = sin seguimiento o sin dato: «—», no 0 %. */
   progreso?: number | null;
+  /** Lo matriculó el CRM solo esta semana (CRM#1429): desde cuándo está en el curso. */
+  nuevoDesde?: string | null;
+}
+/**
+ * Alguien que la matrícula automática ha metido en uno de sus cursos estos días (CRM#1429):
+ * quién, en qué curso, cuándo entró y cuándo empieza.
+ */
+export interface MiCampusAlumnoNuevo {
+  matriculaId: number; alumno: string | null; alumnoId: number | null;
+  cursoId: number; curso: string | null; desde: string; inicio: string | null;
 }
 export interface MiCampusDuda { consultaId: number; alumnoId: number | null; alumno: string | null; desde: string | null }
 /**
@@ -296,6 +306,8 @@ export interface MiCampusCampus {
    * todo, pero responde y corrige desde Moodle (el plugin no lo hace como el administrador).
    */
   soloDesdeMoodle?: boolean;
+  /** Los que la matrícula automática ha metido en sus cursos esta semana (CRM#1429). */
+  alumnosNuevos?: MiCampusAlumnoNuevo[];
 }
 export interface MiCampusPendiente {
   id: number; nombre: string; tipo: string; estado: string; campus: string; fechaComprometida: string | null;
