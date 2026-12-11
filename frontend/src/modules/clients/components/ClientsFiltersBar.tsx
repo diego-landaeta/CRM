@@ -189,14 +189,15 @@ export default function ClientsFiltersBar(props: Props) {
                   </select>
                 </Row>
                 {setFilterMoodle && (
-                  <Row label="Moodle">
+                  <Row label="Estado en Moodle">
                     <select
                       value={filterMoodle}
                       onChange={(e) => setFilterMoodle(e.target.value)}
                       aria-label="Estado en Moodle"
                       className="w-full h-9 px-3 rounded-md border border-border bg-muted/40 text-sm"
                     >
-                      <option value="">Todos</option>
+                      {/* Como «Estado de pago» y «Estado de cuotas», que tiene al lado. */}
+                      <option value="">Cualquier estado</option>
                       <option value="suspendidos">Con suspensión en Moodle</option>
                     </select>
                   </Row>
