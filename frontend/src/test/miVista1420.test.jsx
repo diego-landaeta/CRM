@@ -111,6 +111,20 @@ describe('la pantalla «Mi vista» (#1420)', () => {
     expect(screen.queryByRole('button', { name: /Webhooks/ })).toBeNull();
   });
 
+  it('a la tutora, sin Dashboard ni entradas del catálogo, no le ofrece nada (QA ronda 7)', () => {
+    auth.valor = sesion('tutor');
+    render(<MiVista preferences={{ hidden_sidebar_items: [], dashboard_widgets: [] }} update={vi.fn()} />);
+    expect(screen.queryByText('Lo que no quiero en el menú')).toBeNull();
+    expect(screen.queryByText('Bloques de mi dashboard')).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Embudo y orígenes' })).toBeNull();
+  });
+
+  it('a la gestora sí le ofrece los bloques', () => {
+    render(<MiVista preferences={{ hidden_sidebar_items: [], dashboard_widgets: [] }} update={vi.fn()} />);
+    expect(screen.getByText('Bloques de mi dashboard')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Embudo y orígenes' })).toBeInTheDocument();
+  });
+
   it('a la admin sí se las ofrece', () => {
     auth.valor = { ...sesion('admin'), view: { ...vista, del_rol: { ...vista.del_rol, hidden_sidebar_items: [] } } };
     render(<MiVista preferences={{ hidden_sidebar_items: [], dashboard_widgets: [] }} update={vi.fn()} />);

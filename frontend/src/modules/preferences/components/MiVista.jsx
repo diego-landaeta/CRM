@@ -73,10 +73,16 @@ export default function MiVista({ preferences, update }) {
 
   const itemsMenu = (catalogos?.sidebar_items || [])
     .filter((it) => mios.includes(it.id) || (it.rutas || []).some((r) => suyas.has(r)));
-  const itemsBloques = (catalogos?.dashboard_widgets || []).filter((w) => permitidos.includes(w.id));
+  // Sin Dashboard (la tutora), los bloques no le sirven de nada (QA de #1420).
+  const itemsBloques = suyas.has('/')
+    ? (catalogos?.dashboard_widgets || []).filter((w) => permitidos.includes(w.id))
+    : [];
+  // Y sin ninguna entrada del catálogo en su menú, no hay nada que esconder.
+  const sinMenu = !!catalogos && itemsMenu.length === 0;
 
   return (
     <>
+      {!sinMenu && (
       <div className="bg-card border border-border rounded-2xl p-5 space-y-3">
         <div className="flex items-center gap-2">
           <EyeSlash size={18} weight="duotone" className="text-primary" />
@@ -124,6 +130,7 @@ export default function MiVista({ preferences, update }) {
             : `Escondes ${mios.length} además de lo que recorta tu rol.`}
         </p>
       </div>
+      )}
 
       {itemsBloques.length > 0 && (
         <div className="bg-card border border-border rounded-2xl p-5 space-y-3">
