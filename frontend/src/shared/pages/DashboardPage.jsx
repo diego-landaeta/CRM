@@ -173,7 +173,6 @@ export default function DashboardPage() {
   // El recorrido de «Hoy» señala el primer plegado que se vea (QA de #1420):
   // antes iba siempre en «Productos vendidos», y sin él se perdía el paso.
   const primerPlegado = ['productos_vendidos', 'embudo', 'ayer_hoy', 'prospectos_recientes'].find(muestra);
-  const ancla = (bloque) => (bloque === primerPlegado ? { 'data-recorrido': 'hoy-plegados' } : {});
   const quitados = view?.dashboard_widgets?.length && view?.del_rol?.dashboard_widgets?.length
     ? view.del_rol.dashboard_widgets.filter((b) => !view.dashboard_widgets.includes(b)).length
     : 0;
@@ -275,7 +274,7 @@ export default function DashboardPage() {
           El recorrido (#928) señala el primero y cuenta los demás. */}
 
       {muestra('productos_vendidos') && (
-      <div {...ancla('productos_vendidos')}>
+      <div data-recorrido={primerPlegado === 'productos_vendidos' ? 'hoy-plegados' : undefined}>
         <BloquePlegable clave="dashboard-productos" titulo="Productos vendidos" resumen="Top 10 del mes">
           <div className="space-y-6">
             {/* Cursos vendidos (hoy / semana / mes / personalizado) + Programas más vendidos.
@@ -296,7 +295,7 @@ export default function DashboardPage() {
       )}
 
       {muestra('embudo') && (
-      <div {...ancla('embudo')}>
+      <div data-recorrido={primerPlegado === 'embudo' ? 'hoy-plegados' : undefined}>
       <BloquePlegable clave="dashboard-embudo" titulo="Embudo y orígenes" resumen="Prospectos por estado y por canal">
         <div className="space-y-6">
           {/* Top KPI row */}
@@ -401,7 +400,7 @@ export default function DashboardPage() {
       )}
 
       {muestra('ayer_hoy') && (
-      <div {...ancla('ayer_hoy')}>
+      <div data-recorrido={primerPlegado === 'ayer_hoy' ? 'hoy-plegados' : undefined}>
       <BloquePlegable clave="dashboard-ayer-hoy" titulo="Ayer y hoy" resumen="Resumen, actividad y seguimientos">
         <div className="space-y-6">
           {/* Ayer y hoy, con datos (#130). El recorte por rol lo hace el servidor. */}
@@ -504,7 +503,7 @@ export default function DashboardPage() {
       {activeProject?.type === 'ia' && <SaasMonitor projectId={activeProject.id} />}
 
       {muestra('prospectos_recientes') && (
-      <div {...ancla('prospectos_recientes')}>
+      <div data-recorrido={primerPlegado === 'prospectos_recientes' ? 'hoy-plegados' : undefined}>
       <BloquePlegable clave="dashboard-recientes" titulo="Prospectos recientes" resumen="Los últimos registrados">
         <div className="space-y-6">
           {/* Recent Leads */}
