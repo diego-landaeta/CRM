@@ -836,6 +836,9 @@ export const importNow = async (req, res, next) => {
     const creds = await model.getCreds(projectId);
     if (!creds || !creds.active) throw new AppError('Credenciales WC no configuradas', 400, 'NO_CREDS');
     const run = await model.startRun(projectId, req.user.userId);
+    if (!run) {
+      throw new AppError('Ya hay una importación en marcha en este campus. Espera a que termine para lanzar otra.', 409, 'IMPORT_RUNNING');
+    }
     res.json({ success: true, data: { run_id: run.id, status: 'running' } });
     setImmediate(() => runFullImport(creds, projectId, run.id));
   } catch (e) { next(e); }
