@@ -1,5 +1,5 @@
 import { lazy, Suspense, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { useProjectContext } from '@/contexts/ProjectContext';
 import { useAuth } from '@/contexts/AuthContext';
 import { useDashboard } from '@/shared/hooks/useDashboard';
@@ -170,6 +170,9 @@ export default function DashboardPage() {
   // vista todavía (cargando), todos: lo de siempre.
   const { view } = useAuth();
   const muestra = (bloque) => !view?.dashboard_widgets?.length || view.dashboard_widgets.includes(bloque);
+  const quitados = view?.dashboard_widgets?.length && view?.del_rol?.dashboard_widgets?.length
+    ? view.del_rol.dashboard_widgets.filter((b) => !view.dashboard_widgets.includes(b)).length
+    : 0;
 
   if (loading) {
     return (
@@ -578,6 +581,15 @@ export default function DashboardPage() {
           </div>
         </div>
       </BloquePlegable>
+      )}
+
+      {/* Si se ha quitado algún bloque, se dice y se dice dónde volver a ponerlo
+          (QA de #1420): si no, quien no se acuerde cree que han desaparecido. */}
+      {quitados > 0 && (
+        <p className="text-xs text-muted-foreground text-center">
+          {quitados === 1 ? 'Tienes 1 bloque quitado' : `Tienes ${quitados} bloques quitados`} del Dashboard.{' '}
+          <Link to="/preferencias" className="font-medium text-primary hover:underline">Ponerlos en Mis preferencias</Link>
+        </p>
       )}
 
       <Suspense fallback={null}>
