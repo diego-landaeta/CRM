@@ -69,6 +69,20 @@ describe('el Dashboard lee «Mi vista» (#1420)', () => {
     expect(screen.getByRole('link', { name: 'Ponerlos en Mis preferencias' })).toHaveAttribute('href', '/preferencias');
   });
 
+  it('el recorrido de «Hoy» señala el primer plegado que se ve (QA ronda 4)', () => {
+    const { container } = pintar(['ayer_hoy', 'cifras_hoy']);
+    const anclas = container.querySelectorAll('[data-recorrido="hoy-plegados"]');
+    expect(anclas).toHaveLength(1);
+    expect(anclas[0].textContent).toContain('Ayer y hoy');
+  });
+
+  it('con todo, sigue en «Productos vendidos», como antes', () => {
+    const { container } = pintar(TODOS);
+    const anclas = container.querySelectorAll('[data-recorrido="hoy-plegados"]');
+    expect(anclas).toHaveLength(1);
+    expect(anclas[0].textContent).toContain('Productos vendidos');
+  });
+
   it('sin vista todavía (cargando), todo, como siempre', () => {
     auth.valor = { view: null };
     render(<MemoryRouter><DashboardPage /></MemoryRouter>);
