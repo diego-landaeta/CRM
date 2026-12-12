@@ -922,6 +922,24 @@ export function quitarEscondidas(items, escondidas) {
 }
 
 /**
+ * Las direcciones del menú que ve alguien, sin contar lo que se haya escondido
+ * (#1420). Con esto «Mi vista» solo ofrece casillas de lo que esa persona
+ * tiene: a la gestora no le sirve de nada «esconder» Comisiones o Webhooks,
+ * que no le salen nunca.
+ */
+export function rutasQueVe({ user, can, modules, projectType }) {
+  const soloColab = esSoloColaboraciones(user);
+  const roles = rolesDe(user);
+  return NAV_SECTIONS
+    .filter((s) => !(Array.isArray(s.salvoTipo) && projectType && s.salvoTipo.includes(projectType)))
+    .flatMap((s) => entradasDeSeccion(s, { user, can, modules, projectType, soloColab }))
+    .flatMap((item) => (item.children
+      ? item.children.filter((c) => canSeeItem(c, roles, modules, projectType, soloColab, user, can)).map((c) => c.to)
+      : [item.to]))
+    .filter(Boolean);
+}
+
+/**
  * Las entradas de una sección que ve alguien (#423: sacado del componente para
  * poder probar qué menú ve cada perfil sin montarlo). Los hijos de un grupo se
  * filtran luego en `NavGroup`, con `canSeeItem`.

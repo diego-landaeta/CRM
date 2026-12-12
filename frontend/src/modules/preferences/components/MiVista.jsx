@@ -1,5 +1,9 @@
+import { useMemo } from 'react';
 import { EyeSlash, SquaresFour, Lock } from '@phosphor-icons/react';
 import { useAuth } from '@/contexts/AuthContext';
+import usePermission from '@/shared/hooks/usePermission';
+import { rutasQueVe } from '@/shared/components/layout/Sidebar';
+import { tipoDelMenu } from '@/shared/lib/proyectosIA';
 
 /**
  * Mi vista: lo que cada uno se esconde por su cuenta. Tarea #7, parte 5.
@@ -21,8 +25,16 @@ import { useAuth } from '@/contexts/AuthContext';
  */
 
 export default function MiVista({ preferences, update }) {
-  const { view, refreshUser } = useAuth();
+  const { view, refreshUser, user, activeProject } = useAuth();
+  const { can } = usePermission();
   const catalogos = view?.catalogo || null;
+  // Lo que esta persona ve en el menú sin esconder nada: las casillas de lo
+  // demás no harían nada (QA de #1420: a la gestora le salían Comisiones,
+  // Webhooks o Nóminas, que no tiene).
+  const suyas = useMemo(
+    () => new Set(rutasQueVe({ user, can, modules: activeProject?.modules, projectType: tipoDelMenu(activeProject?.type) })),
+    [user, can, activeProject?.modules, activeProject?.type],
+  );
 
   const delRol = view?.del_rol?.hidden_sidebar_items || [];
   const escondidos = preferences.hidden_sidebar_items || [];
@@ -48,7 +60,8 @@ export default function MiVista({ preferences, update }) {
     guarda({ dashboard_widgets: base.includes(id) ? base.filter((x) => x !== id) : [...base, id] });
   }
 
-  const itemsMenu = catalogos?.sidebar_items || [];
+  const itemsMenu = (catalogos?.sidebar_items || [])
+    .filter((it) => mios.includes(it.id) || (it.rutas || []).some((r) => suyas.has(r)));
   const itemsBloques = (catalogos?.dashboard_widgets || []).filter((w) => permitidos.includes(w.id));
 
   return (
@@ -74,6 +87,8 @@ export default function MiVista({ preferences, update }) {
                   key={it.id}
                   type="button"
                   disabled={porElRol}
+                  // Marcada = escondida: se anuncia, no solo se tacha (QA de #1420).
+                  aria-pressed={porElRol || porMi}
                   onClick={() => alternaMenu(it.id)}
                   title={porElRol ? 'Lo esconde tu rol' : undefined}
                   className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-md border text-xs font-medium transition-colors ${
@@ -115,6 +130,7 @@ export default function MiVista({ preferences, update }) {
                 <button
                   key={w.id}
                   type="button"
+                  aria-pressed={activo}
                   onClick={() => alternaBloque(w.id)}
                   className={`px-2.5 py-1 rounded-md border text-xs font-medium transition-colors ${
                     activo

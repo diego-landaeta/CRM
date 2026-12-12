@@ -193,7 +193,8 @@ export async function resolveUserView(userId, role, customRoleId) {
     del_rol: { hidden_sidebar_items: ocultosDelRol, dashboard_widgets: bloquesDelRol },
     rutas_escondidas: rutasDe(ocultos),
     catalogo: {
-      sidebar_items: SIDEBAR_ITEMS_CATALOG.map(({ id, label }) => ({ id, label })),
+      // Con sus rutas: «Mi vista» solo ofrece las de entradas que esa persona ve.
+      sidebar_items: SIDEBAR_ITEMS_CATALOG,
       dashboard_widgets: DASHBOARD_WIDGETS_CATALOG,
     },
   };

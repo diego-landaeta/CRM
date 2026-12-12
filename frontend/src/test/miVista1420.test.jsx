@@ -89,12 +89,41 @@ describe('el menú lee «Mi vista» (#1420)', () => {
 describe('la pantalla «Mi vista» (#1420)', () => {
   const vista = {
     del_rol: { hidden_sidebar_items: ['reports'], dashboard_widgets: DASHBOARD_WIDGETS_CATALOG.map((w) => w.id) },
-    catalogo: { sidebar_items: SIDEBAR_ITEMS_CATALOG.map(({ id, label }) => ({ id, label })), dashboard_widgets: DASHBOARD_WIDGETS_CATALOG },
+    catalogo: { sidebar_items: SIDEBAR_ITEMS_CATALOG, dashboard_widgets: DASHBOARD_WIDGETS_CATALOG },
   };
   let refreshUser;
+  const sesion = (role) => ({
+    user: { id: 5, role, roles_extra: [] },
+    permissions: resolverPermisos({ role, roles_extra: [], excepciones: {} }).mapa,
+    view: vista,
+    refreshUser,
+  });
   beforeEach(() => {
     refreshUser = vi.fn();
-    auth.valor = { user: { id: 5, role: 'gestor' }, view: vista, refreshUser };
+    auth.valor = sesion('gestor');
+  });
+
+  it('solo ofrece lo que esa persona tiene en el menú (QA ronda 1)', () => {
+    render(<MiVista preferences={{ hidden_sidebar_items: [], dashboard_widgets: [] }} update={vi.fn()} />);
+    expect(screen.getByRole('button', { name: 'Clientes' })).toBeInTheDocument();
+    // La gestora no tiene Comisiones ni Webhooks: esconderlas no haría nada.
+    expect(screen.queryByRole('button', { name: 'Comisiones' })).toBeNull();
+    expect(screen.queryByRole('button', { name: /Webhooks/ })).toBeNull();
+  });
+
+  it('a la admin sí se las ofrece', () => {
+    auth.valor = { ...sesion('admin'), view: { ...vista, del_rol: { ...vista.del_rol, hidden_sidebar_items: [] } } };
+    render(<MiVista preferences={{ hidden_sidebar_items: [], dashboard_widgets: [] }} update={vi.fn()} />);
+    expect(screen.getByRole('button', { name: 'Comisiones' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Webhooks/ })).toBeInTheDocument();
+  });
+
+  it('cada casilla dice si está marcada, no solo con el color (QA ronda 1)', () => {
+    render(<MiVista preferences={{ hidden_sidebar_items: ['clients'], dashboard_widgets: ['embudo'] }} update={vi.fn()} />);
+    expect(screen.getByRole('button', { name: 'Clientes' })).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.getByRole('button', { name: 'Prospectos' })).toHaveAttribute('aria-pressed', 'false');
+    expect(screen.getByRole('button', { name: 'Embudo y orígenes' })).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.getByRole('button', { name: 'Ayer y hoy' })).toHaveAttribute('aria-pressed', 'false');
   });
 
   it('guarda lo tuyo sin lo del rol y vuelve a pedir la vista para que cambie el menú', async () => {
@@ -106,10 +135,14 @@ describe('la pantalla «Mi vista» (#1420)', () => {
   });
 
   it('lo que recorta el rol sale con candado y no se toca', () => {
+    // Un rol a medida que le quita Clientes, que la gestora sí tendría.
+    auth.valor = { ...sesion('gestor'), view: { ...vista, del_rol: { ...vista.del_rol, hidden_sidebar_items: ['clients'] } } };
     const update = vi.fn(async () => true);
-    render(<MiVista preferences={{ hidden_sidebar_items: [], dashboard_widgets: [] }} update={update} />);
-    const reportes = screen.getByRole('button', { name: /Reportes y Feedback/ });
-    expect(reportes).toBeDisabled();
+    render(<MiVista preferences={{ hidden_sidebar_items: ['clients'], dashboard_widgets: [] }} update={update} />);
+    const clientes = screen.getByRole('button', { name: 'Clientes' });
+    expect(clientes).toBeDisabled();
+    fireEvent.click(clientes);
+    expect(update).not.toHaveBeenCalled();
   });
 
   it('si el guardado falla, no se pide la vista otra vez', async () => {
