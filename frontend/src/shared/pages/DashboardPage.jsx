@@ -1,6 +1,7 @@
 import { lazy, Suspense, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useProjectContext } from '@/contexts/ProjectContext';
+import { useAuth } from '@/contexts/AuthContext';
 import { useDashboard } from '@/shared/hooks/useDashboard';
 import { useIdsDelAmbito } from '@/shared/hooks/useAmbito';
 import ResumenDeAyerYHoy from '@/shared/components/dashboard/ResumenDeAyerYHoy';
@@ -165,6 +166,10 @@ export default function DashboardPage() {
   const proyectoReal = activeProject?.id && activeProject.id !== -1 ? activeProject.id : null;
   const campusCsv = !proyectoReal && idsDelAmbito.length ? idsDelAmbito.join(',') : null;
   const [drawerLeadId, setDrawerLeadId] = useState(null);
+  // Los bloques que cada uno se queda en Preferencias › Mi vista (#1420). Sin
+  // vista todavía (cargando), todos: lo de siempre.
+  const { view } = useAuth();
+  const muestra = (bloque) => !view?.dashboard_widgets?.length || view.dashboard_widgets.includes(bloque);
 
   if (loading) {
     return (
@@ -247,21 +252,22 @@ export default function DashboardPage() {
           iba aquí, justo bajo la cabecera; la 3.0.0 lo había metido en el plegable
           «El equipo este mes». Su puesto (y, a quien dirige, el podio y el ranking de
           gestoras), por lo cobrado (Diego, 12/11). */}
-      <ComoVoy />
+      {muestra('como_voy') && <ComoVoy />}
 
       {/* LAS CIFRAS DE HOY (#534, parte 5): cuatro cifras con su nombre y su
           recuento, y las dos alertas, que llevan a Prospectos ya filtrado. */}
-      <CifrasDeHoy stats={stats} today={today} />
+      {muestra('cifras_hoy') && <CifrasDeHoy stats={stats} today={today} />}
 
       {/* Lo que toca, de la cola del proceso (#130). Va ANTES del resumen: lo
           primero de la mañana es que hay que hacer, no que paso ayer. */}
-      <ParaHoyYManana projectId={proyectoReal} projectIds={campusCsv} />
+      {muestra('para_hoy') && <ParaHoyYManana projectId={proyectoReal} projectIds={campusCsv} />}
 
       {/* TODO LO DEMÁS, PLEGADO (#534, parte 5). Arriba queda lo que se mira
           cada mañana; esto se abre cuando hace falta y cada bloque recuerda
           cómo lo dejaste. No se ha quitado nada.
           El recorrido (#928) señala el primero y cuenta los demás. */}
 
+      {muestra('productos_vendidos') && (
       <div data-recorrido="hoy-plegados">
         <BloquePlegable clave="dashboard-productos" titulo="Productos vendidos" resumen="Top 10 del mes">
           <div className="space-y-6">
@@ -280,7 +286,9 @@ export default function DashboardPage() {
           </div>
         </BloquePlegable>
       </div>
+      )}
 
+      {muestra('embudo') && (
       <BloquePlegable clave="dashboard-embudo" titulo="Embudo y orígenes" resumen="Prospectos por estado y por canal">
         <div className="space-y-6">
           {/* Top KPI row */}
@@ -381,7 +389,9 @@ export default function DashboardPage() {
           </div>
         </div>
       </BloquePlegable>
+      )}
 
+      {muestra('ayer_hoy') && (
       <BloquePlegable clave="dashboard-ayer-hoy" titulo="Ayer y hoy" resumen="Resumen, actividad y seguimientos">
         <div className="space-y-6">
           {/* Ayer y hoy, con datos (#130). El recorte por rol lo hace el servidor. */}
@@ -477,10 +487,12 @@ export default function DashboardPage() {
           )}
         </div>
       </BloquePlegable>
+      )}
 
       {/* Monitor SaaS — solo proyectos IA */}
       {activeProject?.type === 'ia' && <SaasMonitor projectId={activeProject.id} />}
 
+      {muestra('prospectos_recientes') && (
       <BloquePlegable clave="dashboard-recientes" titulo="Prospectos recientes" resumen="Los últimos registrados">
         <div className="space-y-6">
           {/* Recent Leads */}
@@ -566,6 +578,7 @@ export default function DashboardPage() {
           </div>
         </div>
       </BloquePlegable>
+      )}
 
       <Suspense fallback={null}>
         <LeadDrawer

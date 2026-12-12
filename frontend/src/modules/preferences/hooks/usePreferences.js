@@ -39,11 +39,12 @@ export function usePreferences(projectId) {
   useEffect(() => { load(); }, [load]);
 
   const update = useCallback(async (changes) => {
-    if (!user?.id) return;
+    if (!user?.id) return false;
     const antes = preferences;
     setPreferences({ ...preferences, ...changes });
     try {
       await client.patch(`/users/${user.id}/views`, { ...changes, projectId: projectId || null });
+      return true;
     } catch (err) {
       // Se pintaba el cambio y se tragaba el fallo: quedaba en pantalla algo
       // que no se habia guardado, y al recargar volvia atras sin explicacion.
@@ -54,6 +55,7 @@ export function usePreferences(projectId) {
         description: err?.response?.data?.error || 'Lo dejamos como estaba.',
         variant: 'destructive',
       });
+      return false;
     }
   }, [user?.id, preferences, projectId]);
 
