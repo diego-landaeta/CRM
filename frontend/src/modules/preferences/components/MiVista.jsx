@@ -1,4 +1,4 @@
-import { useMemo } from 'react';
+import { useMemo, useRef } from 'react';
 import { EyeSlash, SquaresFour, Lock } from '@phosphor-icons/react';
 import { useAuth } from '@/contexts/AuthContext';
 import usePermission from '@/shared/hooks/usePermission';
@@ -45,8 +45,19 @@ export default function MiVista({ preferences, update }) {
   // Los ids que ya no existen (de antes de #1420) no cuentan como elección.
   const misBloques = (preferences.dashboard_widgets || []).filter((id) => permitidos.includes(id));
 
+  // La vista se vuelve a pedir cuando ya no queda ningún guardado en camino:
+  // si no, una respuesta de antes podía llegar después y dejar el menú atrasado.
+  const enCamino = useRef(0);
+  const alguno = useRef(false);
   async function guarda(cambios) {
-    if (await update(cambios)) refreshUser?.();
+    enCamino.current += 1;
+    const ok = await update(cambios);
+    enCamino.current -= 1;
+    alguno.current = alguno.current || ok;
+    if (enCamino.current === 0 && alguno.current) {
+      alguno.current = false;
+      refreshUser?.();
+    }
   }
 
   function alternaMenu(id) {
