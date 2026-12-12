@@ -102,7 +102,7 @@ export default function MiVista({ preferences, update }) {
                   aria-pressed={porElRol || porMi}
                   onClick={() => alternaMenu(it.id)}
                   title={porElRol ? 'Lo esconde tu rol' : undefined}
-                  className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-md border text-xs font-medium transition-colors ${
+                  className={`inline-flex items-center gap-1 px-2.5 py-1 min-h-9 sm:min-h-0 rounded-md border text-xs font-medium transition-colors ${
                     porElRol
                       ? 'border-border bg-muted/50 text-muted-foreground/60 line-through cursor-not-allowed'
                       : porMi
@@ -143,7 +143,7 @@ export default function MiVista({ preferences, update }) {
                   type="button"
                   aria-pressed={activo}
                   onClick={() => alternaBloque(w.id)}
-                  className={`px-2.5 py-1 rounded-md border text-xs font-medium transition-colors ${
+                  className={`inline-flex items-center px-2.5 py-1 min-h-9 sm:min-h-0 rounded-md border text-xs font-medium transition-colors ${
                     activo
                       ? 'border-primary bg-primary/10 text-primary'
                       : 'border-border bg-card text-muted-foreground hover:bg-muted'
