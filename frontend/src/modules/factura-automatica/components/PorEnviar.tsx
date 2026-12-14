@@ -70,12 +70,12 @@ export default function PorEnviar({ facturas, rutaVenta, onEnviada }: Props) {
   }
 
   return (
-    <section className="bg-card border border-border rounded-lg overflow-hidden" data-recorrido="fa-por-enviar">
-      <h2 className="px-4 py-2.5 border-b border-border font-semibold text-sm flex items-center gap-2">
+    <section className="border-b border-border bg-card" data-recorrido="fa-por-enviar">
+      <h2 className="flex items-center gap-2 px-4 pb-1.5 pt-4 text-sm font-semibold lg:px-6">
         <PaperPlaneTilt size={15} weight="bold" aria-hidden="true" /> Por enviar
         <span className="text-xs font-normal text-muted-foreground">· {facturas.length}</span>
       </h2>
-      <p className="px-4 pt-2 text-xs text-muted-foreground">
+      <p className="px-4 text-[12.5px] text-muted-foreground lg:px-6">
         Facturas que salieron solas con los datos de la gestora y esperan a administración: verifica y envía.
       </p>
       {facturas.length === 0 ? (
