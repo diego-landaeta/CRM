@@ -37,6 +37,8 @@ import { claveDelCampus, firmaValida, apuntarAviso } from './consultas.plugin.js
 // Plugin 1.12.0 (Campus-Moodle#24): cómo ha quedado el campus tras actualizarse solo.
 import { anotarActualizacion, leerEstado } from './consultas.actualizacion.js';
 import { avisoSchema } from './consultas.validation.js';
+// Las notificaciones del campus de la tutora (#1360): entregas, foros, cuestionarios.
+import { recibirNotificacion } from './consultas.notificacionesCampus.js';
 
 const NO_VALE = () => new AppError('Firma no válida', 401, 'INVALID_SIGNATURE');
 
@@ -61,6 +63,8 @@ export async function recibirAviso(projectId, cuerpo, cabecera, { ahoraMs = Date
     return recibirCursoCompletado(projectId, aviso);
   }
   await apuntarAviso(projectId);
+  // Las notificaciones del campus de la tutora (#1360): entregas, foros, cuestionarios.
+  if (aviso?.evento === 'notificacion') return recibirNotificacion(projectId, aviso);
   return procesarAviso(projectId, aviso);
 }
 
