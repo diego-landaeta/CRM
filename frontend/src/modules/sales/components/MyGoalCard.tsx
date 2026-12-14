@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { Target, PencilSimple, X, Check } from '@phosphor-icons/react';
 import client from '@/shared/api/client';
 import { toast } from '@/shared/hooks/useToast';
+import { cn } from '@/shared/lib/utils';
 
 interface MyStats {
   user_id: number;
@@ -92,7 +93,7 @@ export default function MyGoalCard({ projectId, issuerId = null, className = '',
   }
 
   if (loading) {
-    return <div className={`bg-card border border-border rounded-lg p-4 h-32 animate-pulse ${className}`} />;
+    return <div className={cn('bg-card border border-border rounded-lg p-4 h-32 animate-pulse', className)} />;
   }
   if (!stats) return null;
 
@@ -102,7 +103,7 @@ export default function MyGoalCard({ projectId, issuerId = null, className = '',
 
   return (
     // `data-recorrido`: el paso «Mi meta del mes» del recorrido de Ventas (#941).
-    <div data-recorrido="mi-meta" className={`bg-card border border-border rounded-lg p-4 ${className}`}>
+    <div data-recorrido="mi-meta" className={cn('bg-card border border-border rounded-lg p-4', className)}>
       <div className="flex items-center justify-between mb-3">
         <h3 className="text-sm font-semibold flex items-center gap-2">
           <Target size={16} weight="duotone" className="text-success" />

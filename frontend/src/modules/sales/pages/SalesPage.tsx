@@ -7,6 +7,8 @@ import { useProjectContext } from '@/contexts/ProjectContext';
 import { useAuth } from '@/contexts/AuthContext';
 import client from '@/shared/api/client';
 import VerRecorrido from '@/shared/components/ui/VerRecorrido';
+import { Button } from '@/shared/components/ui/button';
+import { Pantalla } from '@/shared/components/ui/Seccion';
 
 const RegisterSaleDialog = lazy(() => import('../components/RegisterSaleDialog'));
 const CursosVendidosCard = lazy(() => import('../components/CursosVendidosCard'));
@@ -30,6 +32,12 @@ import { enteroDeUrl, fechaDeUrl, repartoDeUrl } from '../lib/filtrosEnUrl';
 // Arranca en el año en curso: un mes recién empezado sale en blanco —ISEIE
 // no tiene ventas en agosto— y la pantalla parecía rota. «Mes» está a un clic.
 const FILTROS = { periodo: 'ytd', desde: '', hasta: '', gestora: '', pais: '', reparto: 'todas' };
+
+// Rediseño #1441: las tarjetas que también se usan en otras pantallas, aquí de
+// borde a borde (sin recuadro, separadas por una línea fina).
+const PLANO = 'rounded-none border-x-0 border-t-0 px-4 py-4 lg:px-6';
+// Los desplegables de la barra de filtros: 32 px, como los botones.
+const FILTRO = 'flex h-8 items-center gap-1.5 rounded-[7px] border border-border bg-card px-2.5 text-[13px]';
 
 export default function SalesPage() {
   const { activeProject, activeIssuerId, activeIssuer, projects } = useProjectContext() as {
@@ -145,9 +153,10 @@ export default function SalesPage() {
     || periodo !== FILTROS.periodo || !!desde || !!hasta;
 
   return (
-    // El margen de scroll, como en Ventas (#941): la barra fija de arriba no
-    // tapa lo que señala el recorrido (#928).
-    <div className="space-y-6 [&_[data-recorrido]]:scroll-mt-40 max-sm:[&_[data-recorrido]]:scroll-mt-64">
+    // Rediseño #1441: de borde a borde, sin tarjetas. Filtros en una barra, las
+    // cifras en franja y cada bloque en su sección.
+    // El margen de scroll del recorrido (#941, #928) lo pone Pantalla; en el móvil, más.
+    <Pantalla className="max-sm:[&_[data-recorrido]]:scroll-mt-64">
       <PageHeader
         // Con una empresa arriba, id también es -1: el título decía «Todos los
         // proyectos» aunque las cifras eran solo de esa empresa (#218).
@@ -167,7 +176,7 @@ export default function SalesPage() {
               de una sola opcion es un clic de mas por nada. */}
           {!esIA && ((puedeSinGestora || puedeDeOtra) ? (
             <div className="relative">
-              <button
+              <Button
                 type="button"
                 data-recorrido="ventas-repetidas-nueva"
                 onClick={() => setMenuAbierto((v) => !v)}
@@ -175,26 +184,25 @@ export default function SalesPage() {
                 aria-haspopup="menu"
                 aria-expanded={menuAbierto}
                 title={!puedeRegistrar ? 'Elige un proyecto o una empresa para registrar una venta' : ''}
-                className="inline-flex items-center justify-center gap-1.5 h-9 px-3 rounded-md bg-primary text-primary-foreground text-sm font-semibold hover:bg-primary/90 disabled:opacity-50"
               >
                 <Plus size={14} weight="bold" />
                 Nueva venta
                 <CaretDown size={12} weight="bold" className={menuAbierto ? 'rotate-180 transition-transform' : 'transition-transform'} />
-              </button>
+              </Button>
               {menuAbierto && (
                 <>
                   {/* Pulsar fuera lo cierra. Sin esto el menu se queda abierto
                       encima de la tabla y hay que volver al boton. */}
                   <div className="fixed inset-0 z-10" onClick={() => setMenuAbierto(false)} aria-hidden="true" />
-                  <div role="menu" className="absolute right-0 z-20 mt-1 w-72 overflow-hidden rounded-md border border-border bg-card shadow-lg">
+                  <div role="menu" className="absolute right-0 z-20 mt-1 w-72 overflow-hidden rounded-[7px] border border-border bg-card shadow-lg">
                     <button
                       type="button" role="menuitem" onClick={() => abrirVenta('existing')}
                       className="flex w-full items-start gap-2.5 px-3 py-2.5 text-left hover:bg-muted"
                     >
                       <User size={16} className="mt-0.5 shrink-0 text-muted-foreground" />
                       <span>
-                        <span className="block text-sm font-semibold">Venta propia</span>
-                        <span className="block text-[11px] text-muted-foreground">La registras tú y cuenta para ti.</span>
+                        <span className="block text-[13px] font-medium">Venta propia</span>
+                        <span className="block text-[12px] text-muted-foreground">La registras tú y cuenta para ti.</span>
                       </span>
                     </button>
                     {puedeDeOtra && (
@@ -204,8 +212,8 @@ export default function SalesPage() {
                       >
                         <Users size={16} className="mt-0.5 shrink-0 text-muted-foreground" />
                         <span>
-                          <span className="block text-sm font-semibold">Venta de otra gestora</span>
-                          <span className="block text-[11px] text-muted-foreground">Eliges el prospecto y la venta queda de quien lo lleva.</span>
+                          <span className="block text-[13px] font-medium">Venta de otra gestora</span>
+                          <span className="block text-[12px] text-muted-foreground">Eliges el prospecto y la venta queda de quien lo lleva.</span>
                         </span>
                       </button>
                     )}
@@ -216,8 +224,8 @@ export default function SalesPage() {
                       >
                         <Robot size={16} className="mt-0.5 shrink-0 text-muted-foreground" />
                         <span>
-                          <span className="block text-sm font-semibold">Venta automática (sin gestora)</span>
-                          <span className="block text-[11px] text-muted-foreground">La registra la plataforma, de cero: no cuenta para ninguna gestora.</span>
+                          <span className="block text-[13px] font-medium">Venta automática (sin gestora)</span>
+                          <span className="block text-[12px] text-muted-foreground">La registra la plataforma, de cero: no cuenta para ninguna gestora.</span>
                         </span>
                       </button>
                     )}
@@ -226,17 +234,16 @@ export default function SalesPage() {
               )}
             </div>
           ) : (
-            <button
+            <Button
               type="button"
               data-recorrido="ventas-repetidas-nueva"
               onClick={() => abrirVenta('existing')}
               disabled={!puedeRegistrar}
               title={!puedeRegistrar ? 'Elige un proyecto o una empresa para registrar una venta' : ''}
-              className="inline-flex items-center justify-center gap-1.5 h-9 px-3 rounded-md bg-primary text-primary-foreground text-sm font-semibold hover:bg-primary/90 disabled:opacity-50"
             >
               <Plus size={14} weight="bold" />
               Nueva venta
-            </button>
+            </Button>
           ))}
           </>
         )}
@@ -246,7 +253,7 @@ export default function SalesPage() {
           y sin el filtro se quedaban fijas en el año en curso (#218). */}
       {/* Los filtros, junto al periodo (#1390): en la cabecera, con las acciones,
           los botones caían en cuatro filas a 1280 px. */}
-      <div role="group" aria-label="Filtros de las ventas" className="flex flex-wrap items-center gap-x-3 gap-y-2">
+      <div role="group" aria-label="Filtros de las ventas" className="flex flex-wrap items-center gap-x-3 gap-y-2 border-b border-border px-4 py-2.5 lg:px-6">
         {hasActiveCtx && (
           <FiltroPeriodo
             valor={periodo} onChange={setPeriodo}
@@ -255,7 +262,7 @@ export default function SalesPage() {
         )}
         <div className="flex flex-wrap items-center gap-1.5">
           {veGestoras && !allProjects && !esIA && (
-            <div className="flex items-center gap-1.5 h-9 px-2.5 rounded-md border border-border bg-card text-sm">
+            <div className={FILTRO}>
               <UsersThree size={14} className="text-muted-foreground" />
               <select
                 value={responsableId ?? ''}
@@ -270,7 +277,7 @@ export default function SalesPage() {
             </div>
           )}
           {(opcionesPais.length > 0 || paisEntrada) && (
-            <div className="flex items-center gap-1.5 h-9 px-2.5 rounded-md border border-border bg-card text-sm">
+            <div className={FILTRO}>
               <GlobeHemisphereWest size={14} className="text-muted-foreground" />
               <select
                 value={paisEntrada}
@@ -286,9 +293,9 @@ export default function SalesPage() {
           )}
           {/* La etiqueta, a la vista (UX 28/11, #1266): solo con el icono, «Todas
               las ventas» no decía que esto filtra las compartidas. */}
-          <div className="flex items-center gap-1.5 h-9 px-2.5 rounded-md border border-border bg-card text-sm">
+          <div className={FILTRO}>
             <Handshake size={14} className="text-muted-foreground" aria-hidden="true" />
-            <label htmlFor="ventas-reparto" className="text-xs font-semibold text-muted-foreground">Reparto</label>
+            <label htmlFor="ventas-reparto" className="text-[12.5px] font-medium text-muted-foreground">Reparto</label>
             <select
               id="ventas-reparto"
               value={repartoVentas}
@@ -305,7 +312,7 @@ export default function SalesPage() {
             <button
               type="button"
               onClick={() => setFiltros.reset()}
-              className="h-9 px-2 text-xs text-primary hover:underline whitespace-nowrap"
+              className="h-8 whitespace-nowrap px-2 text-[13px] font-medium text-primary hover:underline"
             >
               Quitar filtros
             </button>
@@ -314,7 +321,7 @@ export default function SalesPage() {
       </div>
 
       {!hasActiveCtx ? (
-        <div className="bg-warning-soft border border-warning/30 rounded-lg p-6 text-center text-sm text-warning-soft-foreground">
+        <div className="border-b border-border bg-warning-soft px-4 py-6 text-center text-[13px] text-warning-soft-foreground lg:px-6">
           Cargando proyectos…
         </div>
       ) : (
@@ -324,18 +331,16 @@ export default function SalesPage() {
           </Suspense>
 
           <Suspense fallback={null}>
-            <CursosVendidosCard projectId={projectIdParam} issuerId={issuerIdParam} responsableId={responsableId} paisEntrada={paisEntrada} compartidas={compartidas} from={rango.from} to={rango.to} />
+            <CursosVendidosCard className={PLANO} projectId={projectIdParam} issuerId={issuerIdParam} responsableId={responsableId} paisEntrada={paisEntrada} compartidas={compartidas} from={rango.from} to={rango.to} />
           </Suspense>
 
-          <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-            {/* «Mi meta» es de quien vende. Un admin o superadmin no tiene
-                ventas propias y la tarjeta le salia siempre a cero. */}
-            {!isAdmin && !esIA && (
-              <Suspense fallback={null}>
-                <MyGoalCard projectId={projectIdParam} issuerId={issuerIdParam} periodo={mes} />
-              </Suspense>
-            )}
-          </div>
+          {/* «Mi meta» es de quien vende. Un admin o superadmin no tiene
+              ventas propias y la tarjeta le salia siempre a cero. */}
+          {!isAdmin && !esIA && (
+            <Suspense fallback={null}>
+              <MyGoalCard className={PLANO} projectId={projectIdParam} issuerId={issuerIdParam} periodo={mes} />
+            </Suspense>
+          )}
 
           {/* Cómo va contra el periodo anterior, y el año mes a mes. Lo ve
               también la gestora: el servidor le devuelve solo lo suyo. */}
@@ -373,15 +378,15 @@ export default function SalesPage() {
           {/* Las ventas por asesora: quien ve las del equipo (la líder, las de su equipo). */}
           {veGestoras && can('ventas.view_equipo') && !esIA && (
             <Suspense fallback={null}>
-              <GestoresStatsTable projectId={projectIdParam} issuerId={issuerIdParam} canEdit={!allProjects} periodo={mes} />
+              <GestoresStatsTable className={PLANO} projectId={projectIdParam} issuerId={issuerIdParam} canEdit={!allProjects} periodo={mes} />
             </Suspense>
           )}
 
           {!allProjects && (
-            <div className="bg-card border border-border rounded-lg p-6 text-center text-muted-foreground text-sm">
-              <Receipt size={32} weight="duotone" className="mx-auto mb-2 text-muted-foreground/50" />
+            <div className="border-b border-border px-4 py-6 text-center text-[13px] text-muted-foreground lg:px-6">
+              <Receipt size={28} className="mx-auto mb-2 text-tenue" aria-hidden="true" />
               Pulsa <strong>+ Nueva venta</strong> para registrar una sobre un cliente nuevo o existente.
-              <p className="text-xs mt-1 opacity-70">Por la fecha indicada se marca como histórica (anterior a hoy) o del día.</p>
+              <p className="mt-1 text-[12px] text-tenue">Por la fecha indicada se marca como histórica (anterior a hoy) o del día.</p>
             </div>
           )}
 
@@ -400,6 +405,6 @@ export default function SalesPage() {
           onSaved={() => setOpen(false)}
         />
       </Suspense>
-    </div>
+    </Pantalla>
   );
 }

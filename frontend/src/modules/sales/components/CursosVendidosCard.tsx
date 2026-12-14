@@ -3,6 +3,7 @@ import { GraduationCap } from '@phosphor-icons/react';
 import client from '@/shared/api/client';
 import { useProjectContext } from '@/contexts/ProjectContext';
 import { etiquetaProducto } from '@/shared/lib/etiquetas';
+import { cn } from '@/shared/lib/utils';
 
 interface Row {
   product_id: number | null;
@@ -178,7 +179,7 @@ export default function CursosVendidosCard({ projectId, issuerId = null, respons
   const vacia = rows.length === 0 && !sinPrograma && !rectificativas;
 
   return (
-    <div className={`bg-card border border-border rounded-lg p-4 ${className}`}>
+    <div className={cn('bg-card border border-border rounded-lg p-4', className)}>
       <div className="flex items-center justify-between mb-3 gap-2 flex-wrap">
         <h3 className="text-sm font-semibold flex items-center gap-2">
           <GraduationCap size={16} weight="duotone" className="text-primary" />
