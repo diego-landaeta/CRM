@@ -789,6 +789,11 @@ export async function mergeLeads({ winnerId, loserId, loserIds, comment, userId 
   }
 }
 
+// CRM#1398: vista previa de la fusion para el dialogo (no escribe nada).
+export async function previsualizarFusion({ winnerId, loserId }) {
+  return await leadModel.previsualizarFusion({ winnerId, loserId });
+}
+
 // #102 - Las fichas repetidas que YA estan en la base de datos.
 //
 // La deteccion de siempre corre solo en el instante de crear, con los datos que

@@ -5,7 +5,7 @@
 > y de las comprobaciones a mano apuntadas en `inventario/manuales.js`. Una prueba
 > falla si el código cambia y esto no.
 
-1106 rutas en 79 módulos, y 31 acciones con condición dentro de una ruta.
+1107 rutas en 79 módulos, y 31 acciones con condición dentro de una ruta.
 Ningún guardia sin clasificar.
 
 **Cómo leerlo.** «Qué la protegía» es lo que había en el código antes de #423 (congelado en `inventario/antes-423.json`): `roleGuard` dejaba pasar
@@ -757,6 +757,7 @@ alcance —qué campus, qué prospectos— no cambia quién entra y va al final.
 | getById | `GET /api/leads/:id` | sesión | superadmin, admin, gestor, soporte, project_manager | `leads.view` |
 | avanceEnMoodle | `GET /api/leads/:id/campus` | (no existía) | (ruta nueva) | `leads.view` |
 | diplomaDelAlumno | `GET /api/leads/:id/diploma` | (no existía) | (ruta nueva) | `leads.view` |
+| previewMerge | `GET /api/leads/:id/merge-preview` | (no existía) | (ruta nueva) | `leads.edit` |
 | mergeLeads | `POST /api/leads/:id/merge` | sesión | superadmin, admin, gestor, soporte, project_manager | `leads.edit` |
 | revisar | `POST /api/leads/:id/revisar` | sesión | superadmin, admin, gestor, soporte, project_manager | `leads.edit` |
 | createManual | `POST /api/leads/` | sesión | superadmin, admin, gestor, soporte, project_manager | `leads.create` |
