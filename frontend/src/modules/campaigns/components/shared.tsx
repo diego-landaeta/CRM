@@ -310,55 +310,46 @@ export function ErrorState({ message }: { message: string }) {
 // ---------- KeywordsTable (Google) ----------
 export function KeywordsTable({ keywords }: { keywords?: GoogleKeyword[] | null }) {
   if (!keywords?.length) return null;
+  const pastilla = 'inline-flex h-[22px] items-center rounded-[6px] px-2 text-[12px] font-medium';
+  const calidad = (q: number) => (q >= 8 ? 'bg-success-soft text-success-soft-foreground'
+    : q >= 5 ? 'bg-warning-soft text-warning-soft-foreground' : 'bg-destructive-soft text-destructive-soft-foreground');
+  // Rediseño #1441: sección de borde a borde; tabla en el PC y filas en el móvil.
   return (
-    <div className="bg-card border border-border rounded-lg overflow-hidden">
-      <div className="px-4 py-3 border-b border-border flex items-center justify-between">
-        <h3 className="font-semibold">Top keywords</h3>
-        <span className="text-xs text-muted-foreground">{keywords.length} keywords</span>
-      </div>
-      <div className="hidden md:block overflow-x-auto">
-        <table className="w-full text-sm">
-          <thead className="bg-muted/50 text-[11px] text-muted-foreground">
+    <Seccion titulo="Top keywords" sinRelleno accion={<span className="text-[12.5px] text-muted-foreground">{keywords.length} keywords</span>}>
+      <div className="hidden md:block">
+        <Tabla>
+          <thead>
             <tr>
-              <th className="text-left px-4 py-2.5 font-bold">Keyword</th>
-              <th className="text-left px-4 py-2.5 font-bold">Match</th>
-              <th className="text-right px-4 py-2.5 font-bold">Impressions</th>
-              <th className="text-right px-4 py-2.5 font-bold">Clicks</th>
-              <th className="text-right px-4 py-2.5 font-bold"><MetricLabel term="CPC">CPC</MetricLabel></th>
-              <th className="text-right px-4 py-2.5 font-bold">Quality</th>
+              <Th>Keyword</Th>
+              <Th>Match</Th>
+              <Th numero>Impressions</Th>
+              <Th numero>Clicks</Th>
+              <Th numero><MetricLabel term="CPC">CPC</MetricLabel></Th>
+              <Th numero>Quality</Th>
             </tr>
           </thead>
           <tbody>
             {keywords.slice(0, 20).map((k, i) => (
-              <tr key={i} className="border-b last:border-0 hover:bg-muted/30">
-                <td className="px-4 py-3 font-medium truncate max-w-[260px]">{k.keyword}</td>
-                <td className="px-4 py-3"><span className="px-2 py-0.5 rounded text-[10px] font-medium bg-muted">{k.matchType}</span></td>
-                <td className="px-4 py-3 text-right tabular-nums">{fmtNum(k.impressions)}</td>
-                <td className="px-4 py-3 text-right tabular-nums">{fmtNum(k.clicks)}</td>
-                <td className="px-4 py-3 text-right tabular-nums">{fmtCpa(k.cpc)}</td>
-                <td className="px-4 py-3 text-right">
-                  <span className={`px-2 py-0.5 rounded text-[10px] font-semibold ${
-                    k.qualityScore >= 8 ? 'bg-success-soft text-success-soft-foreground' :
-                    k.qualityScore >= 5 ? 'bg-warning-soft text-warning-soft-foreground' :
-                    'bg-destructive-soft text-destructive-soft-foreground'
-                  }`}>{k.qualityScore}/10</span>
-                </td>
-              </tr>
+              <Fila key={i}>
+                <Td className="max-w-[260px] truncate font-medium">{k.keyword}</Td>
+                <Td><span className={`${pastilla} bg-muted`}>{k.matchType}</span></Td>
+                <Td numero>{fmtNum(k.impressions)}</Td>
+                <Td numero>{fmtNum(k.clicks)}</Td>
+                <Td numero>{fmtCpa(k.cpc)}</Td>
+                <Td numero><span className={`${pastilla} ${calidad(k.qualityScore)}`}>{k.qualityScore}/10</span></Td>
+              </Fila>
             ))}
           </tbody>
-        </table>
+        </Tabla>
       </div>
-      <div className="md:hidden divide-y divide-border">
+      <div className="md:hidden">
         {keywords.slice(0, 20).map((k, i) => (
-          <div key={i} className="p-4 space-y-2">
+          <div key={i} className="space-y-1.5 border-b border-border/60 px-4 py-3 last:border-b-0">
             <div className="flex items-start justify-between gap-2">
-              <div className="font-medium text-sm truncate">{k.keyword}</div>
-              <span className={`px-2 py-0.5 rounded text-[10px] font-semibold flex-shrink-0 ${
-                k.qualityScore >= 8 ? 'bg-success-soft text-success-soft-foreground' :
-                k.qualityScore >= 5 ? 'bg-warning-soft text-warning-soft-foreground' : 'bg-destructive-soft text-destructive-soft-foreground'
-              }`}>QS {k.qualityScore}/10</span>
+              <div className="truncate text-sm font-medium">{k.keyword}</div>
+              <span className={`${pastilla} flex-shrink-0 ${calidad(k.qualityScore)}`}>QS {k.qualityScore}/10</span>
             </div>
-            <div className="flex items-center gap-3 text-xs text-muted-foreground">
+            <div className="flex items-center gap-3 text-[12px] text-muted-foreground">
               <span>{k.matchType}</span>
               <span>·</span>
               <span>{fmtNum(k.clicks)} clicks</span>
@@ -368,6 +359,6 @@ export function KeywordsTable({ keywords }: { keywords?: GoogleKeyword[] | null 
           </div>
         ))}
       </div>
-    </div>
+    </Seccion>
   );
 }
