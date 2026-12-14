@@ -11,6 +11,8 @@ import RangoRapido from '@/shared/components/ui/RangoRapido';
 import usePermission from '@/shared/hooks/usePermission';
 // El recorrido guiado de la pantalla (#941, tanda E).
 import VerRecorrido from '@/shared/components/ui/VerRecorrido';
+import Chip from '@/shared/components/ui/Chip';
+import { Pantalla } from '@/shared/components/ui/Seccion';
 import { correosApi, type CorreoEnLista, type CorreoCompleto, type Buzon } from '../api/correos.api';
 import BuzonesDialog from '../components/BuzonesDialog';
 
@@ -166,9 +168,9 @@ export default function CorreosPage() {
   }
 
   return (
-    // El margen de scroll de lo que señala el recorrido (#941): la barra fija de
-    // arriba no le tapa el principio.
-    <div className="space-y-4 [&_[data-recorrido]]:scroll-mt-40 max-sm:[&_[data-recorrido]]:scroll-mt-64">
+    // Rediseño #1441: de borde a borde. Filtros en una barra y la lista en filas.
+    // El margen de scroll del recorrido (#941) lo pone Pantalla; en el móvil, más.
+    <Pantalla className="max-sm:[&_[data-recorrido]]:scroll-mt-64">
       <PageHeader
         title="Correos"
         subtitle="Lo que manda el CRM y lo que llega al buzón, con su texto"
@@ -176,32 +178,28 @@ export default function CorreosPage() {
       />
 
       {/* Filtros */}
-      <div className="flex flex-wrap items-center gap-2">
-        <div data-recorrido="correos-pestanas" className="flex flex-wrap items-center gap-1">
+      <div className="flex flex-wrap items-center gap-2 border-b border-border px-4 py-2.5 lg:px-6">
+        <div data-recorrido="correos-pestanas" className="flex flex-wrap items-center gap-1.5">
           {PESTANAS.map(({ clave, rotulo, icono: Icono }) => (
-            <button
+            <Chip
               key={clave}
-              type="button"
               aria-pressed={pestana === clave}
+              activo={pestana === clave}
               onClick={() => setPestana(clave)}
-              className={`h-8 px-3 rounded-md border text-xs font-medium inline-flex items-center gap-1.5 transition-colors ${
-                pestana === clave
-                  ? 'border-primary bg-primary text-primary-foreground'
-                  : 'border-border bg-card text-muted-foreground hover:bg-muted/60'
-              }`}
+              icono={<Icono size={13} weight="bold" aria-hidden="true" />}
             >
-              <Icono size={13} weight="bold" /> {rotulo}
-            </button>
+              {rotulo}
+            </Chip>
           ))}
         </div>
 
-        <div data-recorrido="correos-buscar" className="flex items-center gap-2 h-8 px-2.5 rounded-md border border-border bg-card min-w-[15rem]">
-          <MagnifyingGlass size={13} className="text-muted-foreground shrink-0" />
+        <div data-recorrido="correos-buscar" className="flex h-8 min-w-[15rem] items-center gap-2 rounded-[7px] border border-border bg-card px-2.5 focus-within:border-primary">
+          <MagnifyingGlass size={14} className="text-muted-foreground shrink-0" />
           <input
             value={busca}
             onChange={(e) => setBusca(e.target.value)}
             placeholder="Buscar por remitente, destinatario o asunto…"
-            className="flex-1 bg-transparent text-sm outline-none min-w-0"
+            className="min-w-0 flex-1 bg-transparent text-[13px] outline-none"
           />
           {busca && (
             <button type="button" onClick={() => setBusca('')} aria-label="Limpiar"
@@ -220,7 +218,7 @@ export default function CorreosPage() {
             value={buzon}
             onChange={(e) => setBuzon(e.target.value)}
             aria-label="Buzón"
-            className="h-8 px-2 rounded-md border border-border bg-card text-xs font-medium max-w-[14rem]"
+            className="h-8 max-w-[14rem] rounded-[7px] border border-border bg-card px-2.5 text-[13px]"
           >
             <option value="">Todos los buzones</option>
             {buzones.map((b) => <option key={b.id} value={b.id}>{b.nombre}</option>)}
@@ -229,24 +227,24 @@ export default function CorreosPage() {
 
         <div data-recorrido="correos-buzon" className="ml-auto flex flex-wrap items-center gap-2">
           {puedeConectar && (
-            <Button variant="outline" size="sm" onClick={() => setGestionando(true)}>
+            <Button variant="outline" onClick={() => setGestionando(true)}>
               <GearSix size={13} weight="bold" className="mr-1.5" />
               Buzones{buzones.length ? ` (${buzones.length})` : ''}
             </Button>
           )}
-          <Button variant="outline" size="sm" onClick={traerDelBuzon} disabled={trayendo}>
+          <Button variant="outline" onClick={traerDelBuzon} disabled={trayendo}>
             <TrayArrowDown size={13} weight="bold" className="mr-1.5" />
             {trayendo ? 'Leyendo el buzón…' : 'Traer del buzón'}
           </Button>
-          <Button variant="outline" size="sm" onClick={cargar} disabled={cargando}>
+          <Button variant="outline" onClick={cargar} disabled={cargando}>
             <ArrowClockwise size={13} weight="bold" className="mr-1.5" />
             {cargando ? 'Cargando…' : 'Actualizar'}
           </Button>
         </div>
       </div>
 
-      <div data-recorrido="correos-lista" className="bg-card border border-border rounded-lg overflow-hidden">
-        <div className="px-4 py-2.5 border-b border-border text-sm text-muted-foreground">
+      <div data-recorrido="correos-lista" className="border-b border-border bg-card">
+        <div className="border-b border-border/60 px-4 py-2 text-[12.5px] text-muted-foreground lg:px-6">
           {total} {total === 1 ? 'correo' : 'correos'}
         </div>
 
@@ -257,19 +255,19 @@ export default function CorreosPage() {
             description="Aquí aparece lo que el CRM manda —avisos, recordatorios, plantillas— y lo que llega al buzón."
           />
         ) : (
-          <div className="divide-y divide-border">
+          <div className="divide-y divide-border/60">
             {filas.map((c) => (
               <button
                 key={c.id}
                 type="button"
                 onClick={() => abrir(c)}
                 disabled={abriendo === c.id}
-                className="w-full text-left px-4 py-2.5 flex flex-wrap items-center gap-x-3 gap-y-1 hover:bg-muted/40 transition-colors"
+                className="flex w-full flex-wrap items-center gap-x-3 gap-y-1 px-4 py-2.5 text-left transition-colors hover:bg-muted/40 lg:px-6"
               >
-                <span className={`text-xs font-semibold shrink-0 w-20 ${COLOR[c.estado] || ''}`}>
+                <span className={`text-[12.5px] font-medium shrink-0 w-20 ${COLOR[c.estado] || ''}`}>
                   {ROTULO[c.estado] || c.estado}
                 </span>
-                <span className="text-xs text-muted-foreground tabular-nums shrink-0 w-24">
+                <span className="text-[12.5px] text-muted-foreground tabular-nums shrink-0 w-24">
                   {cuando(c.cuando)}
                 </span>
                 {/* En lo que ENTRA el destinatario somos siempre nosotros, así
@@ -288,19 +286,19 @@ export default function CorreosPage() {
                 </span>
                 {/* El buzón por el que entró, cuando hay varios (#1032). */}
                 {c.buzon_nombre && (
-                  <span className="text-[11px] px-1.5 py-0.5 rounded bg-info-soft text-info-soft-foreground font-semibold shrink-0"
+                  <span className="inline-flex h-[20px] shrink-0 items-center rounded-[6px] bg-info-soft px-1.5 text-[12px] font-medium text-info-soft-foreground"
                     title={c.buzon_direccion || undefined}>
                     {c.buzon_nombre}
                   </span>
                 )}
                 {c.campus && (
-                  <span className="text-[11px] font-semibold text-muted-foreground shrink-0">{c.campus}</span>
+                  <span className="text-[12px] font-medium text-muted-foreground shrink-0">{c.campus}</span>
                 )}
                 {c.intentos > 1 && (
-                  <span className="text-[11px] text-muted-foreground shrink-0">{c.intentos} intentos</span>
+                  <span className="text-[12px] text-muted-foreground shrink-0">{c.intentos} intentos</span>
                 )}
                 {!c.tiene_cuerpo && (
-                  <span className="text-[11px] text-muted-foreground italic shrink-0" title="Anterior a que se guardara el texto">
+                  <span className="text-[12px] text-tenue italic shrink-0" title="Anterior a que se guardara el texto">
                     sin texto
                   </span>
                 )}
@@ -311,11 +309,11 @@ export default function CorreosPage() {
       </div>
 
       {/* El correo, tal y como salió.
-          `!m-0` en la capa no es adorno: es hija del `space-y-4` de arriba, y
-          `space-y` le mete `margin-top: 1rem` a todo hijo que no sea el
-          primero. Con `fixed inset-0` ese margen la baja 16 px y deja una
-          franja sin cubrir arriba del todo — la barra blanca que no se
-          oscurecía. `ConfirmDialog` y `PromptDialog` ya lo llevan por esto. */}
+          `!m-0` en la capa no es adorno: si su padre lleva `space-y`, este le
+          mete `margin-top` a todo hijo que no sea el primero. Con `fixed inset-0`
+          ese margen la baja y deja una franja sin cubrir arriba del todo — la
+          barra blanca que no se oscurecía. `ConfirmDialog` y `PromptDialog` ya
+          lo llevan por esto. */}
       {gestionando && (
         <BuzonesDialog
           onCerrar={() => setGestionando(false)}
@@ -327,11 +325,11 @@ export default function CorreosPage() {
         <div className="fixed inset-0 !m-0 z-50 flex items-center justify-center p-4 bg-black/50"
           onClick={() => setAbierto(null)}>
           <div onClick={(e) => e.stopPropagation()}
-            className="bg-card border border-border rounded-lg shadow-2xl w-full max-w-2xl max-h-[85vh] overflow-y-auto">
+            className="w-full max-w-2xl max-h-[85vh] overflow-y-auto rounded-[10px] border border-border bg-card shadow-2xl">
             <div className="flex items-start justify-between gap-3 p-4 border-b border-border">
               <div className="min-w-0">
-                <h2 className="font-bold truncate">{abierto.asunto}</h2>
-                <p className="text-xs text-muted-foreground truncate">
+                <h2 className="truncate text-[15px] font-semibold">{abierto.asunto}</h2>
+                <p className="truncate text-[12.5px] text-muted-foreground">
                   {abierto.remitente ? `${conNombre(abierto.de_quien, abierto.remitente)} → ` : ''}
                   {conNombre(abierto.para_quien, abierto.destinatarios)}
                   {abierto.buzon_nombre ? ` · ${abierto.buzon_nombre}` : ''}
@@ -367,7 +365,7 @@ export default function CorreosPage() {
               {abierto.etiquetas?.length ? (
                 <div className="flex flex-wrap gap-1">
                   {abierto.etiquetas.map((e) => (
-                    <span key={e} className="text-[10px] px-1.5 py-0.5 rounded bg-muted text-muted-foreground">
+                    <span key={e} className="inline-flex h-[20px] items-center rounded-[6px] bg-muted px-1.5 text-[12px] text-muted-foreground">
                       {e}
                     </span>
                   ))}
@@ -377,6 +375,6 @@ export default function CorreosPage() {
           </div>
         </div>
       )}
-    </div>
+    </Pantalla>
   );
 }
