@@ -161,7 +161,8 @@ export default function ConsultasPage() {
 
   return (
     <>
-      <div data-recorrido="consultas-pestanas"><ConsultasNav /></div>
+      {/* Fuera de `Pantalla`: su margen de scroll del recorrido (#941) va aquí. */}
+      <div data-recorrido="consultas-pestanas" className="scroll-mt-40 max-sm:scroll-mt-64"><ConsultasNav /></div>
       {/* Rediseño #1441: de borde a borde, sin tarjetas. `Pantalla` deshace el
           relleno del contenido y pone el margen de scroll de lo que señala el
           recorrido (#941); en el móvil, más. Estados con Chip y la lista en filas. */}
