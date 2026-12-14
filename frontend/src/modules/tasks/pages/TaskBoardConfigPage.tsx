@@ -6,6 +6,7 @@ import {
 import PageHeader from '@/shared/components/ui/PageHeader';
 import Select from '@/shared/components/ui/Select';
 import { Button } from '@/shared/components/ui/button';
+import { inputClass } from '@/shared/lib/ui';
 import usePermission from '@/shared/hooks/usePermission';
 import { toast } from '@/shared/hooks/useToast';
 import { Pantalla } from '@/shared/components/ui/Seccion';
@@ -18,8 +19,6 @@ import { GithubConfig } from '../components/GithubConfig';
 
 type Pestana = 'columnas' | 'areas' | 'proyectos' | 'equipos' | 'github';
 
-// Rediseño #1441: los campos con la medida de los de Cobros.
-const inputClass = 'h-8 w-full rounded-[7px] border border-border bg-card px-2.5 text-[13px] placeholder:text-tenue focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/40';
 
 const COLORES = Object.entries(BOARD_COLORS).map(([value, c]) => ({ value, label: c.label }));
 const errorDe = (err: unknown) => (err instanceof Error && err.message) ? err.message : 'Inténtalo de nuevo.';

@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import { ArrowClockwise, Check, Copy, GithubLogo, Trash, Warning } from '@phosphor-icons/react';
 import Select from '@/shared/components/ui/Select';
 import { Button } from '@/shared/components/ui/button';
+import { inputClass } from '@/shared/lib/ui';
 import { toast } from '@/shared/hooks/useToast';
 import * as tasksApi from '../api/tasks.api';
 import type { GithubEstado } from '../api/tasks.api';
@@ -15,8 +16,6 @@ import PasoAPaso, { EnlaceFuera, Ruta } from '@/shared/components/ui/PasoAPaso';
   comprobar todo (`tasks.github`).
 */
 
-// Rediseño #1441: los campos con la medida de los de Cobros.
-const inputClass = 'h-8 w-full rounded-[7px] border border-border bg-card px-2.5 text-[13px] placeholder:text-tenue focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/40';
 const errorDe = (err: unknown) => (err instanceof Error && err.message) ? err.message : 'Inténtalo de nuevo.';
 const fallo = (titulo: string, err: unknown) => toast({ title: titulo, description: errorDe(err), variant: 'destructive' });
 const fecha = (iso: string | null) => (iso ? new Date(iso).toLocaleString('es-ES', { dateStyle: 'short', timeStyle: 'short' }) : '—');
