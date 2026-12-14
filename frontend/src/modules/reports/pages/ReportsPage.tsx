@@ -6,12 +6,16 @@ import { useAuth } from '@/contexts/AuthContext';
 import usePermission from '@/shared/hooks/usePermission';
 import client from '@/shared/api/client';
 import PageHeader from '@/shared/components/ui/PageHeader';
-import KpiCard from '@/shared/components/ui/KpiCard';
+import { Button } from '@/shared/components/ui/button';
+import Chip from '@/shared/components/ui/Chip';
+import Pestanas from '@/shared/components/ui/Pestanas';
+import { Pantalla, Seccion, SeccionesLadoALado } from '@/shared/components/ui/Seccion';
+import { FranjaCifras, CifraFranja } from '@/shared/components/ui/FranjaCifras';
 import EmptyState from '@/shared/components/ui/EmptyState';
 import { toast } from '@/shared/hooks/useToast';
 import {
-  Users, CurrencyEur, Wallet, TrendUp, ChartBar, Package, Megaphone, UserList, DownloadSimple,
-  FilePdf, ChartLineUp, Sparkle,
+  Users, CurrencyEur, ChartBar, Package, Megaphone, UserList, DownloadSimple,
+  FilePdf,
   Buildings,
 } from '@phosphor-icons/react';
 import ReportsIAView from '@/modules/reports-ia/components/ReportsIAView';
@@ -276,14 +280,16 @@ function PantallaDeReportes() {
   // buscando el fallo donde no esta.
   if (sociedadSinCampus(activeIssuer)) {
     return (
-      <div className="space-y-5">
+      <Pantalla>
         <PageHeader title="Reportes" subtitle={activeIssuer.nombre} />
-        <EmptyState
-          icon={Buildings}
-          title={`${activeIssuer.nombre} no tiene campus asignados`}
-          description="Por eso no hay cifras que enseñar. En cuanto se le asigne alguno, el informe las sumará todas."
-        />
-      </div>
+        <div className="border-b border-border bg-card">
+          <EmptyState
+            icon={Buildings}
+            title={`${activeIssuer.nombre} no tiene campus asignados`}
+            description="Por eso no hay cifras que enseñar. En cuanto se le asigne alguno, el informe las sumará todas."
+          />
+        </div>
+      </Pantalla>
     );
   }
 
@@ -296,12 +302,10 @@ function PantallaDeReportes() {
 
   if (loading && !data) {
     return (
-      <div className="space-y-5">
+      <Pantalla>
         <PageHeader title="Reportes" subtitle="Cargando…" />
-        <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
-          {[1, 2, 3, 4].map(i => <div key={i} className="h-24 bg-muted/50 rounded-md animate-pulse" />)}
-        </div>
-      </div>
+        <div className="h-[74px] animate-pulse border-b border-border bg-muted/40" aria-busy="true" aria-label="Cargando las cifras" />
+      </Pantalla>
     );
   }
   if (!data) return null;
@@ -317,8 +321,17 @@ function PantallaDeReportes() {
 
   const isIaProject = activeProject?.type === 'ia';
 
+  // Rediseño #1441: de borde a borde, sin tarjetas. Las cifras en una franja, cada
+  // bloque en su sección; los paneles compartidos con otras pantallas (Resumen,
+  // Seguimiento, Rankings, Apostillas, Análisis IA) van dentro de una banda, tal cual.
+  const ejes = { stroke: 'hsl(var(--muted-foreground))', fontSize: 11, tickLine: false, axisLine: false };
+  const rejilla = 'hsl(var(--border))';
+  const globo = { borderRadius: 7, border: '1px solid hsl(var(--border))', background: 'hsl(var(--card))', fontSize: 12 };
+  const campoFecha = 'h-8 rounded-[7px] border border-border bg-card px-2.5 text-[13px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/40';
+  const banda = 'border-b border-border px-4 py-4 empty:hidden lg:px-6';
+
   return (
-    <div className="space-y-5 pb-8">
+    <Pantalla>
       <PageHeader
         title="Reportes"
         subtitle={nombreAmbito}
@@ -328,21 +341,15 @@ function PantallaDeReportes() {
               {/* Se puede bajar al campus, pero hay que pedirlo: el que
                   manda es el conjunto. Solo sale cuando hay mas de uno. */}
               {socDelProyecto && !activeIssuerId && campusDeLaSociedad.length > 1 && (
-                <button
-                  type="button"
+                <Chip
+                  activo={soloCampus}
                   onClick={() => setSoloCampus((v) => !v)}
-                  className={
-                    'h-8 px-2.5 rounded-md border text-xs font-medium transition-colors focus:outline-none focus:ring-2 focus:ring-primary/40 ' +
-                    (soloCampus
-                      ? 'border-primary bg-primary/10 text-primary'
-                      : 'border-border bg-card text-muted-foreground hover:bg-muted hover:text-foreground')
-                  }
                   title={soloCampus
                     ? `Ver ${nombreDeLaSociedad} entera`
                     : `Ver solo ${activeProject?.nombre}`}
                 >
                   {soloCampus ? `Solo ${activeProject?.nombre}` : 'Solo este campus'}
-                </button>
+                </Chip>
               )}
               {/* UNA barra de atajos, la compartida, como en Ventas e Ingresos
                   (#223, #234). Aquí salían dos —una copia propia con «Este año»
@@ -361,29 +368,28 @@ function PantallaDeReportes() {
                 value={range.from}
                 onChange={e => setRange({ ...range, from: e.target.value })}
                 aria-label="Fecha desde"
-                className="h-9 px-3 rounded-md border border-border bg-card text-sm focus:outline-none focus:ring-2 focus:ring-primary/40"
+                className={campoFecha}
               />
-              <span className="text-xs text-muted-foreground">hasta</span>
+              <span className="text-[13px] text-tenue">hasta</span>
               <input
                 type="date"
                 value={range.to}
                 onChange={e => setRange({ ...range, to: e.target.value })}
                 aria-label="Fecha hasta"
-                className="h-9 px-3 rounded-md border border-border bg-card text-sm focus:outline-none focus:ring-2 focus:ring-primary/40"
+                className={campoFecha}
               />
               {data && (
                 <>
-                  <button
-                    type="button"
+                  <Button
+                    variant="ghost"
                     onClick={() => exportReportCSV(data, nombreAmbito, range, panelResumen, panelSeguimiento, panelFeedback)}
                     aria-label="Exportar reporte a CSV"
                     title="Exportar CSV"
-                    className="inline-flex items-center gap-1.5 h-9 px-3 rounded-md border border-border bg-card hover:bg-muted text-muted-foreground hover:text-foreground transition-colors text-xs font-medium focus:outline-none focus:ring-2 focus:ring-primary/40"
                   >
                     <DownloadSimple size={14} weight="bold" /> <span className="hidden sm:inline">CSV</span>
-                  </button>
-                  <button
-                    type="button"
+                  </Button>
+                  <Button
+                    variant="ghost"
                     onClick={async () => {
                       try {
                         await exportReportPDF({ ...data, _panel: panelResumen, _seguimiento: panelSeguimiento }, nombreAmbito, range);
@@ -393,10 +399,9 @@ function PantallaDeReportes() {
                     }}
                     aria-label="Exportar reporte a PDF"
                     title="Exportar PDF"
-                    className="inline-flex items-center gap-1.5 h-9 px-3 rounded-md border border-border bg-card hover:bg-muted text-muted-foreground hover:text-foreground transition-colors text-xs font-medium focus:outline-none focus:ring-2 focus:ring-primary/40"
                   >
                     <FilePdf size={14} weight="bold" /> <span className="hidden sm:inline">PDF</span>
-                  </button>
+                  </Button>
                 </>
               )}
             </div>
@@ -408,7 +413,7 @@ function PantallaDeReportes() {
           no coincidían con «el mes en curso» ni con «los últimos 30 días» porque nadie decía
           cuál usaba. Arranca en «Este mes» y cada cifra de abajo es de este periodo. */}
       {range.from && range.to && (
-        <p className="text-xs text-muted-foreground" data-testid="periodo-del-informe">
+        <p className="border-b border-border px-4 py-2 text-[12.5px] text-muted-foreground lg:px-6" data-testid="periodo-del-informe">
           Periodo que estás viendo: <strong className="text-foreground">
             {new Date(`${range.from}T00:00:00`).toLocaleDateString('es-ES', { day: 'numeric', month: 'short', year: 'numeric' })}
             {' – '}
@@ -421,27 +426,16 @@ function PantallaDeReportes() {
 
       {/* Tabs — solo mostrar Análisis IA si es proyecto IA */}
       {isIaProject && (
-        <div className="flex border-b border-border" role="tablist">
-          <button
-            role="tab"
-            aria-selected={tab === 'crm'}
-            onClick={() => setTab('crm')}
-            className={`flex items-center gap-2 px-3 py-2 text-sm font-semibold border-b-2 transition-colors focus:outline-none focus:ring-2 focus:ring-primary/40 ${tab === 'crm' ? 'border-primary text-primary' : 'border-transparent text-muted-foreground hover:text-foreground'}`}
-          >
-            <ChartLineUp size={14} /> Datos CRM
-          </button>
-          <button
-            role="tab"
-            aria-selected={tab === 'ia'}
-            onClick={() => setTab('ia')}
-            className={`flex items-center gap-2 px-3 py-2 text-sm font-semibold border-b-2 transition-colors focus:outline-none focus:ring-2 focus:ring-primary/40 ${tab === 'ia' ? 'border-primary text-primary' : 'border-transparent text-muted-foreground hover:text-foreground'}`}
-          >
-            <Sparkle size={14} /> Análisis IA
-          </button>
-        </div>
+        <Pestanas
+          etiqueta="Datos del informe"
+          className="bg-card px-2 lg:px-4"
+          pestanas={[{ clave: 'crm', texto: 'Datos CRM' }, { clave: 'ia', texto: 'Análisis IA' }]}
+          activa={tab}
+          onCambiar={setTab}
+        />
       )}
 
-      {tab === 'ia' && isIaProject && <ReportsIAView project={activeProject} />}
+      {tab === 'ia' && isIaProject && <div className={banda}><ReportsIAView project={activeProject} /></div>}
 
       {tab === 'crm' && <>
       {/* Actividad por comercial (#203, parte B): arriba del todo, «es lo
@@ -460,8 +454,8 @@ function PantallaDeReportes() {
       />
 
       {/* KPIs */}
-      <div className="grid grid-cols-2 md:grid-cols-2 lg:grid-cols-4 gap-3">
-        <KpiCard icon={Users} label="Total prospectos" value={data.leads.total} />
+      <FranjaCifras etiqueta="Las cifras del periodo">
+        <CifraFranja titulo="Total prospectos" cifra={data.leads.total} />
         {/* Aquí había una tarjeta «Tasa conversión» con `data.tasa_conversion`,
             que es OTRA cuenta: los leads en estado «convertido», un campo que
             se pone a mano. Al lado de la tasa de cierre daban dos porcentajes
@@ -470,17 +464,17 @@ function PantallaDeReportes() {
             Se queda uno solo, el verificado, y aquí va el dato que faltaba:
             cuántos están marcados como convertidos —que es un recuento, no un
             porcentaje, y no compite con nada—. */}
-        <KpiCard icon={TrendUp} label="Marcados convertidos" value={data.leads.convertido} tone="success" />
-        <KpiCard icon={CurrencyEur} label="Ventas cobradas" value={fmt(data.conversions.cobrado)} tone="success" />
-        <KpiCard icon={Wallet} label="Por cobrar" value={fmt(data.conversions.por_cobrar)} tone="warning" />
-      </div>
+        <CifraFranja titulo="Marcados convertidos" cifra={data.leads.convertido} />
+        <CifraFranja titulo="Ventas cobradas" cifra={fmt(data.conversions.cobrado)} />
+        <CifraFranja titulo="Por cobrar" cifra={fmt(data.conversions.por_cobrar)} />
+      </FranjaCifras>
       {/* Que cuenta esta fila, escrito.
           La misma pantalla daba tres cifras de «ingresos» sin decir que cada
           una cuenta una cosa: aqui las ventas cerradas en el periodo, en
           «Resumen del periodo» el dinero que entro, y en «Asesoras» lo que
           diga su propio interruptor. Las tres pueden ser correctas a la vez;
           lo que no puede es no saberse cual es cual. */}
-      <p className="text-xs text-muted-foreground -mt-1">
+      <p className="border-b border-border px-4 py-2.5 text-[12.5px] text-muted-foreground lg:px-6">
         Cuenta las <strong className="text-foreground">ventas cerradas en el periodo</strong>, por su fecha de
         venta. «Ventas cobradas» es lo que se ha cobrado <em>de esas</em> ventas — no el dinero que entró en el
         periodo, que es lo que mide «Resumen del periodo» más abajo.
@@ -491,25 +485,22 @@ function PantallaDeReportes() {
           aparece cuando el ambito abarca mas de un proyecto: con uno solo, la
           tabla seria una fila repitiendo el KPI de arriba. */}
       {(data.por_proyecto || []).length > 1 && (
-        <div className="bg-card border border-border rounded-lg p-4">
-          <h3 className="font-semibold text-sm mb-3 flex items-center gap-2">
-            <Buildings size={16} /> Cuánto pone cada proyecto
-          </h3>
+        <Seccion titulo={<span className="inline-flex items-center gap-2"><Buildings size={16} aria-hidden="true" /> Cuánto pone cada proyecto</span>}>
           <div className="grid grid-cols-1 lg:grid-cols-3 gap-4 items-start">
           <div className="lg:col-span-2 overflow-x-auto">
-            <table className="w-full text-sm">
+            <table className="w-full text-[13.5px]">
               <thead>
-                <tr className="border-b border-border text-left text-xs text-muted-foreground">
-                  <th className="py-2 pr-3 font-medium">Proyecto</th>
-                  <th className="py-2 px-3 font-medium text-right">Prospectos</th>
-                  <th className="py-2 px-3 font-medium text-right">Ventas</th>
-                  <th className="py-2 px-3 font-medium text-right">Facturado</th>
-                  <th className="py-2 pl-3 font-medium text-right">Cobrado</th>
+                <tr className="border-b border-border text-left">
+                  <th className="h-9 whitespace-nowrap pr-3">Proyecto</th>
+                  <th className="h-9 whitespace-nowrap px-3 text-right">Prospectos</th>
+                  <th className="h-9 whitespace-nowrap px-3 text-right">Ventas</th>
+                  <th className="h-9 whitespace-nowrap px-3 text-right">Facturado</th>
+                  <th className="h-9 whitespace-nowrap pl-3 text-right">Cobrado</th>
                 </tr>
               </thead>
               <tbody className="tabular-nums">
                 {data.por_proyecto.map((f) => (
-                  <tr key={f.project_id} className="border-b border-border/50 last:border-0">
+                  <tr key={f.project_id} className="border-b border-border/60 last:border-0">
                     {/* Un campus sin ventas sale igual, con ceros y apagado: si
                         no apareciera se leeria como que no existe, y lo que
                         pasa es que no vendio. */}
@@ -524,7 +515,7 @@ function PantallaDeReportes() {
               <tfoot>
                 {/* El total va escrito para que se pueda comprobar contra los
                     KPI de arriba: si no cuadra, no se cree ninguno de los dos. */}
-                <tr className="border-t-2 border-border font-semibold tabular-nums">
+                <tr className="border-t border-border font-semibold tabular-nums">
                   <td className="py-2 pr-3">Total</td>
                   <td className="py-2 px-3 text-right">{data.por_proyecto.reduce((a, f) => a + Number(f.leads || 0), 0).toLocaleString('es-ES')}</td>
                   <td className="py-2 px-3 text-right">{data.por_proyecto.reduce((a, f) => a + Number(f.ventas || 0), 0).toLocaleString('es-ES')}</td>
@@ -551,19 +542,21 @@ function PantallaDeReportes() {
                       <Cell key={f.project_id} fill={CANAL_COLORS[i % CANAL_COLORS.length]} />
                     ))}
                   </Pie>
-                  <Tooltip formatter={(v) => fmt(v)} contentStyle={{ borderRadius: 6, border: '1px solid #e5e7eb', fontSize: 12 }} />
+                  <Tooltip formatter={(v) => fmt(v)} contentStyle={globo} />
                   <Legend verticalAlign="bottom" height={36} iconSize={9}
-                    wrapperStyle={{ fontSize: 11 }} />
+                    wrapperStyle={{ fontSize: 12 }} />
                 </PieChart>
               </ResponsiveContainer>
             </div>
           )}
           </div>
-        </div>
+        </Seccion>
       )}
 
-      <PanelSeguimiento projectId={proyectoEfectivo?.id} issuerId={issuerEfectivo}
-        from={range.from} to={range.to} onDatos={setPanelSeguimiento} />
+      <div className={banda}>
+        <PanelSeguimiento projectId={proyectoEfectivo?.id} issuerId={issuerEfectivo}
+          from={range.from} to={range.to} onDatos={setPanelSeguimiento} />
+      </div>
 
       {/* El mismo panel de resumen que el CRM hermano: KPIs comparados con el
           periodo anterior y la grafica con selector de serie. */}
@@ -582,20 +575,22 @@ function PantallaDeReportes() {
           componente sigue en el repo sin montar, por si se quiere recuperar esa
           comprobación dentro de la tabla que se queda. */}
 
-      <PanelResumen
-        projectId={activeProject?.id}
-        issuerId={issuerEfectivo}
-        projectName={nombreAmbito}
-        from={range.from}
-        to={range.to}
-      onDatos={setPanelResumen} />
+      <div className={banda}>
+        <PanelResumen
+          projectId={activeProject?.id}
+          issuerId={issuerEfectivo}
+          projectName={nombreAmbito}
+          from={range.from}
+          to={range.to}
+          onDatos={setPanelResumen} />
+      </div>
 
       {/* Descargable combinado prospectos + ventas (para análisis del owner) */}
       {/* Los numeros por asesora. El detalle se baja en la seccion de abajo. */}
       <AsesorasPanel from={range.from} to={range.to} />
 
       {/* Paises y formaciones: en pantalla, no solo descargables. */}
-      <RankingsPanel from={range.from} to={range.to} />
+      <div className={banda}><RankingsPanel from={range.from} to={range.to} /></div>
 
       {/* Por campus y país de entrada (#221): solo si algún campus separa por país. */}
       <PaisesDeEntrada from={range.from} to={range.to} issuerId={issuerEfectivo} project={proyectoEfectivo} />
@@ -605,8 +600,10 @@ function PantallaDeReportes() {
 
       {/* Apostillas de La Haya (CRM#1130): las del rango y el ámbito. Sin ninguna, no se pinta. */}
       {can('apostillas.view') && (
-        <CifrasApostillas conTitulo from={range.from} to={range.to}
-          ambito={ambitoComoObjeto({ activeIssuerId: issuerEfectivo, activeProject: proyectoEfectivo }) as Record<string, number>} />
+        <div className={banda}>
+          <CifrasApostillas conTitulo from={range.from} to={range.to}
+            ambito={ambitoComoObjeto({ activeIssuerId: issuerEfectivo, activeProject: proyectoEfectivo }) as Record<string, number>} />
+        </div>
       )}
 
       {/* Por qué no compran: las cifras de «Análisis → Feedback», con este rango y ámbito. */}
@@ -624,48 +621,45 @@ function PantallaDeReportes() {
           tablas repetidas». */}
 
       {/* Pipeline de leads + ingresos mensual */}
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-3">
-        <div className="bg-card border border-border rounded-lg p-4">
-          <h3 className="font-semibold text-sm mb-3 flex items-center gap-2"><UserList size={16} /> Prospectos por estado</h3>
+      <SeccionesLadoALado>
+        <Seccion titulo={<span className="inline-flex items-center gap-2"><UserList size={16} aria-hidden="true" /> Prospectos por estado</span>}>
           {data.leads.total === 0 ? (
             <EmptyState icon={Users} title="Sin prospectos" description="No hay prospectos en el rango seleccionado." />
           ) : (
             <ResponsiveContainer width="100%" height={220} minHeight={200}>
               <BarChart data={pipelineData} layout="vertical" margin={{ top: 5, right: 20, left: 0, bottom: 5 }}>
-                <CartesianGrid strokeDasharray="2 4" stroke="#f3f4f6" horizontal={false} />
-                <XAxis type="number" stroke="#9ca3af" fontSize={11} tickLine={false} axisLine={false} />
-                <YAxis type="category" dataKey="estado" stroke="#6b7280" fontSize={12} width={100} tickLine={false} axisLine={false} />
-                <Tooltip cursor={{ fill: '#f9fafb' }} contentStyle={{ borderRadius: 6, border: '1px solid #e5e7eb', fontSize: 12 }} />
+                <CartesianGrid strokeDasharray="2 4" stroke={rejilla} horizontal={false} />
+                <XAxis type="number" {...ejes} />
+                <YAxis type="category" dataKey="estado" {...ejes} fontSize={12} width={100} />
+                <Tooltip cursor={{ fill: 'hsl(var(--muted))' }} contentStyle={globo} />
                 <Bar dataKey="total" radius={[0, 4, 4, 0]} maxBarSize={20}>
                   {pipelineData.map((entry, i) => <Cell key={i} fill={entry.color} />)}
                 </Bar>
               </BarChart>
             </ResponsiveContainer>
           )}
-        </div>
+        </Seccion>
 
-        <div className="bg-card border border-border rounded-lg p-4">
-          <h3 className="font-semibold text-sm mb-3 flex items-center gap-2"><ChartBar size={16} /> Ingresos mensuales (12 meses)</h3>
+        <Seccion titulo={<span className="inline-flex items-center gap-2"><ChartBar size={16} aria-hidden="true" /> Ingresos mensuales (12 meses)</span>}>
           {(data.ingresos_mensual || []).length === 0 ? (
             <EmptyState icon={CurrencyEur} title="Sin ingresos" description="No hay ingresos registrados." />
           ) : (
             <ResponsiveContainer width="100%" height={220} minHeight={200}>
               <LineChart data={data.ingresos_mensual} margin={{ top: 5, right: 12, left: 0, bottom: 5 }}>
-                <CartesianGrid strokeDasharray="2 4" stroke="#f3f4f6" />
-                <XAxis dataKey="mes" stroke="#9ca3af" fontSize={11} tickLine={false} axisLine={false} tickFormatter={(v) => v?.slice(5) || v} />
-                <YAxis stroke="#9ca3af" fontSize={11} tickLine={false} axisLine={false} tickFormatter={(v) => v >= 1000 ? `${v/1000}k` : v} />
-                <Tooltip formatter={(v) => fmt(v)} contentStyle={{ borderRadius: 6, border: '1px solid #e5e7eb', fontSize: 12 }} />
-                <Line type="monotone" dataKey="ingresos" stroke="#10b981" strokeWidth={2} dot={{ fill: '#10b981', r: 3 }} activeDot={{ r: 5 }} />
+                <CartesianGrid strokeDasharray="2 4" stroke={rejilla} />
+                <XAxis dataKey="mes" {...ejes} tickFormatter={(v) => v?.slice(5) || v} />
+                <YAxis {...ejes} tickFormatter={(v) => v >= 1000 ? `${v/1000}k` : v} />
+                <Tooltip formatter={(v) => fmt(v)} contentStyle={globo} />
+                <Line type="monotone" dataKey="ingresos" stroke="hsl(var(--success))" strokeWidth={2} dot={{ fill: 'hsl(var(--success))', r: 3 }} activeDot={{ r: 5 }} />
               </LineChart>
             </ResponsiveContainer>
           )}
-        </div>
-      </div>
+        </Seccion>
+      </SeccionesLadoALado>
 
       {/* Por canal + por gestor */}
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-3">
-        <div className="bg-card border border-border rounded-lg p-4">
-          <h3 className="font-semibold text-sm mb-3 flex items-center gap-2"><Megaphone size={16} /> Prospectos por canal</h3>
+      <SeccionesLadoALado>
+        <Seccion titulo={<span className="inline-flex items-center gap-2"><Megaphone size={16} aria-hidden="true" /> Prospectos por canal</span>}>
           {(data.leads_por_canal || []).length === 0 ? (
             <EmptyState icon={Megaphone} title="Sin datos" description="No hay prospectos clasificados por canal." />
           ) : (
@@ -674,21 +668,21 @@ function PantallaDeReportes() {
                 <Pie data={data.leads_por_canal} dataKey="total" nameKey="canal" cx="50%" cy="50%" innerRadius={50} outerRadius={85} paddingAngle={2}>
                   {data.leads_por_canal.map((e, i) => <Cell key={i} fill={CANAL_COLORS[i % CANAL_COLORS.length]} />)}
                 </Pie>
-                <Tooltip contentStyle={{ borderRadius: 6, border: '1px solid #e5e7eb', fontSize: 12 }} />
+                <Tooltip contentStyle={globo} />
                 <Legend verticalAlign="bottom" iconType="circle" iconSize={8} wrapperStyle={{ fontSize: 12 }} />
               </PieChart>
             </ResponsiveContainer>
           )}
-        </div>
+        </Seccion>
 
         {/* AQUI ESTABA «Prospectos por gestor»: prospectos, convertidos y tasa por
             gestora, que es lo que ya da el panel «Asesoras» de arriba, mes a mes y
             con el detalle de cada numero. (28/09) */}
-      </div>
+      </SeccionesLadoALado>
 
       {/* AQUI ESTABA «Top productos por ventas»: el mismo ranking que
           «Formaciones más vendidas», en el panel de rankings de arriba. (28/09) */}
       </>}
-    </div>
+    </Pantalla>
   );
 }
