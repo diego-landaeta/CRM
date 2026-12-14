@@ -136,7 +136,8 @@ export default function FichaCabecera({
       <span aria-hidden="true" className="grid h-[30px] w-[30px] flex-none place-items-center rounded-full bg-muted text-[11px] font-semibold text-muted-foreground">
         {getInitials(lead.nombre)}
       </span>
-      <h1 className="min-w-0 truncate text-[15px] font-semibold">{lead.nombre}</h1>
+      {/* El nombre no se corta para dejar sitio al campus y la gestora: se corta lo de la derecha. */}
+      <h1 className="max-w-[45%] flex-none truncate text-[15px] font-semibold">{lead.nombre}</h1>
       {/* El estado se cambia aquí mismo: el paso «Cambiar estado» del recorrido (#941). */}
       <span data-recorrido="ficha-estado" className="flex-none">
         <QuickStatusChange leadId={lead.id} currentStatus={lead.estado} responsableId={lead.responsable_id} onChanged={onEstadoCambiado} alConvertir={onConvertir} aviso={aviso} />

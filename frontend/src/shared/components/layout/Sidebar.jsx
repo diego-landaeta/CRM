@@ -2071,7 +2071,7 @@ export default function Sidebar({ onNavigate, collapsed = false, onToggleCollaps
       aria-label="Ajustes"
       title="Ajustes"
       className={cn(
-        'grid h-7 w-7 place-items-center rounded-md text-tenue transition-colors hover:bg-lienzo hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
+        'grid h-6 w-6 place-items-center rounded-md text-tenue transition-colors hover:bg-lienzo hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
         (ajustesOpen || entradaEncendida?.seccion.label === BLOQUE_EN_LA_RUEDA) && 'bg-lienzo text-foreground',
       )}
     >
@@ -2197,7 +2197,7 @@ export default function Sidebar({ onNavigate, collapsed = false, onToggleCollaps
         </button>
         {collapsed && botonAjustes}
         {!collapsed && (
-          <span className="flex flex-shrink-0 items-center gap-0.5 text-tenue">
+          <span className="flex flex-shrink-0 items-center text-tenue">
             {/* «Recorrido» (CRM#1012): en el PC, aquí; en el móvil, en la barra de arriba. */}
             {esPC && !onNavigate && <BotonRecorrido lateral extraGeneral={conRecorrido ? <VerRecorrido id="menu-bloques" comoOpcion /> : null} />}
             {botonAjustes}
@@ -2206,7 +2206,7 @@ export default function Sidebar({ onNavigate, collapsed = false, onToggleCollaps
               onClick={() => { navigate('/manual'); onNavigate?.(); }}
               aria-label="Ayuda: el manual del CRM"
               title="Ayuda: el manual del CRM"
-              className="grid h-7 w-7 place-items-center rounded-md text-tenue transition-colors hover:bg-lienzo hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              className="grid h-6 w-6 place-items-center rounded-md text-tenue transition-colors hover:bg-lienzo hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             >
               <Question size={16} weight="regular" />
             </button>
