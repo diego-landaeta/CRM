@@ -1,4 +1,4 @@
-import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Fragment, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import {
   ArrowsClockwise, CaretDown, CaretRight, ChartLineUp, FileCsv, Info, PlugsConnected, Warning,
@@ -9,6 +9,11 @@ import { useProjectContext } from '@/contexts/ProjectContext';
 import ElegirCampus from '@/shared/components/ui/ElegirCampus';
 import usePermission from '@/shared/hooks/usePermission';
 import { toast } from '@/shared/hooks/useToast';
+import PageHeader from '@/shared/components/ui/PageHeader';
+import { Button } from '@/shared/components/ui/button';
+import { Pantalla, Seccion } from '@/shared/components/ui/Seccion';
+import { FranjaCifras, CifraFranja } from '@/shared/components/ui/FranjaCifras';
+import { Tabla, Th, Td, Fila } from '@/shared/components/ui/Tabla';
 import {
   googleAdsApi, type Campana, type Campanas, type Dia, type EstadoCampus, type Grupo,
 } from '../api/googleAds.api';
@@ -41,16 +46,6 @@ const TIPO: Record<string, string> = {
   SEARCH: 'Búsqueda', PERFORMANCE_MAX: 'Máximo rendimiento', DISPLAY: 'Display', VIDEO: 'Vídeo',
   SHOPPING: 'Shopping', DEMAND_GEN: 'Demand Gen', DISCOVERY: 'Discovery', LOCAL: 'Local', SMART: 'Inteligente',
 };
-
-function Cifra({ titulo, valor, detalle, destacada = false }: { titulo: string; valor: string; detalle?: string; destacada?: boolean }) {
-  return (
-    <div className={`rounded-lg border bg-card px-4 py-3 min-w-0 ${destacada ? 'border-primary/50' : 'border-border'}`}>
-      <p className="text-xs text-muted-foreground">{titulo}</p>
-      <p className="text-2xl font-semibold tabular-nums tracking-tight">{valor}</p>
-      {detalle && <p className="text-[11px] text-muted-foreground mt-0.5">{detalle}</p>}
-    </div>
-  );
-}
 
 function TooltipDia({ active, payload, dinero }: { active?: boolean; payload?: Array<{ payload: Dia }>; dinero: (n: number | null) => string }) {
   if (!active || !payload?.length) return null;
@@ -182,85 +177,106 @@ export default function GoogleAdsPage() {
     document.body.appendChild(a); a.click(); a.remove(); URL.revokeObjectURL(a.href);
   }
 
-  const selector = <ElegirCampus campus={campus} que="su publicidad en Google" />;
+  // Rediseño #1441: de borde a borde, sin tarjetas. El campus, en su barra; las
+  // fechas y «Sincronizar», en la cabecera; las cifras, en una franja.
+  const selector = (
+    <div className="border-b border-border px-4 py-2.5 empty:hidden lg:px-6">
+      <ElegirCampus campus={campus} que="su publicidad en Google" />
+    </div>
+  );
+  const cabecera = (acciones?: ReactNode) => (
+    <PageHeader title="Google Ads" subtitle="Gasto y coste por venta" actions={acciones} />
+  );
 
   if (!projectId) {
-    return <div className="space-y-3">{selector}<p className="text-sm text-muted-foreground">Elige un campus para ver su Google Ads.</p></div>;
+    return (
+      <Pantalla>
+        {cabecera()}
+        {selector}
+        <p className="px-4 py-4 text-sm text-muted-foreground lg:px-6">Elige un campus para ver su Google Ads.</p>
+      </Pantalla>
+    );
   }
-  if (estados === null) return <div className="space-y-3">{selector}<div className="h-40 rounded-lg bg-muted/40 animate-pulse" /></div>;
+  if (estados === null) {
+    return (
+      <Pantalla>
+        {cabecera()}
+        {selector}
+        <div className="h-40 animate-pulse border-b border-border bg-muted/40" aria-busy="true" />
+      </Pantalla>
+    );
+  }
 
   if (!conectado) {
     return (
-      <div className="space-y-3">
+      <Pantalla>
+        {cabecera()}
         {selector}
-        <section className="rounded-lg border border-border bg-card p-5 max-w-2xl">
-          <h2 className="text-base font-semibold flex items-center gap-2"><PlugsConnected size={18} /> {campus.nombre || 'Este campus'} no tiene Google Ads conectado</h2>
-          <ol className="mt-3 space-y-1.5 text-sm text-muted-foreground list-decimal pl-5">
+        <Seccion titulo={<span className="flex items-center gap-2"><PlugsConnected size={16} /> {campus.nombre || 'Este campus'} no tiene Google Ads conectado</span>}>
+          <ol className="max-w-2xl list-decimal space-y-1.5 pl-5 text-sm text-muted-foreground">
             <li>Autoriza con la cuenta de Google que gestiona los anuncios y consigue el <strong>refresh token</strong> (cliente OAuth de la app).</li>
             <li>Apunta el id de la cuenta de Google Ads del campus (<code className="text-xs">123-456-7890</code>, arriba a la derecha en Google Ads) y, si entras por una cuenta de administrador, el de esa también.</li>
             <li>Guárdalo en <Link to="/configuracion/claves" className="text-primary underline">Configuración › Claves</Link> como <strong>Google Ads</strong> de este campus:
               <code className="block mt-1 text-xs break-all">{'{"refresh_token":"1//…","customer_id":"123-456-7890","login_customer_id":"…"}'}</code></li>
             <li>Pulsa «Probar»: tiene que decir el nombre de la cuenta. El developer token lo pone quien administra el servidor.</li>
           </ol>
-        </section>
-      </div>
+        </Seccion>
+      </Pantalla>
     );
   }
 
   const t = datos?.total;
+  const campoFecha = 'h-8 rounded-[7px] border border-border bg-card px-2.5 text-[13px] text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/40';
 
   return (
-    <div className="space-y-5 pb-8">
-      {selector}
-
-      <div className="flex flex-wrap items-end justify-between gap-3">
-        <div className="min-w-0">
-          <p className="text-xs text-muted-foreground">
-            Cuenta {estado?.cuenta || estado?.customer_id || '—'} · Última sincronización: {cuando(estado?.last_synced_at || null)}
-            {!(estado?.sync_activa ?? syncActivo) && ' · la sincronización automática de este campus está apagada (se enciende en Integraciones)'}
-          </p>
-          {estado?.last_status === 'error' && (
-            <p className="mt-1 flex items-start gap-1.5 text-xs text-destructive" role="alert">
-              <Warning size={14} weight="bold" className="mt-0.5 shrink-0" /> La última vez falló: {estado.last_error}
-            </p>
-          )}
-        </div>
-        <div className="flex flex-wrap items-end gap-2">
-          <label className="text-xs text-muted-foreground">Desde
-            <input type="date" value={desde} max={hasta} onChange={(e) => setDesde(e.target.value)}
-              className="block h-8 rounded-md border border-border bg-card px-2 text-sm text-foreground" />
-          </label>
-          <label className="text-xs text-muted-foreground">Hasta
-            <input type="date" value={hasta} min={desde} onChange={(e) => setHasta(e.target.value)}
-              className="block h-8 rounded-md border border-border bg-card px-2 text-sm text-foreground" />
-          </label>
+    <Pantalla>
+      {cabecera(
+        <>
+          <input type="date" value={desde} max={hasta} onChange={(e) => setDesde(e.target.value)}
+            aria-label="Desde" className={campoFecha} />
+          <span className="hidden text-[13px] text-tenue sm:inline">hasta</span>
+          <input type="date" value={hasta} min={desde} onChange={(e) => setHasta(e.target.value)}
+            aria-label="Hasta" className={campoFecha} />
           {puedeEditar && (
-            <button type="button" onClick={sincronizar} disabled={sincronizando}
-              className="inline-flex items-center gap-1.5 h-8 px-3 rounded-md border border-border text-xs font-semibold hover:bg-muted disabled:opacity-50">
+            <Button variant="outline" onClick={sincronizar} disabled={sincronizando}>
               <ArrowsClockwise size={14} weight="bold" className={sincronizando ? 'animate-spin' : ''} />
               {sincronizando ? 'Sincronizando…' : 'Sincronizar ahora'}
-            </button>
+            </Button>
           )}
-        </div>
+        </>,
+      )}
+      {selector}
+
+      <div className="border-b border-border px-4 py-2.5 lg:px-6">
+        <p className="text-[12.5px] text-muted-foreground">
+          Cuenta {estado?.cuenta || estado?.customer_id || '—'} · Última sincronización: {cuando(estado?.last_synced_at || null)}
+          {!(estado?.sync_activa ?? syncActivo) && ' · la sincronización automática de este campus está apagada (se enciende en Integraciones)'}
+        </p>
       </div>
+      {estado?.last_status === 'error' && (
+        <p className="flex items-start gap-1.5 border-b border-border bg-destructive-soft px-4 py-2 text-[13px] text-destructive lg:px-6" role="alert">
+          <Warning size={14} weight="bold" className="mt-0.5 shrink-0" /> La última vez falló: {estado.last_error}
+        </p>
+      )}
 
       {error ? (
-        <p className="text-sm text-destructive">{error}</p>
+        <p className="border-b border-border bg-destructive-soft px-4 py-2 text-[13px] text-destructive lg:px-6">{error}</p>
       ) : cargando && !datos ? (
-        <div className="h-64 rounded-lg bg-muted/40 animate-pulse" />
+        <div className="h-64 animate-pulse border-b border-border bg-muted/40" aria-busy="true" />
       ) : datos && t ? (
         <>
-          <div className="grid grid-cols-2 lg:grid-cols-5 gap-2">
-            <Cifra titulo="Gasto" valor={dinero(t.coste)} detalle={`${num(t.clics)} clics · CPC ${dinero(t.cpc)}`} />
-            <Cifra titulo="Prospectos" valor={num(t.leads)} detalle={`Coste por prospecto ${dinero(t.coste_por_lead)}`} />
-            <Cifra titulo="Ventas" valor={num(t.ventas)} detalle="De esos prospectos, con algún cobro" />
-            <Cifra titulo="Coste por venta" valor={dinero(t.coste_por_venta)} detalle="Gasto entre ventas del CRM" destacada />
-            <Cifra titulo="Cobrado" valor={dinero(t.cobrado)} detalle={`Retorno ${dinero(t.retorno)}`} />
-          </div>
+          <FranjaCifras etiqueta="Las cifras del periodo">
+            <CifraFranja titulo="Gasto" cifra={dinero(t.coste)} detalle={`${num(t.clics)} clics · CPC ${dinero(t.cpc)}`} />
+            <CifraFranja titulo="Prospectos" cifra={num(t.leads)} detalle={`Coste por prospecto ${dinero(t.coste_por_lead)}`} />
+            <CifraFranja titulo="Ventas" cifra={num(t.ventas)} detalle="De esos prospectos, con algún cobro" />
+            <CifraFranja titulo="Coste por venta" cifra={dinero(t.coste_por_venta)} detalle="Gasto entre ventas del CRM" />
+            <CifraFranja titulo="Cobrado" cifra={dinero(t.cobrado)} detalle={`Retorno ${dinero(t.retorno)}`} />
+          </FranjaCifras>
 
-          <section className="rounded-lg border border-border bg-card p-4">
-            <h2 className="text-sm font-semibold flex items-center gap-2 mb-1"><ChartLineUp size={16} /> Gasto por día</h2>
-            <p className="text-[11px] text-muted-foreground mb-2">Pasa el ratón por un día para ver clics e impresiones. Un hueco es un día sin dato de Google.</p>
+          <Seccion
+            titulo={<span className="flex items-center gap-2"><ChartLineUp size={16} /> Gasto por día</span>}
+            detalle="Pasa el ratón por un día para ver clics e impresiones. Un hueco es un día sin dato de Google."
+          >
             {dias.length === 0 ? (
               <p className="text-sm text-muted-foreground py-6">Sin gasto en el periodo.</p>
             ) : (
@@ -277,131 +293,127 @@ export default function GoogleAdsPage() {
                 </ResponsiveContainer>
               </div>
             )}
-          </section>
+          </Seccion>
 
-          <section className="rounded-lg border border-border bg-card p-4 min-w-0">
-            <div className="flex flex-wrap items-start justify-between gap-2 mb-2">
-              <div>
-                <h2 className="text-sm font-semibold">Campañas</h2>
-                <p className="text-[11px] text-muted-foreground max-w-2xl">
-                  Ordenadas por gasto. Pulsa una para ver sus grupos de anuncios y anuncios. Los prospectos son los que
-                  llegaron con la campaña en <code>utm_campaign</code> (su id o su nombre).
-                </p>
-              </div>
-              <button type="button" onClick={descargar} disabled={!datos.campanas.length}
-                className="inline-flex items-center gap-1.5 h-8 px-3 rounded-md border border-border text-xs font-semibold hover:bg-muted disabled:opacity-40">
+          <Seccion
+            titulo="Campañas"
+            sinRelleno
+            detalle={<span className="block max-w-2xl">
+              Ordenadas por gasto. Pulsa una para ver sus grupos de anuncios y anuncios. Los prospectos son los que
+              llegaron con la campaña en <code>utm_campaign</code> (su id o su nombre).
+            </span>}
+            accion={
+              <Button variant="ghost" size="sm" onClick={descargar} disabled={!datos.campanas.length}>
                 <FileCsv size={14} weight="bold" /> CSV
-              </button>
-            </div>
+              </Button>
+            }
+          >
             {datos.campanas.length === 0 ? (
-              <p className="text-sm text-muted-foreground py-3">No hay campañas con gasto ni activas en el periodo.</p>
+              <p className="px-4 pb-4 text-sm text-muted-foreground lg:px-6">No hay campañas con gasto ni activas en el periodo.</p>
             ) : (
-              <div className="overflow-x-auto">
-                <table className="w-full text-[11px] whitespace-nowrap">
-                  <thead className="bg-muted/50 text-muted-foreground">
-                    <tr>
-                      <th className="px-3 py-2 text-left font-bold">Campaña</th>
-                      <th className="px-3 py-2 text-right font-bold">Gasto</th>
-                      <th className="px-3 py-2 text-right font-bold">Clics</th>
-                      <th className="px-3 py-2 text-right font-bold">CPC</th>
-                      <th className="px-3 py-2 text-right font-bold">Prospectos</th>
-                      <th className="px-3 py-2 text-right font-bold">Ventas</th>
-                      <th className="px-3 py-2 text-right font-bold">Coste por venta</th>
-                      <th className="px-3 py-2 text-right font-bold">Cobrado</th>
-                      {puedeEditar && <th className="px-3 py-2 text-left font-bold">Campus</th>}
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {datos.campanas.map((c) => {
-                      const g = grupos[c.campaign_id];
-                      const abiertaEsta = abierta === c.campaign_id;
-                      return (
-                        <Fragment key={c.campaign_id}>
-                          <tr className="border-b border-border/50 hover:bg-muted/40">
-                            <td className="px-3 py-1.5 max-w-[320px]">
-                              <button type="button" onClick={() => abrir(c)} aria-expanded={abiertaEsta}
-                                className="flex items-center gap-1.5 text-left min-w-0 w-full">
-                                {abiertaEsta ? <CaretDown size={12} /> : <CaretRight size={12} />}
-                                <span className="truncate font-medium" title={c.nombre}>{c.nombre}</span>
-                              </button>
-                              <span className="ml-5 inline-flex gap-1.5 text-[10px] text-muted-foreground">
-                                {c.estado && <span className={`rounded px-1 ${ESTADO[c.estado]?.clase || ''}`}>{ESTADO[c.estado]?.texto || c.estado}</span>}
-                                {c.tipo && <span>{TIPO[c.tipo] || c.tipo}</span>}
-                                {c.presupuesto_diario != null && <span>{dinero(c.presupuesto_diario)}/día</span>}
-                              </span>
-                            </td>
-                            <td className="px-3 py-1.5 text-right tabular-nums">{dinero(c.coste)}</td>
-                            <td className="px-3 py-1.5 text-right tabular-nums">{num(c.clics)}</td>
-                            <td className="px-3 py-1.5 text-right tabular-nums">{dinero(c.cpc)}</td>
-                            <td className="px-3 py-1.5 text-right tabular-nums">{num(c.leads)}</td>
-                            <td className="px-3 py-1.5 text-right tabular-nums">{num(c.ventas)}</td>
-                            <td className="px-3 py-1.5 text-right tabular-nums font-semibold">{dinero(c.coste_por_venta)}</td>
-                            <td className="px-3 py-1.5 text-right tabular-nums">{dinero(c.cobrado)}</td>
-                            {puedeEditar && (
-                              <td className="px-3 py-1.5">
-                                <label className="sr-only" htmlFor={`campus-${c.campaign_id}`}>Campus de {c.nombre}</label>
-                                <select id={`campus-${c.campaign_id}`} value={projectId} onChange={(e) => asignar(c, Number(e.target.value))}
-                                  className="h-7 max-w-[160px] rounded border border-border bg-card px-1 text-[11px]">
-                                  {projects.map((p) => <option key={p.id} value={p.id}>{p.nombre}</option>)}
-                                </select>
-                              </td>
-                            )}
-                          </tr>
-                          {abiertaEsta && (
-                            <tr className="bg-muted/20">
-                              <td colSpan={puedeEditar ? 9 : 8} className="px-6 py-2">
-                                {g === 'cargando' || g === undefined ? (
-                                  <p className="text-muted-foreground">Cargando grupos…</p>
-                                ) : !Array.isArray(g) ? (
-                                  <div role="alert" className="flex flex-wrap items-center gap-2 text-xs text-destructive">
-                                    <Warning size={14} weight="bold" className="shrink-0" />
-                                    <span>No se han podido cargar los grupos de esta campaña: {g.error}</span>
-                                    <button type="button" onClick={() => cargarGrupos(c.campaign_id)}
-                                      className="inline-flex items-center gap-1 rounded border border-border bg-card px-2 py-0.5 font-semibold text-foreground hover:bg-muted">
-                                      <ArrowsClockwise size={12} /> Reintentar
-                                    </button>
-                                  </div>
-                                ) : g.length === 0 ? (
-                                  <p className="text-muted-foreground">Sin grupos con impresiones en el periodo (Máximo rendimiento no tiene grupos de anuncios).</p>
-                                ) : (
-                                  <ul className="space-y-1.5">
-                                    {g.map((gr) => (
-                                      <li key={gr.id}>
-                                        <p className="flex items-baseline gap-3">
-                                          <span className="truncate font-medium max-w-[320px]" title={gr.nombre}>{gr.nombre}</span>
-                                          <span className="tabular-nums text-muted-foreground">{dinero(gr.coste)} · {num(gr.clics)} clics · CTR {pct(gr.ctr)}</span>
-                                        </p>
-                                        {gr.anuncios.length > 0 && (
-                                          <ul className="ml-4 mt-0.5 space-y-0.5 text-muted-foreground">
-                                            {gr.anuncios.map((a) => (
-                                              <li key={a.id} className="flex items-baseline gap-3">
-                                                <span className="truncate max-w-[304px]" title={a.nombre}>Anuncio {a.nombre}</span>
-                                                <span className="tabular-nums">{dinero(a.coste)} · {num(a.clics)} clics</span>
-                                              </li>
-                                            ))}
-                                          </ul>
-                                        )}
-                                      </li>
-                                    ))}
-                                  </ul>
-                                )}
-                              </td>
-                            </tr>
+              <Tabla>
+                <thead>
+                  <tr>
+                    <Th>Campaña</Th>
+                    <Th numero>Gasto</Th>
+                    <Th numero>Clics</Th>
+                    <Th numero>CPC</Th>
+                    <Th numero>Prospectos</Th>
+                    <Th numero>Ventas</Th>
+                    <Th numero>Coste por venta</Th>
+                    <Th numero>Cobrado</Th>
+                    {puedeEditar && <Th>Campus</Th>}
+                  </tr>
+                </thead>
+                <tbody>
+                  {datos.campanas.map((c) => {
+                    const g = grupos[c.campaign_id];
+                    const abiertaEsta = abierta === c.campaign_id;
+                    return (
+                      <Fragment key={c.campaign_id}>
+                        <Fila>
+                          <Td className="h-auto max-w-[320px] py-1.5">
+                            <button type="button" onClick={() => abrir(c)} aria-expanded={abiertaEsta}
+                              className="flex items-center gap-1.5 text-left min-w-0 w-full">
+                              {abiertaEsta ? <CaretDown size={12} /> : <CaretRight size={12} />}
+                              <span className="truncate font-medium" title={c.nombre}>{c.nombre}</span>
+                            </button>
+                            <span className="ml-5 inline-flex gap-1.5 text-[12px] text-muted-foreground">
+                              {c.estado && <span className={`rounded-[6px] px-1.5 ${ESTADO[c.estado]?.clase || ''}`}>{ESTADO[c.estado]?.texto || c.estado}</span>}
+                              {c.tipo && <span>{TIPO[c.tipo] || c.tipo}</span>}
+                              {c.presupuesto_diario != null && <span>{dinero(c.presupuesto_diario)}/día</span>}
+                            </span>
+                          </Td>
+                          <Td numero>{dinero(c.coste)}</Td>
+                          <Td numero>{num(c.clics)}</Td>
+                          <Td numero>{dinero(c.cpc)}</Td>
+                          <Td numero>{num(c.leads)}</Td>
+                          <Td numero>{num(c.ventas)}</Td>
+                          <Td numero className="font-semibold">{dinero(c.coste_por_venta)}</Td>
+                          <Td numero>{dinero(c.cobrado)}</Td>
+                          {puedeEditar && (
+                            <Td>
+                              <label className="sr-only" htmlFor={`campus-${c.campaign_id}`}>Campus de {c.nombre}</label>
+                              <select id={`campus-${c.campaign_id}`} value={projectId} onChange={(e) => asignar(c, Number(e.target.value))}
+                                className="h-7 max-w-[160px] rounded-[7px] border border-border bg-card px-1.5 text-[12.5px]">
+                                {projects.map((p) => <option key={p.id} value={p.id}>{p.nombre}</option>)}
+                              </select>
+                            </Td>
                           )}
-                        </Fragment>
-                      );
-                    })}
-                  </tbody>
-                </table>
-              </div>
+                        </Fila>
+                        {abiertaEsta && (
+                          <tr className="bg-muted/20">
+                            <td colSpan={puedeEditar ? 9 : 8} className="border-b border-border/60 px-6 py-2 text-[12.5px] lg:pl-11">
+                              {g === 'cargando' || g === undefined ? (
+                                <p className="text-muted-foreground">Cargando grupos…</p>
+                              ) : !Array.isArray(g) ? (
+                                <div role="alert" className="flex flex-wrap items-center gap-2 text-destructive">
+                                  <Warning size={14} weight="bold" className="shrink-0" />
+                                  <span>No se han podido cargar los grupos de esta campaña: {g.error}</span>
+                                  <Button variant="outline" size="sm" onClick={() => cargarGrupos(c.campaign_id)} className="text-foreground">
+                                    <ArrowsClockwise size={12} /> Reintentar
+                                  </Button>
+                                </div>
+                              ) : g.length === 0 ? (
+                                <p className="text-muted-foreground">Sin grupos con impresiones en el periodo (Máximo rendimiento no tiene grupos de anuncios).</p>
+                              ) : (
+                                <ul className="space-y-1.5">
+                                  {g.map((gr) => (
+                                    <li key={gr.id}>
+                                      <p className="flex items-baseline gap-3">
+                                        <span className="truncate font-medium max-w-[320px]" title={gr.nombre}>{gr.nombre}</span>
+                                        <span className="tabular-nums text-muted-foreground">{dinero(gr.coste)} · {num(gr.clics)} clics · CTR {pct(gr.ctr)}</span>
+                                      </p>
+                                      {gr.anuncios.length > 0 && (
+                                        <ul className="ml-4 mt-0.5 space-y-0.5 text-muted-foreground">
+                                          {gr.anuncios.map((a) => (
+                                            <li key={a.id} className="flex items-baseline gap-3">
+                                              <span className="truncate max-w-[304px]" title={a.nombre}>Anuncio {a.nombre}</span>
+                                              <span className="tabular-nums">{dinero(a.coste)} · {num(a.clics)} clics</span>
+                                            </li>
+                                          ))}
+                                        </ul>
+                                      )}
+                                    </li>
+                                  ))}
+                                </ul>
+                              )}
+                            </td>
+                          </tr>
+                        )}
+                      </Fragment>
+                    );
+                  })}
+                </tbody>
+              </Tabla>
             )}
-            <p className="mt-2 flex items-start gap-1.5 text-[11px] text-muted-foreground">
+            <p className="flex items-start gap-1.5 px-4 py-2.5 text-[12px] text-muted-foreground lg:px-6">
               <Info size={12} className="mt-0.5 shrink-0" />
               Ventas y cobrado son los del CRM (con algún cobro, sin mensualidades), de los prospectos que entraron en el periodo; las «conversiones» de Google no cuentan.
             </p>
-          </section>
+          </Seccion>
         </>
       ) : null}
-    </div>
+    </Pantalla>
   );
 }
