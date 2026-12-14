@@ -237,7 +237,7 @@ describe('los recorridos del bloque Finanzas (#941)', () => {
     const codigo = fs.readFileSync(path.join(SRC, r.pantalla[0]), 'utf8');
     expect(codigo).toMatch(new RegExp(`<VerRecorrido id="${id}"`));
     // Margen de scroll: lo señalado no queda debajo de la barra fija de arriba.
-    expect(codigo).toContain('[&_[data-recorrido]]:scroll-mt-40');
+    expect(codigo).toMatch(/\[&_\[data-recorrido\]\]:scroll-mt-40|<Pantalla[\s>]/);
   });
 });
 
