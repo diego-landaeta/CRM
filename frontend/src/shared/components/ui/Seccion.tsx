@@ -52,22 +52,37 @@ export function Seccion({ titulo, detalle, accion, sinRelleno = false, 'data-rec
   const id = useId();
   return (
     <section aria-labelledby={etiqueta ? undefined : id} aria-label={etiqueta} data-recorrido={recorrido} className={cn('border-b border-border bg-card', className)}>
-      <div className="flex items-start justify-between gap-3 px-4 pb-1.5 pt-4 lg:px-6">
-        <div className="min-w-0">
+      <div className="flex flex-wrap items-start justify-between gap-x-3 gap-y-2 px-4 pb-1.5 pt-4 lg:px-6">
+        <div className="min-w-0 flex-[1_1_12rem]">
           <h2 id={id} className="text-sm font-semibold">{titulo}</h2>
           {detalle && <p className="mt-0.5 text-[12.5px] text-muted-foreground">{detalle}</p>}
         </div>
-        {accion && <div className="flex flex-shrink-0 items-center gap-2 text-[13px]">{accion}</div>}
+        {accion && <div className="flex flex-wrap items-center gap-2 text-[13px]">{accion}</div>}
       </div>
       <div className={sinRelleno ? undefined : 'px-4 pb-4 lg:px-6'}>{children}</div>
     </section>
   );
 }
 
-/** Dos secciones lado a lado en el PC (las gráficas), una debajo de otra en el móvil. */
-export function SeccionesLadoALado({ children }: { children: ReactNode }) {
+/**
+ * Dos secciones lado a lado en el PC (las gráficas), una debajo de otra en el móvil.
+ * `proporcion` reparte el ancho (1-1, 1-2 o 2-1) y `desde` dice a partir de qué ancho van juntas.
+ */
+const COLUMNAS = {
+  lg: { '1-1': 'lg:grid-cols-2', '1-2': 'lg:grid-cols-[1fr_2fr]', '2-1': 'lg:grid-cols-[2fr_1fr]' },
+  xl: { '1-1': 'xl:grid-cols-2', '1-2': 'xl:grid-cols-[1fr_2fr]', '2-1': 'xl:grid-cols-[2fr_1fr]' },
+} as const;
+const LINEAS = {
+  lg: 'max-lg:[&>section+section]:border-t lg:[&>section+section]:border-l',
+  xl: 'max-xl:[&>section+section]:border-t xl:[&>section+section]:border-l',
+} as const;
+export function SeccionesLadoALado({ children, proporcion = '1-1', desde = 'lg' }: {
+  children: ReactNode;
+  proporcion?: '1-1' | '1-2' | '2-1';
+  desde?: 'lg' | 'xl';
+}) {
   return (
-    <div className="grid border-b border-border lg:grid-cols-2 [&>section]:border-b-0 max-lg:[&>section+section]:border-t lg:[&>section+section]:border-l [&>section]:border-border">
+    <div className={cn('grid border-b border-border [&>section]:border-b-0 [&>section]:border-border', COLUMNAS[desde][proporcion], LINEAS[desde])}>
       {children}
     </div>
   );
