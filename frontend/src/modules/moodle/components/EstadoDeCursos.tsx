@@ -22,7 +22,8 @@ export default function EstadoDeCursos({ valor, cursos, onChange }: {
   onChange: (estado: FiltroEstado) => void;
 }) {
   return (
-    <div role="tablist" aria-label="Estado de los cursos" className="grid grid-cols-3 gap-2 sm:gap-3 md:grid-cols-5" data-testid="estado-cursos">
+    // Rediseño #1441: una franja de borde a borde, como las cifras; la elegida en azul suave.
+    <div role="tablist" aria-label="Estado de los cursos" className="grid grid-cols-3 border-b border-border bg-card md:grid-cols-5 [&>*]:border-border/60 max-md:[&>*]:border-b max-md:[&>*:nth-child(n+4)]:border-b-0 [&>*:not(:last-child)]:border-r" data-testid="estado-cursos">
       {OPCIONES.map((o) => {
         const activa = o.clave === valor;
         return (
@@ -33,15 +34,15 @@ export default function EstadoDeCursos({ valor, cursos, onChange }: {
             aria-selected={activa}
             onClick={() => onChange(o.clave)}
             className={cn(
-              'rounded-lg border bg-card px-2.5 py-2.5 text-left sm:px-4 sm:py-3.5 transition-colors focus:outline-none focus:ring-2 focus:ring-primary/40',
-              activa ? 'border-primary bg-primary/5 ring-1 ring-primary/30' : 'border-border hover:border-foreground/25 hover:bg-muted/40',
+              'min-w-0 px-3 py-3 text-left transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring sm:px-4 lg:px-6',
+              activa ? 'bg-info-soft' : 'hover:bg-muted/40',
             )}
           >
-            <span className="flex min-w-0 items-center gap-1 text-[11px] font-medium text-muted-foreground sm:gap-2 sm:text-xs">
+            <span className={cn('flex min-w-0 items-center gap-1 text-[12px] sm:gap-2 sm:text-[12.5px]', activa ? 'text-primary' : 'text-muted-foreground')}>
               <span aria-hidden="true" className={cn('h-2 w-2 shrink-0 rounded-full', o.punto)} />
               {o.etiqueta}
             </span>
-            <span className="mt-1 block text-2xl font-semibold tabular-nums leading-none text-foreground">
+            <span className="mt-1 block text-xl font-semibold tabular-nums leading-tight text-foreground">
               {cursos ? o.cuenta(cursos) : '—'}
             </span>
           </button>
