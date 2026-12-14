@@ -42,7 +42,7 @@ const ids = { users: [], leads: [], ventas: [] };
 
 let PROYECTO; let PRODUCTO;
 let GESTORA_A; let GESTORA_B; let GESTORA_INACTIVA; let ADMIN;
-let LEAD_ACTIVA; let LEAD_PARA_TOMAR; let LEAD_INACTIVA; let LEAD_INACTIVA_TOMAR;
+let LEAD_ACTIVA; let LEAD_PARA_TOMAR; let LEAD_INACTIVA; let LEAD_INACTIVA_TOMAR; let LEAD_REPETIDA;
 const FECHA = '2026-12-04';
 
 const como = (u) => ({ Authorization: `Bearer ${jwt.sign({ userId: u.id, role: u.role }, process.env.JWT_SECRET, { expiresIn: '10m' })}` });
@@ -77,6 +77,16 @@ beforeAll(async () => {
   LEAD_PARA_TOMAR = await lead('para-tomar', GESTORA_A.id);
   LEAD_INACTIVA = await lead('inactiva-lead', GESTORA_INACTIVA.id);
   LEAD_INACTIVA_TOMAR = await lead('inactiva-tomar', GESTORA_INACTIVA.id);
+
+  // Para el punto 1 de la revisión del 08/12: con venta repetida, el 409 va
+  // ANTES de reasignar (si no, el prospecto quedaría reasignado aunque la
+  // venta nunca se cree).
+  LEAD_REPETIDA = await lead('repetida', GESTORA_A.id);
+  const ventaPrevia = await one(
+    `INSERT INTO conversions (lead_id, project_id, producto_contratado, producto_contratado_id, importe_total, importe_pagado, fecha_conversion)
+     VALUES ($1, $2, $3, $4, 100, 100, $5) RETURNING id`,
+    [LEAD_REPETIDA, PROYECTO, `${MARCA} curso`, PRODUCTO, FECHA]);
+  ids.ventas.push(ventaPrevia.id);
 }, 60000);
 
 afterAll(async () => {
@@ -171,6 +181,18 @@ describe('«Asignármela y registrar la venta» (tomar_prospecto)', () => {
 
     const conv = await one('SELECT vendedora_id FROM conversions WHERE id = $1', [res.body.data.conversion_id]);
     expect(conv.vendedora_id).toBe(GESTORA_B.id);
+  });
+});
+
+describe('venta repetida con tomar_prospecto: el 409 va antes de reasignar', () => {
+  it('no reasigna el prospecto si la venta ya existe', async () => {
+    const res = await registrar(GESTORA_B, {
+      lead_id: LEAD_REPETIDA, tomar_prospecto: true, vendedora_id: GESTORA_B.id,
+    });
+    expect(res.status, JSON.stringify(res.body)).toBe(409);
+
+    const lead = await one('SELECT responsable_id FROM leads WHERE id = $1', [LEAD_REPETIDA]);
+    expect(lead.responsable_id).toBe(GESTORA_A.id);
   });
 });
 
