@@ -5,6 +5,11 @@ import {
 } from '@phosphor-icons/react';
 import Select from '@/shared/components/ui/Select';
 import Field from '@/shared/components/ui/Field';
+import PageHeader from '@/shared/components/ui/PageHeader';
+import { Button } from '@/shared/components/ui/button';
+import Chip from '@/shared/components/ui/Chip';
+import { Pantalla, Seccion } from '@/shared/components/ui/Seccion';
+import { inputClass } from '@/shared/lib/ui';
 import { toast } from '@/shared/hooks/useToast';
 import { useProjectContextOpcional } from '@/contexts/ProjectContext';
 import {
@@ -177,26 +182,25 @@ export default function SubirContenidoPage() {
   const conectados = (campus ?? []).filter((c) => c.conectado);
 
   return (
-    <div className="space-y-3 pb-8">
-      <div className="flex items-center gap-2 sm:gap-3">
-        <h1 className="flex min-w-0 items-center gap-2 text-base font-semibold text-foreground sm:text-lg">
-          <UploadSimple size={20} weight="duotone" aria-hidden="true" className="shrink-0 text-primary" />
-          <span className="truncate">Subir al campus</span>
-        </h1>
-        <span className="hidden text-sm text-muted-foreground sm:inline">Archivos, vídeos, tareas y más, a cada módulo del curso</span>
-      </div>
+    // Rediseño #1441: de borde a borde. Campus y curso en una barra, las listas en
+    // filas de borde a borde y lo que se sube en su sección.
+    <Pantalla>
+      <PageHeader
+        title="Subir al campus"
+        detalle="Archivos, vídeos, tareas y más, a cada módulo del curso"
+      />
 
       {error && (
-        <p className="flex items-center gap-2 rounded-md bg-destructive-soft px-3 py-2 text-sm text-destructive-soft-foreground" role="alert">
+        <p className="flex items-center gap-2 border-b border-border bg-destructive-soft px-4 py-2 text-[13px] text-destructive-soft-foreground lg:px-6" role="alert">
           <Warning size={15} weight="bold" aria-hidden="true" className="shrink-0" />
           <span className="min-w-0">{error}</span>
         </p>
       )}
 
       {/* 1. Campus y curso. */}
-      <div className="flex flex-wrap items-end gap-2 rounded-lg border border-border bg-card p-3">
+      <div className="flex flex-wrap items-end gap-2 border-b border-border px-4 py-2.5 lg:px-6">
         <div className="min-w-[200px]">
-          <span className="mb-1 block text-xs font-medium text-muted-foreground">Campus</span>
+          <span className="mb-1 block text-[12.5px] font-medium text-muted-foreground">Campus</span>
           <Select<number | null>
             value={campusId}
             onChange={(v) => setCampusId(v)}
@@ -208,10 +212,10 @@ export default function SubirContenidoPage() {
           />
         </div>
         {campusId && (
-          <label className="flex h-9 min-w-0 flex-1 basis-64 items-center gap-2 rounded-md border border-border bg-background px-2.5 focus-within:border-primary">
+          <label className="flex h-8 min-w-0 flex-1 basis-64 items-center gap-2 rounded-[7px] border border-border bg-card px-2.5 focus-within:border-primary sm:max-w-sm">
             <MagnifyingGlass size={14} aria-hidden="true" className="shrink-0 text-muted-foreground" />
             <input value={buscar} onChange={(e) => setBuscar(e.target.value)} placeholder="Buscar el curso…"
-              aria-label="Buscar el curso" autoComplete="off" className="min-w-0 flex-1 bg-transparent text-sm outline-none" />
+              aria-label="Buscar el curso" autoComplete="off" className="min-w-0 flex-1 bg-transparent text-[13px] outline-none" />
             {buscar && (
               <button type="button" onClick={() => setBuscar('')} aria-label="Limpiar búsqueda" className="text-muted-foreground hover:text-foreground">
                 <X size={13} weight="bold" />
@@ -222,35 +226,35 @@ export default function SubirContenidoPage() {
       </div>
 
       {campus && campus.length > conectados.length && (
-        <p className="text-xs text-muted-foreground">
+        <p className="border-b border-border/60 px-4 py-2 text-[12.5px] text-muted-foreground lg:px-6">
           Sin Moodle conectado (no salen): {campus.filter((c) => !c.conectado).map((c) => c.nombre).join(', ')}.
         </p>
       )}
 
       {campusId && !cursoId && (
         cargando === 'cursos' ? (
-          <div className="space-y-1" aria-busy="true" aria-label="Cargando cursos">
-            {[0, 1, 2].map((i) => <div key={i} className="h-10 animate-pulse rounded-md bg-muted/60" />)}
+          <div aria-busy="true" aria-label="Cargando cursos">
+            {[0, 1, 2].map((i) => <div key={i} className="h-11 animate-pulse border-b border-border/60 bg-muted/40" />)}
           </div>
         ) : cursos && (
           cursosFiltrados.length === 0 ? (
-            <p className="rounded-lg border border-dashed border-border px-3 py-6 text-center text-sm text-muted-foreground">
+            <p className="border-b border-border px-4 py-6 text-center text-sm text-muted-foreground lg:px-6">
               {cursos.length ? 'Ningún curso con ese nombre.' : 'Este campus no tiene cursos.'}
             </p>
           ) : (
-            <ul className="divide-y divide-border rounded-lg border border-border bg-card" aria-label="Cursos del campus">
+            <ul className="border-b border-border bg-card" aria-label="Cursos del campus">
               {cursosFiltrados.slice(0, 60).map((c) => (
-                <li key={c.id}>
+                <li key={c.id} className="border-b border-border/60 last:border-b-0">
                   <button type="button" onClick={() => setCursoId(c.id)}
-                    className="flex w-full items-center gap-2 px-3 py-2 text-left text-sm hover:bg-muted">
+                    className="flex w-full items-center gap-2 px-4 py-2.5 text-left text-sm transition-colors hover:bg-muted/40 lg:px-6">
                     <GraduationCap size={15} aria-hidden="true" className="shrink-0 text-muted-foreground" />
                     <span className="min-w-0 flex-1 truncate">{c.nombre || `Curso ${c.id}`}</span>
-                    {!c.visible && <span className="shrink-0 rounded bg-muted px-1.5 text-[11px] text-muted-foreground">oculto</span>}
+                    {!c.visible && <span className="inline-flex h-[20px] shrink-0 items-center rounded-[6px] bg-muted px-1.5 text-[12px] text-muted-foreground">oculto</span>}
                   </button>
                 </li>
               ))}
               {cursosFiltrados.length > 60 && (
-                <li className="px-3 py-2 text-xs text-muted-foreground">Y {cursosFiltrados.length - 60} más: escribe parte del nombre para encontrarlo.</li>
+                <li className="px-4 py-2 text-[12.5px] text-muted-foreground lg:px-6">Y {cursosFiltrados.length - 60} más: escribe parte del nombre para encontrarlo.</li>
               )}
             </ul>
           )
@@ -259,41 +263,39 @@ export default function SubirContenidoPage() {
 
       {/* 2. El curso elegido y sus módulos. */}
       {cursoId && (
-        <div className="space-y-2">
-          <div className="flex items-center gap-2">
+        <div>
+          <div className="flex items-center gap-2 border-b border-border px-4 py-2.5 lg:px-6">
             <GraduationCap size={16} weight="duotone" aria-hidden="true" className="shrink-0 text-primary" />
             <h2 className="min-w-0 flex-1 truncate text-sm font-semibold">{curso?.nombre || `Curso ${cursoId}`}</h2>
-            <button type="button" onClick={() => setCursoId(null)}
-              className="inline-flex h-8 shrink-0 items-center gap-1 rounded-md border border-border bg-card px-2.5 text-xs font-semibold hover:bg-muted">
+            <Button variant="outline" type="button" onClick={() => setCursoId(null)} className="shrink-0">
               Cambiar de curso
-            </button>
+            </Button>
           </div>
 
           {cargando === 'curso' ? (
-            <div className="space-y-1" aria-busy="true" aria-label="Cargando módulos">
-              {[0, 1, 2, 3].map((i) => <div key={i} className="h-12 animate-pulse rounded-md bg-muted/60" />)}
+            <div aria-busy="true" aria-label="Cargando módulos">
+              {[0, 1, 2, 3].map((i) => <div key={i} className="h-12 animate-pulse border-b border-border/60 bg-muted/40" />)}
             </div>
           ) : modulos && (
-            <ul className="divide-y divide-border rounded-lg border border-border bg-card" aria-label="Módulos del curso">
+            <ul className="border-b border-border bg-card" aria-label="Módulos del curso">
               {modulos.map((m) => (
-                <li key={m.id} className={seccion === m.numero ? 'bg-primary/5' : ''}>
-                  <div className="flex items-start gap-2 px-3 py-2">
+                <li key={m.id} className={`border-b border-border/60 last:border-b-0 ${seccion === m.numero ? 'bg-primary/5' : ''}`}>
+                  <div className="flex items-start gap-2 px-4 py-2.5 lg:px-6">
                     <div className="min-w-0 flex-1">
                       <p className="truncate text-sm font-medium">
                         {m.nombre || (m.numero === 0 ? 'General' : `Módulo ${m.numero}`)}
-                        {!m.visible && <span className="ml-1.5 rounded bg-muted px-1.5 text-[11px] font-normal text-muted-foreground">oculto</span>}
+                        {!m.visible && <span className="ml-1.5 inline-flex h-[20px] items-center rounded-[6px] bg-muted px-1.5 text-[12px] font-normal text-muted-foreground">oculto</span>}
                       </p>
                       {m.actividades.length > 0 ? (
-                        <p className="mt-0.5 line-clamp-2 text-xs text-muted-foreground">
+                        <p className="mt-0.5 line-clamp-2 text-[12.5px] text-muted-foreground">
                           {m.actividades.map((a) => `${NOMBRE_MODULO[a.tipo ?? ''] ?? a.tipo}: ${a.nombre}${a.visible ? '' : ' (oculto)'}`).join(' · ')}
                         </p>
-                      ) : <p className="mt-0.5 text-xs text-muted-foreground">Vacío</p>}
+                      ) : <p className="mt-0.5 text-[12.5px] text-muted-foreground">Vacío</p>}
                     </div>
-                    <button type="button" onClick={() => abrir(m.numero)} disabled={subiendo}
-                      className="inline-flex h-8 shrink-0 items-center gap-1 rounded-md bg-primary px-2.5 text-xs font-semibold text-primary-foreground hover:opacity-90 disabled:opacity-60">
+                    <Button type="button" onClick={() => abrir(m.numero)} disabled={subiendo} className="shrink-0">
                       <Plus size={13} weight="bold" aria-hidden="true" />
                       <span>Añadir</span>
-                    </button>
+                    </Button>
                   </div>
                 </li>
               ))}
@@ -302,7 +304,7 @@ export default function SubirContenidoPage() {
 
           {/* 3. Lo que se sube. */}
           {seccion !== null && (
-            <form ref={formRef} onSubmit={enviar} className="space-y-3 rounded-lg border border-primary/40 bg-card p-3" aria-label="Subir al módulo">
+            <form ref={formRef} onSubmit={enviar} className="space-y-3 border-b border-border bg-card px-4 py-4 lg:px-6" aria-label="Subir al módulo">
               <div className="flex items-center gap-2">
                 <h3 className="min-w-0 flex-1 truncate text-sm font-semibold">
                   Añadir a {modulo?.nombre || (seccion === 0 ? 'General' : `Módulo ${seccion}`)}
@@ -313,34 +315,31 @@ export default function SubirContenidoPage() {
                 </button>
               </div>
 
-              <div className="flex flex-wrap gap-1" role="group" aria-label="Qué vas a subir">
+              <div className="flex flex-wrap gap-1.5" role="group" aria-label="Qué vas a subir">
                 {TIPOS.map((t) => {
                   const Icono = t.icon;
                   return (
-                    <button key={t.id} type="button" onClick={() => { setForm((f) => ({ ...f, tipo: t.id, archivo: null })); setErrores({}); }}
-                      aria-pressed={form.tipo === t.id} disabled={subiendo} title={t.ayuda}
-                      className={`inline-flex h-8 items-center gap-1 rounded-md border px-2.5 text-xs font-semibold ${form.tipo === t.id
-                        ? 'border-primary bg-primary/10 text-primary' : 'border-border bg-background text-muted-foreground hover:bg-muted'}`}>
-                      <Icono size={14} aria-hidden="true" />
+                    <Chip key={t.id} onClick={() => { setForm((f) => ({ ...f, tipo: t.id, archivo: null })); setErrores({}); }}
+                      activo={form.tipo === t.id} aria-pressed={form.tipo === t.id} disabled={subiendo} title={t.ayuda}
+                      icono={<Icono size={14} aria-hidden="true" />}>
                       {t.label}
-                    </button>
+                    </Chip>
                   );
                 })}
               </div>
-              <p className="text-xs text-muted-foreground">{tipo.ayuda}</p>
+              <p className="text-[12.5px] text-muted-foreground">{tipo.ayuda}</p>
 
               <Field label="Nombre" required error={errores.nombre} hint="Lo que verá el alumno en el módulo.">
                 <input value={form.nombre} onChange={(e) => setForm((f) => ({ ...f, nombre: e.target.value }))} maxLength={255}
-                  disabled={subiendo} className="h-9 w-full rounded-md border border-border bg-background px-2.5 text-sm outline-none focus:border-primary" />
+                  disabled={subiendo} className={inputClass} />
               </Field>
 
               {form.tipo === 'video' && (
-                <div className="flex gap-1" role="group" aria-label="Cómo va el vídeo">
+                <div className="flex gap-1.5" role="group" aria-label="Cómo va el vídeo">
                   {(['archivo', 'enlace'] as const).map((v) => (
-                    <button key={v} type="button" onClick={() => setForm((f) => ({ ...f, videoComo: v }))} aria-pressed={form.videoComo === v} disabled={subiendo}
-                      className={`h-7 rounded-md border px-2 text-xs font-semibold ${form.videoComo === v ? 'border-primary bg-primary/10 text-primary' : 'border-border text-muted-foreground hover:bg-muted'}`}>
+                    <Chip key={v} onClick={() => setForm((f) => ({ ...f, videoComo: v }))} activo={form.videoComo === v} aria-pressed={form.videoComo === v} disabled={subiendo}>
                       {v === 'archivo' ? 'Subir el archivo' : 'Enlace de YouTube o Vimeo'}
-                    </button>
+                    </Chip>
                   ))}
                 </div>
               )}
@@ -349,7 +348,7 @@ export default function SubirContenidoPage() {
                 <Field label="Archivo" required error={errores.archivo} hint={`Hasta ${topeMb} MB.${form.tipo === 'video' ? ' Un vídeo largo pesa mucho: si ya está en YouTube o Vimeo, mejor el enlace.' : ''}`}>
                   <input type="file" accept={tipo.accept} disabled={subiendo}
                     onChange={(e) => setForm((f) => ({ ...f, archivo: e.target.files?.[0] ?? null, nombre: f.nombre || (e.target.files?.[0]?.name.replace(/\.[^.]+$/, '') ?? '') }))}
-                    className="block w-full text-sm file:mr-2 file:h-8 file:rounded-md file:border-0 file:bg-muted file:px-2.5 file:text-xs file:font-semibold" />
+                    className="block w-full text-[13px] file:mr-2 file:h-8 file:rounded-[7px] file:border-0 file:bg-muted file:px-2.5 file:text-[13px] file:font-medium" />
                 </Field>
               )}
 
@@ -357,34 +356,34 @@ export default function SubirContenidoPage() {
                 <Field label="Dirección" required error={errores.url} hint={form.tipo === 'video' || esEnlaceDeVideo(form.url) ? 'El vídeo se verá dentro del campus.' : 'Empieza por https://'}>
                   <input value={form.url} onChange={(e) => setForm((f) => ({ ...f, url: e.target.value }))} type="url" inputMode="url"
                     placeholder="https://" disabled={subiendo}
-                    className="h-9 w-full rounded-md border border-border bg-background px-2.5 text-sm outline-none focus:border-primary" />
+                    className={inputClass} />
                 </Field>
               )}
 
               {form.tipo === 'pagina' && (
                 <Field label="Texto de la página" required error={errores.texto} hint="Deja una línea en blanco entre párrafos.">
                   <textarea value={form.texto} onChange={(e) => setForm((f) => ({ ...f, texto: e.target.value }))} rows={8} disabled={subiendo}
-                    className="w-full rounded-md border border-border bg-background px-2.5 py-2 text-sm outline-none focus:border-primary" />
+                    className="w-full rounded-[7px] border border-border bg-card px-2.5 py-2 text-[13px] outline-none focus:border-primary focus:ring-2 focus:ring-ring/40" />
                 </Field>
               )}
 
               {form.tipo === 'tarea' && (
                 <Field label="Fecha de entrega" hint="Vacía, sin fecha. Con tu hora.">
                   <input type="datetime-local" value={form.fechaEntrega} onChange={(e) => setForm((f) => ({ ...f, fechaEntrega: e.target.value }))}
-                    disabled={subiendo} className="h-9 rounded-md border border-border bg-background px-2.5 text-sm outline-none focus:border-primary" />
+                    disabled={subiendo} className="h-8 rounded-[7px] border border-border bg-card px-2.5 text-[13px] outline-none focus:border-primary focus:ring-2 focus:ring-ring/40" />
                 </Field>
               )}
 
               <Field label={form.tipo === 'tarea' ? 'Instrucciones' : 'Descripción'} hint={form.tipo === 'tarea' ? 'Qué tiene que entregar el alumno.' : 'Opcional.'}>
                 <textarea value={form.descripcion} onChange={(e) => setForm((f) => ({ ...f, descripcion: e.target.value }))} rows={3} disabled={subiendo}
-                  className="w-full rounded-md border border-border bg-background px-2.5 py-2 text-sm outline-none focus:border-primary" />
+                  className="w-full rounded-[7px] border border-border bg-card px-2.5 py-2 text-[13px] outline-none focus:border-primary focus:ring-2 focus:ring-ring/40" />
               </Field>
 
-              <label className="flex items-start gap-2 text-sm">
+              <label className="flex items-start gap-2 text-[13px]">
                 <input type="checkbox" checked={form.visible} onChange={(e) => setForm((f) => ({ ...f, visible: e.target.checked }))} disabled={subiendo} className="mt-0.5" />
                 <span>
                   Visible para los alumnos ya
-                  <span className="block text-xs text-muted-foreground">
+                  <span className="block text-[12.5px] text-muted-foreground">
                     {form.visible ? 'Lo verán en cuanto se suba.' : 'Si no, queda oculto hasta que lo revise quien lleva el curso.'}
                   </span>
                 </span>
@@ -395,38 +394,35 @@ export default function SubirContenidoPage() {
                   <div className="h-2 overflow-hidden rounded bg-muted">
                     <div className="h-full bg-primary transition-all" style={{ width: `${progreso}%` }} />
                   </div>
-                  <p className="text-xs text-muted-foreground">
+                  <p className="text-[12.5px] text-muted-foreground">
                     {progreso! < 100 ? `Subiendo… ${progreso} %` : 'Guardando en el campus… (un SCORM o un vídeo grande tardan un poco)'}
                   </p>
                 </div>
               )}
 
               <div className="flex justify-end gap-2">
-                <button type="button" onClick={() => setSeccion(null)} disabled={subiendo}
-                  className="h-9 rounded-md border border-border px-3 text-sm font-semibold hover:bg-muted disabled:opacity-60">Cancelar</button>
-                <button type="submit" disabled={subiendo}
-                  className="inline-flex h-9 items-center gap-1.5 rounded-md bg-primary px-3 text-sm font-semibold text-primary-foreground hover:opacity-90 disabled:opacity-60">
+                <Button variant="outline" type="button" onClick={() => setSeccion(null)} disabled={subiendo}>Cancelar</Button>
+                <Button type="submit" disabled={subiendo}>
                   <UploadSimple size={15} weight="bold" aria-hidden="true" />
                   {subiendo ? 'Subiendo…' : 'Subir al campus'}
-                </button>
+                </Button>
               </div>
             </form>
           )}
 
           {/* 4. Lo último subido desde el CRM a este curso. */}
           {subidos.length > 0 && (
-            <div className="rounded-lg border border-border bg-card">
-              <h3 className="border-b border-border px-3 py-2 text-xs font-semibold uppercase tracking-wide text-muted-foreground">Subido desde el CRM</h3>
-              <ul className="divide-y divide-border">
+            <Seccion titulo="Subido desde el CRM" sinRelleno>
+              <ul>
                 {subidos.map((s) => {
                   const t = tipoDe(s.tipo);
                   const Icono = t?.icon ?? File;
                   return (
-                    <li key={s.id} className="flex items-center gap-2 px-3 py-2 text-sm">
+                    <li key={s.id} className="flex items-center gap-2 border-t border-border/60 px-4 py-2.5 text-sm lg:px-6">
                       <Icono size={15} aria-hidden="true" className="shrink-0 text-muted-foreground" />
                       <span className="min-w-0 flex-1 truncate">
                         {s.nombre}
-                        <span className="ml-1.5 text-xs text-muted-foreground">
+                        <span className="ml-1.5 text-[12.5px] text-muted-foreground">
                           {t?.label} · módulo {s.seccion}{s.archivo_bytes ? ` · ${tamano(s.archivo_bytes)}` : ''} · {s.subido_por ?? '—'} · {fecha(s.created_at)}
                         </span>
                       </span>
@@ -434,7 +430,7 @@ export default function SubirContenidoPage() {
                         ? <CheckCircle size={15} aria-label="Visible" className="shrink-0 text-success" />
                         : <EyeSlash size={15} aria-label="Oculto a los alumnos" className="shrink-0 text-muted-foreground" />}
                       {s.url && (
-                        <a href={s.url} target="_blank" rel="noreferrer" className="inline-flex shrink-0 items-center gap-1 text-xs font-semibold text-primary hover:underline">
+                        <a href={s.url} target="_blank" rel="noreferrer" className="inline-flex shrink-0 items-center gap-1 text-[12.5px] font-medium text-primary hover:underline">
                           Abrir <ArrowSquareOut size={12} aria-hidden="true" />
                         </a>
                       )}
@@ -442,10 +438,10 @@ export default function SubirContenidoPage() {
                   );
                 })}
               </ul>
-            </div>
+            </Seccion>
           )}
         </div>
       )}
-    </div>
+    </Pantalla>
   );
 }
