@@ -9,6 +9,8 @@ import { toast } from '@/shared/hooks/useToast';
 import {
   Plus, PencilSimple, Trash, FileText, Package,
   Tree, MagnifyingGlass, X, Funnel, ArrowsClockwise,
+  CheckCircle,
+  Folder,
 } from '@phosphor-icons/react';
 import PageHeader from '@/shared/components/ui/PageHeader';
 import EmptyState from '@/shared/components/ui/EmptyState';
@@ -279,7 +281,7 @@ export default function ProductsPage() {
       )}
       {syncStatus?.status === 'success' && syncStatus.finished_at && Date.now() - new Date(syncStatus.finished_at).getTime() < 60000 && (
         <div className="p-3 rounded-lg border bg-success/10 border-success/30 text-sm">
-          ✅ Sync OK · <strong>{syncStatus.total_fetched}</strong> productos
+          <CheckCircle size={14} weight="bold" aria-hidden="true" className="inline -mt-0.5 mr-1 text-success" />Sync OK · <strong>{syncStatus.total_fetched}</strong> productos
           ({syncStatus.total_created} nuevos, {syncStatus.total_updated} actualizados)
           en {syncStatus.elapsed_seconds}s
         </div>
@@ -472,7 +474,7 @@ export default function ProductsPage() {
                     </p>
                   )}
                   {product.categoria_nombre && (
-                    <p className="text-[11px] text-primary/70 mt-0.5 truncate">📁 {product.categoria_nombre}</p>
+                    <p className="text-[11px] text-primary/70 mt-0.5 truncate"><Folder size={11} aria-hidden="true" className="inline -mt-0.5 mr-1" />{product.categoria_nombre}</p>
                   )}
                   <p className="text-[13px] text-muted-foreground mt-0.5 line-clamp-2">{product.descripcion || 'Sin descripción'}</p>
                   {product.sku && <p className="text-[11px] text-muted-foreground font-mono mt-1">{product.sku}</p>}

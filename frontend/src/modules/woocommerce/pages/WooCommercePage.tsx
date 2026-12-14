@@ -6,7 +6,7 @@ import client from '@/shared/api/client';
 import PageHeader from '@/shared/components/ui/PageHeader';
 import EmptyState from '@/shared/components/ui/EmptyState';
 import SkeletonTable from '@/shared/components/ui/SkeletonTable';
-import { ShoppingBag, FloppyDisk, ArrowsClockwise, Eye } from '@phosphor-icons/react';
+import { ShoppingBag, FloppyDisk, ArrowsClockwise, Eye, MagnifyingGlass } from '@phosphor-icons/react';
 import { toast } from '@/shared/hooks/useToast';
 import PasoAPaso, { Ruta } from '@/shared/components/ui/PasoAPaso';
 import WebsDelCatalogo from '../components/WebsDelCatalogo';
@@ -430,7 +430,7 @@ export default function WooCommercePage() {
               disabled={discovering}
               className="inline-flex items-center gap-1.5 h-9 px-3 rounded-md border border-primary/30 bg-primary/5 hover:bg-primary/10 text-primary text-xs font-semibold disabled:opacity-50"
             >
-              🔍 {discovering ? 'Detectando…' : 'Auto-detectar CPTs'}
+              <MagnifyingGlass size={14} weight="bold" aria-hidden="true" />{discovering ? 'Detectando…' : 'Auto-detectar CPTs'}
             </button>
             <p className="text-[10px] text-muted-foreground mt-1">
               Llama a <code>/wp-json/wp/v2/types</code> con las credenciales WP de arriba, descubre los CPTs custom con ACF (cursos, masters…) y los configura solo.
