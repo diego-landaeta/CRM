@@ -12,7 +12,9 @@ import * as P from '../../shared/services/email-plantilla.service.js';
     · alumno NUEVO: el botón para poner su contraseña (el enlace de un solo uso que
       da el plugin, 7 días), la dirección del campus y sus cursos.
     · alumno que YA tenía cuenta: sus cursos nuevos, el acceso al campus y
-      «¿Has olvidado tu contraseña?». Solo con MATRICULA_MOODLE_CORREO_EXISTENTES.
+      «¿Has olvidado tu contraseña?». Solo con «Correo a quien ya tenía cuenta»
+      encendido en los ajustes del campus (#1207) o, de reserva, con
+      MATRICULA_MOODLE_CORREO_EXISTENTES en el `.env`.
 
   Ningún texto dice «CRM»: el alumno no sabe qué es (por eso el pie propio).
 */

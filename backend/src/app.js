@@ -143,6 +143,7 @@ import { startMoodleAvisosScheduler } from './jobs/moodleAvisosScheduler.js';
 import { startMcpVigilanciaScheduler } from './jobs/mcpVigilanciaScheduler.js';
 import { refrescar as refrescarTareas, iniciarAjustes as iniciarAjustesTareas } from './jobs/tareas.ajustes.js';
 import { refrescarModulos, iniciarModulos } from './shared/config/modulosPantalla.js';
+import { refrescarAjustesCampus, iniciarAjustesCampus } from './shared/config/moodleAjustesCampus.js';
 import { soloConModulo } from './shared/middleware/soloConModulo.js';
 import { iniciarAjustes as iniciarAjustesMcp } from './modules/mcp/mcp.ajustes.js';
 import { startCorreoEntranteScheduler } from './jobs/correoEntranteScheduler.js';
@@ -583,6 +584,9 @@ if (process.env.NODE_ENV !== 'test') {
     // Y el encendido de cada módulo (CRM#1276, segunda parte).
     await refrescarModulos();
     iniciarModulos();
+    // Y los ajustes de Moodle de cada campus (#1207): matrícula automática y plazos.
+    await refrescarAjustesCampus();
+    iniciarAjustesCampus();
     startEmailSequenceScheduler();
     startWooCommerceSyncScheduler();
     startReminderScheduler();
