@@ -154,6 +154,7 @@ const MiCargaPage = lazy(() => import('./modules/consultas/pages/MiCargaPage'));
 const TutoresConsultasPage = lazy(() => import('./modules/consultas/pages/TutoresConsultasPage'));
 const MetricasConsultasPage = lazy(() => import('./modules/consultas/pages/MetricasConsultasPage'));
 const RespuestasCampusPage = lazy(() => import('./modules/consultas/pages/RespuestasCampusPage'));
+const AvisosCampusPage = lazy(() => import('./modules/consultas/pages/AvisosCampusPage'));
 const InvoicesPage = lazy(() => import('./modules/invoices/pages/InvoicesPage'));
 const InvoicingConfigPage = lazy(() => import('./modules/invoices/pages/InvoicingConfigPage'));
 const InvoiceTemplateEditorPage = lazy(() => import('./modules/invoices/pages/InvoiceTemplateEditorPage'));
@@ -348,6 +349,8 @@ function App() {
           <Route path="/consultas/tutores" element={<TutoresConsultasPage />} />
           <Route path="/consultas/metricas" element={<MetricasConsultasPage />} />
           <Route path="/consultas/respuestas" element={<RespuestasCampusPage />} />
+          {/* Avisos del campus (#1360): las notificaciones de Moodle de la tutora. */}
+          <Route path="/consultas/avisos" element={<AvisosCampusPage />} />
           <Route path="/consultas/:id" element={<ConsultaPage />} />
 
           {/* Captación — tabs */}
