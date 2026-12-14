@@ -78,7 +78,8 @@ export default function ParaRevisar({ proyectoId, version, onVer }: {
     return () => { vivo = false; };
   }, [proyectoId, version]);
 
-  const caja = 'rounded-lg border border-border bg-card px-4 py-3 text-sm';
+  // Rediseño #1441: una franja de borde a borde.
+  const caja = 'border-b border-border bg-card px-4 py-2.5 text-[13px] lg:px-6';
 
   if (error) return <p className={cn(caja, 'text-muted-foreground')} data-testid="para-revisar">No se pudo revisar el campus ahora: {error}</p>;
   if (!datos) return <p className={cn(caja, 'text-muted-foreground')} data-testid="para-revisar" aria-busy="true">Revisando los cursos del campus…</p>;
@@ -93,7 +94,7 @@ export default function ParaRevisar({ proyectoId, version, onVer }: {
         <span className="font-semibold">Para revisar</span>
 
         {revisando && (
-          <span className="flex min-w-[14rem] flex-1 items-center gap-3 text-xs text-muted-foreground" aria-live="polite">
+          <span className="flex min-w-[14rem] flex-1 items-center gap-3 text-[12.5px] text-muted-foreground" aria-live="polite">
             <span className="h-1.5 w-40 overflow-hidden rounded-full bg-muted">
               <span className="block h-full rounded-full bg-primary transition-all" style={{ width: `${Math.round((hechos / datos.total) * 100)}%` }} />
             </span>
@@ -121,8 +122,8 @@ export default function ParaRevisar({ proyectoId, version, onVer }: {
               aria-expanded={activo}
               onClick={() => setAbierto(activo ? null : c.clave)}
               className={cn(
-                'inline-flex items-center gap-2 rounded-full border px-3 py-1 text-sm transition-colors focus:outline-none focus:ring-2 focus:ring-primary/40',
-                activo ? 'border-primary bg-primary/5' : 'border-border hover:bg-muted',
+                'inline-flex h-7 items-center gap-1.5 rounded-[7px] border px-2.5 text-[13px] transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-ring/40',
+                activo ? 'border-primary bg-info-soft text-primary' : 'border-border bg-card text-muted-foreground hover:text-foreground',
               )}
             >
               <span aria-hidden="true" className={cn('h-2 w-2 rounded-full', c.punto)} />
@@ -133,28 +134,28 @@ export default function ParaRevisar({ proyectoId, version, onVer }: {
         })}
 
         {!revisando && datos.no_leidos > 0 && (
-          <span className="text-xs text-muted-foreground" title="Moodle no dejó leer su lista de alumnos">
+          <span className="text-[12.5px] text-muted-foreground" title="Moodle no dejó leer su lista de alumnos">
             {datos.no_leidos} {datos.no_leidos === 1 ? 'curso no se pudo leer' : 'cursos no se pudieron leer'}
           </span>
         )}
       </div>
 
       {abierto && (
-        <ul className="mt-3 divide-y divide-border rounded-md border border-border" data-testid="lista-para-revisar">
+        <ul className="-mx-4 mt-2.5 divide-y divide-border/60 border-t border-border/60 lg:-mx-6" data-testid="lista-para-revisar">
           {datos.hallazgos[abierto].slice(0, VISIBLES).map((c) => {
             const caso = CASOS.find((x) => x.clave === abierto)!;
             return (
-              <li key={c.curso_id} className="flex items-center justify-between gap-3 px-3 py-2">
+              <li key={c.curso_id} className="flex items-center justify-between gap-3 px-4 py-2 hover:bg-muted/40 lg:px-6">
                 <div className="min-w-0">
                   <p className="truncate text-sm font-medium">{c.nombre.trim()}</p>
-                  <p className="text-xs text-muted-foreground">{caso.detalle(c)}</p>
+                  <p className="text-[12.5px] text-muted-foreground">{caso.detalle(c)}</p>
                 </div>
-                <button type="button" onClick={() => onVer(c)} className="shrink-0 rounded-md border border-border px-2.5 py-1 text-xs font-semibold hover:bg-muted">Ver</button>
+                <button type="button" onClick={() => onVer(c)} className="inline-flex h-7 shrink-0 items-center rounded-[7px] border border-border bg-card px-2.5 text-[13px] font-medium hover:bg-muted">Ver</button>
               </li>
             );
           })}
           {datos.hallazgos[abierto].length > VISIBLES && (
-            <li className="px-3 py-2 text-xs text-muted-foreground">Y {datos.hallazgos[abierto].length - VISIBLES} más: búscalos en la tabla.</li>
+            <li className="px-4 py-2 text-[12.5px] text-muted-foreground lg:px-6">Y {datos.hallazgos[abierto].length - VISIBLES} más: búscalos en la tabla.</li>
           )}
         </ul>
       )}
