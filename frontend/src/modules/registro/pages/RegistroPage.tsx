@@ -5,6 +5,13 @@ import {
   ArrowSquareOut, Info, CheckCircle, XCircle,
 } from '@phosphor-icons/react';
 import PageHeader from '@/shared/components/ui/PageHeader';
+import { Pantalla } from '@/shared/components/ui/Seccion';
+import Pestanas from '@/shared/components/ui/Pestanas';
+import { Tabla, Th, Td, Fila } from '@/shared/components/ui/Tabla';
+import { Button } from '@/shared/components/ui/button';
+
+// Rediseño #1441: los campos de la barra de filtros, de 32 px como los botones.
+const CAMPO = 'h-8 rounded-[7px] border border-border bg-card px-2.5 text-[13px] text-foreground';
 import { toast } from '@/shared/hooks/useToast';
 import client from '@/shared/api/client';
 import { lista } from '@/shared/lib/lista';
@@ -151,74 +158,70 @@ export default function RegistroPage() {
   const delaVista = fuentes.filter((f) => (vista === 'todos' ? true : !f.sistema));
 
   return (
-    <div className="space-y-4">
+    // Rediseño #1441: de borde a borde. Las dos vistas con Pestanas, los filtros en
+    // una barra, los avisos como franjas y la lista con Tabla.
+    <Pantalla>
       <PageHeader
         title="Registro"
         subtitle="Qué ha pasado en el sistema, y quién lo hizo."
         actions={
           <div className="flex items-center gap-2">
-            <button type="button" onClick={cargar} disabled={cargando}
-              className="inline-flex items-center gap-1.5 text-sm px-3 py-1.5 rounded-lg border border-border hover:bg-muted disabled:opacity-50">
+            <Button variant="outline" type="button" onClick={cargar} disabled={cargando}>
               <ArrowClockwise size={15} className={cargando ? 'animate-spin' : ''} /> Actualizar
-            </button>
-            <button type="button" onClick={descargar} disabled={bajando || !filas.length}
-              className="inline-flex items-center gap-1.5 text-sm px-3 py-1.5 rounded-lg bg-primary text-primary-foreground hover:opacity-90 disabled:opacity-50">
+            </Button>
+            <Button type="button" onClick={descargar} disabled={bajando || !filas.length}>
               <DownloadSimple size={15} /> {bajando ? 'Preparando…' : 'Descargar CSV'}
-            </button>
+            </Button>
           </div>
         }
       />
 
       {/* Las dos vistas */}
-      <div className="inline-flex rounded-lg border border-border overflow-hidden">
-        {(['general', 'todos'] as Vista[]).map((v) => (
-          <button key={v} type="button" onClick={() => cambiarVista(v)}
-            className={`px-4 py-1.5 text-sm font-medium transition-colors ${
-              vista === v ? 'bg-primary text-primary-foreground' : 'hover:bg-muted'}`}>
-            {v === 'general' ? 'General' : 'Todos'}
-          </button>
-        ))}
+      <div className="flex flex-wrap items-center gap-x-4 border-b border-border bg-card px-4 lg:px-6">
+        <Pestanas
+          pestanas={(['general', 'todos'] as Vista[]).map((v) => ({ clave: v, texto: v === 'general' ? 'General' : 'Todos' }))}
+          activa={vista} onCambiar={cambiarVista} etiqueta="Vistas del registro" className="border-b-0" />
+        <p className="py-2 text-[12.5px] text-tenue">
+          {vista === 'general'
+            ? 'Lo que ha hecho una persona: cambios en fichas, documentos y accesos.'
+            : 'Todo, incluidos los sucesos del sistema: tareas programadas, webhooks y errores.'}
+        </p>
       </div>
-      <p className="text-xs text-muted-foreground -mt-2">
-        {vista === 'general'
-          ? 'Lo que ha hecho una persona: cambios en fichas, documentos y accesos.'
-          : 'Todo, incluidos los sucesos del sistema: tareas programadas, webhooks y errores.'}
-      </p>
 
       {/* Los filtros */}
-      <div className="rounded-xl border border-border bg-card p-3 space-y-3">
+      <div className="space-y-2.5 border-b border-border px-4 py-2.5 lg:px-6">
         <div className="flex flex-wrap items-end gap-3">
-          <label className="flex flex-col gap-1 text-xs text-muted-foreground">
+          <label className="flex flex-col gap-1 text-[12.5px] text-muted-foreground">
             Desde
             <input type="date" value={desde} onChange={(e) => setDesde(e.target.value)}
-              className="text-sm px-2 py-1.5 rounded-md border border-border bg-background" />
+              className={CAMPO} />
           </label>
-          <label className="flex flex-col gap-1 text-xs text-muted-foreground">
+          <label className="flex flex-col gap-1 text-[12.5px] text-muted-foreground">
             Hasta
             <input type="date" value={hasta} onChange={(e) => setHasta(e.target.value)}
-              className="text-sm px-2 py-1.5 rounded-md border border-border bg-background" />
+              className={CAMPO} />
           </label>
-          <label className="flex flex-col gap-1 text-xs text-muted-foreground">
+          <label className="flex flex-col gap-1 text-[12.5px] text-muted-foreground">
             Usuario
             <select value={usuarioId} onChange={(e) => setUsuarioId(e.target.value ? Number(e.target.value) : '')}
-              className="text-sm px-2 py-1.5 rounded-md border border-border bg-background min-w-[160px]">
+              className={`${CAMPO} min-w-[160px]`}>
               <option value="">Cualquiera</option>
               {usuarios.map((u) => <option key={u.id} value={u.id}>{u.nombre}</option>)}
             </select>
           </label>
-          <label className="flex flex-col gap-1 text-xs text-muted-foreground flex-1 min-w-[200px]">
+          <label className="flex min-w-[200px] flex-1 flex-col gap-1 text-[12.5px] text-muted-foreground sm:max-w-sm">
             Buscar
             <span className="relative">
-              <MagnifyingGlass size={14} className="absolute left-2 top-1/2 -translate-y-1/2 text-muted-foreground" />
+              <MagnifyingGlass size={14} className="absolute left-2.5 top-1/2 -translate-y-1/2 text-muted-foreground" />
               <input value={busca} onChange={(e) => setBusca(e.target.value)}
                 placeholder="Un nombre, un campo, un error…"
-                className="w-full text-sm pl-7 pr-2 py-1.5 rounded-md border border-border bg-background" />
+                className={`${CAMPO} w-full pl-8`} />
             </span>
           </label>
           {hayFiltro && (
             <button type="button"
               onClick={() => { setDesde(''); setHasta(''); setUsuarioId(''); setElegidas([]); setBusca(''); }}
-              className="text-xs text-muted-foreground hover:text-foreground underline py-2">
+              className="h-8 text-[13px] font-medium text-primary hover:underline">
               Quitar filtros
             </button>
           )}
@@ -229,7 +232,7 @@ export default function RegistroPage() {
             <button key={f.nombre} type="button" disabled={!f.disponible}
               onClick={() => alternarFuente(f.nombre)}
               title={f.disponible ? undefined : 'Falta la migración de esta fuente'}
-              className={`text-xs px-2.5 py-1 rounded-full font-medium transition-colors ${
+              className={`inline-flex h-7 items-center rounded-[7px] px-2.5 text-[13px] font-medium transition-colors ${
                 elegidas.includes(f.nombre) ? COLOR[f.nombre] : 'bg-muted text-muted-foreground hover:bg-muted/70'
               } ${f.disponible ? '' : 'opacity-40 cursor-not-allowed line-through'}`}>
               {f.titulo}
@@ -241,7 +244,7 @@ export default function RegistroPage() {
       {/* Una fuente que no se puede leer se DICE. Sin esto, «no pasó nada» y
           «falta una migración» se leen igual. */}
       {sinTabla.length > 0 && (
-         <div className="flex items-start gap-2 rounded-lg border border-warning/30 bg-warning-soft px-3 py-2 text-sm"> 
+         <div className="flex items-start gap-2 border-b border-border bg-warning-soft px-4 py-2 text-[13px] text-warning-soft-foreground lg:px-6">
           <WarningCircle size={16} weight="fill" className="text-warning mt-0.5 shrink-0" />    
           <span>
             No se está mirando{' '}
@@ -257,7 +260,7 @@ export default function RegistroPage() {
           Cero filas es justo lo que se espera ver a veces, por eso no lo vio
           nadie. Ahora se dice. */}
       {fallaron.length > 0 && (
-        <div className="flex items-start gap-2 rounded-lg border border-destructive/30 bg-destructive-soft px-3 py-2 text-sm">
+        <div className="flex items-start gap-2 border-b border-border bg-destructive-soft px-4 py-2 text-[13px] text-destructive-soft-foreground lg:px-6">
           <XCircle size={16} weight="fill" className="text-destructive mt-0.5 shrink-0" />
           <span>
             No se ha podido leer{' '}
@@ -268,69 +271,68 @@ export default function RegistroPage() {
       )}
 
       {error && (
-        <div className="flex items-center gap-2 rounded-lg border border-destructive/30 bg-destructive-soft px-3 py-2 text-sm">
+        <div className="flex items-center gap-2 border-b border-border bg-destructive-soft px-4 py-2 text-[13px] text-destructive-soft-foreground lg:px-6">
          <XCircle size={16} weight="fill" className="text-destructive shrink-0" /> {error}
         </div>
       )}
 
       {/* La lista */}
-      <div className="rounded-xl border border-border bg-card overflow-hidden">
+      <div className="border-b border-border bg-card">
         {cargando && !filas.length ? (
-          <p className="p-8 text-center text-sm text-muted-foreground">Leyendo el registro…</p>
+          <p className="p-8 text-center text-[13px] text-muted-foreground">Leyendo el registro…</p>
         ) : !filas.length ? (
           <div className="p-8 text-center space-y-1">
             <p className="text-sm font-medium">No hay nada que enseñar</p>
-            <p className="text-xs text-muted-foreground">
+            <p className="text-[12.5px] text-muted-foreground">
               {hayFiltro
                 ? 'Con estos filtros no sale nada. Prueba a quitar alguno.'
                 : 'Todavía no ha pasado nada que deje rastro.'}
             </p>
           </div>
         ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full text-sm">
-              <thead className="bg-muted/50 text-xs text-muted-foreground">
+            <Tabla>
+              <thead>
                 <tr>
-                  <th className="text-left font-medium px-3 py-2 w-[110px]">Cuándo</th>
-                  <th className="text-left font-medium px-3 py-2 w-[110px]">Dónde</th>
-                  <th className="text-left font-medium px-3 py-2 w-[140px]">Quién</th>
-                  <th className="text-left font-medium px-3 py-2">Qué pasó</th>
-                  <th className="w-[40px]" />
+                  <Th className="w-[110px]">Cuándo</Th>
+                  <Th className="w-[110px]">Dónde</Th>
+                  <Th className="w-[140px]">Quién</Th>
+                  <Th>Qué pasó</Th>
+                  <Th className="w-[40px]"><span className="sr-only">Acciones</span></Th>
                 </tr>
               </thead>
               <tbody>
                 {filas.map((f) => (
-                  <tr key={f.id}
-                    className={`border-t border-border align-top ${f.ok ? '' : 'bg-destructive-soft/50'}`}>
-                      <td className="px-3 py-2 text-xs text-muted-foreground whitespace-nowrap"
+                  <Fila key={f.id}
+                    className={`align-top ${f.ok ? '' : 'bg-destructive-soft/50'}`}>
+                      <Td className="py-2 text-[12.5px] text-muted-foreground"
                       title={new Date(f.cuando).toLocaleString('es-ES')}>
                       {cuandoBonito(f.cuando)}
-                    </td>
-                    <td className="px-3 py-2">
-                      <span className={`text-xs px-2 py-0.5 rounded-full font-medium ${COLOR[f.fuente] || 'bg-muted'}`}>
+                    </Td>
+                    <Td className="py-2">
+                      <span className={`inline-flex h-[20px] items-center rounded-[6px] px-1.5 text-[12px] font-medium ${COLOR[f.fuente] || 'bg-muted'}`}>
                         {fuentes.find((x) => x.nombre === f.fuente)?.titulo || f.fuente}
                       </span>
                       {general && f.project_id && nombreDelCampus.get(f.project_id) && (
-                        <span className="block mt-1 text-[11px] text-muted-foreground truncate" aria-label={`Campus: ${nombreDelCampus.get(f.project_id)}`}>
+                        <span className="block mt-1 text-[12px] text-muted-foreground truncate" aria-label={`Campus: ${nombreDelCampus.get(f.project_id)}`}>
                           {nombreDelCampus.get(f.project_id)}
                         </span>
                       )}
-                    </td>
-                    <td className="px-3 py-2 text-xs">
+                    </Td>
+                    <Td className="py-2 text-[12.5px]">
                       {f.usuario || <span className="text-muted-foreground italic">el sistema</span>}
-                    </td>
-                    <td className="px-3 py-2">
+                    </Td>
+                    <Td className="whitespace-normal py-2">
                       <span className="flex items-start gap-1.5">
                         {!f.ok && <XCircle size={14} weight="fill" className="text-destructive mt-0.5 shrink-0" />}
                       <span>{f.resumen}</span>
                       </span>
                       {abierta === f.id && f.detalle && (
-                        <pre className="mt-1.5 text-[11px] bg-muted rounded-md p-2 overflow-x-auto">
+                        <pre className="mt-1.5 overflow-x-auto rounded-[7px] bg-muted p-2 text-[12px]">
                           {JSON.stringify(f.detalle, null, 2)}
                         </pre>
                       )}
-                    </td>
-                    <td className="px-3 py-2 text-right whitespace-nowrap">
+                    </Td>
+                    <Td className="py-2 text-right">
                       {f.detalle && (
                         <button type="button" title="Ver el detalle"
                           onClick={() => setAbierta((p) => (p === f.id ? null : f.id))}
@@ -344,21 +346,20 @@ export default function RegistroPage() {
                           <ArrowSquareOut size={15} />
                         </Link>
                       )}
-                    </td>
-                  </tr>
+                    </Td>
+                  </Fila>
                 ))}
               </tbody>
-            </table>
-          </div>
+            </Tabla>
         )}
       </div>
 
       {filas.length > 0 && (
-        <p className="text-xs text-muted-foreground flex items-center gap-1.5">
+        <p className="flex items-center gap-1.5 px-4 py-3 text-[12.5px] text-muted-foreground lg:px-6">
           <CheckCircle size={13} /> {filas.length} sucesos, los más recientes primero.
           {filas.length >= 100 && ' Hay más: afina con los filtros o descarga el CSV.'}
         </p>
       )}
-    </div>
+    </Pantalla>
   );
 }
