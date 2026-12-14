@@ -1,13 +1,15 @@
 // Componentes y helpers compartidos entre las paginas de campanas (CRM-101 + CRM-104)
-import KpiCard from '@/shared/components/ui/KpiCard';
 import MetricLabel from '@/shared/components/ui/MetricLabel';
 import EmptyState from '@/shared/components/ui/EmptyState';
+import Chip from '@/shared/components/ui/Chip';
+import { Seccion, SeccionesLadoALado } from '@/shared/components/ui/Seccion';
+import { FranjaCifras, CifraFranja } from '@/shared/components/ui/FranjaCifras';
 import { PRESET_PERIODS, type Preset } from '../hooks/useCampaigns';
 import type { useCampaigns, CampaignTotals } from '../hooks/useCampaigns';
 import type { MetaCampaign, MetaStatus } from '../api/meta.api';
 import type { GoogleCampaign, GoogleKeyword, GoogleStatus, GoogleType } from '../api/google.api';
 import {
-  CurrencyEur, MouseSimple, Users, TrendUp, FacebookLogo, GoogleLogo, ChartBar, WarningCircle,
+  FacebookLogo, GoogleLogo, ChartBar, WarningCircle,
   type Icon,
 } from '@phosphor-icons/react';
 import {
@@ -44,30 +46,30 @@ export function fmtCpa(n: number | null | undefined): string {
 
 type CampaignsHook = ReturnType<typeof useCampaigns>;
 
-// ---------- Period Selector compartido ----------
+/// ---------- Period Selector compartido ----------
+// Rediseño #1441: una barra de borde a borde con los periodos como Chip.
 export function PeriodSelector({ all }: { all: CampaignsHook }) {
+  const campo = 'h-8 rounded-[7px] border border-border bg-card px-2.5 text-[13px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/40';
   return (
-    <div className="flex items-center gap-2 overflow-x-auto pb-1">
-      <span className="text-xs text-muted-foreground flex-shrink-0">Periodo</span>
+    <div className="flex flex-wrap items-center gap-2 border-b border-border px-4 py-2.5 lg:px-6">
+      <span className="flex-shrink-0 text-[13px] text-muted-foreground">Periodo</span>
       {Object.entries(PRESET_PERIODS).map(([k, v]) => (
-        <button
+        <Chip
           key={k}
+          activo={all.preset === k && !all.customRange}
           onClick={() => { all.setCustomRange(null); all.setPreset(k as Preset); }}
-          className={`px-3 py-1.5 rounded-md text-xs font-medium transition-colors whitespace-nowrap ${
-            all.preset === k && !all.customRange ? 'bg-primary text-primary-foreground' : 'bg-muted text-muted-foreground hover:bg-muted/80'
-          }`}
         >
           {v.label}
-        </button>
+        </Chip>
       ))}
-      <div className="flex items-center gap-1 ml-auto flex-shrink-0">
+      <div className="flex flex-shrink-0 items-center gap-1.5 sm:ml-auto">
         <input type="date" value={all.range.fechaDesde}
           onChange={(e) => all.setCustomRange({ ...all.range, fechaDesde: e.target.value })}
-          className="h-8 px-2 rounded-md border border-border bg-card text-xs" />
-        <span className="text-xs text-muted-foreground">→</span>
+          className={campo} />
+        <span className="text-[13px] text-tenue">→</span>
         <input type="date" value={all.range.fechaHasta}
           onChange={(e) => all.setCustomRange({ ...all.range, fechaHasta: e.target.value })}
-          className="h-8 px-2 rounded-md border border-border bg-card text-xs" />
+          className={campo} />
       </div>
     </div>
   );
@@ -91,7 +93,7 @@ export function ConsolidatedView({ data, project }: { data: ConsolidatedData; pr
 
   if (totals.spend === 0) {
     return (
-      <div className="bg-card border border-border rounded-lg">
+      <div className="border-b border-border">
         <EmptyState icon={ChartBar} title="Sin inversion publicitaria"
           description={project ? `No hay datos de Meta ni Google para ${project.nombre} en este periodo` : 'Selecciona un proyecto'} />
       </div>
@@ -100,30 +102,27 @@ export function ConsolidatedView({ data, project }: { data: ConsolidatedData; pr
 
   return (
     <>
-      <div className="grid grid-cols-2 md:grid-cols-4 gap-3 sm:gap-4">
-        <KpiCard icon={CurrencyEur} label="Inversion total" value={fmtMoney(totals.spend)} />
-        <KpiCard icon={MouseSimple} label="Clicks" value={fmtNum(totals.clicks)} />
-        <KpiCard icon={Users} label="Prospectos CRM" value={fmtNum(totals.crmLeads)} tone="success" />
-        <KpiCard icon={TrendUp} label="CPA real" value={fmtCpa(totals.cpaReal)}
-          tone={totals.cpaReal > CPA_ALERT_THRESHOLD ? 'destructive' : 'default'} />
-      </div>
+      <FranjaCifras etiqueta="Las cifras del periodo">
+        <CifraFranja titulo="Inversion total" cifra={fmtMoney(totals.spend)} />
+        <CifraFranja titulo="Clicks" cifra={fmtNum(totals.clicks)} />
+        <CifraFranja titulo="Prospectos CRM" cifra={fmtNum(totals.crmLeads)} />
+        <CifraFranja titulo="CPA real"
+          cifra={<span className={totals.cpaReal > CPA_ALERT_THRESHOLD ? 'text-destructive' : undefined}>{fmtCpa(totals.cpaReal)}</span>} />
+      </FranjaCifras>
 
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+      <SeccionesLadoALado>
         <PlatformBarChart title="Inversion por plataforma" subtitle="Comparativa Meta vs Google en el periodo"
           chartData={chartData} dataKey="spend" name="Inversion" valueFormatter={fmtMoney} />
         <PlatformBarChart title="Prospectos CRM por plataforma" subtitle="Atribucion via UTM matching"
           chartData={chartData} dataKey="leads" name="Prospectos" />
-      </div>
+      </SeccionesLadoALado>
 
-      <div className="bg-card border border-border rounded-lg overflow-hidden">
-        <div className="px-4 py-3 border-b border-border">
-          <h3 className="font-semibold">Resumen por plataforma</h3>
+      <Seccion titulo="Resumen por plataforma" sinRelleno>
+        <div className="border-t border-border/60">
+          <PlatformRow icon={FacebookLogo} tono="bg-info-soft text-info" label="Meta Ads" data={breakdown.meta} />
+          <PlatformRow icon={GoogleLogo} tono="bg-warning-soft text-warning" label="Google Ads" data={breakdown.google} />
         </div>
-        <div className="divide-y divide-border">
-          <PlatformRow icon={FacebookLogo} color="#3b82f6" label="Meta Ads" data={breakdown.meta} />
-          <PlatformRow icon={GoogleLogo} color="#f59e0b" label="Google Ads" data={breakdown.google} />
-        </div>
-      </div>
+      </Seccion>
     </>
   );
 }
@@ -137,54 +136,56 @@ interface PlatformBarChartProps {
   valueFormatter?: (v: number) => string;
 }
 
+// Los colores de cada plataforma, del tema (valen en claro y en oscuro).
+const COLOR_META = 'hsl(var(--info))';
+const COLOR_GOOGLE = 'hsl(var(--warning))';
+
 function PlatformBarChart({ title, subtitle, chartData, dataKey, name, valueFormatter }: PlatformBarChartProps) {
   return (
-    <div className="bg-card border border-border rounded-lg p-5">
-      <h3 className="font-semibold mb-1">{title}</h3>
-      <p className="text-xs text-muted-foreground mb-4">{subtitle}</p>
+    <Seccion titulo={title} detalle={subtitle}>
       <ResponsiveContainer width="100%" height={200} minHeight={180}>
         <BarChart data={chartData} margin={{ top: 5, right: 12, left: 0, bottom: 5 }}>
-          <CartesianGrid strokeDasharray="2 4" stroke="#f3f4f6" />
-          <XAxis dataKey="plataforma" stroke="#6b7280" fontSize={12} tickLine={false} axisLine={false} />
-          <YAxis stroke="#9ca3af" fontSize={11} tickLine={false} axisLine={false}
+          <CartesianGrid strokeDasharray="2 4" stroke="hsl(var(--border))" />
+          <XAxis dataKey="plataforma" stroke="hsl(var(--muted-foreground))" fontSize={12} tickLine={false} axisLine={false} />
+          <YAxis stroke="hsl(var(--muted-foreground))" fontSize={11} tickLine={false} axisLine={false}
             tickFormatter={v => v >= 1000 ? `${v/1000}k` : v} />
-          <Tooltip cursor={{ fill: '#f9fafb' }}
+          <Tooltip cursor={{ fill: 'hsl(var(--muted))' }}
             formatter={(v) => valueFormatter ? valueFormatter(Number(v)) : fmtNum(Number(v))}
-            contentStyle={{ borderRadius: 6, border: '1px solid #e5e7eb', fontSize: 12 }} />
+            contentStyle={{ borderRadius: 7, border: '1px solid hsl(var(--border))', background: 'hsl(var(--card))', fontSize: 12 }} />
           <Bar dataKey={dataKey} name={name} radius={[4, 4, 0, 0]} maxBarSize={64}>
-            <Cell fill="#3b82f6" />
-            <Cell fill="#f59e0b" />
+            <Cell fill={COLOR_META} />
+            <Cell fill={COLOR_GOOGLE} />
           </Bar>
         </BarChart>
       </ResponsiveContainer>
-    </div>
+    </Seccion>
   );
 }
 
-function PlatformRow({ icon: Icon, color, label, data }: { icon: Icon; color: string; label: string; data: CampaignTotals }) {
+function PlatformRow({ icon: Icon, tono, label, data }: { icon: Icon; tono: string; label: string; data: CampaignTotals }) {
   return (
-    <div className="px-4 py-3 grid grid-cols-2 md:grid-cols-5 gap-3 items-center">
-      <div className="flex items-center gap-2 col-span-2 md:col-span-1">
-        <div className="w-8 h-8 rounded-md flex items-center justify-center" style={{ backgroundColor: color + '20', color }}>
+    <div className="grid grid-cols-2 items-center gap-3 border-b border-border/60 px-4 py-3 last:border-b-0 md:grid-cols-5 lg:px-6">
+      <div className="col-span-2 flex items-center gap-2 md:col-span-1">
+        <div className={`flex h-8 w-8 items-center justify-center rounded-[7px] ${tono}`}>
           <Icon size={16} weight="bold" />
         </div>
-        <span className="font-semibold text-sm">{label}</span>
+        <span className="text-sm font-semibold">{label}</span>
       </div>
       <div>
-        <div className="text-xs text-muted-foreground">Inversion</div>
-        <div className="text-sm tabular-nums font-semibold">{fmtMoney(data.spend)}</div>
+        <div className="text-[12.5px] text-muted-foreground">Inversion</div>
+        <div className="text-sm font-semibold tabular-nums">{fmtMoney(data.spend)}</div>
       </div>
       <div>
-        <div className="text-xs text-muted-foreground">Clicks</div>
+        <div className="text-[12.5px] text-muted-foreground">Clicks</div>
         <div className="text-sm tabular-nums">{fmtNum(data.clicks)}</div>
       </div>
       <div>
-        <div className="text-xs text-muted-foreground">Prospectos CRM</div>
+        <div className="text-[12.5px] text-muted-foreground">Prospectos CRM</div>
         <div className="text-sm tabular-nums">{fmtNum(data.crmLeads)}</div>
       </div>
       <div>
-        <div className="text-xs text-muted-foreground">CPA real</div>
-        <div className={`text-sm tabular-nums font-semibold ${data.cpaReal > CPA_ALERT_THRESHOLD ? 'text-destructive' : ''}`}>{fmtCpa(data.cpaReal)}</div>
+        <div className="text-[12.5px] text-muted-foreground">CPA real</div>
+        <div className={`text-sm font-semibold tabular-nums ${data.cpaReal > CPA_ALERT_THRESHOLD ? 'text-destructive' : ''}`}>{fmtCpa(data.cpaReal)}</div>
       </div>
     </div>
   );
