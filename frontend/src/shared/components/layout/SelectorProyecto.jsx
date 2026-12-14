@@ -3,7 +3,7 @@ import { FunnelSimple, CaretDown } from '@phosphor-icons/react';
 import { useProjectContext } from '@/contexts/ProjectContext';
 import Portal from '@/shared/components/ui/portal';
 import { cn } from '@/shared/lib/utils';
-import { ProjectAvatar } from '@/shared/components/ui/ProjectAvatar';
+import { ProjectAvatar, resolverLogoEmpresa } from '@/shared/components/ui/ProjectAvatar';
 import { MARCA } from '@/shared/config/marca';
 
 // El logo del CRM en el menú: lo de delante de la marca («360 CRM» → «360»).
@@ -25,6 +25,30 @@ const LOGO = MARCA.split(' ')[0];
  * Va con `Portal` porque el desplegable tiene que salirse de su contenedor: en
  * la cabecera, que es `sticky` y estrecha, si no se recorta.
  */
+/**
+ * La marca de la cabecera del menú en el PC: la de la empresa o el proyecto en
+ * el que estás, no la del CRM. Con un proyecto, su logo (o sus iniciales si no
+ * tiene; el emoji no, que en el menú no van); con una empresa, su logo; con
+ * «Todos los proyectos», o sin logo de empresa, el del CRM, que es lo único que
+ * los abarca a todos.
+ */
+function MarcaLateral({ proyecto, empresa }) {
+  const [fallo, setFallo] = useState(false);
+  const logoEmpresa = empresa ? resolverLogoEmpresa(empresa) : null;
+  useEffect(() => { setFallo(false); }, [logoEmpresa]);
+  if (empresa && logoEmpresa && !fallo) {
+    return (
+      <span aria-hidden="true" className="flex h-6 w-6 flex-none items-center justify-center overflow-hidden rounded-[6px] bg-white ring-1 ring-black/5 dark:ring-white/10">
+        <img src={logoEmpresa} alt="" width={18} height={18} className="h-full w-full object-contain p-[2px]" onError={() => setFallo(true)} />
+      </span>
+    );
+  }
+  if (!empresa && proyecto && proyecto.id !== -1) {
+    return <span aria-hidden="true" className="flex-none"><ProjectAvatar project={proyecto} size="xs" soloIniciales /></span>;
+  }
+  return <span aria-hidden="true" className="grid h-6 w-6 flex-none place-items-center rounded-[6px] bg-foreground text-[9px] font-bold tracking-tight text-background">{LOGO}</span>;
+}
+
 // `chip`: el del «Más» del móvil (#1441), una píldora de una línea, sin logo.
 // `lateral`: la cabecera del menú en el PC (#1441): el logo, el nombre y la flecha, sin borde.
 export default function SelectorProyecto({ compacto = false, chip = false, lateral = false, filtro = false, className }) {
@@ -156,7 +180,7 @@ export default function SelectorProyecto({ compacto = false, chip = false, later
           </>
         ) : lateral ? (
           <>
-            <span aria-hidden="true" className="grid h-6 w-6 flex-none place-items-center rounded-[6px] bg-foreground text-[9px] font-bold tracking-tight text-background">{LOGO}</span>
+            <MarcaLateral proyecto={activeProject} empresa={activeIssuer} />
             <span className="min-w-0 truncate">{etiquetaActual}</span>
             <CaretDown size={14} weight="regular" className="shrink-0 text-tenue" />
           </>
