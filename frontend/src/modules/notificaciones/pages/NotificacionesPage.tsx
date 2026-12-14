@@ -1,6 +1,8 @@
 import { Link } from 'react-router-dom';
 import { useState } from 'react';
 import PageHeader from '@/shared/components/ui/PageHeader';
+import { Button } from '@/shared/components/ui/button';
+import { Pantalla, Seccion } from '@/shared/components/ui/Seccion';
 import SpamReportsSection from '../components/SpamReportsSection';
 import NotificationsList from '../components/NotificationsList';
 import QueAvisosQuiero from '../components/QueAvisosQuiero';
@@ -79,31 +81,28 @@ export default function NotificacionesPage() {
   // ─── Estados UI ──────────────────────────────────────────────────────────
   if (!isSupported) {
     return (
-      <div className="space-y-6 pb-8">
+      <Pantalla>
         <PageHeader title="Centro de notificaciones" />
         <EmptyState
           icon={WarningCircle}
           title="Tu navegador no soporta notificaciones"
           description="Las notificaciones del navegador requieren un browser moderno con soporte de Notifications API. Edge, Chrome y Firefox actualizados funcionan."
         />
-      </div>
+      </Pantalla>
     );
   }
 
+  // Rediseño #1441: de borde a borde, sin tarjetas. La lista y las preferencias, en
+  // secciones separadas por líneas finas; el estado del permiso, como franja.
   return (
-    <div className="space-y-6 pb-8">
+    <Pantalla>
       <PageHeader
         title="Centro de notificaciones"
         subtitle="Tus avisos, y cuáles quieres recibir."
         actions={
-          <button
-            type="button"
-            onClick={handleTest}
-            disabled={permission !== 'granted'}
-            className="inline-flex items-center gap-1.5 h-9 px-3 rounded-md border border-border bg-card text-sm font-medium hover:bg-muted disabled:opacity-50 transition-colors"
-          >
-            <Lightning size={14} weight="bold" /> Probar
-          </button>
+          <Button variant="outline" onClick={handleTest} disabled={permission !== 'granted'}>
+            <Lightning size={14} weight="bold" aria-hidden="true" /> Probar
+          </Button>
         }
       />
 
@@ -115,81 +114,65 @@ export default function NotificacionesPage() {
 
       {/* Estado del permiso */}
       <section
-        className={`border rounded-2xl p-5 flex items-start gap-4 ${
+        className={`flex items-start gap-3 border-b border-border px-4 py-3.5 lg:px-6 ${
           permission === 'granted'
-          ? 'bg-success-soft border-success/30'
+          ? 'bg-success-soft'
             : permission === 'denied'
-              ? 'bg-destructive-soft border-destructive/30'
-              : 'bg-card border-border'
+              ? 'bg-destructive-soft'
+              : 'bg-card'
         }`}
       >
-        <div className={`w-12 h-12 rounded-xl flex items-center justify-center flex-shrink-0 ${
+        <div className={`flex h-8 w-8 flex-shrink-0 items-center justify-center rounded-[7px] ${
           permission === 'granted'
-          ? 'bg-success-soft text-success-soft-foreground'
+          ? 'bg-card/60 text-success-soft-foreground'
             : permission === 'denied'
-              ? 'bg-destructive-soft text-destructive-soft-foreground'
-              : 'bg-primary/15 text-primary'
+              ? 'bg-card/60 text-destructive-soft-foreground'
+              : 'bg-primary/10 text-primary'
         }`}>
           {permission === 'granted' && isSubscribed
-            ? <BellRinging size={24} weight="duotone" />
+            ? <BellRinging size={18} weight="duotone" aria-hidden="true" />
             : permission === 'denied'
-              ? <BellSlash size={24} weight="duotone" />
-              : <Bell size={24} weight="duotone" />}
+              ? <BellSlash size={18} weight="duotone" aria-hidden="true" />
+              : <Bell size={18} weight="duotone" aria-hidden="true" />}
         </div>
         <div className="min-w-0 flex-1">
           {permission === 'granted' && isSubscribed ? (
             <>
-              <h2 className="font-semibold text-base">Notificaciones activas</h2>
-              <p className="text-sm text-muted-foreground mt-0.5">
+              <h2 className="text-sm font-semibold">Notificaciones activas</h2>
+              <p className="mt-0.5 text-[13px] text-muted-foreground">
                 Tu navegador entregará alertas según las preferencias configuradas abajo.
                 {!isPushSupported && (
                   <> Push no está disponible en este navegador — solo recibirás avisos in-app.</>
                 )}
               </p>
-              <div className="flex flex-wrap gap-2 mt-3">
-                <button
-                  type="button"
-                  onClick={handleDisable}
-                  className="inline-flex items-center gap-1.5 h-9 px-4 rounded-md border border-border bg-card text-sm font-medium hover:bg-muted"
-                >
-                  <BellSlash size={14} weight="bold" /> Desactivar
-                </button>
-                <button
-                  type="button"
-                  onClick={toggleDoNotDisturb}
-                  className={`inline-flex items-center gap-1.5 h-9 px-4 rounded-md text-sm font-medium border ${
-                    prefs.doNotDisturb
-                      ? 'bg-primary text-primary-foreground border-primary'
-                      : 'bg-card border-border hover:bg-muted'
-                  }`}
-                >
-                  <MoonStars size={14} weight="bold" /> {prefs.doNotDisturb ? 'No molestar (ON)' : 'No molestar'}
-                </button>
+              <div className="mt-2.5 flex flex-wrap gap-2">
+                <Button variant="outline" onClick={handleDisable}>
+                  <BellSlash size={14} weight="bold" aria-hidden="true" /> Desactivar
+                </Button>
+                <Button variant={prefs.doNotDisturb ? 'default' : 'outline'} onClick={toggleDoNotDisturb}>
+                  <MoonStars size={14} weight="bold" aria-hidden="true" /> {prefs.doNotDisturb ? 'No molestar (ON)' : 'No molestar'}
+                </Button>
               </div>
             </>
           ) : permission === 'denied' ? (
             <>
-              <h2 className="font-semibold text-base">Permiso bloqueado en el navegador</h2>
-              <p className="text-sm text-muted-foreground mt-0.5">
+              <h2 className="text-sm font-semibold">Permiso bloqueado en el navegador</h2>
+              <p className="mt-0.5 text-[13px] text-muted-foreground">
                 Has denegado el permiso anteriormente. Para reactivarlo: clic en el icono de candado/ajustes
                 de la barra de URL → Permisos del sitio → Notificaciones → Permitir.
               </p>
             </>
           ) : (
             <>
-              <h2 className="font-semibold text-base">Activa las notificaciones</h2>
-              <p className="text-sm text-muted-foreground mt-0.5">
+              <h2 className="text-sm font-semibold">Activa las notificaciones</h2>
+              <p className="mt-0.5 text-[13px] text-muted-foreground">
                 El navegador te avisa cuando te asignan un prospecto, vence un recordatorio o llega un pago,
                 aunque tengas el CRM en otra pestaña. Solo de los tipos que tengas encendidos abajo.
               </p>
-              <div className="flex flex-wrap gap-2 mt-3">
-                <button
-                  type="button"
-                  onClick={handleEnable}
-                  className="inline-flex items-center gap-1.5 h-9 px-4 rounded-md bg-primary text-primary-foreground text-sm font-semibold hover:bg-primary/90"
-                >
-                  <BellRinging size={14} weight="bold" /> Activar notificaciones
-                </button>
+              <div className="mt-2.5 flex flex-wrap gap-2">
+                <Button onClick={handleEnable}>
+                  <BellRinging size={14} weight="bold" aria-hidden="true" /> Activar notificaciones
+                </Button>
               </div>
             </>
           )}
@@ -205,12 +188,16 @@ export default function NotificacionesPage() {
       <QueAvisosQuiero />
 
       {/* Estado backend */}
-      <section className="bg-muted/40 border border-border rounded-xl p-5">
-        <div className="flex items-start gap-3">
-          <ShieldCheck size={18} weight="regular" className="text-muted-foreground flex-shrink-0 mt-0.5" />
-          <div className="text-sm text-muted-foreground space-y-2">
-            <p className="font-semibold text-foreground">Por dónde te llegan los avisos</p>
-            <ul className="text-xs space-y-1 list-disc ml-4">
+      <Seccion
+        titulo={
+          <span className="inline-flex items-center gap-2">
+            <ShieldCheck size={15} weight="regular" className="text-muted-foreground" aria-hidden="true" />
+            Por dónde te llegan los avisos
+          </span>
+        }
+      >
+          <div className="space-y-2 text-[13px] text-muted-foreground">
+            <ul className="ml-4 list-disc space-y-1">
               <li>
                 <strong>En el CRM:</strong> funcionan. Lo repetido va en una sola fila con su
                 «×N», y lo que pide hacer algo va separado de lo que solo hay que saber.
@@ -235,14 +222,13 @@ export default function NotificacionesPage() {
                 Las dos cosas dejaron de ser verdad al hacer el #111: se guardan
                 por usuario y el endpoint existe. Un pie que miente sobre donde
                 van tus datos es peor que no ponerlo. */}
-            <p className="text-xs italic pt-1">
+            <p className="pt-1 text-[12.5px] italic">
               Lo que apagues arriba se guarda en tu cuenta, no en este navegador, y es
               lo mismo que se apaga en <strong>Mis avisos por correo</strong>: un aviso
               apagado lo está en los dos sitios.
             </p>
           </div>
-        </div>
-      </section>
-    </div>
+      </Seccion>
+    </Pantalla>
   );
 }
