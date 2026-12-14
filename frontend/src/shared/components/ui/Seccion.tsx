@@ -36,7 +36,7 @@ export function Pantalla({ className, children, recorrido }: {
   );
 }
 
-export function Seccion({ titulo, detalle, accion, sinRelleno = false, 'data-recorrido': recorrido, className, children }: {
+export function Seccion({ titulo, detalle, accion, sinRelleno = false, 'data-recorrido': recorrido, 'aria-label': etiqueta, className, children }: {
   titulo: ReactNode;
   /** Una línea gris debajo del título: qué cuenta o de dónde sale. */
   detalle?: ReactNode;
@@ -44,12 +44,14 @@ export function Seccion({ titulo, detalle, accion, sinRelleno = false, 'data-rec
   sinRelleno?: boolean;
   /** El ancla del recorrido guiado: se escribe tal cual en la pantalla, que la prueba de los recorridos la busca en el código. */
   'data-recorrido'?: string;
+  /** Si se da, nombra la sección en vez del título (lo que ya buscan algunas pruebas). */
+  'aria-label'?: string;
   className?: string;
   children?: ReactNode;
 }) {
   const id = useId();
   return (
-    <section aria-labelledby={id} data-recorrido={recorrido} className={cn('border-b border-border bg-card', className)}>
+    <section aria-labelledby={etiqueta ? undefined : id} aria-label={etiqueta} data-recorrido={recorrido} className={cn('border-b border-border bg-card', className)}>
       <div className="flex items-start justify-between gap-3 px-4 pb-1.5 pt-4 lg:px-6">
         <div className="min-w-0">
           <h2 id={id} className="text-sm font-semibold">{titulo}</h2>
