@@ -127,13 +127,15 @@ export default function VentasSinFormacionPage() {
         </div>
       ) : (
         <>
-          <FranjaCifras etiqueta="Las ventas sin formación" recorrido="sinformacion-tarjetas">
+          <div data-recorrido="sinformacion-tarjetas">
+          <FranjaCifras etiqueta="Las ventas sin formación">
             <CifraFranja titulo="Sin formación" cifra={datos.total} detalle={`${eur(datos.cobrado)} cobrados`} />
             <CifraFranja titulo="Se pueden cruzar" cifra={<span className="text-success">{datos.conSugerencia}</span>}
               detalle="el nombre coincide con un curso" />
             <CifraFranja titulo="A mano" cifra={<span className="text-warning">{sinSugerencia}</span>}
               detalle={datos.sinTexto > 0 ? `${datos.sinTexto} sin ningún texto` : 'sin candidato único'} />
           </FranjaCifras>
+          </div>
 
           {/* Por qué esto importa, en una línea: sin esto la lista parece
               una tarea administrativa y es dinero que alguien no cobra. */}
