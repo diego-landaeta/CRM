@@ -4,6 +4,7 @@ import EmptyState from '@/shared/components/ui/EmptyState';
 import Chip from '@/shared/components/ui/Chip';
 import { Seccion, SeccionesLadoALado } from '@/shared/components/ui/Seccion';
 import { FranjaCifras, CifraFranja } from '@/shared/components/ui/FranjaCifras';
+import { Tabla, Th, Td, Fila } from '@/shared/components/ui/Tabla';
 import { PRESET_PERIODS, type Preset } from '../hooks/useCampaigns';
 import type { useCampaigns, CampaignTotals } from '../hooks/useCampaigns';
 import type { MetaCampaign, MetaStatus } from '../api/meta.api';
@@ -46,7 +47,7 @@ export function fmtCpa(n: number | null | undefined): string {
 
 type CampaignsHook = ReturnType<typeof useCampaigns>;
 
-/// ---------- Period Selector compartido ----------
+// ---------- Period Selector compartido ----------
 // Rediseño #1441: una barra de borde a borde con los periodos como Chip.
 export function PeriodSelector({ all }: { all: CampaignsHook }) {
   const campo = 'h-8 rounded-[7px] border border-border bg-card px-2.5 text-[13px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/40';
@@ -202,84 +203,86 @@ interface CampaignTableProps {
 }
 
 export function CampaignTable({ campaigns, statusStyles, statusLabel, getSubLabel }: CampaignTableProps) {
+  // Rediseño #1441: tabla de borde a borde en el PC y filas de borde a borde en el móvil.
+  const pastilla = 'inline-flex h-[22px] items-center rounded-[6px] px-2 text-[12px] font-medium';
   return (
     <>
-      <div className="hidden md:block overflow-x-auto">
-        <table className="w-full text-sm">
-          <thead className="bg-muted/50 text-[11px] text-muted-foreground">
+      <div className="hidden md:block">
+        <Tabla>
+          <thead>
             <tr>
-              <th className="text-left px-4 py-2.5 font-bold">Campaña</th>
-              <th className="text-left px-4 py-2.5 font-bold">Estado</th>
-              <th className="text-right px-4 py-2.5 font-bold">Gasto</th>
-              <th className="text-right px-4 py-2.5 font-bold">Clicks</th>
-              <th className="text-right px-4 py-2.5 font-bold"><MetricLabel term="CPC">CPC</MetricLabel></th>
-              <th className="text-right px-4 py-2.5 font-bold">Prospectos CRM</th>
-              <th className="text-right px-4 py-2.5 font-bold">Conv.</th>
-              <th className="text-right px-4 py-2.5 font-bold"><MetricLabel term="CPA">CPA real</MetricLabel></th>
+              <Th>Campaña</Th>
+              <Th>Estado</Th>
+              <Th numero>Gasto</Th>
+              <Th numero>Clicks</Th>
+              <Th numero><MetricLabel term="CPC">CPC</MetricLabel></Th>
+              <Th numero>Prospectos CRM</Th>
+              <Th numero>Conv.</Th>
+              <Th numero><MetricLabel term="CPA">CPA real</MetricLabel></Th>
             </tr>
           </thead>
           <tbody>
             {campaigns.map(c => {
               const cpaAlert = c.costPerCrmConversion > CPA_ALERT_THRESHOLD;
               return (
-                <tr key={c.campaignId} className={`border-b last:border-0 hover:bg-muted/30 ${cpaAlert ? 'bg-destructive-soft/40' : ''}`}>
-                  <td className="px-4 py-3">
-                    <div className="font-semibold truncate max-w-[280px]">{c.campaignName}</div>
-                    <div className="text-[10px] text-muted-foreground">{getSubLabel(c)}</div>
-                  </td>
-                  <td className="px-4 py-3">
-                    <span className={`px-2 py-0.5 rounded text-[10px] font-medium ${statusStyles[c.status] || ''}`}>
+                <Fila key={c.campaignId} className={cpaAlert ? 'bg-destructive-soft/40' : undefined}>
+                  <Td className="h-auto py-2">
+                    <div className="max-w-[280px] truncate font-medium">{c.campaignName}</div>
+                    <div className="text-[12px] text-muted-foreground">{getSubLabel(c)}</div>
+                  </Td>
+                  <Td>
+                    <span className={`${pastilla} ${statusStyles[c.status] || ''}`}>
                       {statusLabel[c.status] || c.status}
                     </span>
-                  </td>
-                  <td className="px-4 py-3 text-right tabular-nums">{fmtMoney(c.metrics.spend)}</td>
-                  <td className="px-4 py-3 text-right tabular-nums">{fmtNum(c.metrics.clicks)}</td>
-                  <td className="px-4 py-3 text-right tabular-nums text-muted-foreground">{fmtCpa(c.metrics.cpc)}</td>
-                  <td className="px-4 py-3 text-right tabular-nums">{c.crmLeadCount}</td>
-                  <td className="px-4 py-3 text-right tabular-nums">{c.crmConversionCount}</td>
-                  <td className={`px-4 py-3 text-right tabular-nums font-semibold ${cpaAlert ? 'text-destructive' : ''}`}>
+                  </Td>
+                  <Td numero>{fmtMoney(c.metrics.spend)}</Td>
+                  <Td numero>{fmtNum(c.metrics.clicks)}</Td>
+                  <Td numero className="text-muted-foreground">{fmtCpa(c.metrics.cpc)}</Td>
+                  <Td numero>{c.crmLeadCount}</Td>
+                  <Td numero>{c.crmConversionCount}</Td>
+                  <Td numero className={`font-semibold ${cpaAlert ? 'text-destructive' : ''}`}>
                     {cpaAlert && <WarningCircle size={12} weight="fill" className="inline mr-1" />}
                     {fmtCpa(c.costPerCrmConversion)}
-                  </td>
-                </tr>
+                  </Td>
+                </Fila>
               );
             })}
           </tbody>
-        </table>
+        </Tabla>
       </div>
 
-      <div className="md:hidden divide-y divide-border">
+      <div className="md:hidden">
         {campaigns.map(c => {
           const cpaAlert = c.costPerCrmConversion > CPA_ALERT_THRESHOLD;
           return (
-            <div key={c.campaignId} className={`p-4 space-y-2.5 ${cpaAlert ? 'bg-destructive-soft/40' : ''}`}>
+            <div key={c.campaignId} className={`space-y-2 border-b border-border/60 px-4 py-3 ${cpaAlert ? 'bg-destructive-soft/40' : ''}`}>
               <div className="flex items-start justify-between gap-3">
                 <div className="min-w-0">
-                  <div className="font-semibold truncate">{c.campaignName}</div>
-                  <div className="text-[10px] text-muted-foreground">{getSubLabel(c)}</div>
+                  <div className="truncate text-sm font-medium">{c.campaignName}</div>
+                  <div className="text-[12px] text-muted-foreground">{getSubLabel(c)}</div>
                 </div>
-                <span className={`px-2 py-0.5 rounded text-[10px] font-medium flex-shrink-0 ${statusStyles[c.status]}`}>
+                <span className={`${pastilla} flex-shrink-0 ${statusStyles[c.status]}`}>
                   {statusLabel[c.status] || c.status}
                 </span>
               </div>
               <div className="grid grid-cols-3 gap-2 text-sm">
                 <div>
-                  <div className="text-xs text-muted-foreground">Gasto</div>
+                  <div className="text-[12px] text-muted-foreground">Gasto</div>
                   <div className="tabular-nums">{fmtMoney(c.metrics.spend)}</div>
                 </div>
                 <div>
-                  <div className="text-xs text-muted-foreground">Prospectos CRM</div>
+                  <div className="text-[12px] text-muted-foreground">Prospectos CRM</div>
                   <div className="tabular-nums">{c.crmLeadCount}</div>
                 </div>
                 <div>
-                  <div className="text-xs text-muted-foreground">CPA real</div>
+                  <div className="text-[12px] text-muted-foreground">CPA real</div>
                   <div className={`tabular-nums font-semibold ${cpaAlert ? 'text-destructive' : ''}`}>
                     {cpaAlert && <WarningCircle size={11} weight="fill" className="inline mr-0.5" />}
                     {fmtCpa(c.costPerCrmConversion)}
                   </div>
                 </div>
               </div>
-              <div className="flex items-center gap-3 text-xs text-muted-foreground">
+              <div className="flex items-center gap-3 text-[12px] text-muted-foreground">
                 <span>{fmtNum(c.metrics.clicks)} clicks</span>
                 <span>·</span>
                 <span>CPC {fmtCpa(c.metrics.cpc)}</span>
@@ -296,10 +299,10 @@ export function CampaignTable({ campaigns, statusStyles, statusLabel, getSubLabe
 
 export function ErrorState({ message }: { message: string }) {
   return (
-    <div className="p-8 text-center text-sm">
+    <div className="px-4 py-8 text-center text-sm lg:px-6">
       <WarningCircle size={28} className="text-destructive mx-auto mb-2" weight="regular" />
       <p className="text-destructive font-semibold mb-1">No se pudieron cargar las campanas</p>
-      <p className="text-xs text-muted-foreground">{message}</p>
+      <p className="text-[12.5px] text-muted-foreground">{message}</p>
     </div>
   );
 }
