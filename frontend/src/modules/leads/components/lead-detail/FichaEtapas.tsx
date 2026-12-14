@@ -13,6 +13,9 @@ import { diaYMes, euros, haceCuanto } from './fechasDeLaFicha';
  */
 interface Etapa { nombre: string; detalle: string; hecha: boolean; problema?: boolean }
 
+/** La primera letra en mayúscula: «Entró el 6 sept», no «entró el 6 sept». */
+const conMayuscula = (s: string) => (s ? s.charAt(0).toLocaleUpperCase('es') + s.slice(1) : s);
+
 export function etapasDeLaFicha(lead: Lead, r: Pick<ResumenDeLaFicha, 'ventas' | 'cuotas' | 'campus' | 'diplomas'>): Etapa[] {
   const venta = r.ventas[0];
   const etapas: Etapa[] = [];
@@ -55,7 +58,7 @@ export function etapasDeLaFicha(lead: Lead, r: Pick<ResumenDeLaFicha, 'ventas' |
   } else {
     etapas.push({ nombre: 'Diploma', detalle: 'cuando termine', hecha: false });
   }
-  return etapas;
+  return etapas.map((e) => ({ ...e, detalle: conMayuscula(e.detalle) }));
 }
 
 export default function FichaEtapas({ lead, resumen }: { lead: Lead; resumen: ResumenDeLaFicha }) {

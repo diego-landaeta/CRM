@@ -34,6 +34,9 @@ import { euros, haceCuanto } from './fechasDeLaFicha';
  * Sus datos de contacto (con «Editar» y el origen) y «Duplicados y fusión» van en
  * «Datos de contacto», la primera opción del «⋮», en una hoja que sube desde abajo.
  */
+/** La primera letra en mayúscula: «Entró el 6 sept», no «entró el 6 sept». */
+const conMayuscula = (s: string) => (s ? s.charAt(0).toLocaleUpperCase('es') + s.slice(1) : s);
+
 export type PestanaMovil = 'resumen' | 'actividad' | 'cuotas' | 'campus';
 
 // Las medidas de la propuesta: bloques de 16 × 22 con su línea fina debajo y un
@@ -83,7 +86,7 @@ export function recorridoEnCorto(lead: Lead, r: Pick<ResumenDeLaFicha, 'ventas' 
   filas.push(diploma
     ? { nombre: 'Diploma', valor: leerDiplomaDeLaFicha(diploma).rotulo.toLowerCase() }
     : { nombre: 'Diploma', valor: 'cuando termine', pendiente: true });
-  return filas;
+  return filas.map((f) => ({ ...f, valor: conMayuscula(f.valor) }));
 }
 
 /** Un botón redondo de 44 px con su rótulo debajo. */
