@@ -7,7 +7,10 @@ import { Link, useNavigate, useParams } from 'react-router-dom';
 import client from '@/shared/api/client';
 import { formatDate } from '@/shared/lib/format';
 import PageHeader from '@/shared/components/ui/PageHeader';
-import KpiCard from '@/shared/components/ui/KpiCard';
+import { FranjaCifras, CifraFranja } from '@/shared/components/ui/FranjaCifras';
+import { Pantalla, Seccion } from '@/shared/components/ui/Seccion';
+import { Tabla, Th, Td, Fila } from '@/shared/components/ui/Tabla';
+import { Button } from '@/shared/components/ui/button';
 import EmptyState from '@/shared/components/ui/EmptyState';
 import { SkeletonCard } from '@/shared/components/ui/SkeletonTable';
 import { toast } from '@/shared/hooks/useToast';
@@ -31,7 +34,7 @@ import LinkDeCuotaCancelada from '@/modules/links-pago/components/LinkDeCuotaCan
 // «Enviar factura automáticamente: Sí / No» y el correo (#764, 24/11).
 import FacturaAutomaticaVentaCard from '@/modules/factura-automatica/components/FacturaAutomaticaVentaCard';
 import {
-  CurrencyEur, CheckCircle, Wallet, Receipt, ArrowLeft, Calendar,
+  Receipt, ArrowLeft, Calendar,
   WarningCircle, CreditCard, ClockCounterClockwise,
 } from '@phosphor-icons/react';
 
@@ -86,7 +89,7 @@ function Chip({ tone, children }: { tone: 'ok' | 'warn' | 'bad' | 'mute'; childr
     bad: 'bg-destructive-soft text-destructive-soft-foreground',
     mute: 'bg-muted text-muted-foreground',
   };
-  return <span className={`px-2 py-0.5 rounded text-[10px] font-semibold whitespace-nowrap ${tones[tone]}`}>{children}</span>;
+  return <span className={`inline-flex h-[20px] items-center whitespace-nowrap rounded-[6px] px-1.5 text-[12px] font-medium ${tones[tone]}`}>{children}</span>;
 }
 
 export default function SaleDetailPage() {
@@ -143,7 +146,7 @@ export default function SaleDetailPage() {
         icon={WarningCircle}
         title="No se ha podido cargar la venta"
         description="La venta sigue ahí: el servidor no ha respondido. Vuelve a intentarlo."
-        action={<button type="button" onClick={() => setRecarga((n) => n + 1)} className="inline-flex items-center h-9 px-4 rounded-md border border-border bg-card text-sm font-semibold hover:bg-muted">Reintentar</button>}
+        action={<Button type="button" variant="outline" onClick={() => setRecarga((n) => n + 1)}>Reintentar</Button>}
       />
     );
   }
@@ -164,16 +167,20 @@ export default function SaleDetailPage() {
   const noCuadra = guardado != null && Math.abs(Number(guardado) - Number(venta.importe_pagado || 0)) > 0.005;
 
   return (
-    // El margen de scroll, como en Ventas (#941): la barra fija de arriba no
-    // tapa lo que señala el recorrido de las cuotas (#928).
-    <div className="space-y-5 pb-8 [&_[data-recorrido]]:scroll-mt-40 max-sm:[&_[data-recorrido]]:scroll-mt-64">
+    // Rediseño #1441: de borde a borde, como la ficha. Las cifras en franja, los
+    // avisos como franjas, los datos a la izquierda y las cuotas y los pagos en
+    // secciones con Tabla.
+    // El margen de scroll del recorrido (#941, #928) lo pone Pantalla; en el móvil, más.
+    <Pantalla className="max-sm:[&_[data-recorrido]]:scroll-mt-64">
+      <div className="border-b border-border px-4 py-1 lg:px-6">
       <button
         type="button"
         onClick={() => navigate(-1)}
-        className="inline-flex items-center gap-1.5 min-h-8 text-sm text-muted-foreground hover:text-foreground"
+        className="inline-flex items-center gap-1.5 min-h-8 text-[13px] text-muted-foreground hover:text-foreground"
       >
         <ArrowLeft size={14} weight="bold" /> Volver
       </button>
+      </div>
 
       <PageHeader
         // El nombre lleva a la ficha del cliente (#1390): sobra el botón «Ficha del
@@ -198,48 +205,39 @@ export default function SaleDetailPage() {
         }
       />
 
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
-        <KpiCard icon={CurrencyEur} iconBg="bg-primary/10 text-primary"
-          label="Importe de la venta" value={fmt(venta.importe_total)} />
-        <KpiCard icon={CheckCircle} iconBg="bg-success-soft text-success-soft-foreground"
-          label="Cobrado" value={fmt(venta.importe_pagado)}
-          badge={pagos.length ? `${pagos.length} pago${pagos.length === 1 ? '' : 's'}` : null}
-          badgeColor="bg-success-soft text-success-soft-foreground" />
-        <KpiCard icon={Wallet} iconBg={pendiente > 0
-          ? 'bg-warning-soft text-warning-soft-foreground'
-          : 'bg-muted text-muted-foreground'}
-          label="Pendiente" value={fmt(pendiente)}
-          badge={cuotasPend.length ? `${cuotasPend.length} cuota${cuotasPend.length === 1 ? '' : 's'}` : null}
-          badgeColor="bg-warning-soft text-warning-soft-foreground" trend="down" />
-        <KpiCard icon={WarningCircle} iconBg={cuotasVenc.length
-          ? 'bg-destructive-soft text-destructive-soft-foreground'
-          : 'bg-muted text-muted-foreground'}
-          label="Cuotas vencidas" value={String(cuotasVenc.length)} trend="down" />
-      </div>
+      <FranjaCifras etiqueta="Las cifras de la venta">
+        <CifraFranja titulo="Importe de la venta" cifra={fmt(venta.importe_total)} />
+        <CifraFranja titulo="Cobrado" cifra={<span className="text-success">{fmt(venta.importe_pagado)}</span>}
+          detalle={pagos.length ? `${pagos.length} pago${pagos.length === 1 ? '' : 's'}` : null} />
+        <CifraFranja titulo="Pendiente" cifra={<span className={pendiente > 0 ? 'text-warning' : undefined}>{fmt(pendiente)}</span>}
+          detalle={cuotasPend.length ? `${cuotasPend.length} cuota${cuotasPend.length === 1 ? '' : 's'}` : null} />
+        <CifraFranja titulo="Cuotas vencidas"
+          cifra={<span className={cuotasVenc.length ? 'text-destructive' : undefined}>{String(cuotasVenc.length)}</span>} />
+      </FranjaCifras>
 
       {/* #692: «Cobrado» es lo que suman los pagos de abajo. Si el importe que
           guardaba la venta dice otra cosa, se avisa: se corrige venta a venta. */}
       {noCuadra && (
-        <p role="alert" className="text-xs rounded-md border border-warning/40 bg-warning-soft text-warning-soft-foreground px-3 py-2">
+        <p role="alert" className="border-b border-border bg-warning-soft px-4 py-2 text-[13px] text-warning-soft-foreground lg:px-6">
           El cobrado que tenía apuntado la venta ({fmt(guardado)}) no coincide con sus pagos registrados
           ({fmt(venta.importe_pagado)}). Aquí se cuenta lo de los pagos. Hay que revisarla: o falta apuntar un pago o sobra el importe.
         </p>
       )}
       {cobradoDeMas > 0.005 && (
-        <p role="note" data-recorrido="venta-cobrado-de-mas" className="text-xs rounded-md border border-warning/40 bg-warning-soft text-warning-soft-foreground px-3 py-2">
+        <p role="note" data-recorrido="venta-cobrado-de-mas" className="border-b border-border bg-warning-soft px-4 py-2 text-[13px] text-warning-soft-foreground lg:px-6">
           Sus pagos suman {fmt(cobradoDeMas)} más que el importe de la venta. Suele ser un cobro repetido o un importe mal puesto.
         </p>
       )}
 
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
+      <div className="grid grid-cols-1 border-b border-border lg:grid-cols-3">
         {/* Primera columna: los datos y quien la vendio, uno debajo del otro. */}
-        <div className="space-y-4">
-        <div className="bg-card border border-border rounded-lg p-4 space-y-2.5 text-sm">
-          <h3 className="font-semibold mb-1">Datos de la venta</h3>
+        <div className="max-lg:border-b max-lg:border-border lg:border-r lg:border-border">
+        <Seccion titulo="Datos de la venta">
+        <div className="space-y-2.5 text-[13px]">
           {/* Con varias líneas, sus cursos en una lista con su cantidad, en vez
               del «1x A + 2x B» que se guardaba en el nombre (#223). */}
           {(venta.items?.length ?? 0) > 1 && (
-            <div className="pb-2.5 border-b border-border">
+            <div className="pb-2.5 border-b border-border/60">
               <span className="text-muted-foreground">Cursos</span>
               <ul className="mt-1 space-y-1" aria-label="Cursos de la venta">
                 {venta.items!.map((it) => (
@@ -287,16 +285,19 @@ export default function SaleDetailPage() {
             </div>
           )}
           {deAnteriores.length > 0 && (
-            <p className="pt-2 text-[11px] text-warning-soft-foreground flex items-start gap-1.5">
+            <p className="pt-2 text-[12px] text-warning-soft-foreground flex items-start gap-1.5">
               <ClockCounterClockwise size={13} weight="bold" className="mt-0.5 flex-shrink-0" />
               {deAnteriores.length} cuota{deAnteriores.length === 1 ? '' : 's'} de esta venta se cobraron bajo la facturación anterior.
             </p>
           )}
           {venta.notas_pago && (
-            <p className="pt-2 text-[11px] text-muted-foreground whitespace-pre-line border-t border-border">{venta.notas_pago}</p>
+            <p className="pt-2 text-[12px] text-muted-foreground whitespace-pre-line border-t border-border/60">{venta.notas_pago}</p>
           )}
         </div>
+        </Seccion>
 
+        {/* El resto de la columna: sus bloques, uno debajo de otro. */}
+        <div className="space-y-4 px-4 py-4 empty:hidden lg:px-6">
         {/* Quien vendio, y si la venta esta repartida entre dos gestoras. */}
         <RepartoVentaCard conversionId={venta.id} />
         <FacturaAutomaticaVentaCard conversionId={venta.id} />
@@ -311,15 +312,13 @@ export default function SaleDetailPage() {
           <LinksDePagoCard projectId={venta.project_id} leadId={venta.lead_id} conversionId={venta.id} conRecorrido />
         )}
         </div>
+        </div>
 
-        <div className="bg-card border border-border rounded-lg p-4 lg:col-span-2" data-recorrido="venta-cuotas">
-          <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-            <h3 className="font-semibold">Plan de cuotas</h3>
-            {/* Qué documento lleva cada cuota y qué hacer si falta (CRM#1338). */}
-            {cuotas.length > 0 && <VerRecorrido id="cuotas-y-facturas" />}
-          </div>
+        <Seccion titulo="Plan de cuotas" sinRelleno className="border-b-0 lg:col-span-2" data-recorrido="venta-cuotas"
+          /* Qué documento lleva cada cuota y qué hacer si falta (CRM#1338). */
+          accion={cuotas.length > 0 ? <VerRecorrido id="cuotas-y-facturas" /> : null}>
           {cuotasCanceladas.length > 0 && (
-            <p role="alert" className="mb-3 rounded-md bg-destructive-soft px-3 py-2 text-xs text-destructive-soft-foreground flex items-start gap-1.5">
+            <p role="alert" className="flex items-start gap-1.5 border-y border-border bg-destructive-soft px-4 py-2 text-[13px] text-destructive-soft-foreground lg:px-6">
               <WarningCircle size={14} weight="fill" className="mt-0.5 flex-shrink-0" aria-hidden="true" />
               <span>
                 Stripe ya no cobrará sola{cuotasCanceladas.length === 1 ? ' la cuota' : 's las cuotas'}{' '}
@@ -331,15 +330,14 @@ export default function SaleDetailPage() {
           {cuotas.length === 0 ? (
             <EmptyState icon={Calendar} title="Sin plan de cuotas" description="Esta venta no está fraccionada." />
           ) : (
-            <div className="overflow-x-auto">
-              <table className="tabla-cifras w-full text-sm">
-                <thead className="text-[11px] text-muted-foreground border-b border-border">
+              <Tabla className="tabla-cifras">
+                <thead>
                   <tr>
-                    <th className="text-left py-2 font-bold">#</th>
-                    <th className="text-left py-2 font-bold">Vence</th>
-                    <th className="text-right py-2 font-bold">Importe</th>
-                    <th className="text-left py-2 font-bold pl-4" data-recorrido="venta-cuotas-estado">Estado</th>
-                    <th className="hidden sm:table-cell text-left py-2 font-bold" data-recorrido="venta-cuotas-factura">Factura</th>
+                    <Th>#</Th>
+                    <Th>Vence</Th>
+                    <Th numero>Importe</Th>
+                    <Th data-recorrido="venta-cuotas-estado">Estado</Th>
+                    <Th className="hidden sm:table-cell" data-recorrido="venta-cuotas-factura">Factura</Th>
                   </tr>
                 </thead>
                 <tbody>
@@ -348,13 +346,13 @@ export default function SaleDetailPage() {
                     const vencida = !cobrada && new Date(c.fecha_vencimiento) < new Date();
                     const anterior = (c.notas || '').toLowerCase().includes('facturacion anterior');
                     return (
-                      <tr key={c.id} className="border-b border-border/50 last:border-0">
-                        <td className="py-2 font-semibold tabular-nums">{c.numero}</td>
-                        <td className="py-2 text-muted-foreground">{fecha(c.fecha_vencimiento)}</td>
-                        <td className="py-2 text-right tabular-nums font-medium">
+                      <Fila key={c.id}>
+                        <Td className="font-medium tabular-nums">{c.numero}</Td>
+                        <Td className="text-muted-foreground">{fecha(c.fecha_vencimiento)}</Td>
+                        <Td numero className="font-medium">
                           {fmt(cobrada ? c.importe_cobrado : c.importe_previsto)}
-                        </td>
-                        <td className="py-2 pl-4">
+                        </Td>
+                        <Td className="whitespace-normal py-2">
                           <div className="flex items-center gap-1.5 flex-wrap">
                             {cobrada
                               ? <Chip tone="ok">Cobrada {fecha(c.fecha_cobro)}</Chip>
@@ -373,7 +371,7 @@ export default function SaleDetailPage() {
                             )}
                           </div>
                           {cobrada && incidenciaDe(c.incidencia) && c.incidencia_nota && (
-                            <p className="mt-1 text-[11px] text-muted-foreground">{c.incidencia_nota}</p>
+                            <p className="mt-1 text-[12px] text-muted-foreground">{c.incidencia_nota}</p>
                           )}
                           {/* En el móvil la columna «Factura» quedaba fuera, tras desplazar la
                               tabla: el documento va aquí, debajo del estado (CRM#1338). */}
@@ -385,79 +383,78 @@ export default function SaleDetailPage() {
                           )}
                           {!cobrada && c.cobro_auto_cancelado_el && (
                             <div className="mt-1 space-y-1">
-                              <p className="text-[11px] text-muted-foreground">
+                              <p className="text-[12px] text-muted-foreground">
                                 Stripe, el {fecha(c.cobro_auto_cancelado_el)}
                                 {c.cobro_auto_cancelado_motivo ? `: ${c.cobro_auto_cancelado_motivo}` : ''}
                               </p>
                               <LinkDeCuotaCancelada conversionId={venta.id} cuotaId={c.id} nombre={venta.lead_nombre} />
                             </div>
                           )}
-                        </td>
-                        <td className="hidden sm:table-cell py-2">
+                        </Td>
+                        <Td className="hidden sm:table-cell">
                           {documentos.get(c.id)
                             ? <DocumentoCuota doc={documentos.get(c.id)!} conversionId={venta.id} primera={i === 0}
                                 onEmitida={() => setRecarga((n) => n + 1)} />
                             : c.factura_codigo
-                              ? <span className="font-mono text-[11px] whitespace-nowrap">{c.factura_codigo}</span>
-                              : <span className="text-muted-foreground text-[11px]">—</span>}
-                        </td>
-                      </tr>
+                              ? <span className="font-mono text-[12px] whitespace-nowrap">{c.factura_codigo}</span>
+                              : <span className="text-muted-foreground text-[12px]">—</span>}
+                        </Td>
+                      </Fila>
                     );
                   })}
                 </tbody>
-              </table>
-            </div>
+              </Tabla>
           )}
-        </div>
+        </Seccion>
       </div>
 
+      {/* Cobro automático de las cuotas con Stripe (309) y enlazar con Stripe: sus bloques. */}
+      <div className="space-y-4 border-b border-border px-4 py-4 empty:hidden lg:px-6">
       {/* Cobro automático de las cuotas con Stripe (309): tarjeta guardada y cuota a cuota. */}
       <CobroAutomaticoVenta conversionId={venta.id} />
 
       <EnlazarStripeCard conversionId={venta.id} onEnlazado={() => setRecarga((n) => n + 1)} />
+      </div>
 
-      <div className="bg-card border border-border rounded-lg p-4" data-recorrido="venta-pagos">
-        <h3 className="font-semibold mb-3">Pagos registrados ({pagos.length})</h3>
+      <Seccion titulo={`Pagos registrados (${pagos.length})`} sinRelleno data-recorrido="venta-pagos">
         {pagos.length === 0 ? (
           <EmptyState icon={CreditCard} title="Sin pagos" description="Todavía no se ha registrado ningún cobro." />
         ) : (
-          <div className="overflow-x-auto">
-            <table className="tabla-cifras w-full text-sm">
-              <thead className="text-[11px] text-muted-foreground border-b border-border">
+            <Tabla className="tabla-cifras">
+              <thead>
                 <tr>
-                  <th className="text-left py-2 font-bold">Fecha</th>
-                  <th className="text-right py-2 font-bold">Importe</th>
-                  <th className="text-left py-2 font-bold pl-4">Cuota</th>
-                  <th className="text-left py-2 font-bold">Método</th>
-                  <th className="text-left py-2 font-bold">Factura</th>
-                  <th className="text-left py-2 font-bold">Notas</th>
+                  <Th>Fecha</Th>
+                  <Th numero>Importe</Th>
+                  <Th>Cuota</Th>
+                  <Th>Método</Th>
+                  <Th>Factura</Th>
+                  <Th>Notas</Th>
                 </tr>
               </thead>
               <tbody>
                 {pagos.map((pg) => (
-                  <tr key={pg.id} className="border-b border-border/50 last:border-0">
-                    <td className="py-2 text-muted-foreground whitespace-nowrap">{fecha(pg.fecha)}</td>
-                    <td className="py-2 text-right tabular-nums font-semibold text-success">{fmt(pg.importe)}</td>
-                    <td className="py-2 pl-4">{pg.cuota_numero ? <Chip tone="mute">Cuota {pg.cuota_numero}</Chip> : <span className="text-muted-foreground">—</span>}</td>
-                    <td className="py-2">
+                  <Fila key={pg.id}>
+                    <Td className="text-muted-foreground">{fecha(pg.fecha)}</Td>
+                    <Td numero className="font-medium text-success">{fmt(pg.importe)}</Td>
+                    <Td>{pg.cuota_numero ? <Chip tone="mute">Cuota {pg.cuota_numero}</Chip> : <span className="text-muted-foreground">—</span>}</Td>
+                    <Td>
                       {pg.pagado_por_stripe ? <Chip tone="mute">Stripe</Chip> : (pg.metodo || '—')}
-                    </td>
-                    <td className="py-2">
+                    </Td>
+                    <Td>
                       {pg.factura_codigo
-                        ? <span className="font-mono text-[11px] whitespace-nowrap">{pg.factura_codigo}</span>
+                        ? <span className="font-mono text-[12px] whitespace-nowrap">{pg.factura_codigo}</span>
                         : <Chip tone="warn">Sin factura</Chip>}
                       {pg.factura_envio_nota && (
-                        <span className="block text-[10px] text-warning-soft-foreground">{pg.factura_envio_nota}</span>
+                        <span className="block text-[12px] text-warning-soft-foreground">{pg.factura_envio_nota}</span>
                       )}
-                    </td>
-                    <td className="py-2 text-[11px] text-muted-foreground max-w-[240px] truncate" title={pg.notas || ''}>{pg.notas || '—'}</td>
-                  </tr>
+                    </Td>
+                    <Td className="text-[12.5px] text-muted-foreground max-w-[240px] truncate" title={pg.notas || ''}>{pg.notas || '—'}</Td>
+                  </Fila>
                 ))}
               </tbody>
-            </table>
-          </div>
+            </Tabla>
         )}
-      </div>
-    </div>
+      </Seccion>
+    </Pantalla>
   );
 }
