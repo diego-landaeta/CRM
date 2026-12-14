@@ -13,7 +13,7 @@ import { cn } from '@/shared/lib/utils';
  *
  * `Pantalla` deshace el relleno del contenido: todo va de borde a borde, sin
  * tarjetas, separado por líneas finas. `Seccion` es un bloque de la pantalla:
- * título de 14 en seminegrita (16 px arriba, 24 a los lados) con su acción a la
+ * título de 14 en seminegrita (16 px arriba, 6 abajo, 24 a los lados, como «Necesita tu atención» de Hoy) con su acción a la
  * derecha, y el contenido debajo. `sinRelleno` cuando lo de dentro ya llega al
  * borde (una tabla, una lista de filas). `Pantalla` ya lleva el margen de scroll de
  * lo que señala el recorrido guiado: la barra fija de arriba no lo tapa.
@@ -50,7 +50,7 @@ export function Seccion({ titulo, detalle, accion, sinRelleno = false, 'data-rec
   const id = useId();
   return (
     <section aria-labelledby={id} data-recorrido={recorrido} className={cn('border-b border-border bg-card', className)}>
-      <div className="flex items-start justify-between gap-3 px-4 pb-2 pt-4 lg:px-6">
+      <div className="flex items-start justify-between gap-3 px-4 pb-1.5 pt-4 lg:px-6">
         <div className="min-w-0">
           <h2 id={id} className="text-sm font-semibold">{titulo}</h2>
           {detalle && <p className="mt-0.5 text-[12.5px] text-muted-foreground">{detalle}</p>}
