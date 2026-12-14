@@ -21,6 +21,7 @@ const { getGestoresStats } = await import('../src/modules/sales/sales.goals.js')
 const { _internos } = await import('../src/jobs/resumenDiarioScheduler.js');
 const { findAll } = await import('../src/modules/users/user.model.js');
 const { miPuesto } = await import('../src/modules/reports/report.model.js');
+const leadModel = await import('../src/modules/leads/lead.model.js');
 
 const app = express();
 app.use(express.json());
@@ -213,5 +214,17 @@ describe('GET /ya-no-trabajan', () => {
     expect(res.status).toBe(200);
     expect(res.body.data).toContain(GESTORA_BAJA.id);
     expect(res.body.data).not.toContain(GESTORA_NORMAL.id);
+  });
+});
+
+describe('responsable forzado por email (webhook de Make)', () => {
+  it('findUserByEmail no devuelve a quien ya no trabaja aquí', async () => {
+    const u = await leadModel.findUserByEmail(GESTORA_BAJA.email);
+    expect(u).toBeNull();
+  });
+
+  it('sigue devolviendo con normalidad a quien trabaja', async () => {
+    const u = await leadModel.findUserByEmail(GESTORA_NORMAL.email);
+    expect(u?.id).toBe(GESTORA_NORMAL.id);
   });
 });
