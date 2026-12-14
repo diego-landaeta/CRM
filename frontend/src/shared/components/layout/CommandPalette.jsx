@@ -24,11 +24,15 @@ import { CERTIFEX_PANEL } from '@/shared/lib/certifexPanel';
 import { tipoDelMenu } from '@/shared/lib/proyectosIA';
 import { rolesDe } from '@/shared/lib/roles';
 import client from '@/shared/api/client';
+import { abrirChatCrm } from '@/shared/lib/abrirChatCrm';
 import Iniciales from '@/shared/components/ui/Iniciales';
 import { STATUS_LABELS, STATUS_STYLES } from '@/shared/components/ui/StatusBadge';
 import {
   MagnifyingGlass,
   SquaresFour,
+  LinkSimple,
+  ChatCircle,
+  NoteBlank,
   Package,
   User,
   ArrowRight,
@@ -639,10 +643,21 @@ export default function CommandPalette() {
         })),
       });
     }
-    if (actionMatches.length > 0) {
+    // Lo que se hace con la primera persona encontrada, sin abrir antes su ficha (#1441):
+    // cobrarle, escribirle o apuntarle una nota. Cada una, con el permiso que pide en la ficha.
+    const primera = leadResults[0];
+    const conPersona = primera ? [
+      can('links_pago.crear') && { id: 'persona-cobrar', label: `Enviar link de pago a ${primera.nombre}`, icon: LinkSimple,
+        run: () => navigate(`/prospectos/${primera.id}?accion=cobrar`) },
+      primera.telefono && { id: 'persona-whatsapp', label: `Escribir por WhatsApp a ${primera.nombre}`, icon: ChatCircle,
+        run: () => { abrirChatCrm({ leadId: primera.id, telefono: primera.telefono }).then((d) => navigate(d || `/prospectos/${primera.id}`)); } },
+      { id: 'persona-nota', label: `Añadir nota a ${primera.nombre}`, icon: NoteBlank,
+        run: () => navigate(`/prospectos/${primera.id}?accion=nota`) },
+    ].filter(Boolean) : [];
+    if (conPersona.length > 0 || actionMatches.length > 0) {
       out.push({
         label: 'Acciones',
-        items: actionMatches.map((a) => ({ type: 'action', ...a })),
+        items: [...conPersona, ...actionMatches].map((a) => ({ type: 'action', ...a })),
       });
     }
     if (sectionMatches.length > 0) {
@@ -703,7 +718,7 @@ export default function CommandPalette() {
       sublabel: [c.nombre_corto, c.categoria, legible(c.estado)].filter(Boolean).join(' · '),
     }));
     return out;
-  }, [query, recents, quickActions, projectActions, pages, busca, can, activeProject?.modules, activeProject?.type, activeProject?.sidebar_labels, leadResults, productResults, otros, projects]);
+  }, [query, recents, quickActions, projectActions, pages, busca, can, navigate, activeProject?.modules, activeProject?.type, activeProject?.sidebar_labels, leadResults, productResults, otros, projects]);
 
   const flatItems = useMemo(() => groups.flatMap((g) => g.items), [groups]);
 
@@ -743,6 +758,10 @@ export default function CommandPalette() {
     } else if (e.key === 'ArrowUp') {
       e.preventDefault();
       setSelectedIdx((prev) => Math.max(prev - 1, 0));
+    } else if (e.key === 'Tab' && !e.shiftKey) {
+      // Tab salta a las acciones (las de la persona encontrada, si las hay).
+      const i = flatItems.findIndex((it) => it.type === 'action');
+      if (i >= 0) { e.preventDefault(); setSelectedIdx(i); }
     } else if (e.key === 'Enter' && flatItems[selectedIdx]) {
       e.preventDefault();
       executeItem(flatItems[selectedIdx]);
@@ -846,8 +865,11 @@ export default function CommandPalette() {
         <div className="hidden sm:flex items-center gap-4 border-t border-border px-[18px] py-[9px] text-xs text-tenue">
           <span className="flex items-center gap-1"><kbd className="rounded border border-border px-1 font-sans text-[11px] font-normal">↑↓</kbd> moverse</span>
           <span className="flex items-center gap-1"><kbd className="rounded border border-border px-1 font-sans text-[11px] font-normal">Enter</kbd> abrir</span>
-          <span className="flex items-center gap-1"><kbd className="rounded border border-border px-1 font-sans text-[11px] font-normal">?</kbd> atajos</span>
-          {activeProject?.nombre && (
+          {flatItems.some((it) => it.type === 'action')
+            ? <span className="flex items-center gap-1"><kbd className="rounded border border-border px-1 font-sans text-[11px] font-normal">Tab</kbd> ver acciones</span>
+            : <span className="flex items-center gap-1"><kbd className="rounded border border-border px-1 font-sans text-[11px] font-normal">?</kbd> atajos</span>}
+          {/* Con un solo campus no hace falta decir en cuál se busca. */}
+          {activeProject?.nombre && (projects || []).length > 1 && (
             <span className="ml-auto truncate min-w-0">en <strong>{activeProject.nombre}</strong></span>
           )}
         </div>

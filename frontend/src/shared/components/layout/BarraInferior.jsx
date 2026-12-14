@@ -1,5 +1,5 @@
 import { Link, useLocation } from 'react-router-dom';
-import { Tray, ChatCircle, MagnifyingGlass, UserPlus, List } from '@phosphor-icons/react';
+import { IconoHoy, IconoWhatsApp, IconoBuscar, IconoProspectos, IconoVista } from '@/shared/components/ui/iconosDelMenu';
 import { useAuth } from '@/contexts/AuthContext';
 import { useProjectContext } from '@/contexts/ProjectContext';
 import usePermission from '@/shared/hooks/usePermission';
@@ -46,10 +46,10 @@ export default function BarraInferior({ masAbierto = false, onMas, onIr }) {
   const cuentaWhatsapp = useCuentaDelMenu('whatsapp');
 
   const atajos = [
-    ruta('/') && { to: '/', label: 'Hoy', icon: Tray, activo: pathname === '/', cuenta: cuentaHoy },
-    whatsapp && { to: whatsapp, label: 'WhatsApp', icon: ChatCircle, activo: pathname.startsWith('/whatsapp'), cuenta: cuentaWhatsapp },
-    { buscar: true, label: 'Buscar', icon: MagnifyingGlass },
-    ruta('/prospectos') && { to: '/prospectos', label: 'Prospectos', icon: UserPlus, activo: pathname.startsWith('/prospectos') },
+    ruta('/') && { to: '/', label: 'Hoy', icon: IconoHoy, activo: pathname === '/', cuenta: cuentaHoy },
+    whatsapp && { to: whatsapp, label: 'WhatsApp', icon: IconoWhatsApp, activo: pathname.startsWith('/whatsapp'), cuenta: cuentaWhatsapp },
+    { buscar: true, label: 'Buscar', icon: IconoBuscar },
+    ruta('/prospectos') && { to: '/prospectos', label: 'Prospectos', icon: IconoProspectos, activo: pathname.startsWith('/prospectos') },
   ].filter(Boolean);
 
   return (
@@ -96,7 +96,7 @@ export default function BarraInferior({ masAbierto = false, onMas, onIr }) {
         aria-current={masAbierto ? 'page' : undefined}
         className={cn(HUECO, 'h-16', masAbierto && 'text-foreground')}
       >
-        <List size={20} weight="regular" aria-hidden="true" />
+        <IconoVista size={20} />
         Más
       </button>
     </nav>

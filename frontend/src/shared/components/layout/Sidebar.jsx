@@ -66,10 +66,11 @@ import {
   Flask, House, Funnel, Books, ChalkboardTeacher, Bank, Shuffle, ChartPieSlice, EnvelopeSimple, LinkSimple,
   Bell, Sliders, MoneyWavy, SidebarSimple, Question, GearSix,
   // Las entradas y los bloques del menú corto (#1441).
-  Tray, CheckSquare, DotsThreeCircle, Info,
+  DotsThreeCircle, Info,
   // Subir al campus (tutoras redactoras, 11/12).
   UploadSimple,
 } from '@phosphor-icons/react';
+import { IconoHoy, IconoWhatsApp, IconoTareas, IconoProspectos, IconoVentas, IconoPersonas, IconoCobros, IconoAlumnos, IconoCatalogo, IconoDinero, IconoNota, IconoCampana, IconoVista, IconoInformes, IconoConexion, IconoAvisos, IconoAyuda } from '@/shared/components/ui/iconosDelMenu';
 import { linksPagoEncendidos } from '@/shared/lib/linksPago';
 import { funcionEncendida } from '@/shared/lib/funcionesDelServidor';
 import { useAuth } from '@/contexts/AuthContext';
@@ -581,29 +582,32 @@ export const NAV_SECTIONS = reagruparMenu(SECCIONES_DE_ANTES, {
   Más: { icon: DotsThreeCircle },
   Ajustes: { icon: Gear },
   'Avisos y ayuda': { icon: Info },
-  'Hoy › Hoy': { icon: Tray },
-  'Hoy › Tareas': { icon: CheckSquare },
+  // Los iconos de las entradas, con el trazo de la propuesta (iconosDelMenu).
+  'Hoy › Hoy': { icon: IconoHoy },
+  'Hoy › WhatsApp': { icon: IconoWhatsApp },
+  'Hoy › Tareas': { icon: IconoTareas },
+  'Comercial › Prospectos': { icon: IconoProspectos },
   // El análisis de ventas y las ventas sin formación son botones de la cabecera de Ventas.
-  'Comercial › Ventas': { icon: ChartLineUp, rutasExtra: ['/finanzas/ventas-analisis', '/finanzas/ventas-sin-formacion'] },
-  'Comercial › Clientes': { icon: UserCheck },
-  'Captación › Campañas': { icon: Envelope },
-  'Captación › Formularios y web': { icon: Globe },
-  'Captación › Anuncios': { icon: Megaphone },
-  'Alumnos y campus › Tutores': { icon: GraduationCap },
-  'Alumnos y campus › Mi campus': { icon: ClipboardText },
-  'Alumnos y campus › Cursos de Moodle': { icon: Books },
-  'Dinero › Resumen': { icon: ChartBar },
-  'Dinero › Cobros': { icon: CreditCard },
-  'Dinero › Facturación': { icon: Receipt },
-  'Dinero › Pagos y equipo': { icon: HandCoins },
-  'Más › Productos': { icon: Package, pestanasExtra: [{ label: 'Formaciones', to: '/productos/formaciones' }] },
-  'Más › Informes': { icon: ChartLineUp },
-  'Ajustes › Conexiones': { icon: PlugsConnected },
+  'Comercial › Ventas': { icon: IconoVentas, rutasExtra: ['/finanzas/ventas-analisis', '/finanzas/ventas-sin-formacion'] },
+  'Comercial › Clientes': { icon: IconoPersonas },
+  'Captación › Campañas': { icon: IconoCampana },
+  'Captación › Formularios y web': { icon: IconoVista },
+  'Captación › Anuncios': { icon: IconoInformes },
+  'Alumnos y campus › Tutores': { icon: IconoAlumnos },
+  'Alumnos y campus › Mi campus': { icon: IconoAlumnos },
+  'Alumnos y campus › Cursos de Moodle': { icon: IconoCatalogo },
+  'Dinero › Resumen': { icon: IconoDinero },
+  'Dinero › Cobros': { icon: IconoCobros },
+  'Dinero › Facturación': { icon: IconoNota },
+  'Dinero › Pagos y equipo': { icon: IconoPersonas },
+  'Más › Productos': { icon: IconoCatalogo, pestanasExtra: [{ label: 'Formaciones', to: '/productos/formaciones' }] },
+  'Más › Informes': { icon: IconoInformes },
+  'Ajustes › Conexiones': { icon: IconoConexion },
   'Ajustes › Reparto de prospectos': { icon: Shuffle },
   'Ajustes › Sistema': { icon: Wrench },
   'Ajustes › Mi cuenta': { icon: UserCircle },
-  'Avisos y ayuda › Avisos': { icon: Bell },
-  'Avisos y ayuda › Ayuda': { icon: Question },
+  'Avisos y ayuda › Avisos': { icon: IconoAvisos },
+  'Avisos y ayuda › Ayuda': { icon: IconoAyuda },
 });
 
 /**

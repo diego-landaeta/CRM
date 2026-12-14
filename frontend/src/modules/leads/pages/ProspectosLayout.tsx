@@ -3,7 +3,6 @@ import { Outlet, useLocation } from 'react-router-dom';
 import { Users, ListBullets, Kanban, UsersThree } from '@phosphor-icons/react';
 import SubNav from '@/shared/components/ui/SubNav';
 import { HuecoPestanas } from '../lib/huecoPestanas';
-import useEsMovil from '@/shared/hooks/useEsMovil';
 
 const TABS = [
   { label: 'Lista', to: '/prospectos', icon: ListBullets },
@@ -21,10 +20,8 @@ export default function ProspectosLayout() {
   // la vuelta y sus propias pestañas (Todo, Notas, Llamadas…).
   const enUnaFicha = /\/prospectos\/\d+/.test(pathname);
   const [hueco, setHueco] = useState<HTMLElement | null>(null);
-  // En el móvil, la lista va como la propuesta (#1441): sin la fila de pestañas
-  // arriba. Las pestañas (Lista / Equipo, Pipeline, Proceso comercial…) no se
-  // pierden: bajan al final de la lista.
-  const pestanasAbajo = useEsMovil() && enLaLista;
+  // En el móvil, las pestañas van arriba, como en el PC (propuesta #1441).
+  const pestanasAbajo = false;
   return (
     <HuecoPestanas.Provider value={enLaLista ? hueco : null}>
       <div className="flex flex-col h-full">

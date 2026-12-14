@@ -10,7 +10,7 @@
 
 import { useEffect, useState, type ReactNode, type SelectHTMLAttributes } from 'react';
 import {
-  MagnifyingGlass, X, WarningCircle, Users, Sliders, FunnelSimple, ArrowClockwise, CaretDown,
+  MagnifyingGlass, X, WarningCircle, Users, FunnelSimple, ArrowClockwise, CaretDown,
 } from '@phosphor-icons/react';
 import SearchableSelect from '@/shared/components/ui/SearchableSelect';
 import DateRangeFilter from './DateRangeFilter';
@@ -291,7 +291,7 @@ export default function LeadsFiltersBar(props: Props) {
         onClick={() => setOpen((v) => !v)}
         aria-expanded={open}
         aria-haspopup="dialog"
-        icono={<Sliders size={16} aria-hidden="true" />}
+        icono={<FunnelSimple size={16} aria-hidden="true" />}
         cuenta={ocultos > 0 ? ocultos : null}
         cuentaTenue
         // El paso «El filtro de campus» del recorrido (#928): solo si dentro está «Proyecto».

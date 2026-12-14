@@ -43,6 +43,8 @@ interface Props {
    */
   comoMenu?: boolean;
   onFichaRapida?: () => void;
+  /** Con `comoMenu`: el «⋮» no se ve (sigue para el teclado); la fila lo abre al mantenerla pulsada. */
+  botonOculto?: boolean;
 }
 
 /**
@@ -64,6 +66,7 @@ export default function QuickActions({
   onEditTemplates,
   comoMenu = false,
   onFichaRapida,
+  botonOculto = false,
 }: Props) {
   const navigate = useNavigate();
   // Con el criterio del backend, no con «quitale lo que no sea un digito».
@@ -101,7 +104,7 @@ export default function QuickActions({
       // La fila entera abre la ficha rápida: lo pulsado aquí no sube hasta ella
       // (tampoco desde el panel, que va en un portal pero cuelga de aquí).
       <span className="inline-flex" onClick={(e) => e.stopPropagation()}>
-        <MenuAcciones flotante etiqueta={`Acciones${dueno}`} botonClassName="h-7 w-7 text-tenue">
+        <MenuAcciones flotante etiqueta={`Acciones${dueno}`} botonClassName={botonOculto ? 'sr-only h-7 w-7 bg-card focus:not-sr-only' : 'h-7 w-7 text-tenue'}>
           {onFichaRapida && (
             <OpcionMenu icono={<Eye size={16} aria-hidden="true" />} onClick={onFichaRapida} ariaLabel={`Ficha rápida${dueno}`}>
               Ficha rápida

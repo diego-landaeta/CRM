@@ -65,6 +65,7 @@ import LeadFlagBadge from '../components/LeadFlagBadge';
 import EmptyState from '@/shared/components/ui/EmptyState';
 import LeadsFiltersBar from '../components/LeadsFiltersBar';
 import QuickActions from '../components/QuickActions';
+import FilaProspectoMovil from '../components/FilaProspectoMovil';
 import ReminderQuickDialog from '../components/ReminderQuickDialog';
 import BulkActionBar from '../components/BulkActionBar';
 import usePermission from '@/shared/hooks/usePermission';
@@ -1174,12 +1175,10 @@ export default function LeadsPage() {
           {filteredLeads.map((lead) => {
             const toca = cuandoToca(lead.next_reminder_at);
             return (
-            /* Rediseño #1441: iniciales, nombre y programa; a la derecha, el estado
-               y el siguiente paso. Pulsar abre el panel; el «⋮», las acciones. */
-            <div
+            <FilaProspectoMovil
               key={lead.id}
-              onClick={() => setDrawerLeadId(lead.id)}
-              className="grid cursor-pointer grid-cols-[36px_minmax(0,1fr)_auto_auto] items-center gap-3 border-b border-border/60 px-4 py-3.5 text-[14px] leading-[1.45] transition-colors active:bg-muted/50"
+              onAbrir={() => setDrawerLeadId(lead.id)}
+              acciones={<QuickActions comoMenu botonOculto lead={lead} onFichaRapida={() => setDrawerLeadId(lead.id)} onMarkContacted={handleMarkContacted} onConvert={handleConvert} onLogInteraction={handleLogInteraction} onCreateReminder={handleCreateReminder} onEnrollSequence={(l) => setEnrollLeadId(l.id)} onSoftDelete={puedeEliminar(lead) ? (l) => setDeletingLead(l) : undefined} motivoNoEliminar={puedeEliminar(lead) ? undefined : (lead.motivo_no_eliminar || porQueNo('leads.delete', 'borrar prospectos') || undefined)} onReportSpam={(user?.role === 'superadmin' || user?.role === 'admin') ? (l) => setReportingSpamLead(l) : undefined} templates={waTemplates} projectName={activeProject?.nombre} onEditTemplates={() => navigate('/whatsapp/plantillas')} />}
             >
               <Iniciales nombre={lead.nombre} tamano="md" neutro className="text-[11px]" />
               <div className="min-w-0">
@@ -1194,10 +1193,7 @@ export default function LeadsPage() {
                   {toca ? toca.texto : '—'}
                 </div>
               </div>
-              <div className="-my-2 -mr-2" onClick={(e) => e.stopPropagation()}>
-                <QuickActions comoMenu lead={lead} onFichaRapida={() => setDrawerLeadId(lead.id)} onMarkContacted={handleMarkContacted} onConvert={handleConvert} onLogInteraction={handleLogInteraction} onCreateReminder={handleCreateReminder} onEnrollSequence={(l) => setEnrollLeadId(l.id)} onSoftDelete={puedeEliminar(lead) ? (l) => setDeletingLead(l) : undefined} motivoNoEliminar={puedeEliminar(lead) ? undefined : (lead.motivo_no_eliminar || porQueNo('leads.delete', 'borrar prospectos') || undefined)} onReportSpam={(user?.role === 'superadmin' || user?.role === 'admin') ? (l) => setReportingSpamLead(l) : undefined} templates={waTemplates} projectName={activeProject?.nombre} onEditTemplates={() => navigate('/whatsapp/plantillas')} />
-              </div>
-            </div>
+            </FilaProspectoMovil>
             );
           })}
           {!loading && leads.length === 0 && filteredLeads.length === 0 && !error && (
