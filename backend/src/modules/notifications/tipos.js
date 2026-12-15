@@ -287,6 +287,13 @@ export const TIPOS = {
     clase: ACCION, etiqueta: 'Token de Moodle rechazado', agrupa: false,
     descripcion: 'El Moodle de un campus ya no acepta el token del CRM y hay que renovarlo en Integraciones',
   },
+  // CRM#1261: un buzón de correo conectado deja de leerse (contraseña cambiada o servidor caído).
+  // A quien gestiona los buzones de su campus (`correos.buzones`), a los dos fallos seguidos y una
+  // sola vez; se retira solo cuando el buzón vuelve a leerse.
+  buzon_sin_leer: {
+    clase: ACCION, etiqueta: 'Buzón de correo sin leer', agrupa: false,
+    descripcion: 'Un buzón de correo conectado no se puede leer (contraseña cambiada o servidor caído)',
+  },
   // Campus-Moodle#24: el Moodle de un campus se ha quedado con una actualización pendiente
   // («Comprobación de plugins») y puede no dejar entrar. A los super admin, una vez por vez.
   moodle_actualizacion_pendiente: {
@@ -298,6 +305,13 @@ export const TIPOS = {
   matricula_moodle_lista: {
     clase: ACCION, etiqueta: 'Matrícula en Moodle lista', agrupa: false,
     descripcion: 'Un alumno ya ha pagado, ha llegado su día y toca matricularle en Moodle',
+  },
+  // CRM#531: Moodle (plugin 1.13.0) avisa de que un alumno ha quedado suspendido —su
+  // cuenta o un curso—, casi siempre por un impago que suspende Make. A su gestora (sin
+  // gestora, a administración del campus): pide llamarle. Uno por cambio.
+  moodle_alumno_suspendido: {
+    clase: ACCION, etiqueta: 'Suspensión en Moodle', agrupa: false,
+    descripcion: 'Se ha suspendido en Moodle la cuenta o la matrícula de un curso de alguien que llevas, con el motivo que deduce el CRM',
   },
   matricula_moodle_fallo: {
     clase: ACCION, etiqueta: 'Matrícula en Moodle fallida', agrupa: false,
@@ -337,6 +351,11 @@ export const TIPOS = {
   link_pago_abierto: {
     clase: ACCION, etiqueta: 'Link de pago abierto sin pagar', agrupa: false,
     descripcion: 'Tu alumno abrió el link de pago y no lo ha pagado',
+  },
+  // CRM#531: y cuando se le reactiva (normalmente porque ha pagado). Solo lo cuenta.
+  moodle_alumno_reactivado: {
+    clase: AVISO, etiqueta: 'Reactivación en Moodle', agrupa: false,
+    descripcion: 'Se ha reactivado en Moodle la cuenta o la matrícula de alguien que llevas, tras una suspensión',
   },
   // CRM#1107 (Diego, 24/11): el link traía su venta y caducó o se anuló sin
   // pagarse. La venta sigue pendiente y decide quien lo creó: link nuevo, pago por
