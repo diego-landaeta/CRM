@@ -2,6 +2,8 @@ import { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { X } from '@phosphor-icons/react';
 import PageHeader from '@/shared/components/ui/PageHeader';
+// El recorrido guiado de la pantalla (#941, tanda K).
+import VerRecorrido from '@/shared/components/ui/VerRecorrido';
 import RangoRapido from '@/shared/components/ui/RangoRapido';
 import { useProjectContext } from '@/contexts/ProjectContext';
 import { ponerAmbito } from '@/shared/lib/ambitoInforme';
@@ -95,12 +97,16 @@ export default function FeedbackPanelPage() {
   const abrir = (titulo: string, params: Record<string, string>, total?: number) => setDetalle({ titulo, params, total });
 
   return (
-    <div className="space-y-4">
+    /* El margen de scroll de lo que señala el recorrido (#941, tanda K): que la
+       barra fija de arriba no tape el principio de lo señalado. */
+    <div className="space-y-4 [&_[data-recorrido]]:scroll-mt-40 max-sm:[&_[data-recorrido]]:scroll-mt-64">
       <PageHeader
         title="Feedback"
         subtitle={`${nombreAmbito} · por qué no compran: lo que contestan al correo de «¿por qué has desistido?»`}
         actions={(
           <div className="flex flex-wrap items-center gap-2">
+            <VerRecorrido id="feedback" listo={!cargando} />
+            <div className="flex flex-wrap items-center gap-2" data-recorrido="feedback-ambito">
             {socDelProyecto && !activeIssuerId && (
               <button type="button" onClick={() => setSoloCampus((v) => !v)}
                 className="h-8 rounded-md border border-border bg-card px-3 text-xs font-semibold hover:bg-muted">
@@ -108,6 +114,7 @@ export default function FeedbackPanelPage() {
               </button>
             )}
             <RangoRapido valor={rango} alElegir={(r) => setRango(r)} desdeSiempre />
+            </div>
           </div>
         )}
       />
@@ -121,7 +128,7 @@ export default function FeedbackPanelPage() {
       )}
 
       {/* ── Enviados · respondidos · % ─────────────────────────────── */}
-      <section className="grid grid-cols-1 gap-3 sm:grid-cols-3" aria-label="Envíos y respuestas">
+      <section className="grid grid-cols-1 gap-3 sm:grid-cols-3" aria-label="Envíos y respuestas" data-recorrido="feedback-cifras">
         <Cifra etiqueta="Enviados" valor={t?.enviados} cargando={cargando}
           onClick={() => abrir('Enviados', { que: 'enviados' }, t?.enviados)} />
         <Cifra etiqueta="Respondidos" valor={t?.respondidos} cargando={cargando}
@@ -139,7 +146,7 @@ export default function FeedbackPanelPage() {
       )}
 
       {/* ── Por qué no compran ─────────────────────────────────────── */}
-      <section className="rounded-lg border border-border bg-card p-4">
+      <section className="rounded-lg border border-border bg-card p-4" data-recorrido="feedback-motivos">
         <h2 className="text-base font-semibold">Por qué no compran</h2>
         {!cargando && !error && totalRespuestas === 0 && (
           <p className="mt-2 text-sm text-muted-foreground">
@@ -170,7 +177,7 @@ export default function FeedbackPanelPage() {
 
       {/* ── Pregunta a pregunta ────────────────────────────────────── */}
       {(datos?.preguntas || []).some((p) => (p.clave !== 'motivo' && p.respondieron > 0) || (p.escritos || []).length > 0) && (
-        <section className="rounded-lg border border-border bg-card p-4">
+        <section className="rounded-lg border border-border bg-card p-4" data-recorrido="feedback-preguntas">
           <h2 className="text-base font-semibold">Lo que contestaron, pregunta a pregunta</h2>
           <div className="mt-3 grid grid-cols-1 gap-5 lg:grid-cols-2">
             {/* El motivo ya tiene sus barras arriba: aquí solo lo que escribieron en «Otro motivo». */}
@@ -228,7 +235,7 @@ export default function FeedbackPanelPage() {
       )}
 
       {/* ── Desglose ───────────────────────────────────────────────── */}
-      <section className="rounded-lg border border-border bg-card p-4">
+      <section className="rounded-lg border border-border bg-card p-4" data-recorrido="feedback-desglose">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h2 className="text-base font-semibold">Desglose</h2>
           {/* flex-wrap: las cuatro no caben en un móvil de 375 px. */}
@@ -307,7 +314,7 @@ export default function FeedbackPanelPage() {
 
       {/* ── Mes a mes ──────────────────────────────────────────────── */}
       {(datos?.porMes || []).length > 0 && (
-        <section className="rounded-lg border border-border bg-card p-4">
+        <section className="rounded-lg border border-border bg-card p-4" data-recorrido="feedback-meses">
           <h2 className="text-base font-semibold">Mes a mes</h2>
           <table className="mt-3 w-full text-sm">
             <thead className="text-[11px] uppercase tracking-wide text-muted-foreground">

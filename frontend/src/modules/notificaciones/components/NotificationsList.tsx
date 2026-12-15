@@ -128,8 +128,10 @@ export default function NotificationsList() {
   const sinLeer = lista.reduce((a, n) => a + n.sin_leer, 0);
 
   return (
-    <div className="bg-card border border-border rounded-xl overflow-hidden">
-      <div className="flex items-center justify-between gap-3 px-4 h-12 border-b border-border">
+    <div className="bg-card border border-border rounded-xl overflow-hidden" data-recorrido="notificaciones-lista">
+      {/* flex-wrap (#941, tanda K): a 375 px, con «Marcar todas como leídas» al
+          lado, el título se quedaba en «Tod…». Ahora el botón baja de línea. */}
+      <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 px-4 py-2 min-h-12 border-b border-border">
         <div className="flex items-center gap-2 min-w-0">
           <Bell size={16} weight="duotone" className="text-primary flex-shrink-0" />
           <h3 className="text-sm font-bold truncate">Todas las notificaciones</h3>
@@ -142,6 +144,7 @@ export default function NotificationsList() {
         {sinLeer > 0 && (
           <button
             onClick={marcarTodas} disabled={marcando}
+            data-recorrido="notificaciones-marcar"
             className="inline-flex items-center gap-1.5 h-8 px-3 rounded-md border border-border bg-card text-xs font-medium hover:bg-muted disabled:opacity-50 flex-shrink-0"
           >
             <Checks size={13} weight="bold" /> {marcando ? 'Marcando…' : 'Marcar todas como leídas'}
