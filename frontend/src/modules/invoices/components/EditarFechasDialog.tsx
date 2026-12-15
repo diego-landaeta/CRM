@@ -3,7 +3,7 @@ import { CalendarBlank, WarningCircle } from '@phosphor-icons/react';
 import { invoicesApi } from '../api/invoices.api';
 import type { Invoice } from '../api/invoices.api';
 import { toast } from '@/shared/hooks/useToast';
-import AvisoFechaEnOrden, { motivoFueraDeOrden, huecoQueCabe, type MargenFecha, type HuecoSerie } from './AvisoFechaEnOrden';
+import AvisoFechaEnOrden, { motivoFueraDeOrden, sugerenciaDeFecha, huecoQueCabe, type MargenFecha, type HuecoSerie } from './AvisoFechaEnOrden';
 
 const d10 = (v?: string | null) => (v ? String(v).slice(0, 10) : '');
 const ddmmaaaa = (iso?: string | null) => {
@@ -53,13 +53,16 @@ export default function EditarFechasDialog({ invoice, onClose, onSaved }: { invo
 
   const cambiada = fechaEmision !== d10(invoice.fecha_emision);
   const motivo = cambiada ? motivoFueraDeOrden(margen, fechaEmision) : null;
+  const sugerencia = motivo ? sugerenciaDeFecha(margen, fechaEmision) : null;
   // Por detrás de la anterior se puede arreglar moviéndola; por delante de la siguiente, no.
-  // Si la fecha cabe en un HUECO de la serie, se ofrece pasarla a ese número
+  // Si fue una errata de mes con una única fecha que sí cabe (CRM#1554), se
+  // ofrece corregirla en vez de la oferta de arrastre: es un arreglo más simple.
+  // Y si la fecha cabe en un HUECO de la serie, se ofrece pasarla a ese número
   // antes que mover las anteriores (Diego, 15/12/2026: la 0149 con fecha 10/12
   // cabía en el hueco 0143, entre la 0142 del 09/12 y la 0144 del 11/12, y el
   // diálogo proponía mover cinco facturas).
-  const hueco = motivo ? huecoQueCabe(huecos, fechaEmision, invoice.numero ?? null) : null;
-  const chocaConAnterior = !!(motivo && !hueco && margen?.desde && fechaEmision < margen.desde.fecha);
+  const hueco = motivo && !sugerencia ? huecoQueCabe(huecos, fechaEmision, invoice.numero ?? null) : null;
+  const chocaConAnterior = !!(motivo && !sugerencia && !hueco && margen?.desde && fechaEmision < margen.desde.fecha);
   const bloqueada = !!motivo && !chocaConAnterior;
   const ofertaVigente = arrastre && arrastre.para === fechaEmision ? arrastre : null;
   const ajenas = ofertaVigente?.lista.filter((a) => !a.tuya) || [];
@@ -129,7 +132,7 @@ export default function EditarFechasDialog({ invoice, onClose, onSaved }: { invo
             <input id="cambiar-fecha-emision" type="date" value={fechaEmision} onChange={(e) => { setFechaEmision(e.target.value); setError(null); }}
               className="w-full h-9 px-2 rounded border border-border bg-background text-sm" />
             {!chocaConAnterior && (
-              <div className="mt-1.5"><AvisoFechaEnOrden margen={margen} fecha={fechaEmision} original={d10(invoice.fecha_emision)}
+              <div className="mt-1.5"><AvisoFechaEnOrden margen={margen} fecha={fechaEmision} original={d10(invoice.fecha_emision)} onUsarFecha={setFechaEmision}
                 huecos={huecos} numeroActual={invoice.numero ?? null} onUsarHueco={usarHueco} /></div>
             )}
             {chocaConAnterior && !ofertaVigente && margen?.desde && (
