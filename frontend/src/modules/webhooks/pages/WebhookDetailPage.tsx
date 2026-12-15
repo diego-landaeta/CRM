@@ -1,3 +1,4 @@
+import { apiPublicUrl } from '@/shared/lib/direccionesPublicas';
 import { useEffect, useState, useCallback, lazy, Suspense } from 'react';
 import { useParams, useNavigate, Link } from 'react-router-dom';
 import {
@@ -23,7 +24,7 @@ interface DestinationOption {
 
 const DESTINATIONS: ReadonlyArray<DestinationOption> = [
   { v: 'lead', label: 'Lead / Prospecto', Icon: Users, desc: 'Crea un lead en el embudo (round-robin de gestores)' },
-  { v: 'matricula', label: 'Matrícula', Icon: GraduationCap, desc: 'Crea una solicitud de admisión en estado pendiente' },
+  { v: 'matricula', label: 'Solicitud de admisión', Icon: GraduationCap, desc: 'Crea una solicitud de admisión en estado pendiente' },
 ];
 
 type WebhookDetail = Webhook & { awaiting_sample?: boolean };
@@ -48,7 +49,7 @@ export default function WebhookDetailPage() {
         const w = res.data as WebhookDetail;
         if (w.kind !== 'webhook') {
           toast({ title: 'No es un webhook', variant: 'destructive' });
-          navigate('/captacion/webhooks', { replace: true });
+          navigate('/conexion/webhooks/prospectos', { replace: true });
           return;
         }
         setWebhook(w);
@@ -116,7 +117,7 @@ export default function WebhookDetailPage() {
     try {
       await client.delete(`/forms/${id}`);
       toast({ title: 'Eliminado' });
-      navigate('/captacion/webhooks');
+      navigate('/conexion/webhooks/prospectos');
     } catch (err: any) { toast({ title: 'Error', description: err?.data?.error, variant: 'destructive' }); }
   }
 
@@ -159,12 +160,12 @@ export default function WebhookDetailPage() {
     return (
       <div className="space-y-5 pb-8">
         <PageHeader title="Webhook no encontrado" />
-        <Link to="/captacion/webhooks" className="text-sm text-primary hover:underline">← Volver a webhooks</Link>
+        <Link to="/conexion/webhooks/prospectos" className="text-sm text-primary hover:underline">← Volver a webhooks</Link>
       </div>
     );
   }
 
-  const apiBase = `${window.location.origin}${(import.meta.env.BASE_URL || '/crm/').replace(/\/$/, '')}/api`;
+  const apiBase = apiPublicUrl('');
   const url = webhook.embed_id
     ? `${apiBase}/forms/webhook/${webhook.embed_id}`
     : null;
@@ -179,11 +180,15 @@ export default function WebhookDetailPage() {
     <div className="space-y-5 pb-8">
       <PageHeader
         title={webhook.nombre}
-        subtitle={`${webhook.submissions_count || 0} eventos recibidos · ${webhook.embed_id}`}
+        // `submissions_count` solo sube cuando el aviso se procesa bien (crea el
+        // prospecto o la matrícula, se apunta como reenvío o se salta por
+        // duplicado): los que fallan no cuentan. «Recibidos» hacía creer que no
+        // había llegado nada aunque el historial tuviera avisos.
+        subtitle={`${webhook.submissions_count || 0} procesados con éxito · ${webhook.embed_id}`}
         actions={
           <div className="flex items-center gap-2">
             <Link
-              to="/captacion/webhooks"
+              to="/conexion/webhooks/prospectos"
               aria-label="Volver"
               className="flex items-center gap-1 h-9 px-3 rounded-lg border border-border bg-secondary text-sm hover:bg-muted transition-colors"
             >
@@ -194,7 +199,7 @@ export default function WebhookDetailPage() {
               aria-label={webhook.active ? 'Apagar' : 'Encender'}
               className={`flex items-center gap-1 h-9 px-3 rounded-lg text-sm font-bold ${
                 webhook.active
-                  ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-400'
+                  ? 'bg-success-soft text-success-soft-foreground'
                   : 'bg-muted text-muted-foreground'
               }`}
             >
@@ -355,7 +360,7 @@ export default function WebhookDetailPage() {
       <section className="flex justify-end pt-2">
         <button
           onClick={remove}
-          className="flex items-center gap-1 h-9 px-3 rounded-lg border border-red-200 dark:border-red-900 bg-red-50/50 dark:bg-red-950/30 text-red-600 dark:text-red-400 text-xs font-bold hover:bg-red-100 dark:hover:bg-red-950/50 transition-colors"
+          className="flex items-center gap-1 h-9 px-3 rounded-lg border border-destructive/30 bg-destructive-soft text-destructive-soft-foreground text-xs font-bold hover:bg-destructive/20 transition-colors"
         >
           <Trash size={12} weight="bold" /> Eliminar webhook
         </button>

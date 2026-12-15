@@ -2,10 +2,14 @@ import * as salesService from './sales.service.js';
 import * as reportModel from '../reports/report.model.js';
 import * as goalsService from './sales.goals.js';
 import { createSaleSchema, facturadoQuerySchema } from './sales.validation.js';
+import { exigirFechaSiTieneCurso } from '../conversions/fecha-inicio.js';
 import { AppError } from '../../shared/utils/AppError.js';
 import { proyectosDelAmbito } from '../../shared/utils/ambito.js';
 import { tienePermiso } from '../../shared/middleware/permissions.js';
-import { alcanceComercial, acotarAlAlcance } from '../../shared/utils/roles.js';
+import { exigirNifEscrito } from '../../shared/utils/nifCliente.js';
+import { alcanceComercial, alcanceDeLider, acotarAlAlcance } from '../../shared/utils/roles.js';
+import { leerFiltroPais } from '../leads/pais.js';
+import { leerCompartidas } from '../conversions/compartidas.js';
 
 export async function create(req, res, next) {
   try {
@@ -13,6 +17,19 @@ export async function create(req, res, next) {
     if (!parsed.success) {
       throw new AppError(parsed.error.errors[0].message, 400, 'VALIDATION_ERROR');
     }
+    // «Enviar factura automáticamente»: solo quien tiene `facturas.envio_auto` (25/11).
+    const { quitarSiNoPuede } = await import('../factura-automatica/factura-automatica.envio.js');
+    await quitarSiNoPuede(req, parsed.data);
+    // LA FECHA DE INICIO DEL CURSO, OBLIGATORIA AL CERRAR LA VENTA DE UN
+    // PRODUCTO CON CURSO DE MOODLE (#767, #1036). Esta ruta es la del
+    // formulario «Registrar venta». Conciliación, la compra directa y los links
+    // de pago crean la venta por el servicio y no pasan por aquí: siguen sin
+    // ella, y entonces la matrícula va con el pago.
+    await exigirFechaSiTieneCurso({
+      project_id: parsed.data.project_id,
+      producto_contratado_id: parsed.data.producto_interes_id,
+      fecha_inicio: parsed.data.fecha_inicio,
+    });
     // EL CANDADO DE «SIN GESTORA», EN EL SERVIDOR.
     //
     // La pantalla esconde el boton a quien no puede, pero esconder no es
@@ -23,6 +40,10 @@ export async function create(req, res, next) {
         throw new AppError('No tienes permiso para registrar una venta sin gestora', 403, 'FORBIDDEN');
       }
     }
+    // El NIF que escribe la gestora al registrar la venta (CRM#1396): ni de
+    // relleno ni con la letra mal. Vacío sí: la factura pedirá «Completar datos».
+    exigirNifEscrito(parsed.data.identificacion_fiscal, undefined, parsed.data.datos_fiscales?.pais);
+    exigirNifEscrito(parsed.data.datos_fiscales?.nif, undefined, parsed.data.datos_fiscales?.pais);
     const result = await salesService.createSale(parsed.data, req.user);
     res.status(201).json({ success: true, data: result });
   } catch (err) { next(err); }
@@ -41,7 +62,10 @@ export async function topProducts(req, res, next) {
     // Gestor: forzar su propio responsableId (no puede consultar el de otros).
     // Quien lleva un equipo comercial (09/11/2026), el de su equipo.
     responsableId = acotarAlAlcance(responsableId, await alcanceComercial(req.user));
-    const result = await salesService.getTopProducts({ projectId, projectIds, limit, days, from, to, responsableId });
+    const result = await salesService.getTopProducts({
+      projectId, projectIds, limit, days, from, to, responsableId, paisEntrada: leerFiltroPais(req.query.paisEntrada),
+      compartidas: leerCompartidas(req.query.compartidas),
+    });
     // `data` sigue siendo la lista, como siempre: el panel de inicio la lee así
     // y no tiene por qué enterarse. Lo que no es un programa va aparte, y los
     // totales y las ventas sin cobro también (#225): el total lo da el
@@ -74,6 +98,8 @@ export async function facturado(req, res, next) {
       from: parsed.data.from ?? null,
       to: parsed.data.to ?? null,
       responsableId,
+      paisEntrada: leerFiltroPais(req.query.paisEntrada),
+      compartidas: leerCompartidas(parsed.data.compartidas),
     });
     res.json({ success: true, data });
   } catch (err) { next(err); }
@@ -92,8 +118,9 @@ export async function gestoresStats(req, res, next) {
     const result = await goalsService.getGestoresStats({ projectId, projectIds, periodo, from, to });
     // Quien lleva un equipo comercial (09/11/2026) ve en la tabla a su equipo,
     // no a todas. Sin equipo, como siempre (lo decide `ventas.view_equipo`).
-    const alcance = await alcanceComercial(req.user);
-    if (alcance && alcance.length > 1) {
+    // La líder de equipo (CRM#1105), también con el equipo vacío: ella sola.
+    const alcance = await alcanceDeLider(req.user);
+    if (alcance) {
       result.gestores = result.gestores.filter((g) => alcance.includes(Number(g.user_id)));
     }
     res.json({ success: true, data: result });
@@ -150,9 +177,11 @@ async function filtrosDeQuery(req) {
     from: dateRe2.test(req.query.from || '') ? req.query.from : null,
     to: dateRe2.test(req.query.to || '') ? req.query.to : null,
     responsableId,
+    // País de entrada del prospecto de cada venta (#221): un código o `sin_pais`.
+    paisEntrada: leerFiltroPais(req.query.paisEntrada),
     search: (req.query.search || '').trim() || null,
-    // Todas · Solo compartidas · Solo enteras (#163).
-    compartidas: req.query.compartidas || null,
+    // Todas · Solo compartidas · Solo enteras (#163), validado con Zod (#186).
+    compartidas: leerCompartidas(req.query.compartidas),
     page: req.query.page,
     limit: req.query.limit,
   };
@@ -218,6 +247,8 @@ export async function desglose(req, res, next) {
       responsableId: acotarAlAlcance(
         req.query.responsableId ? parseInt(req.query.responsableId) : null,
         await alcanceComercial(req.user)),
+      paisEntrada: leerFiltroPais(req.query.paisEntrada),
+      compartidas: leerCompartidas(req.query.compartidas),
     });
     res.json({ success: true, data });
   } catch (err) { next(err); }
@@ -236,6 +267,8 @@ export async function paises(req, res, next) {
       from: f.from || `${new Date().getFullYear()}-01-01`,
       to: f.to || hoy,
       asesoraId: f.responsableId,
+      paisEntrada: f.paisEntrada,
+      compartidas: f.compartidas,
     });
     res.json({ success: true, data });
   } catch (err) { next(err); }

@@ -106,8 +106,15 @@ function dejarCopiaEnEnviados({ de, deNombre, para, asunto, html, messageId }) {
  *   · cuenta — 'crm' obliga a salir por la cuenta del CRM aunque la marca
  *              tenga la suya. Sin nada: la de la marca si la tiene
  *              (`cuentaDeLaMarca`), la del CRM si no.
+ *
+ *   · cuerpoGuardado — el HTML que se guarda (en `email_envios.cuerpo_html` y en
+ *              la copia de Enviados) en lugar del que sale. Para el correo que
+ *              lleva una credencial —el enlace de un solo uso para poner la
+ *              contraseña del campus (#767)—, que no debe quedarse en la base.
+ *              Sin nada, se guarda el que sale, como siempre.
  */
-async function sendEmail({ to, subject, htmlContent, textContent, tags = [], projectId = null, fromEmail, fromName, replyTo, attachment, clave = null, cuenta = null }) {
+async function sendEmail({ to, subject, htmlContent, textContent, tags = [], projectId = null, fromEmail, fromName, replyTo, attachment, clave = null, cuenta = null, cuerpoGuardado = null }) {
+  const guardado = cuerpoGuardado ?? htmlContent;
   // `to` llega de cuatro formas: cadena, objeto, lista de objetos, y una cadena
   // con varios correos separados por comas (los avisos a administradores).
   const destinatarios = Array.isArray(to)
@@ -133,7 +140,7 @@ async function sendEmail({ to, subject, htmlContent, textContent, tags = [], pro
       estado: 'bloqueado', intentos: 0, error: porque,
       // Tambien el bloqueado: saber QUE se iba a mandar es justo lo que hace
       // falta cuando el freno para algo y no se entiende por que.
-      cuerpoHtml: htmlContent, remitente,
+      cuerpoHtml: guardado, remitente,
     });
     return { sent: false, reason: 'FRENO_DE_PRUEBAS', motivo: freno.motivo, detalle: porque };
   }
@@ -169,10 +176,10 @@ async function sendEmail({ to, subject, htmlContent, textContent, tags = [], pro
     if (r.sent) {
       logger.info({ messageId: r.messageId, to: destinatarios, subject }, 'Correo enviado por el buzon');
       await registrar({ clave, destinatarios, asunto: subject, etiquetas: tags, projectId,
-        cuerpoHtml: htmlContent, remitente, estado: 'enviado', intentos: 1, brevoMsgId: r.messageId });
+        cuerpoHtml: guardado, remitente, estado: 'enviado', intentos: 1, brevoMsgId: r.messageId });
       dejarCopiaEnEnviados({
         de: remitente, deNombre: fromName || FROM_NAME,
-        para: destinatarios, asunto: subject, html: htmlContent,
+        para: destinatarios, asunto: subject, html: guardado,
         messageId: r.messageId,
       });
       return { sent: true, messageId: r.messageId, intentos: 1, via: 'buzon' };
@@ -186,7 +193,7 @@ async function sendEmail({ to, subject, htmlContent, textContent, tags = [], pro
   if (!apiKey) {
     logger.warn({ to, subject }, 'Brevo: sin API key configurada, email no enviado');
     await registrar({ clave, destinatarios, asunto: subject, etiquetas: tags, projectId,
-      cuerpoHtml: htmlContent, remitente,
+      cuerpoHtml: guardado, remitente,
       estado: 'fallido', intentos: 0, error: 'NO_API_KEY' });
     return { sent: false, reason: 'NO_API_KEY' };
   }
@@ -240,12 +247,12 @@ async function sendEmail({ to, subject, htmlContent, textContent, tags = [], pro
         const data = await res.json();
         logger.info({ messageId: data.messageId, to, subject, intento }, 'Brevo email enviado');
         await registrar({ clave, destinatarios, asunto: subject, etiquetas: tags, projectId,
-      cuerpoHtml: htmlContent, remitente,
+      cuerpoHtml: guardado, remitente,
           estado: 'enviado', intentos: intento, brevoMsgId: data.messageId });
 
         dejarCopiaEnEnviados({
           de: remitente, deNombre: fromName || FROM_NAME,
-          para: destinatarios, asunto: subject, html: htmlContent,
+          para: destinatarios, asunto: subject, html: guardado,
           messageId: data.messageId,
         });
 
@@ -267,7 +274,7 @@ async function sendEmail({ to, subject, htmlContent, textContent, tags = [], pro
 
   // Que no salio ya no se queda solo en el log: queda escrito.
   await registrar({ clave, destinatarios, asunto: subject, etiquetas: tags, projectId,
-      cuerpoHtml: htmlContent, remitente,
+      cuerpoHtml: guardado, remitente,
     estado: 'fallido', intentos: hechos, error: `${ultimoFallo.reason} · ${ultimoFallo.details ?? ''}` });
   // Con un remitente que no es el del CRM —el de la marca—, una vez mas por la
   // cuenta del CRM y con su remitente: que llegue desde 360crm.tech es mejor
@@ -276,7 +283,7 @@ async function sendEmail({ to, subject, htmlContent, textContent, tags = [], pro
     logger.warn({ remitente, to: destinatarios, subject, fallo: ultimoFallo.reason },
       'Brevo: no salio con el remitente de la marca; se intenta por la cuenta del CRM');
     const otra = await sendEmail({ to, subject, htmlContent, textContent, tags, projectId,
-      fromEmail: undefined, fromName, replyTo, attachment, clave, cuenta: 'crm' });
+      fromEmail: undefined, fromName, replyTo, attachment, clave, cuenta: 'crm', cuerpoGuardado });
     return { ...otra, primerFallo: ultimoFallo.reason };
   }
   return { sent: false, ...ultimoFallo, intentos: hechos };
@@ -336,7 +343,7 @@ export async function sendWelcomeUserEmail({ nombre, email, setPasswordToken, ba
  * Aviso a la dirección VIEJA de que el correo con el que se entra al CRM ha
  * cambiado (#246). Si no lo pidió la persona, es como se entera; y si sí, sabe
  * con cuál entrar a partir de ahora. Los tutores no lo reciben mientras siga el
- * freno (`NO_ESCRIBIR_A_TUTORES`): eso lo decide quien llama.
+ * freno (`noEscribirATutores()`): eso lo decide quien llama.
  */
 /*
   LOS CORREOS DEL MCP DE CLAUDE Y EL DEL CAMBIO DE CORREO, CON LA PLANTILLA COMÚN
@@ -407,23 +414,59 @@ export async function sendCodigoCambioCorreoEmail({ nombre, a, codigo, minutos =
   return await sendEmail({ to: [{ email: a, name: nombre }], subject, htmlContent, textContent, tags: ['codigo-cambio-correo', 'crm'] });
 }
 
-// Con la plantilla común y la marca del campus del prospecto (Diego, 10/10).
-export async function sendLeadAssignedEmail({ gestor, lead, proyecto, baseUrl }) {
+/**
+ * El aviso «Nuevo prospecto» a su gestora, SIN mandarlo: asunto, HTML y texto.
+ *
+ * Con la plantilla común y la marca del campus del prospecto (Diego, 10/10).
+ * Desde el 19/11 trae lo que rellenó en el formulario (Yosbely, ICTESS: el
+ * correo solo decía nombre, correo, teléfono y campus). `lead` puede llevar,
+ * además de id, nombre, email y telefono, lo que prepara `aviso-formulario.js`:
+ * programa, mensaje, pagina, entrada, campos [{etiqueta, valor}] y soloTelefono.
+ * Lo que no viene no sale. Todo lo que viene de la base va escapado.
+ */
+export function componerAvisoDeProspecto({ gestor, lead, proyecto, baseUrl }) {
   const P = plantilla;
   const link = `${baseUrl}/leads/${lead.id}`;
-  const subject = `Nuevo prospecto asignado: ${lead.nombre}`;
+  const nombre = lead.sinNombre
+    ? `Sin nombre${lead.telefono ? ` (${lead.telefono})` : ''}`
+    : (lead.nombre || 'Sin nombre');
+  const subject = `Nuevo prospecto: ${nombre}${lead.programa ? ` · ${lead.programa}` : ''}`;
   const datos = [lead.email, lead.telefono].filter(Boolean).map((d) => P.esc(d)).join('<br>');
+
+  const linea = (etiqueta, html) => `<strong>${P.esc(etiqueta)}:</strong> ${html}`;
+  const lineas = [
+    lead.programa ? linea('Programa que le interesa', P.esc(lead.programa)) : '',
+    lead.entrada ? linea('Por dónde entró', P.esc(lead.entrada)) : '',
+    lead.pagina && /^https?:\/\//i.test(lead.pagina)
+      ? linea('Desde la página', `<a href="${P.esc(lead.pagina)}" style="color:inherit">${P.esc(lead.pagina)}</a>`)
+      : '',
+  ].filter(Boolean);
+  const campos = (lead.campos || []).filter((c) => c && c.etiqueta && c.valor)
+    .map((c) => `${P.esc(c.etiqueta)}: <strong>${P.esc(c.valor)}</strong>`);
+
   const { htmlContent, textContent } = P.correo({
     proyecto: proyecto || MARCA_CORREOS,
     titulo: 'Te han asignado un prospecto',
     saludo: gestor.nombre,
-    resumen: `${lead.nombre}${proyecto?.nombre ? ` · ${proyecto.nombre}` : ''}`,
+    resumen: `${nombre}${lead.programa ? ` · ${lead.programa}` : ''}${proyecto?.nombre ? ` · ${proyecto.nombre}` : ''}`,
     bloques: [
-      P.nota(`<strong>${P.esc(lead.nombre)}</strong>${datos ? `<br>${datos}` : ''}${proyecto?.nombre ? `<br><span style="color:#71717a">${P.esc(proyecto.nombre)}</span>` : ''}`),
+      P.nota(`<strong>${P.esc(nombre)}</strong>${datos ? `<br>${datos}` : ''}${proyecto?.nombre ? `<br><span style="color:#71717a">${P.esc(proyecto.nombre)}</span>` : ''}`),
+      // Los que crea Make desde WhatsApp («S/N», sin correo ni formulario).
+      lead.soloTelefono
+        ? P.nota('<strong>Contacto de WhatsApp: solo tenemos su teléfono.</strong> No dejó correo ni rellenó un formulario.')
+        : '',
+      lineas.length ? P.parrafo(lineas.join('<br>')) : '',
+      lead.mensaje ? P.seccion('Su mensaje') + P.nota(P.esc(lead.mensaje).replace(/\r?\n/g, '<br>')) : '',
+      campos.length ? P.seccion('Lo demás que rellenó') + P.parrafo(campos.join('<br>')) : '',
       P.boton({ texto: 'Ver el prospecto', url: link }),
       letraPequena('Cuanto antes lo contactes, más fácil es que se matricule.'),
     ],
   });
+  return { subject, htmlContent, textContent };
+}
+
+export async function sendLeadAssignedEmail({ gestor, lead, proyecto, baseUrl }) {
+  const { subject, htmlContent, textContent } = componerAvisoDeProspecto({ gestor, lead, proyecto, baseUrl });
   return await sendEmail({
     to: [{ email: gestor.email, name: gestor.nombre }],
     subject,

@@ -7,6 +7,7 @@ import PageHeader from '@/shared/components/ui/PageHeader';
 import EmptyState from '@/shared/components/ui/EmptyState';
 import SkeletonTable from '@/shared/components/ui/SkeletonTable';
 import { toast } from '@/shared/hooks/useToast';
+import GuiaMake from '../components/GuiaMake';
 
 interface MakeWebhook {
   id: number;
@@ -53,7 +54,7 @@ export default function MakeWebhooksPage() {
       });
       if (res.success && res.data) {
         toast({ title: 'Webhook creado en modo test' });
-        navigate(`/captacion/make/${res.data.id}`);
+        navigate(`/conexion/webhooks/make/${res.data.id}`);
       }
     } catch (err: any) {
       toast({ title: 'Error', description: err?.data?.error, variant: 'destructive' });
@@ -76,6 +77,10 @@ export default function MakeWebhooksPage() {
         }
       />
 
+      <div className="bg-card border border-border rounded-lg p-4">
+        <GuiaMake abiertoAlEmpezar={!loading && items.length === 0} />
+      </div>
+
       {loading ? (
         <SkeletonTable rows={3} columns={1} />
       ) : items.length === 0 ? (
@@ -89,7 +94,7 @@ export default function MakeWebhooksPage() {
           {items.map((w) => (
             <button
               key={w.id}
-              onClick={() => navigate(`/captacion/make/${w.id}`)}
+              onClick={() => navigate(`/conexion/webhooks/make/${w.id}`)}
               className="text-left bg-card border border-border rounded-lg p-4 hover:border-primary/40 transition-colors"
             >
               <div className="flex items-start justify-between gap-3">
@@ -99,8 +104,8 @@ export default function MakeWebhooksPage() {
                 </div>
                 <span className={`px-2 py-0.5 rounded text-[10px] font-bold ${
                   w.mode === 'active'
-                    ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-400'
-                    : 'bg-amber-100 text-amber-700 dark:bg-amber-950/40 dark:text-amber-400'
+                    ? 'bg-success-soft text-success-soft-foreground'
+                    : 'bg-warning-soft text-warning-soft-foreground'
                 }`}>
                   {w.mode === 'active' ? 'ACTIVO' : 'TEST'}
                 </span>
@@ -112,11 +117,11 @@ export default function MakeWebhooksPage() {
                 </div>
                 <div>
                   <p className="text-muted-foreground">Leads creados</p>
-                  <p className="font-semibold tabular-nums text-emerald-600">{w.total_created}</p>
+                  <p className="font-semibold tabular-nums text-success">{w.total_created}</p>
                 </div>
                 <div>
                   <p className="text-muted-foreground">Errores</p>
-                  <p className={`font-semibold tabular-nums ${w.total_errors > 0 ? 'text-red-600' : ''}`}>{w.total_errors}</p>
+                  <p className={`font-semibold tabular-nums ${w.total_errors > 0 ? 'text-destructive' : ''}`}>{w.total_errors}</p>
                 </div>
               </div>
               {w.last_received_at && (

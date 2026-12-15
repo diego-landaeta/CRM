@@ -27,7 +27,7 @@ import { marcaDeLaPersona, remitenteDe } from '../../shared/services/marca.servi
 //
 // Para que un tutor entre mientras tanto: darle contraseña al crearlo, o desde
 // «Cambiar contraseña» en su ficha. Eso no manda ningun correo.
-import { NO_ESCRIBIR_A_TUTORES } from '../../shared/config/frenoTutores.js';
+import { noEscribirATutores } from '../../shared/config/frenoTutores.js';
 import { logger } from '../../shared/utils/logger.js';
 import { query } from '../../shared/config/db.js';
 import * as P from '../../shared/services/email-plantilla.service.js';
@@ -46,25 +46,9 @@ const SET_PASSWORD_EXPIRY_HOURS = 24;
  * nombre —«Albertoj@iseie.com»— que no existe, asi que el enlace de bienvenida
  * no llego a nadie y ninguno de ellos habia entrado jamas.
  */
-export async function cambiarCorreo(id, email, { reenviarEnlace = false, porUserId = null, ip = null, rolFinal = null } = {}) {
-  const nuevo = String(email).trim().toLowerCase();
-  const user = await userModel.findById(id);
-  if (!user) throw new AppError('Usuario no encontrado', 404, 'NOT_FOUND');
-  // El de un super admin, solo otro super admin (Diego, 09/10, #246: «sí»). Hasta
-  // entonces no se podía nunca (#248). Se mira quién lo pide en la base, no en el
-  // token: así vale igual desde Usuarios, desde Tutores o desde «Mi perfil».
-  if (user.role === 'superadmin') {
-    const quien = porUserId ? await userModel.findById(porUserId) : null;
-    if (quien?.role !== 'superadmin') {
-      throw new AppError('Solo otro superadmin puede cambiar el correo de un superadmin', 403, 'CANNOT_EDIT_SUPERADMIN');
-    }
-  }
-  if (String(user.email).toLowerCase() === nuevo) return { cambiado: false, email: user.email };
-
-  const otro = await userModel.findByEmail(nuevo);
-  if (otro && otro.id !== id) {
-    throw new AppError('Ese correo ya lo usa otro usuario', 409, 'EMAIL_EXISTS');
-  }
+export async function cambiarCorreo(id, email, { reenviarEnlace = false, porUserId = null, ip = null, rolFinal = null, rolAntes = null } = {}) {
+  const { user, nuevo, mismo } = await comprobarCambioDeCorreo(id, email, { porUserId });
+  if (mismo) return { cambiado: false, email: user.email };
 
   // Si se va a reenviar el enlace, el token se emite en la MISMA operacion que
   // el cambio: si se hicieran por separado y fallara el segundo, el usuario se
@@ -91,7 +75,31 @@ export async function cambiarCorreo(id, email, { reenviarEnlace = false, porUser
     );
   }
 
-  // Las sesiones abiertas se cierran: la credencial ha cambiado.
+  // LA FICHA DE COLABORADOR SIGUE AL CORREO DE ACCESO (30/11). Ángel José (ISEIE)
+  // y Paola (360) cambiaron el correo con el que entran y su ficha de
+  // colaborador se quedó con el viejo: el enlace mensual «Tu factura de
+  // noviembre» se fue a un buzón que ya no miran. Solo se cambia si la ficha
+  // tenía el MISMO correo que el acceso viejo: si alguien puso a propósito otro
+  // para facturar, se respeta.
+  try {
+    await query(
+      `UPDATE colaboradores SET email = $1, updated_at = NOW()
+        WHERE user_id = $2 AND LOWER(COALESCE(email, '')) = LOWER($3)`,
+      [nuevo, id, user.email]);
+  } catch (err) {
+    logger.error({ err: err.message, userId: id }, 'No se pudo poner el correo nuevo en la ficha de colaborador');
+  }
+
+  // Un código pendiente para otra dirección ya no vale (revisión de Diego,
+  // #688): si no, al meterlo después desharía este cambio (el superadmin le pone
+  // Y y luego su código de X le devuelve a X). Si el cambio viene de un código,
+  // su petición ya está confirmada y esto no la toca.
+  await query(`UPDATE cambios_de_correo SET anulado_at = NOW()
+                WHERE user_id = $1 AND confirmado_at IS NULL AND anulado_at IS NULL`, [id]);
+
+  // La credencial ha cambiado: se revocan sus refresh tokens. OJO, no cierra
+  // nada al momento (#262): el JWT de acceso vale hasta que caduca (8 h) y sus
+  // URL del MCP siguen vivas. Los textos de las pantallas dicen eso, no más.
   try { await revokeAllUserTokens(id); } catch { /* no bloqueante */ }
 
   logger.info({ userId: id, de: user.email, a: nuevo, reenviarEnlace }, 'Correo de usuario cambiado');
@@ -102,9 +110,10 @@ export async function cambiarCorreo(id, email, { reenviarEnlace = false, porUser
   // tutor, nada mientras siga el freno (Diego, #246: «el correo a la dirección
   // vieja tiene que pasar por NO_ESCRIBIR_A_TUTORES»).
   // Tutor ANTES o DESPUES de este guardado (#262): si en la misma edicion se le
-  // pasa a tutor, el freno tiene que valer igual.
-  const esTutor = [user.role, rolFinal].includes('tutor');
-  if (NO_ESCRIBIR_A_TUTORES && esTutor) {
+  // pasa a tutor, el freno tiene que valer igual. `rolAntes` hace falta porque
+  // desde Usuarios el correo va al final, con el rol nuevo ya guardado.
+  const esTutor = [user.role, rolFinal, rolAntes].includes('tutor');
+  if (noEscribirATutores() && esTutor) {
     logger.warn({ userId: id }, 'correo de tutor cambiado SIN avisar a la dirección vieja: los avisos a tutores estan cortados (15/09)');
   } else {
     sendCorreoCambiadoEmail({ nombre: user.nombre, de: user.email, a: nuevo })
@@ -112,7 +121,7 @@ export async function cambiarCorreo(id, email, { reenviarEnlace = false, porUser
       .catch((err) => logger.error({ err: err.message, userId: id }, 'Fallo avisando a la direccion vieja'));
   }
 
-  if (rawToken && NO_ESCRIBIR_A_TUTORES && esTutor) {
+  if (rawToken && noEscribirATutores() && esTutor) {
     logger.warn({ userId: id, email: nuevo },
       'correo de tutor cambiado SIN reenviar el enlace: los avisos a tutores estan cortados (15/09)');
   } else if (rawToken) {
@@ -126,11 +135,39 @@ export async function cambiarCorreo(id, email, { reenviarEnlace = false, porUser
 }
 
 /**
+ * Lo que puede hacer que un cambio de correo no se haga (404, 403, 409), SIN
+ * cambiar nada. Desde Usuarios se llama antes de guardar el resto (#262): así,
+ * si el correo no vale, no se guarda nada, y si lo que falla es el resto, el
+ * correo tampoco ha cambiado.
+ */
+export async function comprobarCambioDeCorreo(id, email, { porUserId = null } = {}) {
+  const nuevo = String(email).trim().toLowerCase();
+  const user = await userModel.findById(id);
+  if (!user) throw new AppError('Usuario no encontrado', 404, 'NOT_FOUND');
+  // El de un super admin, solo otro super admin (Diego, 09/10, #246: «sí»). Hasta
+  // entonces no se podía nunca (#248). Se mira quién lo pide en la base, no en el
+  // token: así vale igual desde Usuarios, desde Tutores o desde «Mi perfil».
+  if (user.role === 'superadmin') {
+    const quien = porUserId ? await userModel.findById(porUserId) : null;
+    if (quien?.role !== 'superadmin') {
+      throw new AppError('Solo otro superadmin puede cambiar el correo de un superadmin', 403, 'CANNOT_EDIT_SUPERADMIN');
+    }
+  }
+  if (String(user.email).toLowerCase() === nuevo) return { user, nuevo, mismo: true };
+
+  const otro = await userModel.findByEmail(nuevo);
+  if (otro && otro.id !== id) {
+    throw new AppError('Ese correo ya lo usa otro usuario', 409, 'EMAIL_EXISTS');
+  }
+  return { user, nuevo, mismo: false };
+}
+
+/**
  * Un tutor ha cambiado su correo desde «Mi perfil» (#246, Diego 09/10: «sí, y debe
  * mandar notificación»). Es el correo al que va la factura de su comisión, así que
  * se avisa a administración: los superadmin y los admin de algún campus del tutor,
  * en la campanita y por correo. Al tutor no se le escribe mientras siga el freno
- * (NO_ESCRIBIR_A_TUTORES); a administración, sí.
+ * (noEscribirATutores()); a administración, sí.
  */
 export async function avisarCorreoDeTutorCambiado({ tutorId, nombre, de, a }) {
   const { rows: gente } = await query(
@@ -242,7 +279,7 @@ export async function create({ nombre, email, role, roles_extra, projectIds, pro
 
   // Envio de email Brevo (async - no bloquea la respuesta)
   const baseUrl = process.env.CRM_BASE_URL || 'http://localhost:5173/crm';
-  if (NO_ESCRIBIR_A_TUTORES && role === 'tutor') {
+  if (noEscribirATutores() && role === 'tutor') {
     logger.warn({ userId: user.id, email: user.email },
       'tutor dado de alta SIN correo de bienvenida: los avisos a tutores estan cortados (15/09)');
   } else {
@@ -334,6 +371,9 @@ export async function avisoCambioCorreo(id) {
   return aviso;
 }
 
+/** Un prospecto que sigue abierto: ni venta cerrada ni descartado (como «Sin gestora» de Prospectos). */
+const ABIERTO = `status NOT IN ('convertido', 'no_interesado')`;
+
 export async function deactivate(id) {
   const user = await userModel.findById(id);
   if (!user) throw new AppError('Usuario no encontrado', 404, 'USER_NOT_FOUND');
@@ -356,13 +396,17 @@ export async function deactivate(id) {
   let reassigned = 0, orphaned = 0;
   try {
     const { rows: affectedProjects } = await query(
-      `SELECT DISTINCT project_id FROM leads WHERE responsable_id = $1`,
+      `SELECT DISTINCT project_id FROM leads WHERE responsable_id = $1 AND ${ABIERTO}`,
       [id]
     );
     if (affectedProjects.length > 0) {
-      // Quitarles el responsable a TODOS los leads que el user dejó atrás
+      // Quitarle los prospectos ABIERTOS que dejó atrás (14/12/2026). Sus ventas
+      // y sus descartados siguen siendo suyos: son historia, no trabajo. Antes se
+      // le quitaban TODOS y el reparto de pendientes se los daba a otra (en
+      // ICTESS, 9 ventas de una gestora que se fue pasaron a su compañera).
       const upd = await query(
-        `UPDATE leads SET responsable_id = NULL, updated_at = NOW() WHERE responsable_id = $1 RETURNING project_id`,
+        `UPDATE leads SET responsable_id = NULL, updated_at = NOW()
+          WHERE responsable_id = $1 AND ${ABIERTO} RETURNING project_id`,
         [id]
       );
       orphaned = upd.rowCount;

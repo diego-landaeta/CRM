@@ -43,6 +43,8 @@ export function usuarioParaElFrontal(user) {
     // La casilla de WhatsApp, también al entrar (QA 22/10, punto 8): sin ella los
     // avisos no saben si preguntar por /api/whatsapp/sin-leer. null = sin la columna.
     usa_whatsapp: user.usa_whatsapp ?? null,
+    // «Mi factura» (CRM#710): con ficha viva en Facturas de colaboradores.
+    factura_propia: !!user.factura_propia,
   };
 }
 
@@ -218,6 +220,11 @@ const RECOVERY_REENVIO_MIN = 5;
 export async function pedirRecuperacion(email, baseUrl) {
   const user = await authModel.findActiveUserByEmail(String(email || '').trim());
   if (!user) return;
+
+  // SIN el freno de los tutores (Diego, 09/12/2026: «a los tutores no les llega
+  // recuperar contraseña»). El enlace lo pide el propio tutor desde la pantalla de
+  // entrar: no es un aviso que les mandemos nosotros. El freno sigue para el alta,
+  // el aviso mensual y las consultas (shared/config/frenoTutores.js).
 
   const rawToken = crypto.randomBytes(32).toString('hex');
   const expires = new Date();

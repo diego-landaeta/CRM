@@ -214,3 +214,52 @@ describe('al poner la contraseña con el enlace', () => {
     expect(modelo.revokeAllUserTokens).not.toHaveBeenCalled();
   });
 });
+
+describe('recuperar la contraseña NO pasa por el freno de los tutores', () => {
+  // Diego, 09/12/2026: «a los tutores no les llega recuperar contraseña». El enlace
+  // lo pide el propio tutor: aunque el freno siga puesto para los avisos (sin
+  // CORREOS_A_TUTORES=1), el de recuperar la contraseña le llega.
+  const TUTORA = { id: 7, email: 'tutora@empresa.com', nombre: 'Tutora', role: 'tutor', roles_extra: [] };
+
+  it('a una tutora le llega el enlace, con el freno puesto', async () => {
+    modelo.findActiveUserByEmail.mockResolvedValue(TUTORA);
+    const { res, error } = await pedirRecuperacion(TUTORA.email);
+    expect(error).toBeNull();
+    expect(modelo.setRecoveryToken).toHaveBeenCalled();
+    expect(enviado).toHaveBeenCalled();
+    expect(modelo.logActivity).not.toHaveBeenCalledWith(TUTORA.id, 'password_reset_frenado', null, null);
+    // Y la respuesta es la misma que para cualquier otro correo: no delata nada.
+    modelo.findActiveUserByEmail.mockResolvedValue(null);
+    const otra = await pedirRecuperacion('nadie@empresa.com');
+    expect(res.codigo).toBe(otra.res.codigo);
+    expect(res.cuerpo).toEqual(otra.res.cuerpo);
+  });
+
+  it('también si es tutora por un rol añadido (roles_extra)', async () => {
+    modelo.findActiveUserByEmail.mockResolvedValue({ ...TUTORA, role: 'colaborador', roles_extra: ['tutor'] });
+    await pedirRecuperacion(TUTORA.email);
+    expect(modelo.setRecoveryToken).toHaveBeenCalled();
+    expect(enviado).toHaveBeenCalled();
+  });
+
+  it('a la tutora REDACTORA sí le llega: trabaja en el CRM (Diego, 24/11), de rol principal o de más', async () => {
+    for (const quien of [
+      { ...TUTORA, role: 'tutor_redactor', roles_extra: [] },
+      { ...TUTORA, role: 'tutor', roles_extra: ['tutor_redactor'] },
+      { ...TUTORA, role: 'colaborador', roles_extra: ['tutor_redactor'] },
+    ]) {
+      modelo.setRecoveryToken.mockClear(); enviado.mockClear();
+      modelo.findActiveUserByEmail.mockResolvedValue(quien);
+      await pedirRecuperacion(TUTORA.email);
+      expect(modelo.setRecoveryToken).toHaveBeenCalled();
+      expect(enviado).toHaveBeenCalled();
+    }
+  });
+
+  it('a quien no es tutor si le llega el enlace', async () => {
+    modelo.findActiveUserByEmail.mockResolvedValue({ ...LAURA, role: 'gestor', roles_extra: [] });
+    await pedirRecuperacion(LAURA.email);
+    expect(modelo.setRecoveryToken).toHaveBeenCalled();
+    expect(enviado).toHaveBeenCalled();
+  });
+});

@@ -3,12 +3,19 @@ import { query } from '../../shared/config/db.js';
 import * as leadModel from './lead.model.js';
 import { webhookLeadSchema, listLeadsSchema, quickCountsSchema, revisarLeadSchema, updateStatusSchema, createInteractionSchema, updateInteractionSchema, createReminderSchema, reassignSchema, updateLeadSchema, createLeadManualSchema } from './lead.validation.js';
 import * as dupQueue from './dup-queue.service.js';
+import { leerFiltroPais } from './pais.js';
 import * as leadProducts from './lead-products.service.js';
 import { AppError } from '../../shared/utils/AppError.js';
 import { veTodoElCrm, campusDeLaPersona, listaDelAmbito, exigirCampusSuyo } from '../../shared/utils/ambito.js';
 import { leadsToWasapiCsv, leadsToWasapiXlsx, detectCountry } from '../../shared/utils/wasapiCsv.js';
 import { tienePermiso } from '../../shared/middleware/permissions.js';
-import { soloLoSuyo, alcanceComercial, acotarAlAlcance, enElAlcance } from '../../shared/utils/roles.js';
+import { soloLoSuyo, alcanceComercial, alcanceDeLider, acotarAlAlcance, enElAlcance } from '../../shared/utils/roles.js';
+import { pluginMoodleActivo } from '../../shared/config/soloEnPruebas.js';
+import { avanceDelAlumno } from './avance-moodle.js';
+import { suspensionesDelAlumno, suspensionesListas } from './suspensiones-moodle.js';
+import { marcarPuedeEliminar, MOTIVO_CON_VENTA } from './puede-eliminar.js';
+import { textoFaltaPermiso } from '../../shared/utils/faltaPermiso.js';
+import { deLaFicha as diplomaDeLaFicha } from '../diploma-confirmacion/diploma-confirmacion.model.js';
 
 // ============================================================
 // WEBHOOK (publico, autenticado por API key en header)
@@ -102,6 +109,8 @@ export async function list(req, res, next) {
       filters.reincidente = false;
     }
     const result = await leadService.list(filters);
+    // Si le sale «Eliminar» en cada fila, con la regla del borrado (CRM#1220).
+    await marcarPuedeEliminar(req, result.leads);
     res.json({
       success: true,
       data: result.leads,
@@ -331,6 +340,71 @@ export async function getById(req, res, next) {
   } catch (err) { next(err); }
 }
 
+/**
+ * El avance del alumno en Moodle (#532): sus cursos de cada campus con su último acceso,
+ * el % hecho, las notas y el estado. Los mismos permisos que su ficha (una gestora, solo
+ * los suyos; quien lleva un equipo, los de su equipo) y, además, solo los campus de quien
+ * mira. Con el plugin del CRM sin aprobar en este servidor (PLUGIN_MOODLE_EN_PRODUCCION)
+ * contesta `disponible: false` y no llama a ningún campus: el frontal no enseña el bloque.
+ */
+export async function avanceEnMoodle(req, res, next) {
+  try {
+    const id = parseInt(req.params.id);
+    if (isNaN(id)) throw new AppError('ID invalido', 400, 'INVALID_ID');
+    await exigirQueSeaSuyo(req, id);
+    if (!pluginMoodleActivo()) return res.json({ success: true, data: { disponible: false, campus: [] } });
+    const { rows } = await query(
+      'SELECT id, project_id, email FROM leads WHERE id = $1 AND deleted_at IS NULL', [id]);
+    if (!rows[0]) throw new AppError('Contacto no encontrado', 404, 'NOT_FOUND');
+    await exigirCampusSuyo(req, rows[0].project_id, 'Contacto no encontrado');
+    const campusPermitidos = veTodoElCrm(req.user) ? null : await campusDeLaPersona(req.user.userId);
+    const refrescar = ['1', 'true'].includes(String(req.query.refrescar || ''));
+    const data = await avanceDelAlumno(rows[0], { campusPermitidos, refrescar });
+    res.json({ success: true, data });
+  } catch (err) { next(err); }
+}
+
+/**
+ * Sus suspensiones y reactivaciones en Moodle (CRM#531): el estado por campus y el
+ * historial, de lo que avisa el plugin. Los mismos permisos que el avance en Moodle: su
+ * ficha (una gestora, solo los suyos) y, dentro, solo los campus de quien mira. Con
+ * SUSPENSIONES_MOODLE_EN_PRODUCCION apagado (o sin la migración 318), `disponible: false`.
+ */
+export async function suspensionesEnMoodle(req, res, next) {
+  try {
+    const id = parseInt(req.params.id);
+    if (isNaN(id)) throw new AppError('ID invalido', 400, 'INVALID_ID');
+    await exigirQueSeaSuyo(req, id);
+    if (!(await suspensionesListas())) {
+      return res.json({ success: true, data: { disponible: false, suspendido: false, campus: [], historial: [] } });
+    }
+    const { rows } = await query('SELECT id, project_id FROM leads WHERE id = $1 AND deleted_at IS NULL', [id]);
+    if (!rows[0]) throw new AppError('Contacto no encontrado', 404, 'NOT_FOUND');
+    await exigirCampusSuyo(req, rows[0].project_id, 'Contacto no encontrado');
+    const campusPermitidos = veTodoElCrm(req.user) ? null : await campusDeLaPersona(req.user.userId);
+    res.json({ success: true, data: await suspensionesDelAlumno(id, { campusPermitidos }) });
+  } catch (err) { next(err); }
+}
+
+/**
+ * El diploma del alumno en su ficha (#1135): las confirmaciones de datos unidas a ESTA
+ * ficha (`diploma_confirmaciones.lead_id`, que ya es la de su campus) y en qué están:
+ * datos pedidos, contestados o emitido. Mismo acceso que el resto de la ficha y, además,
+ * solo las confirmaciones de los campus de quien mira (como `avanceEnMoodle`).
+ */
+export async function diplomaDelAlumno(req, res, next) {
+  try {
+    const id = parseInt(req.params.id);
+    if (isNaN(id)) throw new AppError('ID invalido', 400, 'INVALID_ID');
+    await exigirQueSeaSuyo(req, id);
+    const { rows } = await query('SELECT id, project_id FROM leads WHERE id = $1 AND deleted_at IS NULL', [id]);
+    if (!rows[0]) throw new AppError('Contacto no encontrado', 404, 'NOT_FOUND');
+    await exigirCampusSuyo(req, rows[0].project_id, 'Contacto no encontrado');
+    const campusPermitidos = veTodoElCrm(req.user) ? null : await campusDeLaPersona(req.user.userId);
+    res.json({ success: true, data: await diplomaDeLaFicha(id, { campusPermitidos }) });
+  } catch (err) { next(err); }
+}
+
 /*
   «Todos» o una EMPRESA en el Dashboard: la lista de campus en UNA peticion
   (#224). Antes el navegador pedia stats y today por cada campus —con CEDIA,
@@ -377,7 +451,14 @@ export async function stats(req, res, next) {
       dateTo: req.query.dateTo || null,
       productId: req.query.productId ? parseInt(req.query.productId) : null,
       canal: req.query.canal || null,
+      // País de entrada (#221). Lo que no sea un código ni `sin_pais` se ignora.
+      paisEntrada: leerFiltroPais(req.query.paisEntrada),
       search: req.query.search || null,
+      // Mismo criterio que la lista: si piden un status, la tarjeta cuenta lo
+      // mismo que la tabla (revisión de Diego al #868).
+      status: req.query.status || null,
+      includeConverted: req.query.includeConverted === 'true',
+      conConversion: req.query.conConversion === 'true',
     };
     // SEGURIDAD: gestor solo ve sus propios stats, ignoramos responsableId del query.
     const alcance = await alcanceComercial(req.user);
@@ -475,7 +556,7 @@ export async function completeReminder(req, res, next) {
   try {
     const reminderId = parseInt(req.params.reminderId);
     if (isNaN(reminderId)) throw new AppError('ID invalido', 400, 'INVALID_ID');
-    const result = await leadService.markReminderComplete(reminderId);
+    const result = await leadService.markReminderComplete(reminderId, req.user?.id ?? null);
     res.json({ success: true, data: result });
   } catch (err) { next(err); }
 }
@@ -573,11 +654,11 @@ export async function softDelete(req, res, next) {
     if (!(await tienePermiso(req, 'leads.delete_cualquiera'))) {
       await exigirQueSeaSuyo(req, id);
       if (!MOTIVOS_DE_GESTORA.includes(reason)) {
-        throw new AppError('Puedes eliminar por prueba, spam o duplicado. Para otro motivo, pídeselo a un administrador.', 403, 'MOTIVO_SOLO_ADMIN');
+        throw new AppError(`Puedes eliminar por prueba, spam o duplicado. ${textoFaltaPermiso('leads.delete_cualquiera', { para: 'eliminar por otro motivo' })}`, 403, 'MOTIVO_SOLO_ADMIN');
       }
       const { rows } = await query('SELECT 1 FROM conversions WHERE lead_id = $1 LIMIT 1', [id]);
       if (rows.length) {
-        throw new AppError('Este contacto ya tiene una venta: solo un administrador puede eliminarlo.', 403, 'TIENE_VENTA');
+        throw new AppError(MOTIVO_CON_VENTA, 403, 'TIENE_VENTA');
       }
     }
     const result = await leadService.softDelete(id, { reason, motivo, userId: req.user.userId });
@@ -646,9 +727,10 @@ export async function reassign(req, res, next) {
     }
     // Quien lleva un equipo comercial (09/11/2026) reasigna dentro de él: solo
     // prospectos suyos o de sus gestoras, y solo a ella misma o a una de ellas.
-    // Sin equipo, como siempre (lo decide el permiso `leads.assign`).
-    const alcance = await alcanceComercial(req.user);
-    if (alcance && alcance.length > 1) {
+    // Sin equipo, como siempre (lo decide el permiso `leads.assign`). La líder de
+    // equipo (CRM#1105) siempre dentro del suyo, aunque hoy lo tenga vacío.
+    const alcance = await alcanceDeLider(req.user);
+    if (alcance) {
       await exigirQueSeaSuyo(req, id);
       if (!enElAlcance(alcance, parsed.data.responsable_id)) {
         throw new AppError('Solo puedes pasarlo a alguien de tu equipo', 403, 'FUERA_DE_TU_EQUIPO');
@@ -666,6 +748,11 @@ export async function reassignPending(req, res, next) {
     const projectId = parseInt(req.query.projectId);
     if (isNaN(projectId) || projectId <= 0) {
       throw new AppError('projectId requerido', 400, 'PROJECT_REQUIRED');
+    }
+    // Repartir los sin dueño del campus entero no es de quien lleva un equipo
+    // (CRM#1105): le caerían a gestoras de fuera. Ella reasigna dentro del suyo.
+    if (await alcanceDeLider(req.user)) {
+      throw new AppError('Repartir los prospectos sin gestora del campus es de administración', 403, 'FUERA_DE_TU_EQUIPO');
     }
     const result = await leadService.reassignPending(projectId);
     res.json({ success: true, data: result });

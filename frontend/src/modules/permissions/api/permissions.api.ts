@@ -90,8 +90,18 @@ export interface AccionDelCatalogo {
   /** Ni con excepción si su rol PRINCIPAL es uno de estos (WhatsApp, MCP). */
   nuncaPrincipal?: string[];
   soloPantalla: boolean;
+  /** Solo sobre lo suyo (su factura, sus consultas). */
+  propia?: boolean;
+  /** No pide el «Ver» de su recurso. */
+  independiente?: boolean;
+  /** De serie solo con el rol principal: los roles de más no la suman. */
+  soloPrincipal?: boolean;
 }
-export interface RecursoDelCatalogo { clave: string; nombre: string; acciones: AccionDelCatalogo[] }
+export interface RecursoDelCatalogo {
+  clave: string; nombre: string; acciones: AccionDelCatalogo[];
+  /** Lo que decide el acceso y no es una casilla (en el tablero, quién cierra). */
+  nota?: string;
+}
 export interface SeccionDelCatalogo { clave: string; nombre: string; recursos: RecursoDelCatalogo[] }
 export interface RolFijoDelCatalogo { clave: string; nombre: string; descripcion: string }
 export interface Catalogo { roles: RolFijoDelCatalogo[]; secciones: SeccionDelCatalogo[] }
@@ -134,16 +144,26 @@ export async function guardarRolAMedida(id: number, datos: DatosRolAMedida): Pro
 
 export type Origen =
   | { tipo: 'superadmin' }
-  | { tipo: 'rol'; rol: string }
-  | { tipo: 'ajuste_rol'; rol: string }
+  | { tipo: 'rol'; rol: string; extra?: boolean }
+  | { tipo: 'ajuste_rol'; rol: string; extra?: boolean }
   | { tipo: 'rol_a_medida'; id: number; nombre: string }
   | { tipo: 'excepcion' }
-  | { tipo: 'nunca'; roles: string[] }
+  | { tipo: 'nunca'; roles: string[]; principal?: boolean }
   | { tipo: 'ninguno' };
 
 export interface ApunteDelRegistro {
   id: number; cuando: string; quien_nombre: string | null; clave: string;
   antes: string | null; despues: string | null; origen: string;
+  /** #937: el permiso como se lee en pantalla («Facturación · Cambiar fechas»). */
+  nombre?: string;
+  /** A quién: en el registro de un rol, la persona no va; en el de la ficha, es ella. */
+  usuario_nombre?: string | null;
+}
+
+/** #937: los cambios de un rol fijo o de un rol a medida (quien tiene «Cambiar roles»). */
+export async function getRegistro(filtro: { rol?: string; customRoleId?: number }): Promise<ApunteDelRegistro[]> {
+  const res = await client.get('/permissions/registro', { params: filtro });
+  return (Array.isArray(res.data) ? res.data : []) as ApunteDelRegistro[];
 }
 
 export interface FichaDePermisos {
@@ -155,6 +175,10 @@ export interface FichaDePermisos {
   rolesAMedida: { id: number; nombre: string; base: string }[];
   registro: ApunteDelRegistro[];
   puedeEditar: boolean;
+  /** #937: por qué se ve en solo lectura (sus propios permisos, es admin, falta el permiso…). */
+  motivo?: string | null;
+  /** #937: lo que tiene quien edita (null = superadmin, o no edita): no se ofrece dar más. */
+  misPermisos?: string[] | null;
 }
 
 export async function getFicha(userId: number): Promise<FichaDePermisos> {

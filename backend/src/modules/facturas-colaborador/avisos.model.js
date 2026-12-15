@@ -52,7 +52,7 @@ export async function paraElAviso(ids) {
     `SELECT f.id, to_char(f.periodo, 'YYYY-MM-DD') AS periodo, f.importe, f.moneda,
             f.numero_factura, f.numero_recepcion, f.subida_at,
             f.archivo_key, f.nombre_original, f.tamano,
-            c.nombre AS colaborador_nombre
+            f.colaborador_id, c.nombre AS colaborador_nombre
        FROM facturas_colaborador f
        JOIN colaboradores c ON c.id = f.colaborador_id
       WHERE f.id = ANY($1::int[])
@@ -72,7 +72,7 @@ export async function porPagar() {
             f.numero_factura, f.numero_recepcion, f.subida_at,
             GREATEST(0, (NOW() AT TIME ZONE 'Europe/Madrid')::date
                       - (f.subida_at AT TIME ZONE 'Europe/Madrid')::date)::int AS dias,
-            c.nombre AS colaborador_nombre
+            c.nombre AS colaborador_nombre, (f.validada_at IS NOT NULL) AS validada
        FROM facturas_colaborador f
        JOIN colaboradores c ON c.id = f.colaborador_id
       WHERE f.subida_at IS NOT NULL AND f.anulada_at IS NULL AND f.pagada_at IS NULL
@@ -137,4 +137,26 @@ export async function marcarNoRecibido(id, comentario) {
     [id, comentario ?? null],
   );
   return rowCount > 0;
+}
+
+/**
+ * «Has recibido N facturas» (Diego, 01/12): las recibidas en las 24 horas que
+ * acaban a las 08:00 de Madrid del día `dia` («2026-12-01»): desde las 08:00 del
+ * día anterior hasta las 08:00 de ese día. Sin las anuladas.
+ */
+export async function recibidasHastaLas8(dia) {
+  const { rows } = await query(
+    `WITH v AS (SELECT (($1::date + time '08:00') AT TIME ZONE 'Europe/Madrid') AS hasta)
+     SELECT f.id, f.issuer_id, to_char(f.periodo, 'YYYY-MM-DD') AS periodo, f.importe, f.moneda,
+            f.numero_factura, f.numero_recepcion, f.subida_at,
+            f.colaborador_id, c.nombre AS colaborador_nombre
+       FROM facturas_colaborador f
+       JOIN colaboradores c ON c.id = f.colaborador_id
+       CROSS JOIN v
+      WHERE f.subida_at >= v.hasta - interval '1 day' AND f.subida_at < v.hasta
+        AND f.anulada_at IS NULL
+      ORDER BY f.issuer_id, f.subida_at, f.id`,
+    [dia],
+  );
+  return rows.map((r) => ({ ...r, id: Number(r.id), issuer_id: Number(r.issuer_id) }));
 }

@@ -9,7 +9,9 @@ import { inputClass } from '@/shared/lib/ui';
 import {
   campusTutorApi, type CampusDelTutor, type CuentaMoodle, type EstadoMatricula, type PanelCampusTutor,
 } from '../api/campusTutor.api';
-import { consultasApi } from '@/modules/consultas/api/consultas.api';
+import { ADMIN_PERMITIDA, AVISO_EXCEPCION_ADMIN, SOLO_DESDE_MOODLE } from '../lib/adminDelSitio';
+import { AVISO_SIN_CURSOS, textoDeCursos } from '../lib/cursosDelCampus';
+import { consultasApi, type TokenDelTutor } from '@/modules/consultas/api/consultas.api';
 
 /*
   Consultas de alumnos, fase 1 (#187), en la ficha del tutor:
@@ -17,7 +19,8 @@ import { consultasApi } from '@/modules/consultas/api/consultas.api';
     · en qué campus atiende las consultas: los suyos y los de sus empresas
       enteras (una empresa cubre también los campus que se creen después);
     · si está dado de alta en el campus (Moodle) de cada uno: activa, pendiente
-      de matrícula o baja. Sin matrícula activa no recibe consultas de ese campus;
+      de matrícula o baja. Sin matrícula activa no recibe consultas de ese campus.
+      Con la cuenta activa, en cuántos cursos da clase, y «Sin cursos» si en ninguno (#1394);
     · «No disponible» (vacaciones o baja): sus consultas irán a otro tutor.
 
   Va en su propio componente para no tocar la ficha más que para montarlo.
@@ -36,11 +39,26 @@ function Matricula({ c }: { c: CampusDelTutor }) {
     baja: { texto: 'Baja en el campus', clase: 'bg-destructive-soft text-destructive-soft-foreground' },
   };
   if (!c.estado) return <span className="text-xs text-muted-foreground">Sin comprobar</span>;
-  const e = estado[c.estado];
-  return <span className={`inline-flex items-center rounded px-1.5 py-0.5 text-xs font-semibold ${e.clase}`}>{e.texto}</span>;
+  // #1394: la cuenta está, pero no da clase en ningún curso. No es «Matriculado».
+  const e = c.sin_cursos
+    ? { texto: 'Sin cursos', clase: 'bg-warning-soft text-warning-soft-foreground' }
+    : estado[c.estado];
+  const cursos = c.estado === 'activa' ? textoDeCursos(c) : null;
+  return (
+    <>
+      <span className={`inline-flex items-center rounded px-1.5 py-0.5 text-xs font-semibold ${e.clase}`}>{e.texto}</span>
+      {cursos && <span className="mt-1 block text-xs text-muted-foreground" data-testid={`cursos-${c.project_id}`}>{cursos}</span>}
+      {c.sin_cursos && (
+        <span className="mt-1 block text-xs text-warning-soft-foreground" data-testid={`sin-cursos-${c.project_id}`}>{AVISO_SIN_CURSOS}</span>
+      )}
+    </>
+  );
 }
 
-export default function ConsultasDelTutor({ tutorId, puedeGestionar }: { tutorId: number; puedeGestionar: boolean }) {
+/** `data-recorrido`: lo señala el recorrido de Tutores (#941, tanda F). */
+export default function ConsultasDelTutor({ tutorId, puedeGestionar, ...resto }: {
+  tutorId: number; puedeGestionar: boolean; 'data-recorrido'?: string;
+}) {
   const { projects } = useProjectContext() as unknown as {
     projects: Array<{ id: number; nombre: string; sociedad_emisora_id?: number | null; sociedad_nombre?: string | null }>;
   };
@@ -52,7 +70,9 @@ export default function ConsultasDelTutor({ tutorId, puedeGestionar }: { tutorId
   const [empresaNueva, setEmpresaNueva] = useState<number | null>(null);
   const [motivo, setMotivo] = useState('');
   // #188: el token del tutor en cada campus, para que la respuesta salga en su nombre.
-  const [tokens, setTokens] = useState<Array<{ project_id: number; campus: string; estado: string | null; tiene_token: boolean }>>([]);
+  const [tokens, setTokens] = useState<TokenDelTutor[]>([]);
+  // Los campus donde su respuesta va con su token; donde va por el plugin (#850), no se pide.
+  const campusPorToken = tokens.filter((t) => t.estado === 'activa' && !t.por_plugin);
   const [campusToken, setCampusToken] = useState<number | null>(null);
   const [token, setToken] = useState('');
 
@@ -141,7 +161,7 @@ export default function ConsultasDelTutor({ tutorId, puedeGestionar }: { tutorId
   const conectados = panel.campus.filter((c) => c.campus_conectado).length;
 
   return (
-    <section className="mt-6 border-t border-border pt-4 space-y-4" aria-labelledby={`consultas-tutor-${tutorId}`}>
+    <section {...resto} className="mt-6 border-t border-border pt-4 space-y-4" aria-labelledby={`consultas-tutor-${tutorId}`}>
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0">
           <h3 id={`consultas-tutor-${tutorId}`} className="font-bold text-sm">Consultas de alumnos</h3>
@@ -217,14 +237,25 @@ export default function ConsultasDelTutor({ tutorId, puedeGestionar }: { tutorId
                 <span className="text-xs text-muted-foreground sm:text-sm">
                   {c.via === 'empresa' ? `Por la empresa ${c.empresa || ''}` : 'Campus asignado'}
                 </span>
-                <span><Matricula c={c} /></span>
+                <span>
+                  <Matricula c={c} />
+                  {c.admin_sitio_excepcion && (
+                    // La excepción confirmada (24/11): que se vea en la ficha y por qué. Si el campus
+                    // la permite (plugin 1.11.7, #1118), responde y corrige desde el CRM.
+                    <span data-testid={`excepcion-admin-${c.project_id}`}
+                      className={`mt-1 block text-xs ${c.admin_sitio_permitida ? 'text-muted-foreground' : 'text-warning-soft-foreground'}`}>
+                      {c.admin_sitio_permitida ? ADMIN_PERMITIDA : SOLO_DESDE_MOODLE}
+                    </span>
+                  )}
+                </span>
                 <span className="text-xs text-muted-foreground">
                   {c.comprobado_at ? `Comprobado el ${fecha(c.comprobado_at)}` : ''}
                   {c.error && <span className="block text-destructive">{c.error}</span>}
                   {/* Solo en los campus de quien mira: el vínculo de otra empresa no se toca (#689, punto 2). */}
                   {puedeGestionar && c.gestionable !== false && c.campus_conectado && c.estado !== 'activa' && !c.error?.includes('Vincular de nuevo') && (
                     <VincularAMano tutorId={tutorId} c={c} ocupado={ocupado}
-                      alVincular={(id) => hacer(() => campusTutorApi.vincular(tutorId, c.project_id, id), `Vinculada en ${c.campus}`)} />
+                      alVincular={(id, excepcion) => hacer(() => campusTutorApi.vincular(tutorId, c.project_id, id, excepcion),
+                        excepcion ? `Vinculada en ${c.campus} (excepción: cuenta de administración del sitio)` : `Vinculada en ${c.campus}`)} />
                   )}
                   {puedeGestionar && c.gestionable !== false && c.error?.includes('Vincular de nuevo') && (
                     <button type="button" className="mt-1 text-xs font-medium text-primary underline-offset-2 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring rounded"
@@ -263,11 +294,14 @@ export default function ConsultasDelTutor({ tutorId, puedeGestionar }: { tutorId
           <p className="text-sm font-semibold">Responder en su nombre</p>
           <ul className="flex flex-wrap gap-2 text-xs" aria-label="Token del tutor por campus">
             {tokens.filter((t) => t.estado === 'activa').map((t) => (
-              <li key={t.project_id} className={`rounded px-1.5 py-0.5 font-semibold ${t.tiene_token ? 'bg-success-soft text-success-soft-foreground' : 'bg-warning-soft text-warning-soft-foreground'}`}>
-                {t.campus}: {t.tiene_token ? 'token puesto' : 'falta su token'}
+              // #850: con el campus conectado por el plugin, la respuesta sale en su nombre por
+              // el plugin y su token no hace falta: no se avisa de que falta.
+              <li key={t.project_id} className={`rounded px-1.5 py-0.5 font-semibold ${t.por_plugin || t.tiene_token ? 'bg-success-soft text-success-soft-foreground' : 'bg-warning-soft text-warning-soft-foreground'}`}>
+                {t.campus}: {t.por_plugin ? 'responde por el plugin' : t.tiene_token ? 'token puesto' : 'falta su token'}
               </li>
             ))}
           </ul>
+          {campusPorToken.length > 0 && (<>
           <div className="grid grid-cols-1 gap-2 sm:grid-cols-[1fr_1.4fr_auto] sm:items-end">
             <Field label="Campus">
               <Select<number | null>
@@ -275,7 +309,7 @@ export default function ConsultasDelTutor({ tutorId, puedeGestionar }: { tutorId
                 onChange={setCampusToken}
                 ariaLabel="Campus del token"
                 options={[{ value: null, label: 'Elige el campus…' },
-                  ...tokens.filter((t) => t.estado === 'activa').map((t) => ({ value: t.project_id, label: t.campus }))]}
+                  ...campusPorToken.map((t) => ({ value: t.project_id, label: t.campus }))]}
               />
             </Field>
             <Field label="Token del tutor en ese campus" htmlFor={`token-tutor-${tutorId}`}>
@@ -293,6 +327,7 @@ export default function ConsultasDelTutor({ tutorId, puedeGestionar }: { tutorId
             En el Moodle: <strong>Administración del sitio → Servidor → Servicios web → Administrar tokens → Crear token</strong>,
             para su usuario y el servicio del CRM (con <code>core_message_send_instant_messages</code>). Su rol necesita el permiso <code>webservice/rest:use</code>.
           </p>
+          </>)}
         </div>
       )}
 
@@ -346,23 +381,27 @@ export default function ConsultasDelTutor({ tutorId, puedeGestionar }: { tutorId
  * las consultas del campus.
  */
 function VincularAMano({ tutorId, c, ocupado, alVincular }: {
-  tutorId: number; c: CampusDelTutor; ocupado: boolean; alVincular: (moodleUserId: number) => void;
+  tutorId: number; c: CampusDelTutor; ocupado: boolean; alVincular: (moodleUserId: number, excepcionAdminDelSitio: boolean) => void;
 }) {
   const [abierto, setAbierto] = useState(false);
   const [q, setQ] = useState('');
   const [buscando, setBuscando] = useState(false);
   const [cuenta, setCuenta] = useState<CuentaMoodle | null | undefined>(undefined);
   const [error, setError] = useState<string | null>(null);
+  // La cuenta de administración del sitio (24/11): solo se enlaza confirmando la excepción.
+  const [cuentaAdmin, setCuentaAdmin] = useState<CuentaMoodle | null>(null);
+  const [confirmada, setConfirmada] = useState(false);
 
   async function buscar(e: React.FormEvent) {
     e.preventDefault();
-    setBuscando(true); setError(null); setCuenta(undefined);
+    setBuscando(true); setError(null); setCuenta(undefined); setCuentaAdmin(null); setConfirmada(false);
     try {
       const r = await campusTutorApi.buscarCuenta(tutorId, c.project_id, q.trim());
       setCuenta(r.data ?? null);
     } catch (err) {
-      const x = err as { data?: { error?: string }; message?: string };
-      setError(x?.data?.error || x?.message || 'No se ha podido buscar.');
+      const x = err as { data?: { error?: string; code?: string; data?: { cuenta?: CuentaMoodle } }; message?: string };
+      if (x?.data?.code === 'ADMIN_DEL_SITIO' && x.data.data?.cuenta) setCuentaAdmin(x.data.data.cuenta);
+      else setError(x?.data?.error || x?.message || 'No se ha podido buscar.');
     } finally { setBuscando(false); }
   }
 
@@ -393,10 +432,30 @@ function VincularAMano({ tutorId, c, ocupado, alVincular }: {
             <span className="font-medium text-foreground">{cuenta.nombre || 'Sin nombre'}</span>
             <span className="text-muted-foreground"> · {cuenta.email || 'sin correo visible'}{cuenta.suspendido ? ' · suspendida' : ''}</span>
           </span>
-          <Button type="button" size="sm" className="h-7 text-xs" disabled={ocupado} onClick={() => alVincular(cuenta.id)}>Es ella: vincular</Button>
+          <Button type="button" size="sm" className="h-7 text-xs" disabled={ocupado} onClick={() => alVincular(cuenta.id, false)}>Es ella: vincular</Button>
         </div>
       )}
-      <button type="button" onClick={() => { setAbierto(false); setCuenta(undefined); setQ(''); }} className="text-xs text-muted-foreground hover:text-foreground">Cancelar</button>
+      {cuentaAdmin && (
+        <div role="alert" data-testid="excepcion-admin" className="space-y-2 rounded border border-warning/40 bg-warning-soft px-2.5 py-2 text-xs text-warning-soft-foreground">
+          <p className="flex items-start gap-1.5 font-semibold">
+            <Warning size={14} weight="fill" className="mt-0.5 shrink-0" aria-hidden /> {AVISO_EXCEPCION_ADMIN}
+          </p>
+          <p>
+            <span className="font-medium">{cuentaAdmin.nombre || 'Sin nombre'}</span> · {cuentaAdmin.email || 'sin correo visible'}.
+            {' '}Desde el CRM verá sus cursos, tareas, entregas y dudas, pero responderá y corregirá desde Moodle:
+            el plugin del CRM no envía ni califica como el administrador del sitio.
+          </p>
+          <label className="flex items-start gap-2">
+            <input type="checkbox" checked={confirmada} onChange={(e) => setConfirmada(e.target.checked)} className="mt-0.5" />
+            <span>Lo confirmo: ella da clase con esta cuenta y se enlaza como excepción.</span>
+          </label>
+          <Button type="button" size="sm" className="h-7 text-xs" disabled={ocupado || !confirmada}
+            onClick={() => alVincular(cuentaAdmin.id, true)}>
+            Enlazar como excepción
+          </Button>
+        </div>
+      )}
+      <button type="button" onClick={() => { setAbierto(false); setCuenta(undefined); setCuentaAdmin(null); setConfirmada(false); setQ(''); }} className="text-xs text-muted-foreground hover:text-foreground">Cancelar</button>
     </form>
   );
 }

@@ -1,5 +1,5 @@
 import { logger } from '../shared/utils/logger.js';
-import { vueltaDelDia7 } from '../modules/feedback/feedback.service.js';
+import { vueltaDelDia7, falloDeLaVuelta } from '../modules/feedback/feedback.service.js';
 import { vigilar } from './latido.js';
 
 /**
@@ -9,8 +9,10 @@ import { vigilar } from './latido.js';
  * envía». El 7 no es un número al azar: es cuando acaba el proceso comercial,
  * así que el correo sale justo cuando ya se ha hecho todo lo que tocaba.
  *
- * Quién entra lo decide `candidatosDelDia7`: su PRIMER CONTACTO fue hace 7 a 30
- * días, no compró, no dijo que no, tiene correo y nunca se le preguntó.
+ * Quién entra lo decide `candidatosDelDia7`: lleva 7 días sin ninguna
+ * interacción (tampoco por WhatsApp) en ninguna de sus fichas, no compró con
+ * ninguna, no dijo que no, tiene correo y nunca se le preguntó. Antes de los
+ * nuevos, cada vuelta reintenta los que fallaron o se quedaron a medias.
  *
  * Se apaga con FEEDBACK_DIA7_DISABLED=1.
  */
@@ -39,21 +41,30 @@ async function vuelta() {
   // Ni de madrugada ni de noche: un correo así se lee peor, y a esa hora nadie
   // de la casa está para ver si algo ha ido mal.
   if (hora < DESDE || hora >= HASTA) return null;
+  let r;
   try {
-    const r = await vueltaDelDia7({ pila: PILA, tope: TOPE, maxDias: MAX_DIAS, inicio: INICIO });
-    if (r.pedidos) logger.info(r, 'Feedback del 7.º día: una tanda');
-    return r;
+    r = await vueltaDelDia7({ pila: PILA, tope: TOPE, maxDias: MAX_DIAS, inicio: INICIO });
+    if (r.pedidos || r.reintentos) logger.info(r, 'Feedback del 7.º día: una tanda');
   } catch (err) {
     logger.error({ err: err.message }, 'Fallo pidiendo el feedback del 7.º día');
-    return null;
+    // Se relanza para que `vigilar` lo apunte: tragárselo dejaba la tarea
+    // «sana» en la pantalla de estado aunque fallara en cada vuelta (#593).
+    throw err;
   }
+  // Los correos que no salieron, también (#1154): la vuelta podía terminar sin
+  // excepción con todos rechazados por Brevo, y el monitor la daba por buena.
+  // Se lanza DESPUÉS de mandar la tanda entera: un correo malo no para al resto.
+  const fallo = falloDeLaVuelta(r);
+  if (fallo) {
+    logger.warn(r, `Feedback del 7.º día: ${fallo}`);
+    throw new Error(fallo);
+  }
+  return r;
 }
 
+export { vuelta as _vuelta };
+
 export function startFeedbackDia7Scheduler() {
-  if (process.env.FEEDBACK_DIA7_DISABLED === '1') {
-    logger.info('Feedback del 7.º día desactivado (FEEDBACK_DIA7_DISABLED=1)');
-    return;
-  }
-  vigilar('feedback_dia7', 'Feedback del 7.º día (tandas)', vuelta, TICK_MS);
+  vigilar('feedback_dia7', 'Feedback del 7.º día (tandas)', vuelta, TICK_MS, { apagadaCon: 'FEEDBACK_DIA7_DISABLED', cadaCon: 'FEEDBACK_DIA7_TICK_MS' });
   logger.info({ desde: DESDE, hasta: HASTA, pila: PILA, tope: TOPE, maxDias: MAX_DIAS, inicio: INICIO, tickMs: TICK_MS }, 'Feedback del 7.º día iniciado');
 }

@@ -7,6 +7,7 @@ import SkeletonTable from '@/shared/components/ui/SkeletonTable';
 import { toast } from '@/shared/hooks/useToast';
 import { SERVICES_CATALOG } from './shared';
 import { lista } from '@/shared/lib/lista';
+import PasoAPaso, { EnlaceFuera, Ruta } from '@/shared/components/ui/PasoAPaso';
 
 const ConfirmDialog = lazy(() => import('@/shared/components/ui/ConfirmDialog'));
 
@@ -16,12 +17,17 @@ export default function ApisTab() {
   const [dialogService, setDialogService] = useState(null);
   const [dialogProjectId, setDialogProjectId] = useState(null);
   const [pendingDelete, setPendingDelete] = useState(null);
+  // Qué clave usa la IA de verdad: campus, global o servidor (CRM#893).
+  const [iaEnUso, setIaEnUso] = useState<{ origen: string | null; texto: string } | null>(null);
 
   async function load() {
     setLoading(true);
     try {
       const res = await client.get('/credentials');
       if (res.success) setCredentials(lista(res.data));
+      client.get('/credentials/ia')
+        .then((r) => { if (r?.success) setIaEnUso(r.data); })
+        .catch(() => setIaEnUso(null));
     } catch (err) {
       if (err.status !== 403) toast({ title: 'Error', description: err?.data?.error || err.message, variant: 'destructive' });
     } finally {
@@ -38,7 +44,9 @@ export default function ApisTab() {
   async function handleTest(id) {
     try {
       const res = await client.post(`/credentials/${id}/test`);
-      toast({ title: 'Test', description: res.data?.message || 'OK' });
+      // «failed» o «expired» vienen con 200: también son un fallo (CRM#893).
+      const bien = !res.data?.result || res.data.result === 'ok';
+      toast({ title: bien ? 'Prueba correcta' : 'La prueba falló', description: res.data?.message || (bien ? 'OK' : ''), ...(bien ? {} : { variant: 'destructive' }) });
       await load();
     } catch (err) {
       toast({ title: 'Test fallo', description: err?.data?.error || err.message, variant: 'destructive' });
@@ -70,15 +78,23 @@ export default function ApisTab() {
           {SERVICES_CATALOG.filter(s => s.global).map((svc) => {
             const cred = getCredFor(svc.service, null);
             return (
-              <CredentialCard
-                key={svc.service}
-                service={svc}
-                projectName="Global (todos los proyectos)"
-                credential={cred}
-                onConfigure={() => { setDialogService(svc); setDialogProjectId(null); }}
-                onTest={() => cred && handleTest(cred.id)}
-                onDelete={() => cred && handleDelete(cred.id)}
-              />
+              <div key={svc.service} className="space-y-1.5">
+                <CredentialCard
+                  service={svc}
+                  projectName="Global (todos los proyectos)"
+                  credential={cred}
+                  onConfigure={() => { setDialogService(svc); setDialogProjectId(null); }}
+                  onTest={() => cred && handleTest(cred.id)}
+                  onDelete={() => cred && handleDelete(cred.id)}
+                />
+                {svc.service === 'claude' && <GuiaClaveClaude configurada={!!cred} />}
+                {svc.service === 'claude' && iaEnUso && (
+                  <p role="status" data-ia-en-uso={iaEnUso.origen || 'ninguna'}
+                    className={`text-xs px-1 ${iaEnUso.origen ? 'text-muted-foreground' : 'text-warning-soft-foreground'}`}>
+                    {iaEnUso.texto}
+                  </p>
+                )}
+              </div>
             );
           })}
         </div>
@@ -205,5 +221,26 @@ function CredentialDialog({ open, onClose, service, projectId, existing, onSaved
         </div>
       </div>
     </Portal>
+  );
+}
+
+/** El paso a paso de la clave de Claude (#1279). */
+function GuiaClaveClaude({ configurada }: { configurada: boolean }) {
+  return (
+    <div className="px-1">
+      <PasoAPaso
+        id="clave-claude"
+        abiertoAlEmpezar={!configurada}
+        que={<>La clave con la que el CRM habla con Claude (de Anthropic): el chat con IA, los informes, «Preguntar» y la lectura semanal. Es una para toda la web; un campus puede tener la suya en <Ruta>Configuración › Claves y variables</Ruta>, y entonces manda la del campus.</>}
+        pasos={[
+          <>Entra en <EnlaceFuera href="https://console.anthropic.com/settings/keys">console.anthropic.com</EnlaceFuera> con la cuenta de la empresa y ve a <Ruta>Settings › API keys</Ruta>.</>,
+          <>Comprueba en <Ruta>Settings › Billing</Ruta> que la cuenta tiene saldo: sin saldo, la clave existe pero Claude no contesta.</>,
+          <>Pulsa <Ruta>Create Key</Ruta>, ponle un nombre que diga dónde se usa (por ejemplo «CRM 360») y cópiala. Empieza por <code>sk-ant-</code> y solo se ve una vez.</>,
+          <>Aquí, en la tarjeta de Claude de arriba, pulsa <Ruta>Configurar</Ruta> (o <Ruta>Editar</Ruta> si ya hay una), pégala en <Ruta>API Key / Token</Ruta> (deja «Metadata» vacío) y pulsa <Ruta>Guardar</Ruta>.</>,
+        ]}
+        alGuardar={<>Se guarda cifrada y desde entonces se enseña tapada (solo los últimos caracteres). Sustituye a la del servidor (<code>ANTHROPIC_API_KEY</code>), que queda de reserva: debajo de la tarjeta se dice cuál se está usando.</>}
+        comprobar={<>Pulsa <Ruta>Test</Ruta>: el CRM pregunta a Anthropic si acepta la clave, sin gastar nada, y debe quedar en «ok». Si la rechaza, está mal copiada o revocada: repite el paso 3. Para ver que de verdad contesta, haz una pregunta en el chat con IA; si dice que no hay saldo, es el paso 2.</>}
+      />
+    </div>
   );
 }

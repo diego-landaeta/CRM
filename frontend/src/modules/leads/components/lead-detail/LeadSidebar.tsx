@@ -4,6 +4,8 @@ import { CHANNEL_LABELS as CANAL_LABELS } from '@/shared/components/ui/ChannelBa
 import Select from '@/shared/components/ui/Select';
 import type { Lead, Interaction, Reminder, LeadStatus } from '@/shared/types';
 import usePermission from '@/shared/hooks/usePermission';
+import AccionNoPermitida from '@/shared/components/ui/AccionNoPermitida';
+import { usePorQueNo } from '@/shared/lib/faltaPermiso';
 
 interface LeadSidebarProps {
   lead: Lead;
@@ -26,10 +28,13 @@ export default function LeadSidebar({
   onOpenInteraction, onOpenReminder, onOpenReassign, onOpenMerge,
 }: LeadSidebarProps) {
   // Lo que dice el servidor (#423): sale si salía antes Y tiene el permiso.
-  const { can } = usePermission();
+  const { can, veGestoras } = usePermission();
+  const porQueNo = usePorQueNo();
+  const porQueNoFusionar = porQueNo('leads.edit', 'fusionar duplicados');
   return (
     <div className="space-y-3">
-      <div className="bg-card p-4 rounded-lg border border-border">
+      {/* `data-recorrido`: el paso «Cambiar estado» del recorrido de la ficha (#941). */}
+      <div data-recorrido="ficha-estado" className="bg-card p-4 rounded-lg border border-border">
         <h3 className="text-[13px] font-semibold mb-2 flex items-center gap-1.5">
           <Funnel size={14} weight="regular" className="text-muted-foreground" /> Cambiar estado
         </h3>
@@ -65,7 +70,8 @@ export default function LeadSidebar({
           >
             <CalendarCheck size={14} weight="bold" /> Programar recordatorio
           </button>
-          {isAdmin && can('leads.assign') && (
+          {/* También la líder de equipo, dentro del suyo (Diego, 25/11/2026). */}
+          {veGestoras && can('leads.assign') && (
             <button
               onClick={onOpenReassign}
               className="w-full h-9 rounded-md border border-border bg-card text-[13px] font-semibold hover:bg-muted transition-colors flex items-center justify-center gap-2"
@@ -73,7 +79,15 @@ export default function LeadSidebar({
               <Users size={14} weight="bold" /> Reasignar
             </button>
           )}
-          {isAdmin && can('leads.edit') && onOpenMerge && (
+          {/* Como siempre (#423: «nada nuevo en pantalla»), al admin con `leads.edit`;
+              la gestora fusiona desde «Fusionar» de la cabecera. Sin `leads.edit` ya no
+              se esconde: sale apagado y dice qué permiso falta (CRM#1341). */}
+          {onOpenMerge && (porQueNoFusionar || isAdmin) && (porQueNoFusionar ? (
+            <AccionNoPermitida porque={porQueNoFusionar} testId="fusionar-no-permitido"
+              className="w-full h-9 rounded-md border border-border bg-card text-[13px] font-semibold flex items-center justify-center gap-2">
+              <GitMerge size={14} weight="bold" /> Fusionar duplicado
+            </AccionNoPermitida>
+          ) : (
             <button
               onClick={onOpenMerge}
               title="Fusionar este prospecto con un duplicado (combina interacciones, recordatorios, ventas, etc)"
@@ -81,7 +95,7 @@ export default function LeadSidebar({
             >
               <GitMerge size={14} weight="bold" /> Fusionar duplicado
             </button>
-          )}
+          ))}
         </div>
       </div>
 

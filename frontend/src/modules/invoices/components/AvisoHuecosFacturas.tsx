@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { WarningCircle } from '@phosphor-icons/react';
+import { WarningCircle, ArrowClockwise } from '@phosphor-icons/react';
 import client from '@/shared/api/client';
 
 /*
@@ -19,23 +19,33 @@ import client from '@/shared/api/client';
   Aquí sólo se enseñan, y se enseñan donde se trabaja.
 */
 
-type Respuesta = { ano: number; serie: string; siguiente: number; codigo: string; huecos: number[] };
+type Anulada = { numero: number; codigo: string | null; motivo: string | null; fecha: string | null };
+type Respuesta = { ano: number; serie: string; siguiente: number; codigo: string; huecos: number[]; anuladas?: Anulada[] };
 
 export default function AvisoHuecosFacturas({ projectId }: { projectId?: number | null }) {
   const [datos, setDatos] = useState<Respuesta | null>(null);
+  // «Refrescar» (CRM#1454): tras emitir la que falta, se vuelve a mirar sin recargar la página.
+  const [vuelta, setVuelta] = useState(0);
+  const [mirando, setMirando] = useState(false);
 
   useEffect(() => {
     // Con una empresa puesta el proyecto es el centinela -1 y no hay serie que
     // mirar: mejor no enseñar nada que enseñar un dato de otro sitio.
     if (!projectId || projectId === -1) { setDatos(null); return; }
     let vivo = true;
+    setMirando(true);
     client.get<Respuesta>(`/invoices/siguiente-numero?projectId=${projectId}`)
       .then((r) => { if (vivo && r?.success) setDatos(r.data); })
-      .catch(() => { /* sin aviso es mejor que un aviso equivocado */ });
+      .catch(() => { /* sin aviso es mejor que un aviso equivocado */ })
+      .finally(() => { if (vivo) setMirando(false); });
     return () => { vivo = false; };
-  }, [projectId]);
+  }, [projectId, vuelta]);
 
-  if (!datos || !datos.huecos?.length) return null;
+  // Las ANULADAS (CRM#793) no son un hueco: siguen en la serie con su abono.
+  // Se dicen con su motivo para que el número quede explicado.
+  const anuladas = datos?.anuladas || [];
+  if (!datos || (!datos.huecos?.length && !anuladas.length)) return null;
+  if (!datos.huecos?.length) return <ListaDeAnuladas serie={datos.serie} anuladas={anuladas} />;
 
   const n = datos.huecos.length;
   const lista = datos.huecos
@@ -43,28 +53,71 @@ export default function AvisoHuecosFacturas({ projectId }: { projectId?: number 
     .join(' · ');
 
   return (
-    <div className="rounded-lg border border-warning/30 bg-warning-soft p-3 sm:p-4">
+    <div className="rounded-lg border border-warning/30 bg-warning-soft p-3 sm:p-4" data-recorrido="facturas-huecos">
       <div className="flex items-start gap-3">
         <WarningCircle size={20} weight="fill" className="text-warning flex-none mt-0.5" />
         <div className="min-w-0">
+          {/* «falta la 2026/0339» (CRM#1454): el número, a la vista en el título. */}
           <p className="font-semibold text-warning-soft-foreground text-sm">
             {n === 1
-              ? `Falta una factura por emitir en la serie ${datos.serie}`
+              ? <>Falta la <span className="tabular-nums">{lista}</span> en la serie {datos.serie}</>
               : `Faltan ${n} facturas por emitir en la serie ${datos.serie}`}
           </p>
-          <p className="text-sm text-warning-soft-foreground mt-1">
-            No existen estos números: <b className="tabular-nums break-words">{lista}</b>
-          </p>
+          {/* Con uno solo ya va en el título (CRM#1454): no se repite. */}
+          {n > 1 && (
+            <p className="text-sm text-warning-soft-foreground mt-1">
+              No existen estos números: <b className="tabular-nums break-words">{lista}</b>
+            </p>
+          )}
           <p className="text-xs text-warning-soft-foreground mt-1.5">
             Una serie fiscal no debería tener huecos. O falta cargar esas facturas,
-            o alguien numeró a mano saltándose un número.
+            o alguien numeró a mano saltándose un número, o se borraron cuando aún se
+            podía. Desde el 18/11 una factura emitida no se borra: se anula con su motivo.
           </p>
-          <Link to="/finanzas/facturas/nueva"
-            className="inline-flex items-center mt-2 h-7 px-2.5 rounded border border-warning/30 text-warning-soft-foreground text-xs font-semibold hover:bg-warning-soft">
-            Emitir la que falta
-          </Link>
+          {anuladas.length > 0 && <ListaDeAnuladas serie={datos.serie} anuladas={anuladas} dentro />}
+          <div className="mt-2 flex flex-wrap gap-2">
+            <Link to="/finanzas/facturas/nueva"
+              className="inline-flex items-center h-7 px-2.5 rounded border border-warning/30 text-warning-soft-foreground text-xs font-semibold hover:bg-warning-soft">
+              {n === 1 ? 'Emitir la que falta' : 'Emitir las que faltan'}
+            </Link>
+            <button type="button" onClick={() => setVuelta((v) => v + 1)} disabled={mirando}
+              className="inline-flex items-center gap-1 h-7 px-2.5 rounded border border-warning/30 text-warning-soft-foreground text-xs font-semibold hover:bg-warning-soft disabled:opacity-60">
+              <ArrowClockwise size={12} weight="bold" className={mirando ? 'animate-spin' : undefined} />
+              {mirando ? 'Mirando…' : 'Refrescar'}
+            </button>
+          </div>
         </div>
       </div>
+    </div>
+  );
+}
+
+/** Las anuladas de la serie, con su motivo: su número está, no es un hueco. */
+function ListaDeAnuladas({ serie, anuladas, dentro = false }: { serie: string; anuladas: Anulada[]; dentro?: boolean }) {
+  const lista = (
+    <ul className="mt-1 space-y-0.5 text-xs">
+      {anuladas.map((a) => (
+        <li key={a.numero} className="break-words">
+          <b className="tabular-nums">{a.codigo || a.numero}</b> anulada{a.motivo ? `: ${a.motivo}` : ''}
+        </li>
+      ))}
+    </ul>
+  );
+  if (dentro) {
+    return (
+      <div className="mt-2 text-warning-soft-foreground">
+        <p className="text-xs font-semibold">Y estas están anuladas (no son huecos: tienen su abono):</p>
+        {lista}
+      </div>
+    );
+  }
+  return (
+    <div className="rounded-lg border border-border bg-muted/40 p-3 sm:p-4 text-muted-foreground" data-recorrido="facturas-huecos">
+      <p className="text-sm font-semibold text-foreground">
+        {anuladas.length === 1 ? `Una factura anulada en la serie ${serie}` : `${anuladas.length} facturas anuladas en la serie ${serie}`}
+      </p>
+      <p className="text-xs mt-0.5">Su número sigue en la serie y su abono la deja a cero.</p>
+      {lista}
     </div>
   );
 }

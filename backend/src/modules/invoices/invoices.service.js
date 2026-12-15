@@ -1,4 +1,5 @@
 import { PDFDocument, StandardFonts, rgb, degrees } from 'pdf-lib';
+import { horaDeMadrid } from '../../shared/utils/diaDeMadrid.js';
 import fs from 'fs/promises';
 import path from 'path';
 import { AppError } from '../../shared/utils/AppError.js';
@@ -7,9 +8,14 @@ import { decrypt } from '../../shared/utils/crypto.js';
 import { getLocal } from '../../shared/services/localStorage.service.js';
 import * as integrationsModel from '../integrations/integrations.model.js';
 import * as model from './invoices.model.js';
+import { alcanceDeFacturas } from './invoices.alcance.js';
+import { duplicadasDeLaCola, MOTIVO_EN_COLA } from './posible-duplicada.js';
 import { query } from '../../shared/config/db.js';
-import { alcanceComercial } from '../../shared/utils/roles.js';
+// La pausa de la auditoria de facturacion (#765). Apagada, no hace nada.
+import { exigirFacturacionActiva, pausaAbierta } from '../facturacion-auditoria/facturacion-auditoria.pausa.js';
 
+import { copiaALaEmpresa } from './invoices.copia-empresa.js';
+import { fechaDeFactura } from './fecha-factura.js';
 const PDF_DIR = process.env.INVOICES_PDF_DIR || path.join(process.cwd(), 'uploads', 'invoices');
 
 // Carga el logo del emisor para el PDF. Soporta: (1) archivo subido al CRM
@@ -338,7 +344,7 @@ export async function generatePDF(invoiceId, { preliminar = false, vistaGestor =
   const tituloDoc = esRect ? 'FACTURA RECTIFICATIVA' : 'FACTURA';
   const tituloColor = esRect ? rgb(0.7, 0.1, 0.1) : esProforma ? rgb(0.35, 0.35, 0.45) : black;
   drawRight(`${tituloDoc}${inv.codigo ? '  Nº ' + inv.codigo : ''}`, right, 806, 14, bold, tituloColor);
-  drawRight(`Fecha: ${new Date(inv.fecha_emision).toLocaleDateString('es-ES')}`, right, 790, 10, font, gray);
+  drawRight(`Fecha: ${fechaDeFactura(inv.fecha_emision)}`, right, 790, 10, font, gray);
   if (esRect && inv.rectifica_codigo) drawRight(`Rectifica a: ${inv.rectifica_codigo}`, right, 776, 9, font, gray);
   if (esProforma) drawRight('PROFORMA — documento sin validez fiscal', right, 776, 8, bold, rgb(0.35, 0.35, 0.45));
   if (esBorrador) drawRight('BORRADOR — sin validez fiscal', right, 776, 8, bold, rgb(0.7, 0.45, 0.05));
@@ -645,7 +651,7 @@ async function renderFromTemplate({ pdfDoc, page, font, bold, inv, layout }) {
           drawLines(b, [
             { text: esRect ? 'FACTURA RECTIFICATIVA' : 'FACTURA', bold: true, size: (b.fontSize || 12) + 2, color: esRect ? red : black },
             { text: `N.º ${inv.codigo || '(sin numerar)'}`, bold: true },
-            { text: `Fecha: ${new Date(inv.fecha_emision).toLocaleDateString('es-ES')}` },
+            { text: `Fecha: ${fechaDeFactura(inv.fecha_emision)}` },
             { text: esRect && inv.rectifica_codigo ? `Rectifica a: ${inv.rectifica_codigo}` : '', color: gray, size: (b.fontSize || 12) - 2 },
             { text: esProforma ? 'PROFORMA — documento sin validez fiscal' : '', color: gray, size: (b.fontSize || 12) - 2 },
           ]);
@@ -784,6 +790,8 @@ export async function sendByEmail(invoiceId, customEmail = null) {
     throw new Error(`Brevo HTTP ${r.status}: ${t.slice(0, 200)}`);
   }
   await model.markSent(inv.id, email);
+  // Copia con el mismo PDF al correo de facturación de la empresa (Diego, 03/12/2026).
+  void copiaALaEmpresa({ inv, para: email, attachment: body.attachment, projectId: inv.project_id });
   return { sent: true, to: email };
 }
 
@@ -800,12 +808,50 @@ export async function sendByEmail(invoiceId, customEmail = null) {
 const cobroDelEquipo = (personas) => (p) =>
   !personas || p.gestora_id == null || personas.includes(Number(p.gestora_id));
 
+// La etiqueta del cobro que la factura automática no toma (ver `alCobrar`).
+export const A_MANO_EN_COLA = Object.freeze({
+  estado: 'a_mano', caduca_at: null, sale_sola: false, motivo_codigo: 'A_MANO',
+  motivo: 'la factura automática no se encarga de este cobro: se emite a mano', detalle: null,
+});
+
 export async function getFacturacionAlDia(projectId, { personas = null } = {}) {
   const estado = await model.getFacturacionAlDia(projectId);
   // La cola: todo cobro posterior a lo ya hecho que aun no tiene factura.
   const entera = await model.listPagosSinFactura(projectId);
   const primero = entera[0]?.payment_id;
   const cola = entera.filter(cobroDelEquipo(personas));
+  // Los que se pararian por posible duplicada si se emitieran ahora (CRM#819):
+  // la emision automatica no los emite, y aqui se dice por que siguen.
+  let duplicadas = new Map();
+  try {
+    duplicadas = await duplicadasDeLaCola(cola.slice(0, 200).map((p) => p.payment_id));
+  } catch (err) {
+    logger.warn({ err: err.message, projectId }, 'no se pudo mirar si la cola tiene posibles duplicadas');
+  }
+  // Factura automática (#764): qué pasa con los datos fiscales de cada venta.
+  // Apagada, el mapa viene vacío y la cola sale como siempre.
+  const { estadosParaCola, comoVaEnLaCola } = await import('../factura-automatica/factura-automatica.service.js');
+  const datosFiscales = await estadosParaCola([...new Set(cola.slice(0, 200).map((p) => Number(p.conversion_id)))]);
+  // Con la facturación pausada (#765) nada sale solo: la etiqueta lo dice.
+  const pausada = datosFiscales.size ? !!(await pausaAbierta()) : false;
+  // «Enviar factura automáticamente: Sí / No» y su correo (#764, 24/11), por venta.
+  // Solo con la factura automática encendida: apagada, nada sale solo.
+  const { activa: facturaAutoActiva, activaEn: facturaAutoEn } = await import('../factura-automatica/factura-automatica.config.js');
+  // Con la automática encendida en el campus, el cobro de una venta que no tiene
+  // formulario de datos fiscales es de los que NO toma (tenía proforma, o el cobro
+  // es de antes de encenderla; desde CRM#1451 la venta que ya se facturaba a mano
+  // SÍ la toma): se dice,
+  // para que nadie espere a que salga sola (25/11, la venta 540 de Ana).
+  const aManoEnCola = facturaAutoEn({ id: projectId }) ? A_MANO_EN_COLA : null;
+  let envios = new Map();
+  if (facturaAutoActiva()) {
+    try {
+      const { envioDeVentas } = await import('../factura-automatica/factura-automatica.envio.js');
+      envios = await envioDeVentas([...new Set(cola.slice(0, 200).map((p) => Number(p.conversion_id)))]);
+    } catch (err) {
+      logger.warn({ err: err.message, projectId }, 'no se pudo leer el envío de la factura de la cola');
+    }
+  }
   return {
     ...estado,
     pagos_sin_factura: cola.length,
@@ -822,8 +868,20 @@ export async function getFacturacionAlDia(projectId, { personas = null } = {}) {
       producto: p.producto_contratado,
       gestora: p.gestora,
       origen: p.de_stripe ? 'stripe' : 'manual',
+      // La hora del cargo en Stripe (o de cuando se apuntó), en hora de España:
+      // la cola va por ella dentro de cada día (CRM#1450).
+      hora: horaDeMadrid(p.momento),
+      ...avisosDeOrden(p, entera),
       // El primero es el que toca; los demas esperan a que salgan los anteriores.
       es_el_siguiente: p.payment_id === primero,
+      motivo: duplicadas.has(Number(p.payment_id)) ? MOTIVO_EN_COLA : null,
+      posible_duplicada: duplicadas.get(Number(p.payment_id)) || null,
+      // Si sale sola o no, y por qué (CRM#764, 18/11: decía «sale sola» de una
+      // que la emisión automática había parado por posible duplicada).
+      datos_fiscales: comoVaEnLaCola(datosFiscales.get(Number(p.conversion_id)), {
+        posibleDuplicada: duplicadas.has(Number(p.payment_id)), pausada,
+      }) || aManoEnCola,
+      envio_factura: envios.get(Number(p.conversion_id)) || null,
     })),
     por_dia: Object.values(cola.reduce((acc, p) => {
       const d = String(p.fecha).slice(0, 10);
@@ -841,9 +899,86 @@ export async function setFacturacionAlDia(projectId, alDiaHasta, userId, stripeO
   return { ...guardado, emitidas: 0, detalle: [], fallidas: [] };
 }
 
+const dos = (n) => String(n).padStart(2, '0');
+const diaDe = (f) => (f instanceof Date
+  ? `${f.getFullYear()}-${dos(f.getMonth() + 1)}-${dos(f.getDate())}`
+  : String(f || '').slice(0, 10));
+const fechaEs = (f) => { const [a, m, d] = diaDe(f).split('-'); return d ? `${d}/${m}/${a}` : ''; };
+
+// El momento de un cobro de la cola en milisegundos (CRM#1450): la hora del
+// cargo en Stripe o, si no es de Stripe, la de cuando se apuntó.
+const msDe = (m) => { const n = m ? new Date(m).getTime() : NaN; return Number.isNaN(n) ? null : n; };
+
+/** ¿Va `x` antes que `y` en la cola? Por día, luego por el momento y, al final, por id. */
+export function vaAntes(x, y) {
+  const dx = diaDe(x.fecha); const dy = diaDe(y.fecha);
+  if (dx !== dy) return dx < dy;
+  const mx = msDe(x.momento); const my = msDe(y.momento);
+  if (mx != null && my != null && mx !== my) return mx < my;
+  return Number(x.payment_id) < Number(y.payment_id);
+}
+
+/**
+ * El primer cobro de la cola que va antes que `pg` (por día, por el momento del
+ * cobro y, al final, por id): el que hace saltar HAY_ANTERIORES. La cola sale con
+ * los mismos filtros que `hayPendientesAnteriores` y ordenada igual, así que es
+ * el que lo para.
+ */
+export function primeroAnterior(cola, pg) {
+  return (cola || []).find((x) => Number(x.payment_id) !== Number(pg.payment_id) && vaAntes(x, pg)) || null;
+}
+
+export function datosDelCobro(p) {
+  return {
+    payment_id: Number(p.payment_id), conversion_id: Number(p.conversion_id),
+    fecha: diaDe(p.fecha), importe: Number(p.importe || 0), cliente: p.cliente || null,
+    ...(horaDeMadrid(p.momento) ? { hora: horaDeMadrid(p.momento) } : {}),
+  };
+}
+
+export function textoDelCobro(p) {
+  const euros = Number(p.importe || 0).toLocaleString('es-ES', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  const hora = horaDeMadrid(p.momento);
+  return `${euros} € del ${fechaEs(p.fecha)}${hora ? ` a las ${hora}` : ''}${p.cliente ? ` de ${p.cliente}` : ''} (venta ${p.conversion_id}, cobro ${p.payment_id})`;
+}
+
+/*
+  LOS DOS AVISOS DEL ORDEN (CRM#1450 / CRM-ISEIE#1061).
+
+  - `se_adelanta`: el cobro llegó al CRM después que otro del mismo día que en
+    Stripe es posterior, y ahora va delante de él. Es el caso que lo destapó:
+    el cargo de las 7 se apuntó más tarde que el de las 11.
+  - `factura_posterior`: cuando este cobro se apuntó, la factura de un cobro
+    posterior ya estaba emitida. No se renumera (una factura emitida no se
+    toca): este sale con el número siguiente, y quien factura lo sabe.
+*/
+export function avisosDeOrden(p, cola) {
+  const apuntado = (x) => new Date(x.apuntado_at).getTime();
+  const adelantados = (cola || []).filter((q) => Number(q.payment_id) !== Number(p.payment_id)
+    && diaDe(q.fecha) === diaDe(p.fecha) && vaAntes(p, q) && apuntado(q) < apuntado(p));
+  const avisos = {};
+  if (adelantados.length) {
+    const q = adelantados[0];
+    const hq = horaDeMadrid(q.momento);
+    avisos.se_adelanta = {
+      payment_id: Number(q.payment_id),
+      texto: `Llegó al CRM después que el cobro${hq ? ` de las ${hq}` : ''}${q.cliente ? ` de ${q.cliente}` : ''}, `
+        + 'pero en Stripe es anterior: va primero.',
+    };
+  }
+  if (p.factura_posterior) {
+    avisos.factura_posterior = {
+      numero: String(p.factura_posterior),
+      texto: `Cuando llegó, ya estaba emitida la factura ${p.factura_posterior}, de un cobro posterior. `
+        + 'Una factura emitida no se renumera: este cobro sale con el número siguiente.',
+    };
+  }
+  return avisos;
+}
+
 // Genera la factura de UN cobro concreto de la cola. Solo si no queda nada mas
 // antiguo pendiente, para que la numeracion salga en orden. forzar lo salta.
-export async function generarFacturaDePago(projectId, paymentId, userId, { forzar = false, numero = null, personas = null } = {}) {
+export async function generarFacturaDePago(projectId, paymentId, userId, { forzar = false, numero = null, personas = null, confirmarDuplicada = false } = {}) {
   const cola = await model.listPagosSinFactura(projectId);
   const pg = cola.find((x) => Number(x.payment_id) === Number(paymentId));
   if (!pg) {
@@ -854,13 +989,20 @@ export async function generarFacturaDePago(projectId, paymentId, userId, { forza
   if (!cobroDelEquipo(personas)(pg)) {
     throw new AppError('Ese cobro es de una gestora que no está en tu equipo.', 403, 'FUERA_DE_TU_EQUIPO');
   }
+  // Con la facturacion pausada por la auditoria (#765), la cola no emite. Se
+  // mira antes que el orden para que el motivo que se lee sea el de verdad.
+  await exigirFacturacionActiva({ paymentId: pg.payment_id });
   if (!forzar && await model.hayPendientesAnteriores(projectId, pg.fecha, pg.payment_id)) {
+    // Cuál, con nombre (25/11): «hay cobros anteriores» a secas no dejaba saber
+    // qué cobro paraba el turno ni dónde ir a facturarlo.
+    const anterior = primeroAnterior(cola, pg);
     throw new AppError(
-      'Hay cobros anteriores sin facturar. Se emiten por orden de fecha para que la numeración no se descoloque.',
-      409, 'HAY_ANTERIORES');
+      'Hay cobros anteriores sin facturar. Se emiten por orden de fecha para que la numeración no se descoloque.'
+        + (anterior ? ` El primero: ${textoDelCobro(anterior)}.` : ''),
+      409, 'HAY_ANTERIORES', anterior ? { anterior: datosDelCobro(anterior) } : undefined);
   }
   const inv = await model.emitirFacturaDePago(
-    pg.conversion_id, { paymentId: pg.payment_id, importe: Number(pg.importe), saltarTotal: forzar, numero }, userId
+    pg.conversion_id, { paymentId: pg.payment_id, importe: Number(pg.importe), saltarTotal: forzar, numero, confirmarDuplicada }, userId
   );
   // Que no diga "generada" si no se genero nada.
   //
@@ -879,6 +1021,54 @@ export async function generarFacturaDePago(projectId, paymentId, userId, { forza
       409, 'NO_EMITIDA');
   }
   return inv;
+}
+
+/*
+  LOS COBROS DE UNA VENTA QUE ESPERAN EN LA COLA (CRM#1043).
+
+  Ticket de soporte del 23/11: una gestora registró una venta con la primera
+  cuota cobrada y el CRM solo le ofreció la proforma. Dijo que no y la venta se
+  quedó en «Ventas sin factura» sin la factura de su cobro. Ahora, al registrar
+  la venta o el cobro, se ofrece «Emitir ya la factura de este cobro».
+
+  Es la MISMA cola que la de Facturación (`listPagosSinFactura`): lo que se
+  ofrece aquí es justo lo que el botón de la cola emitiría, y un cobro que ya
+  tiene su factura no sale, así que no hay forma de emitir dos del mismo cobro.
+  «El siguiente» se decide con la cola entera del campus, como allí.
+*/
+export async function cobrosDeVentaEnCola(conversionId, { personas = null } = {}) {
+  const { rows: [venta] } = await query('SELECT project_id FROM conversions WHERE id = $1', [conversionId]);
+  if (!venta) throw new AppError('Esa venta no existe', 404, 'NOT_FOUND');
+  const entera = await model.listPagosSinFactura(venta.project_id);
+  const primero = entera[0]?.payment_id;
+  const deLaVenta = entera
+    .filter((p) => Number(p.conversion_id) === Number(conversionId))
+    .filter(cobroDelEquipo(personas));
+  let duplicadas = new Map();
+  try {
+    duplicadas = await duplicadasDeLaCola(deLaVenta.map((p) => p.payment_id));
+  } catch (err) {
+    logger.warn({ err: err.message, conversionId }, 'no se pudo mirar si los cobros de la venta son posibles duplicadas');
+  }
+  // Las facturas que ya tiene (para decir «ya tiene su factura» y no ofrecer otra).
+  const { rows: facturas } = await query(
+    `SELECT id, codigo, payment_id, tipo, estado
+       FROM invoices
+      WHERE conversion_id = $1 AND estado <> 'cancelada'
+      ORDER BY id`,
+    [conversionId]);
+  return {
+    project_id: venta.project_id,
+    cobros: deLaVenta.map((p) => ({
+      payment_id: p.payment_id,
+      fecha: p.fecha,
+      importe: Number(p.importe || 0),
+      origen: p.de_stripe ? 'stripe' : 'manual',
+      es_el_siguiente: p.payment_id === primero,
+      posible_duplicada: duplicadas.get(Number(p.payment_id)) || null,
+    })),
+    facturas,
+  };
 }
 
 /*
@@ -915,17 +1105,20 @@ export async function cobrarProforma(invoiceId, { importe, fecha, metodo, notas,
     throw new AppError('Solo quien gestiona la facturación puede pasar una proforma a factura.', 403, 'FORBIDDEN');
   }
   // Una gestora, las suyas; quien lleva un equipo comercial, las de su equipo.
-  const alcance = await alcanceComercial(user);
+  const alcance = await alcanceDeFacturas(user);
   if (alcance && !(await model.esProformaDe(alcance, invoiceId))) {
     throw new AppError('Solo puedes cobrar tus propias proformas.', 403, 'FORBIDDEN');
   }
   const motivo = await model.motivoParaNoCobrarProforma(prof, { importe, fecha });
   if (motivo) throw new AppError(motivo.texto, 409, motivo.code);
+  // Antes de apuntar el cobro: con la facturacion pausada (#765) la proforma no
+  // pasaria a factura y el cobro quedaria a medias.
+  await exigirFacturacionActiva();
 
   // Import dinamico: conversion.service ya importa este modulo de la misma forma.
   const conversionService = await import('../conversions/conversion.service.js');
   // Con `userId`: si es por transferencia o depósito, el webhook (206) dice quién lo apuntó.
-  const { payment } = await conversionService.addPayment(
+  const { payment, aviso } = await conversionService.addPayment(
     prof.conversion_id, { importe, fecha, metodo, notas, referencia }, { userId: user.userId });
   const inv = await model.emitirFacturaDePago(
     prof.conversion_id, { paymentId: payment.id, importe: Number(payment.importe) }, user.userId);
@@ -937,7 +1130,8 @@ export async function cobrarProforma(invoiceId, { importe, fecha, metodo, notas,
   }
   logger.info({ invoiceId, codigo: inv.codigo, estado: inv.estado, paymentId: payment.id, userId: user.userId },
     'proforma cobrada: ya es factura');
-  return inv;
+  // La comisión de la gestora ya pagada no se ha subido: que lo vea quien cobra.
+  return aviso ? { ...inv, aviso } : inv;
 }
 
 // Emite de golpe, en orden de fecha, todo lo que quede en la cola hasta esa fecha.
@@ -950,10 +1144,13 @@ export async function emitirColaHasta(projectId, hasta, userId) {
       const inv = await model.emitirFacturaDePago(
         pg.conversion_id, { paymentId: pg.payment_id, importe: Number(pg.importe) }, userId
       );
-      if (inv?.codigo) emitidas.push({ payment_id: pg.payment_id, codigo: inv.codigo, cliente: pg.cliente });
+      if (inv?.codigo) emitidas.push({ payment_id: pg.payment_id, codigo: inv.codigo, cliente: pg.cliente, ...(inv.aviso_fecha ? { aviso_fecha: inv.aviso_fecha } : {}) });
     } catch (err) {
       fallidas.push({ payment_id: pg.payment_id, cliente: pg.cliente, error: err.message });
       logger.warn({ paymentId: pg.payment_id, err: err.message }, 'no se pudo emitir la factura de la cola');
+      // Facturacion pausada por la auditoria (#765): los que siguen tampoco
+      // saldrian, y van en orden. Se para aqui.
+      if (err?.code === 'FACTURACION_PAUSADA') break;
     }
   }
   return { emitidas: emitidas.length, detalle: emitidas, fallidas };
@@ -961,14 +1158,16 @@ export async function emitirColaHasta(projectId, hasta, userId) {
 
 // Se llama antes de emitir una factura automatica. Solo sale sola si es la
 // primera de la cola: si hay algo anterior esperando, esta espera tambien.
-export async function puedeFacturarAhora(projectId, fechaPago, paymentId = null) {
+// `opciones.saltarEsperandoDatos`: lo usa la emisión automática (CRM#764); ver
+// `hayPendientesAnteriores`.
+export async function puedeFacturarAhora(projectId, fechaPago, paymentId = null, opciones = {}) {
   if (!projectId || !fechaPago) return true;
   try {
     const { al_dia_hasta } = await model.getFacturacionAlDia(projectId);
     // Sin marca de "al dia", se comporta como siempre: factura al momento.
     if (!al_dia_hasta) return true;
     if (String(fechaPago).slice(0, 10) <= String(al_dia_hasta).slice(0, 10)) return false;
-    return !(await model.hayPendientesAnteriores(projectId, fechaPago, paymentId));
+    return !(await model.hayPendientesAnteriores(projectId, fechaPago, paymentId, opciones));
   } catch {
     return true;   // ante la duda, no bloquear la facturacion
   }

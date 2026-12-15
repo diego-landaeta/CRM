@@ -4,10 +4,15 @@ import { encrypt, decrypt, maskSecret } from '../../shared/utils/crypto.js';
 import { AppError } from '../../shared/utils/AppError.js';
 import { listaDelAmbito, campusDeTodos } from '../../shared/utils/ambito.js';
 import { logger } from '../../shared/utils/logger.js';
-import { infoDelCampus, urlDelCampus } from '../../shared/services/moodle.client.js';
+import { infoDelCampus, urlDelCampus, faltasDeFunciones, textoDeFaltas, MoodleError } from '../../shared/services/moodle.client.js';
+import { categoriasGuardadas } from '../products/formacion.moodle.js';
+import { levantarRechazo, registrarRechazo } from '../moodle/moodle.tokenRechazado.js';
 import { urlDeStripe } from '../../shared/config/stripeApi.js';
 import { saldo as saldoDeZadarma } from '../zadarma/zadarma.client.js';
 import { linksPagoActivos, proyectosIAActivos } from '../../shared/config/soloEnPruebas.js';
+import { paypalActivo } from '../cobros-externos/interruptores.js';
+import { probarCredenciales as probarPaypal } from '../cobros-externos/paypal.service.js';
+import { prestadoDe, prestadosDe } from '../stripe-payments/stripe-prestado.js';
 
 /*
   SUPABASE, EL TERCERO (#44).
@@ -35,7 +40,11 @@ import { linksPagoActivos, proyectosIAActivos } from '../../shared/config/soloEn
 // stripe_links: la clave de ESCRITURA de Stripe para crear links de pago (#680).
 // Va aparte de `stripe`, que es la de solo lectura del sondeo y no se toca: si
 // esta se filtra o se borra, los cobros siguen entrando. Se cifra igual.
-const SUPPORTED = ['stripe', 'brevo', 'supabase', 'moodle', 'stripe_links', 'zadarma'];
+//
+// paypal: la aplicación REST de la cuenta Business del campus (#766). El secreto,
+// cifrado como api_key; el client id, el modo (live/sandbox) y el id del webhook
+// van en config_public: no son secretos y hacen falta en cada llamada.
+const SUPPORTED = ['stripe', 'brevo', 'supabase', 'moodle', 'stripe_links', 'paypal', 'zadarma'];
 
 // Una clave secreta (`sk_`) o restringida (`rk_`) de Stripe, de test o de live.
 // La publicable (`pk_`) no sirve para nada en el servidor y se rechaza al guardar.
@@ -57,6 +66,8 @@ function sinCifrado(config) {
  *
  *   supabase      solo de los proyectos IA (#44)          PROYECTOS_IA_EN_PRODUCCION=1
  *   stripe_links  la clave de escritura de los links (#680) LINKS_PAGO_EN_PRODUCCION=1
+ *   paypal        los cobros de PayPal (#766)              PAYPAL_COBROS_ACTIVO=1 (apagado
+ *                 en todas partes, también fuera de producción)
  *
  * Eran dos funciones, una de cada PR (#715 y #713). Al juntarlas hay que mirar las
  * dos banderas: con una sola, el otro proveedor volvía a aceptarse en producción.
@@ -65,6 +76,7 @@ export function proveedorSoportado(provider, env = process.env) {
   if (!SUPPORTED.includes(provider)) return false;
   if (provider === 'supabase') return proyectosIAActivos(env);
   if (provider === 'stripe_links') return linksPagoActivos(env);
+  if (provider === 'paypal') return paypalActivo(env);
   return true;
 }
 
@@ -145,17 +157,69 @@ export async function estado(req, res, next) {
   try {
     const lista = (await listaDelAmbito(req)) || await campusDeTodos(req);
     const campus = await model.estadoDeLosCampus(lista);
-    res.json({ success: true, data: campus });
+    res.json({ success: true, data: await conStripePrestado(campus) });
   } catch (err) { next(err); }
 }
 
+/** Los proveedores de la cuenta de Stripe: los que un campus puede usar prestados (322). */
+const DE_LA_CUENTA_DE_STRIPE = ['stripe', 'stripe_links'];
+
+/**
+ * STRIPE PRESTADO (322) en el estado de cada campus: `stripe_prestado_de` en
+ * todos (null si no) y, en el que usa la cuenta de otro, su Stripe sale como
+ * conectado con lo de la cuenta del dueño (si tiene clave y cómo fue su última
+ * prueba), marcado con `prestado_de`. Nunca la clave.
+ */
+export async function conStripePrestado(campus) {
+  const prestados = await prestadosDe((campus || []).map((c) => c.id));
+  if (!prestados.size) return (campus || []).map((c) => ({ ...c, stripe_prestado_de: null }));
+  const duenos = new Map();
+  for (const d of new Set([...prestados.values()].map((x) => x.id))) {
+    duenos.set(d, await model.get(d, 'stripe'));
+  }
+  return campus.map((c) => {
+    const prestado = prestados.get(Number(c.id)) || null;
+    if (!prestado) return { ...c, stripe_prestado_de: null };
+    const fila = duenos.get(prestado.id);
+    const integraciones = (c.integraciones || []).filter((i) => i.provider !== 'stripe');
+    integraciones.push({
+      provider: 'stripe',
+      has_secret: !!fila?.encrypted_value,
+      last_test_status: fila?.last_test_status ?? null,
+      last_test_at: fila?.last_test_at ?? null,
+      prestado_de: prestado,
+    });
+    integraciones.sort((a, b) => String(a.provider).localeCompare(String(b.provider)));
+    return { ...c, integraciones, stripe_prestado_de: prestado };
+  });
+}
+
 // GET /api/integrations/:provider?projectId=N
+//
+// STRIPE PRESTADO (322): en «stripe» y «stripe_links», `stripe_prestado_de`
+// ({ id, nombre } del campus cuya cuenta usa este, o null). Un campus que la
+// toma prestada no tiene fila propia: sale una sin clave, con ese campo, para
+// que la tarjeta diga «Usa el Stripe de …» y no «falta conectar». Las claves
+// del dueño no salen nunca aquí.
 export async function getOne(req, res, next) {
   try {
     const provider = String(req.params.provider || '').toLowerCase();
     if (!proveedorSoportado(provider)) throw new AppError('Provider no soportado', 400, 'BAD_PROVIDER');
-    const row = await model.get(projectId(req), provider);
-    res.json({ success: true, data: sanitize(row) });
+    const pid = projectId(req);
+    const row = await model.get(pid, provider);
+    let data = sanitize(row);
+    if (DE_LA_CUENTA_DE_STRIPE.includes(provider)) {
+      const prestado = await prestadoDe(pid);
+      if (data) data = { ...data, stripe_prestado_de: prestado };
+      else if (prestado) {
+        data = {
+          id: null, project_id: pid, provider, active: false, has_secret: false, secret_preview: null,
+          config_public: {}, last_test_status: null, last_test_message: null, last_test_at: null,
+          created_at: null, updated_at: null, stripe_prestado_de: prestado,
+        };
+      }
+    }
+    res.json({ success: true, data });
   } catch (err) { next(err); }
 }
 
@@ -167,6 +231,15 @@ export async function upsert(req, res, next) {
     const { provider, active, api_key, webhook_secret, api_secret, config_public } = parsed.data;
     if (!proveedorSoportado(provider)) throw new AppError('Provider no soportado', 400, 'BAD_PROVIDER');
     const pid = projectId(req);
+    // Un campus que usa la cuenta de otro (Stripe prestado, 322) no guarda claves
+    // de Stripe propias: se usarían las del dueño igual y la suya quedaría muerta.
+    if (DE_LA_CUENTA_DE_STRIPE.includes(provider) && (api_key || webhook_secret)) {
+      const prestado = await prestadoDe(pid);
+      if (prestado) {
+        throw new AppError(`Este campus usa el Stripe de ${prestado.nombre}. Para ponerle una cuenta propia, antes hay que quitarle el préstamo.`,
+          409, 'STRIPE_PRESTADO');
+      }
+    }
     if (provider === 'stripe_links') {
       // Solo la clave. El webhook es uno por cuenta y va en la tarjeta de Stripe.
       if (webhook_secret) {
@@ -201,6 +274,26 @@ export async function upsert(req, res, next) {
         delete config.permisos_probados_el;
       }
     }
+    if (provider === 'paypal') {
+      // Solo lo que se sabe que es de PayPal (#766): el client id, el modo y el id
+      // del webhook. Lo demás que mande el navegador no se guarda.
+      if (webhook_secret) {
+        throw new AppError('PayPal no usa secreto de webhook: se comprueba con el id del webhook.', 400, 'VALIDATION_ERROR');
+      }
+      const clientId = String(config.client_id || '').trim();
+      if (!/^[A-Za-z0-9_-]{10,128}$/.test(clientId)) {
+        throw new AppError('Falta el client id de la aplicación REST de PayPal (o no tiene buena forma).', 400, 'VALIDATION_ERROR');
+      }
+      const webhookId = String(config.webhook_id || '').trim();
+      if (webhookId && !/^[A-Za-z0-9-]{5,64}$/.test(webhookId)) {
+        throw new AppError('El id del webhook de PayPal no tiene buena forma.', 400, 'VALIDATION_ERROR');
+      }
+      config = {
+        client_id: clientId,
+        modo: config.modo === 'sandbox' ? 'sandbox' : 'live',
+        ...(webhookId ? { webhook_id: webhookId } : {}),
+      };
+    }
     if (provider === 'moodle') {
       // Sin la dirección del campus el token no sirve de nada: se pide aquí y
       // no al probar, para que no se guarde algo que nunca va a funcionar.
@@ -215,6 +308,17 @@ export async function upsert(req, res, next) {
       config.consultas = config.consultas === true || config.consultas === 'true';
       if (config.consultas && !anterior?.config_public?.consultas) config.consultas_desde = new Date().toISOString();
       if (!config.consultas) delete config.consultas_desde;
+      // La categoría de cada tipo de formación (CRM#1113): se edita en su propio
+      // apartado; aquí solo se deja pasar limpia (los tres tipos, ids enteros).
+      if (config.categorias_formacion !== undefined) config.categorias_formacion = categoriasGuardadas(config);
+      // Desde cuándo el campus rechaza el token (CRM#1253) lo escribe el servidor, no el navegador:
+      // guardar la tarjeta no puede borrarlo ni inventarlo. Con un token nuevo se borra aquí abajo.
+      if (anterior?.config_public?.token_rechazado) config.token_rechazado = anterior.config_public.token_rechazado;
+      else delete config.token_rechazado;
+      // Los roles que cuentan como tutora (CRM#1393) se cambian en su apartado, que lo anota en el
+      // Registro: guardar la tarjeta los deja como estaban, mande lo que mande el navegador.
+      if (Array.isArray(anterior?.config_public?.roles_tutora)) config.roles_tutora = anterior.config_public.roles_tutora;
+      else delete config.roles_tutora;
     }
     if (provider === 'zadarma') {
       // Clave y secreto van juntos: con uno solo, ni se llama ni se comprueba un aviso.
@@ -258,7 +362,13 @@ export async function upsert(req, res, next) {
       delete config.webhook_secret;  // nunca dejarlo en claro
     }
 
-    const row = await model.upsert({ projectId: pid, provider, active, config_public: config, ...encryptedFields });
+    let row = await model.upsert({ projectId: pid, provider, active, config_public: config, ...encryptedFields });
+    // Un token nuevo: lo que dijo el campus del anterior ya no cuenta. Se borra el estado (los reintentos
+    // vuelven a su ritmo) y el aviso de la campana se retira; si el nuevo tampoco vale, se vuelve a apuntar.
+    if (provider === 'moodle' && encryptedFields.encrypted_value && config.token_rechazado) {
+      await levantarRechazo(pid, 'token_nuevo');
+      row = await model.get(pid, provider);
+    }
     res.json({ success: true, data: sanitize(row) });
   } catch (err) { next(err); }
 }
@@ -290,12 +400,20 @@ export async function test(req, res, next) {
     try {
       if (provider === 'stripe') testResult = await testStripe(apiKey);
       else if (provider === 'stripe_links') testResult = await testStripeLinks(apiKey);
+      else if (provider === 'paypal') testResult = await probarPaypal({
+        clientId: row.config_public?.client_id, secret: apiKey, modo: row.config_public?.modo,
+      });
       else if (provider === 'brevo') testResult = await testBrevo(apiKey);
       else if (provider === 'supabase') testResult = await testSupabase(apiKey, row.config_public?.project_ref);
       else if (provider === 'zadarma') testResult = await testZadarma(apiKey, row.config_public);
       else if (provider === 'moodle') testResult = await testMoodle(apiKey, row.config_public?.url, undefined, { consultas: row.config_public?.consultas === true });
     } catch (e) {
       testResult = { ok: false, message: e.message };
+    }
+    // No llegó al campus: se contesta, pero no se guarda un fallo que no ha pasado.
+    if (testResult.sinDato) {
+      res.json({ success: false, data: testResult });
+      return;
     }
     await model.recordTestResult({
       projectId: pid, provider,
@@ -304,6 +422,19 @@ export async function test(req, res, next) {
     });
     // Lo que contestó cada permiso, para que la tarjeta lo enseñe al volver a
     // entrar y no solo justo después de probar. Sin la clave, claro.
+    // Moodle (CRM#925): qué funciones tiene el servicio, por grupo, para que la
+    // tarjeta y la salud de las conexiones digan cuáles faltan.
+    if (provider === 'moodle') {
+      await model.fundirConfigPublica({
+        projectId: pid, provider,
+        campos: { funciones: testResult.funciones || null, funciones_probadas_el: new Date().toISOString() },
+      });
+      // CRM#1253: la prueba habla con el campus sin pasar por la espera. Si vale, el aviso se retira;
+      // si el campus sigue sin aceptar el token, cuenta como un fallo más.
+      // (Con funciones que faltan la prueba falla, pero el campus ha aceptado el token.)
+      if (testResult.ok || testResult.funciones) await levantarRechazo(pid, 'token_ok');
+      else if (testResult.tokenRechazado) await registrarRechazo(pid, { errorcode: testResult.errorcode });
+    }
     if (provider === 'stripe_links') {
       await model.fundirConfigPublica({
         projectId: pid, provider,
@@ -401,8 +532,10 @@ const RECURSOS_DE_LOS_LINKS = [
   { clave: 'prices', nombre: 'Prices', ruta: '/v1/prices?limit=1' },
   { clave: 'checkout_sessions', nombre: 'Checkout Sessions', ruta: '/v1/checkout/sessions?limit=1' },
 ];
+// Webhook Endpoints (fase 2): para ver y cambiar el webhook de la cuenta desde la
+// tarjeta. No se prueba aquí: si falta, lo dice la propia sección del webhook.
 const QUE_DARLE = 'En Stripe, la clave restringida necesita Payment Links, Products y Prices con escritura, '
-  + 'y Checkout Sessions con lectura.';
+  + 'Checkout Sessions con lectura y, para el webhook, Webhook Endpoints con escritura.';
 
 async function testStripeLinks(apiKey) {
   const forma = String(apiKey || '').match(CLAVE_DE_STRIPE);
@@ -538,20 +671,47 @@ async function testBrevo(apiKey) {
 // justo lo que impedia conectar los proyectos de IA.
 export { testStripe as testStripeParaPruebas, testStripeLinks as testStripeLinksParaPruebas };
 // Moodle: core_webservice_get_site_info es de solo lectura y es la que valida
-// el token. Además dice qué funciones tiene el servicio: si falta la de buscar
-// usuarios, el token «vale» pero no sirve para comprobar a los tutores.
+// el token. Además dice qué funciones tiene el servicio (CRM#925: las 12 del
+// CRM, por grupo). Sin las de base (o sin las de «Consultas» con «Leer las
+// consultas» encendido) no sirve: falla. Sin las de «Mi campus» o las de notas y
+// avisos conecta, pero esas pantallas salen vacías: `aviso`, y se dice cuáles.
 export async function testMoodle(token, url, opciones, { consultas = false } = {}) {
   try {
     const info = await infoDelCampus({ url, token }, opciones);
     const quien = [info.sitio, info.version && `Moodle ${info.version}`].filter(Boolean).join(' · ');
-    // Con «Leer las consultas» marcado, el token también tiene que poder leer
-    // la mensajería (#188).
+    const funciones = { grupos: info.grupos, descargas: info.descargas };
+    // Las imprescindibles: sin ellas, la conexión no sirve.
     const faltan = [...info.faltan, ...(consultas ? info.faltanConsultas : [])];
+    const faltas = faltasDeFunciones(funciones, { consultas });
     if (faltan.length) {
-      return { ok: false, message: `Conecta con ${quien || 'el campus'}, pero al servicio del token le falta: ${faltan.join(', ')}.` };
+      return { ok: false, message: `Conecta con ${quien || 'el campus'}, pero al servicio del token le falta: ${faltan.join(', ')}.`, funciones };
     }
-    return { ok: true, message: `Conexión OK con ${quien || 'el campus'}.`, sitio: info.sitio, version: info.version };
+    if (faltas.length) {
+      return {
+        ok: true, aviso: true, funciones, sitio: info.sitio, version: info.version,
+        message: `Conecta con ${quien || 'el campus'}, pero lo que use estas funciones saldrá vacío. ${textoDeFaltas(faltas, { tope: Infinity })}`,
+      };
+    }
+    return { ok: true, message: `Conexión OK con ${quien || 'el campus'}.`, sitio: info.sitio, version: info.version, funciones };
   } catch (err) {
+    // La llamada no llegó al campus: el freno común estaba lleno (OCUPADO) o la persona cerró
+    // la página (CANCELADA). No dice nada de la conexión, y quien llama no debe guardarlo.
+    if (err?.codigo === 'OCUPADO' || err?.codigo === 'CANCELADA') return { ok: false, sinDato: true, message: err.message };
+    // El campus no acepta el token (CRM#1253): quien llama lo apunta, para el aviso y los reintentos.
+    if (err instanceof MoodleError && err.codigo === 'TOKEN') {
+      return { ok: false, message: err.message, tokenRechazado: true, errorcode: err.errorcode };
+    }
     return { ok: false, message: err.message };
   }
 }
+
+/**
+ * Las mismas pruebas de «Probar conexión», para «Comprobar ahora» de la salud de
+ * las conexiones (CRM#533, `salud.service.js`). Una sola forma de probar cada
+ * proveedor: si cambia aquí, cambia en los dos sitios.
+ */
+export const PROBAR = {
+  stripe: (clave) => testStripe(clave),
+  brevo: (clave) => testBrevo(clave),
+  moodle: (clave, config = {}) => testMoodle(clave, config.url, undefined, { consultas: config.consultas === true }),
+};

@@ -3,9 +3,14 @@ import { upsertCredentialSchema, listCredentialsSchema } from './credentials.val
 import { AppError } from '../../shared/utils/AppError.js';
 import { query } from '../../shared/config/db.js';
 import { decrypt } from '../../shared/utils/crypto.js';
-import { refreshGoogleAdsAccessToken } from '../../shared/services/googleAds.service.js';
+import { probarCredencial as probarCredencialGoogleAds } from '../google-ads/google-ads.client.js';
+import { campusConLaCuenta, mensajeCuentaRepetida } from '../google-ads/google-ads.service.js';
+import { leerCredencialGoogleAds } from '../../shared/services/googleAds.service.js';
 import { anotar, historial, ACCIONES } from './credentials.registro.js';
 import { veTodoElCrm, campusDeLaPersona } from '../../shared/utils/ambito.js';
+import { claveDeIA, ORIGENES, DONDE_SE_CONFIGURA, probarClaveDeIA } from './clave-ia.js';
+import { probarCredencial as probarCredencialGA4 } from '../google-analytics/google-analytics.client.js';
+import { probarCredencial as probarCredencialGSC } from '../search-console/search-console.client.js';
 
 /**
  * Lo que ve de las claves quien no ve todo el CRM (CRM#632).
@@ -24,6 +29,30 @@ async function recortar(req, filas, { generales = true } = {}) {
     .map((c) => (c.project_id == null && 'masked_value' in c
       ? { ...c, cola: null, masked_value: '••••••••' }
       : c));
+}
+
+/**
+ * GET /api/credentials/ia[?projectId=N] — qué clave de IA se usa DE VERDAD
+ * (CRM#893): la del campus, la global de la web o la del servidor. Nunca la
+ * clave: solo de dónde sale. Con un campus que no es suyo, la global.
+ */
+export async function iaEnUso(req, res, next) {
+  try {
+    let projectId = req.query.projectId ? Number(req.query.projectId) : null;
+    if (!Number.isInteger(projectId) || projectId <= 0) projectId = null;
+    if (projectId && !veTodoElCrm(req.user)) {
+      const mios = await campusDeLaPersona(req.user?.userId);
+      if (!mios.includes(projectId)) projectId = null;
+    }
+    const { origen } = await claveDeIA(projectId, { soloMirar: true });
+    res.json({
+      success: true,
+      data: {
+        origen,
+        texto: origen ? `La IA usa ${ORIGENES[origen]}.` : `No hay ninguna clave de Claude: la IA no funciona. Se pone en ${DONDE_SE_CONFIGURA}.`,
+      },
+    });
+  } catch (err) { next(err); }
 }
 
 export async function list(req, res, next) {
@@ -64,12 +93,20 @@ export async function upsert(req, res, next) {
  * el valor habria salido sin dejar rastro — que es justo el caso que no puede
  * darse.
  */
+/** Las que no se revelan nunca, ni a soporte. */
+const NO_SE_REVELAN = new Set(['google_ads']);
+
 export async function revelar(req, res, next) {
   try {
     const id = parseInt(req.params.id);
     if (isNaN(id)) throw new AppError('ID invalido', 400, 'INVALID_ID');
     const cred = await model.revelar(id);
     if (!cred) throw new AppError('Credencial no encontrada', 404, 'NOT_FOUND');
+    // Google Ads (#1145, Diego): el refresh token no vuelve nunca a la pantalla
+    // ni a la API. Se cambia volviendo a «Conectar con Google» en Integraciones.
+    if (NO_SE_REVELAN.has(cred.service)) {
+      throw new AppError('Esta credencial no se enseña: lleva el permiso de Google del campus. Para cambiarla, vuelve a conectar en Integraciones del campus.', 403, 'CREDENCIAL_NO_REVELABLE');
+    }
 
     await anotar(req, ACCIONES.VER, {
       id: cred.id, servicio: cred.service,
@@ -122,37 +159,77 @@ export async function test(req, res, next) {
     // Carga la fila completa para conocer el `service`. Necesario para decidir
     // si hacemos validacion real (google_ads) o stub.
     const { rows } = await query(
-      `SELECT service, encrypted_value, iv, auth_tag FROM api_credentials WHERE id = $1`,
+      `SELECT ac.service, ac.project_id, ac.encrypted_value, ac.iv, ac.auth_tag, p.gsc_property
+         FROM api_credentials ac LEFT JOIN projects p ON p.id = ac.project_id
+        WHERE ac.id = $1`,
       [id]
     );
     const row = rows[0];
     if (!row) throw new AppError('Credencial no encontrada', 404, 'NOT_FOUND');
 
     if (row.service === 'google_ads') {
-      // F2-014: validacion real contra el endpoint OAuth2 de Google.
-      let refreshToken;
+      // F2-014: validacion real contra el endpoint OAuth2 de Google. CRM#54: y si
+      // la credencial lleva `customer_id`, lee la cuenta con la API de Google Ads.
+      let valor;
       try {
-        refreshToken = decrypt(row.encrypted_value, row.iv, row.auth_tag);
+        valor = decrypt(row.encrypted_value, row.iv, row.auth_tag);
       } catch (err) {
         await model.recordTestResult(id, 'failed');
         return res.json({ success: true, data: { result: 'failed', message: `Decrypt fallo: ${err.message}` } });
       }
-      const result = await refreshGoogleAdsAccessToken({
-        clientId: process.env.GOOGLE_OAUTH_CLIENT_ID,
-        clientSecret: process.env.GOOGLE_OAUTH_CLIENT_SECRET,
-        refreshToken,
-      });
-      const stored = result.ok ? 'ok' : 'expired';
-      await model.recordTestResult(id, stored);
-      return res.json({
-        success: true,
-        data: result.ok
-          ? { result: 'ok', message: `Token refrescado, expira en ${result.expiresIn}s.` }
-          : { result: stored, code: result.code, message: result.message },
-      });
+      // Una cuenta va en un solo campus: si no, se pisan el gasto y las campañas.
+      const { customerId } = leerCredencialGoogleAds(valor);
+      const otro = await campusConLaCuenta(customerId, row.project_id);
+      const r = otro
+        ? { result: 'failed', code: 'GOOGLE_ADS_CUENTA_REPETIDA', message: mensajeCuentaRepetida(customerId, otro) }
+        : await probarCredencialGoogleAds(valor);
+      await model.recordTestResult(id, r.result);
+      return res.json({ success: true, data: r });
     }
 
-    // Resto de servicios: stub (solo verifica que decrypta bien).
+    if (row.service === 'claude') {
+      // CRM#893: la clave de IA se prueba contra Anthropic, sin gastar tokens.
+      let clave;
+      try {
+        clave = decrypt(row.encrypted_value, row.iv, row.auth_tag);
+      } catch (err) {
+        await model.recordTestResult(id, 'failed');
+        return res.json({ success: true, data: { result: 'failed', message: `Decrypt fallo: ${err.message}` } });
+      }
+      const r = await probarClaveDeIA(clave);
+      await model.recordTestResult(id, r.result);
+      return res.json({ success: true, data: r });
+    }
+
+    if (row.service === 'google_analytics') {
+      // CRM#55: la cuenta de servicio contra la propiedad de GA4 (un informe de ayer).
+      let valor;
+      try {
+        valor = decrypt(row.encrypted_value, row.iv, row.auth_tag);
+      } catch (err) {
+        await model.recordTestResult(id, 'failed');
+        return res.json({ success: true, data: { result: 'failed', message: `Decrypt fallo: ${err.message}` } });
+      }
+      const r = await probarCredencialGA4(valor);
+      await model.recordTestResult(id, r.result);
+      return res.json({ success: true, data: r });
+    }
+
+    if (row.service === 'gsc') {
+      // CRM#36: la cuenta de servicio contra la propiedad de Search Console (los clics de una semana).
+      let valor;
+      try {
+        valor = decrypt(row.encrypted_value, row.iv, row.auth_tag);
+      } catch (err) {
+        await model.recordTestResult(id, 'failed');
+        return res.json({ success: true, data: { result: 'failed', message: `Decrypt fallo: ${err.message}` } });
+      }
+      const r = await probarCredencialGSC(valor, row.gsc_property);
+      await model.recordTestResult(id, r.result);
+      return res.json({ success: true, data: r });
+    }
+
+    // Resto de servicios: stub (no prueba la clave contra su servicio).
     await model.recordTestResult(id, 'ok');
     res.json({ success: true, data: { result: 'ok', message: 'Credencial decrypted correctamente. Test real disponible solo para google_ads (F2-014).' } });
   } catch (err) {

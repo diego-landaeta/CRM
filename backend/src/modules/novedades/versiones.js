@@ -13,11 +13,1541 @@ export const CRM = { nombre: 'MultiCRM', color: '#1f3a5f' };
 
 const LISTA = [
   {
-    "version": "2.6.0",
-    "fecha": "2026-11-03",
-    "titulo": "Versión 2.6.0",
-    "intro": "Las consultas de los alumnos llegan al CRM, Soporte guarda los tickets, los cursos pendientes tienen su pantalla y Claude ya consulta los Moodle de los campus. Además, casi todas las pantallas se abren con «Todos los proyectos» o con una empresa, la actividad de cada comercial en Reportes, las cifras del equipo más claras y una tanda de arreglos de seguridad y de cobros. Esto es lo que ha llegado después de la 2.5.19.",
+    "version": "3.1.0",
+    "fecha": "2026-12-09",
+    "titulo": "Versión 3.1.0",
+    "intro": "Impagos con suspensión en Moodle (de serie apagada), cada cobro a su cuota, disputas con quién las lleva y facturas con la fecha del pago, sin esperar al DNI y sin huecos en la numeración.",
     "grupos": [
+      {
+        "titulo": "Cobros e impagos",
+        "items": [
+          {
+            "titulo": "Impagos y suspensiones",
+            "texto": "El día que vence una cuota sin pagar le llega un aviso a su comercial. Si pasan los días de margen (2 de serie) sin pago ni acuerdo, se suspende su cuenta del campus: no puede entrar, pero no se desmatricula ni se borra nada. Al pagar, vuelve a entrar solo. Cada campus se enciende aparte y todos empiezan apagados; arriba, «Cómo funciona» lo explica en tres pasos.",
+            "captura": "impagos.jpg",
+            "roles": [
+              "admin",
+              "superadmin"
+            ],
+            "ruta": "/finanzas/impagos",
+            "boton": "Ir a Impagos",
+            "recorrido": "impagos"
+          },
+          {
+            "titulo": "El correo que recibe el alumno",
+            "texto": "En Impagos › Campus, «Ver el correo» enseña el correo que le llega al alumno el día que se le suspende y el día que vuelve a entrar, con la marca del campus y el correo de facturación al que tiene que escribir.",
+            "captura": "correo-alumno.jpg",
+            "roles": [
+              "admin",
+              "superadmin"
+            ],
+            "ruta": "/finanzas/impagos",
+            "boton": "Ver el correo"
+          },
+          {
+            "titulo": "Acordar otra fecha de pago desde la ficha",
+            "texto": "En la ficha del alumno, la tarjeta «Pagos y acceso al campus» dice si está suspendido, qué cuotas debe y su historial. «Acordar otra fecha» aplaza el aviso y la suspensión hasta ese día y, si ya estaba suspendido, le devuelve el acceso.",
+            "captura": "acordar-fecha.jpg",
+            "roles": [
+              "gestor",
+              "lider_equipo",
+              "admin",
+              "superadmin"
+            ],
+            "ruta": null
+          },
+          {
+            "titulo": "Cada cobro a su cuota",
+            "texto": "Cada pago de Stripe se enlaza solo a su venta y a la cuota pendiente más antigua. Admite que pague otra persona (un familiar, una empresa) y una pequeña diferencia de importe, y si un pago parece de una de tus ventas te llega un aviso. Los reembolsos y las disputas se marcan en su cuota. Si al registrar la venta ya pagó por Stripe, escribe lo pagado en la misma pregunta o pulsa «Lo pagó todo»: no se le vuelve a cobrar.",
+            "captura": "cobro-cuota.jpg",
+            "roles": [
+              "gestor",
+              "lider_equipo",
+              "admin",
+              "superadmin"
+            ],
+            "ruta": null
+          },
+          {
+            "titulo": "Disputas, con quién la lleva",
+            "texto": "El panel de disputas de todos los campus, con filtros, quién la lleva, notas y «respondida». A dirección le llega un aviso por correo de cada disputa nueva.",
+            "captura": "disputas.jpg",
+            "roles": [
+              "admin",
+              "superadmin"
+            ],
+            "ruta": "/finanzas/disputas",
+            "boton": "Ir a Disputas"
+          },
+          {
+            "titulo": "Dar de baja al alumno desde su ficha",
+            "texto": "Con «No pagará más» se cierran sus cuotas pendientes, y si hay una disputa abierta se ve ahí mismo.",
+            "captura": "baja.jpg",
+            "roles": [
+              "gestor",
+              "lider_equipo",
+              "admin",
+              "superadmin"
+            ],
+            "ruta": null
+          }
+        ]
+      },
+      {
+        "titulo": "Facturas",
+        "items": [
+          {
+            "titulo": "Sin DNI ni dirección se factura; sin ellos no sale",
+            "texto": "Sin el DNI/NIF ni la dirección del cliente ya puedes registrar la venta y el cobro, emitir la factura (basta el nombre), editarla y cambiarle la fecha. Lo único que se bloquea es que la factura salga: para descargarla o enviarla al cliente, «Completar datos» con un NIF de verdad (nada de «0000» ni valores de relleno).",
+            "captura": "nif.jpg",
+            "roles": [
+              "gestor",
+              "lider_equipo",
+              "admin",
+              "superadmin"
+            ],
+            "ruta": "/finanzas/facturas",
+            "boton": "Ir a Facturas"
+          },
+          {
+            "titulo": "La numeración en orden, y huecos si hacen falta",
+            "texto": "Si falta un número en una serie, lo avisa (con «Refrescar»), y antes de emitir te dice si vas a dejar un hueco. ¿Una fecha mal? «Cambiar fecha» en la fila de la factura, sin pedir el DNI: si choca con la factura anterior de la serie, te ofrece moverla también. Y si la fecha no cabe en su número pero sí en un hueco, te ofrece «Usar la 2026/0348 con fecha 08/12»: número y fecha en un solo guardado. ¿Te faltan facturas por meter? Pon a mano un número más alto, hasta 20 por delante, y quedan libres los de en medio: el CRM solo comprueba que la fecha quepa entre la anterior y la siguiente.",
+            "captura": "numeracion.jpg",
+            "roles": [
+              "gestor",
+              "lider_equipo",
+              "admin",
+              "superadmin"
+            ],
+            "ruta": "/finanzas/facturas",
+            "boton": "Ir a Facturas"
+          },
+          {
+            "titulo": "Cada factura, con la fecha de su pago",
+            "texto": "La fecha de la factura es la del pago, salvo en la proforma. El cobro de Stripe se factura solo al momento y sin enviarse; a la cola solo va si algo lo impide. El manual sale de la cola con su fecha aunque lo registres días después (los del fin de semana, el lunes). Si la serie ya va por un día posterior, sale con la fecha de la última y te lo dice.",
+            "captura": "automatica.jpg",
+            "roles": [
+              "gestor",
+              "lider_equipo",
+              "admin",
+              "superadmin"
+            ],
+            "ruta": "/finanzas/facturas/automatica",
+            "boton": "Ir a Factura automática"
+          },
+          {
+            "titulo": "Conciliación más lista",
+            "texto": "Propone el cobro del mismo importe y el mismo día, y al fusionar dos fichas sus cargos se mueven con ellas.",
+            "captura": "conciliacion.jpg",
+            "roles": [
+              "admin",
+              "superadmin"
+            ],
+            "ruta": "/finanzas/conciliacion",
+            "boton": "Ir a Conciliación"
+          }
+        ]
+      },
+      {
+        "titulo": "Equipo y conexiones",
+        "items": [
+          {
+            "titulo": "Monitask, una conexión por sociedad",
+            "texto": "Cada sociedad conecta su propia cuenta de Monitask en Integraciones, con los pasos explicados en la misma tarjeta.",
+            "captura": "monitask.jpg",
+            "roles": [
+              "admin",
+              "superadmin"
+            ],
+            "ruta": "/finanzas/integraciones?seccion=monitask",
+            "boton": "Ir a Monitask"
+          },
+          {
+            "titulo": "Integraciones, más clara",
+            "texto": "Un panel con todas las conexiones a la vista y en qué estado está cada una.",
+            "captura": "integraciones.jpg",
+            "roles": [
+              "admin",
+              "superadmin"
+            ],
+            "ruta": "/finanzas/integraciones",
+            "boton": "Ir a Integraciones"
+          },
+          {
+            "titulo": "Las mismas pantallas en los dos CRM",
+            "texto": "Mi cuenta, Notificaciones, Tutores, la Cola del día, el Proceso y el menú de usuario se ven y funcionan igual en los dos CRM.",
+            "captura": "pantallas.jpg",
+            "roles": [
+              "gestor",
+              "lider_equipo",
+              "admin",
+              "superadmin"
+            ],
+            "ruta": null
+          }
+        ]
+      },
+      {
+        "titulo": "Tutoras y campus",
+        "items": [
+          {
+            "titulo": "Subir al campus",
+            "texto": "Las tutoras redactoras montan el contenido de sus cursos de Moodle desde el CRM: eligen el curso y el módulo, y suben un archivo, un vídeo (archivo o enlace de YouTube o Vimeo), un enlace, una página, una tarea con fecha de entrega, un H5P o un SCORM, visible ya u oculto hasta revisarlo. «Ver recorrido» lo explica paso a paso.",
+            "captura": "subir-campus.jpg",
+            "roles": [
+              "tutor_redactor",
+              "soporte",
+              "admin",
+              "superadmin"
+            ],
+            "ruta": "/moodle/subir",
+            "boton": "Ir a Subir al campus"
+          }
+        ]
+      }
+    ],
+    "arreglos": [
+      "Las fechas de cobros y facturas van en hora de España.",
+      "Prospectos: «No tiene nombre» y la importación de hasta 500 filas.",
+      "El resumen semanal de cursos pendientes sale el lunes a su hora.",
+      "Tutores, Mi campus y avisos: tres fallos menores corregidos.",
+      "«Asignar pendientes» y la baja de una gestora solo reparten prospectos abiertos: nunca ventas ni descartados.",
+      "Una compra automática en la web ya no se apunta a ninguna gestora: queda «sin gestora»."
+    ]
+  },
+  {
+    "version": "3.0.0",
+    "fecha": "2026-11-24",
+    "titulo": "Versión 3.0.0",
+    "intro": "Moodle dentro del CRM, tutoras redactoras, recorridos que solo se abren al pulsar (y «Ver recorrido» en cada novedad) y facturación más clara.",
+    "grupos": [
+      {
+        "titulo": "Moodle",
+        "items": [
+          {
+            "titulo": "Aviso si un Moodle se queda a medio actualizar",
+            "texto": "Si el Moodle de un campus se actualiza solo y se queda con la actualización a medias (y el campus sin entrar), te llega un aviso en la campana y la tarjeta Moodle de Integraciones dice desde cuándo, de qué versión a cuál y qué hay que hacer para terminarla.",
+            "roles": ["admin", "superadmin"],
+            "ruta": "/finanzas/integraciones?seccion=moodle",
+            "boton": "Ir a la conexión del campus"
+          },
+          {
+            "titulo": "Todo lo de Moodle, en un solo sitio del menú",
+            "texto": "Un apartado «Moodle» en el menú con Mi campus, Consultas, los cursos y alumnos de cada campus, el curso de Moodle de cada producto, los cursos pendientes, los diplomas y la conexión del campus. Cada uno ve lo mismo que antes: solo cambia de sitio. «Cursos y alumnos» enseña los cursos del campus elegido arriba (con «Todos», la lista de campus) y ya cuenta los campus conectados en Integraciones.",
+            "roles": ["admin", "superadmin"],
+            "ruta": "/conexion/moodle",
+            "boton": "Ir a Cursos y alumnos",
+            "recorrido": "menu-bloques"
+          },
+          {
+            "titulo": "«Mi campus» para las tutoras",
+            "texto": "Tus alumnos con su % hecho, las dudas por contestar, las entregas por corregir y los cursos por desarrollar, en una sola pantalla.",
+            "roles": ["tutor", "tutor_redactor", "admin", "superadmin"],
+            "ruta": "/mis-cursos/campus",
+            "boton": "Ir a Mi campus",
+            "recorrido": "mi-campus"
+          },
+          {
+            "titulo": "Responder y corregir desde Mi campus",
+            "texto": "Arriba, las consultas por responder, que se contestan ahí mismo, y las entregas por corregir, la más antigua primero: «Corregir» abre la entrega para poner la nota y el comentario. Con varios campus, se ven todos juntos o se eligen uno o varios. También para las tutoras redactoras.",
+            "roles": ["tutor", "tutor_redactor", "admin", "superadmin"],
+            "ruta": "/mis-cursos/campus",
+            "boton": "Ir a Mi campus",
+            "recorrido": "mi-campus"
+          },
+          {
+            "titulo": "El chat del campus, en Consultas",
+            "texto": "Las dudas que el alumno escribe en el chat de Moodle llegan a Consultas y se contestan desde el CRM; la respuesta sale en Moodle a nombre de la tutora. Se enciende campus a campus, al conectar el plugin.",
+            "roles": ["tutor", "admin", "superadmin"],
+            "ruta": "/consultas",
+            "boton": "Ir a Consultas",
+            "recorrido": "consultas-chat"
+          },
+          {
+            "titulo": "Cada producto con su curso de Moodle",
+            "texto": "En «Cursos de Moodle» eliges el curso de cada producto, y avisa de los vendidos sin curso. «Probar conexión» dice qué le falta al Moodle de cada campus.",
+            "roles": ["admin", "superadmin", "soporte"],
+            "ruta": "/productos/cursos-moodle",
+            "boton": "Ir a Cursos de Moodle",
+            "recorrido": "cursos-producto"
+          },
+          {
+            "titulo": "Matrícula automática",
+            "texto": "Con el primer pago, el CRM programa la matrícula del alumno en su curso para el día antes del inicio. Por eso la fecha de inicio del curso es obligatoria al cerrar la venta. Llega campus a campus: hasta entonces, la matrícula sigue a mano.",
+            "roles": ["gestor", "admin", "superadmin"],
+            "ruta": "/finanzas/ventas",
+            "boton": "Ir a Ventas",
+            "recorrido": "cursos-producto"
+          },
+          {
+            "titulo": "El avance del alumno en su ficha",
+            "texto": "En la pestaña «Campus» de la ficha del cliente: último acceso, % hecho, notas y estado de cada curso. Su recorrido, con «Ver recorrido» dentro de la pestaña.",
+            "roles": ["gestor", "admin", "superadmin"]
+          }
+        ]
+      },
+      {
+        "titulo": "Formaciones y alumnos",
+        "items": [
+          {
+            "titulo": "Formaciones con sus módulos",
+            "texto": "En Productos › Formaciones se crea y se edita cada formación: tipo, horas, precio, fechas, sus módulos con el temario y sus tutoras. Los módulos son los que imprime el diploma.",
+            "roles": ["admin", "superadmin", "soporte"],
+            "ruta": "/productos/formaciones",
+            "boton": "Ir a Formaciones"
+          },
+          {
+            "titulo": "Alumnos activos por formación",
+            "texto": "En cada formación, sus alumnos activos, terminados y de baja; de los activos, quién va al día, quién tiene cuotas pendientes y quién está en impago. En la lista, las columnas «Activos» y «Con impago». Cada gestora ve los suyos.",
+            "roles": ["gestor", "lider_equipo", "admin", "superadmin"],
+            "ruta": "/productos/formaciones",
+            "boton": "Ir a Formaciones"
+          },
+          {
+            "titulo": "Dar de baja al alumno",
+            "texto": "En la ficha de la venta: fecha, motivo (desistimiento, baja voluntaria, impago u otro) y nota. Desde esa fecha deja de contar como activo. Se puede deshacer y queda en el historial. No anula facturas ni cobros, ni le da de baja en Moodle.",
+            "roles": ["gestor", "lider_equipo", "admin", "superadmin"],
+            "ruta": "/finanzas/ventas",
+            "boton": "Ir a Ventas"
+          },
+          {
+            "titulo": "El curso de Moodle, desde la formación (preparado)",
+            "texto": "En Integraciones › Moodle se elige la categoría de cursos, diplomados y másteres de cada campus, y la ficha de la formación enseña el nombre corto y las secciones que tendrá el curso. El botón «Crear en Moodle» se enciende cuando el plugin nuevo llegue a los campus.",
+            "roles": ["admin", "superadmin"],
+            "ruta": "/productos/formaciones",
+            "boton": "Ir a Formaciones"
+          }
+        ]
+      },
+      {
+        "titulo": "Equipo",
+        "items": [
+          {
+            "titulo": "Tutoras redactoras",
+            "texto": "Las tutoras redactoras tienen su tablero aparte y su ficha; el tablero se filtra por equipo.",
+            "roles": ["admin", "superadmin", "tutor_redactor"],
+            "ruta": "/tareas",
+            "boton": "Ir a Tareas",
+            "recorrido": "tablero"
+          },
+          {
+            "titulo": "Rol nuevo: Líder de equipo",
+            "texto": "Para quien lleva un equipo comercial sin ser administradora: ve lo suyo y lo de las gestoras de su equipo (prospectos, ventas, la cola y el ranking en «Cómo voy», con su propio puesto) puede pasar un prospecto a otra de su equipo, repartir una venta entre su equipo y ve el informe mensual de su equipo. Nada de administración. Se da en Usuarios, y su equipo se elige en su ficha.",
+            "roles": ["lider_equipo", "admin", "superadmin"],
+            "ruta": "/",
+            "boton": "Ir al Dashboard"
+          },
+          {
+            "titulo": "Recorridos, solo cuando los pides",
+            "texto": "Ningún recorrido se abre solo. «Recorrido», arriba, abre el de la pantalla en la que estás o el general de tu rol, y «Ver recorrido» está en Ventas, Finanzas, Clientes, la ficha del prospecto y La cola del día.",
+            "roles": ["gestor", "admin", "superadmin"]
+          },
+          {
+            "titulo": "Lo completado, en «Qué ha pasado hoy»",
+            "texto": "Los recordatorios que se completan salen en la actividad del día.",
+            "roles": ["gestor", "admin", "superadmin"]
+          },
+          {
+            "titulo": "Soporte: abrir, responder y resolver un ticket",
+            "texto": "Pulsa un ticket y se abre su ficha: lo que se contó, la URL, los adjuntos y la conversación, con su caja para responder (y «Nota interna», que solo lee el equipo). El estado se cambia con un desplegable y, al pasarlo a «Resuelto», pide la solución, que queda en el ticket y le llega a quien lo reportó. La página Soporte ya tiene la lista, con filtros, buscador y los tiempos de respuesta y de cierre. Al abrir uno se ve y se elige el campus (o «General»), y quien lo apunta por otra persona dice quién lo reporta.",
+            "roles": ["gestor", "lider_equipo", "admin", "superadmin", "soporte"],
+            "ruta": "/soporte",
+            "boton": "Ir a Soporte",
+            "recorrido": "soporte"
+          }
+        ]
+      },
+      {
+        "titulo": "Facturas",
+        "items": [
+          {
+            "titulo": "Facturación automática, encendida",
+            "texto": "Desde el 24/11, en todos los campus. Al entrar un cobro, el alumno recibe un correo con un formulario para sus datos fiscales. Al contestarlo, la factura sale sola, con el número siguiente de la serie, y le llega en PDF. A los 7 días sin respuesta sale con su ficha si está completa; si no, el cobro se queda en la cola y te avisamos. Las cuotas reutilizan los mismos datos.",
+            "roles": ["gestor", "admin", "superadmin"],
+            "ruta": "/finanzas/facturas/automatica",
+            "boton": "Ir a Facturación automática",
+            "recorrido": "facturacion-automatica"
+          },
+          {
+            "titulo": "«Enviar factura automáticamente: Sí / No» y «Enviar a este correo»",
+            "texto": "Al registrar la venta (también al crear un link de pago), en la ficha de la venta y en la cola de facturación. Sí, de serie: el CRM le manda el PDF. No: la factura se emite igual, pero no se manda y lleva «No se envía automáticamente: la envía la gestora». El correo del alumno sale ya relleno: «Confirmar» o «Editar»; el formulario y el PDF van a ese.",
+            "roles": ["gestor", "admin", "superadmin"],
+            "ruta": "/finanzas/ventas",
+            "boton": "Ir a Ventas"
+          },
+          {
+            "titulo": "Dónde se ve: Facturas › Facturación automática",
+            "texto": "Los formularios enviados, contestados y vencidos; las facturas que salieron solas, con su número y a qué correo fue el PDF; y las que necesitan a una persona (en revisión, posible duplicada…), con su motivo y qué hacer. La administración ve además la auditoría y su «Pasada en seco».",
+            "roles": ["gestor", "admin", "superadmin"],
+            "ruta": "/finanzas/facturas/automatica",
+            "boton": "Ir a Facturación automática"
+          },
+          {
+            "titulo": "Aviso de posible duplicada más claro",
+            "texto": "Dice de quién es la otra factura y en qué se parece: la misma venta, el mismo NIF o el mismo nombre. Si es otra, «Es otra, emitir igualmente».",
+            "roles": ["gestor", "admin", "superadmin"],
+            "ruta": "/finanzas/facturas",
+            "boton": "Ir a Facturación"
+          },
+          {
+            "titulo": "Nadie valida ni paga su propia factura",
+            "texto": "En las facturas del mes de vendedoras y colaboradores, quien la emite no puede validarla ni marcarla como pagada: lo hace otra persona.",
+            "roles": ["admin", "superadmin"],
+            "ruta": "/finanzas/facturas-colaboradores",
+            "boton": "Ir a Facturas de colaboradores",
+            "recorrido": "facturas-colaboradores"
+          },
+          {
+            "titulo": "El envío de la factura, solo administración",
+          "texto": "«Enviar factura automáticamente: Sí / No» y «Enviar a este correo» ya solo los ven las administradoras. La gestora carga en la venta los datos de la persona para la factura (documento, dirección, ciudad, código postal y país; si llegaron por la admisión, salen rellenos). Sin cobro no sale ninguna factura: la factura es siempre de lo cobrado.",
+          "roles": ["gestor", "lider_equipo", "admin", "superadmin"],
+          "ruta": "/finanzas/ventas",
+          "boton": "Ir a Ventas"
+        },
+        {
+          "titulo": "La cola de facturación, por campus",
+            "texto": "Con «Todos los proyectos» la cola sale separada por campus, y lo que no factura la automática sale marcado «A mano». Si un cobro anterior frena el turno, la cola dice cuál. Al registrar un cobro, la ficha de la venta ya no se cierra y sigue el botón «Emitir ya la factura de este cobro».",
+            "roles": ["gestor", "lider_equipo", "admin", "superadmin"],
+            "ruta": "/finanzas/facturas",
+            "boton": "Ir a Facturas"
+          },
+          {
+            "titulo": "«Devolver a la cola de facturación»",
+            "texto": "Si emitiste mal una factura de tus ventas (datos del cliente vacíos, a quien no era) y todavía no se ha enviado, «Devolver a la cola» la borra con su motivo, que queda en el Registro. Su cobro vuelve a «Pendientes de facturar» y la factura automática de esa venta queda en pausa («En pausa: corrige los datos y emítela»): al corregir los datos fiscales en la venta, la buena sale sola con el mismo número. Solo si es la última de su serie; si no, pide a administración que la anule.",
+            "roles": ["gestor", "lider_equipo", "admin", "superadmin"],
+            "ruta": "/finanzas/facturas",
+            "boton": "Ir a Facturas",
+            "recorrido": "devolver-factura-a-cola"
+          },
+          {
+            "titulo": "La apostilla, en la venta y en la factura",
+            "texto": "Al crear la venta, en «Adicionales», marca «Apostilla de La Haya» y su precio (lo puedes cambiar). Suma al total de la venta, sin descuento, cuenta en lo cobrado y en tu comisión, y sale en la factura como una línea aparte de la formación, con el mismo IVA. Se puede añadir luego desde la ficha de la venta; si la venta ya tenía facturas, se cobra aparte («Registrar su cobro») y lleva su propia factura. Su ficha en «Apostillas» se abre sola, y esa pantalla ya explica cada paso y qué toca hacer.",
+            "roles": ["gestor", "lider_equipo", "admin", "superadmin"],
+            "ruta": "/clientes/apostillas",
+            "boton": "Ir a Apostillas",
+            "recorrido": "apostillas"
+          }
+        ]
+      },
+      {
+        "titulo": "La web y Google",
+        "items": [
+          {
+            "titulo": "Google Analytics: lo que pasa antes del prospecto",
+            "texto": "Una pantalla nueva en Publicidad › Google Analytics: las visitas de la web de cada campus por día, por canal y por página de entrada, junto a los prospectos y las ventas que salen de ellas. Así se ve si un curso no vende porque no lo visita nadie o porque entran y no piden información.",
+            "roles": ["admin", "superadmin"],
+            "ruta": "/google-analytics",
+            "boton": "Ir a Google Analytics"
+          },
+          {
+            "titulo": "Tráfico orgánico con Search Console",
+            "texto": "En Publicidad › Tráfico orgánico, lo que Google enseña de cada web: clics, impresiones y posición, por página y por búsqueda, y si las páginas de las formaciones están indexadas.",
+            "roles": ["admin", "superadmin"],
+            "ruta": "/trafico-organico",
+            "boton": "Ir a Tráfico orgánico"
+          },
+          {
+            "titulo": "Conectar Google desde Integraciones",
+            "texto": "En Integraciones, cada campus tiene su tarjeta de Google Analytics y de Search Console: se sube la cuenta de Google del campus, se elige la propiedad y se prueba. La clave nunca se vuelve a enseñar.",
+            "roles": ["admin", "superadmin"],
+            "ruta": "/finanzas/integraciones",
+            "boton": "Ir a Integraciones"
+          }
+        ]
+      },
+      {
+        "titulo": "Ventas, prospectos y facturas",
+        "items": [
+          {
+            "titulo": "Ventas compartidas, también en Ventas",
+            "texto": "El filtro «Reparto» (solo las compartidas o sin compartir) está también en Ventas, y lo siguen todas las tarjetas: el resumen, los cursos más vendidos, la evolución y los países. Una venta compartida le sigue contando la mitad a cada gestora.",
+            "roles": [
+              "gestor",
+              "lider_equipo",
+              "admin",
+              "superadmin"
+            ],
+            "ruta": "/ventas",
+            "boton": "Ir a Ventas"
+          },
+          {
+            "titulo": "Los filtros se quedan al volver",
+            "texto": "En Finanzas › Ventas, Ventas y Análisis de ventas, los filtros se guardan en la dirección de la página: al recargar, al volver de la ficha de una venta o al pasar el enlace a otra persona, se abre con los mismos filtros.",
+            "roles": [
+              "gestor",
+              "lider_equipo",
+              "admin",
+              "superadmin"
+            ],
+            "ruta": "/finanzas/ventas",
+            "boton": "Ir a Ventas"
+          },
+          {
+            "titulo": "De dónde viene cada prospecto",
+            "texto": "Al entrar por un formulario, por el botón de WhatsApp o por Make, el prospecto guarda de dónde viene (las UTM, la página de la que llega y el clic de Google, Meta o TikTok) y sale ya con su canal. En Reportes los canales son siempre los mismos, y en la ficha, «Origen y UTMs» enseña también el clic de TikTok.",
+            "roles": [
+              "gestor",
+              "lider_equipo",
+              "admin",
+              "superadmin"
+            ],
+            "ruta": "/informes",
+            "boton": "Ir a Reportes"
+          },
+          {
+            "titulo": "Eliminar una factura emitida por error",
+            "texto": "Si una factura se emitió por error, no se ha enviado, no tiene cobro y es la última de su serie, administración la puede eliminar con su motivo, y queda en el Registro. Si no cumple todo eso, se anula con su abono, como siempre.",
+            "roles": [
+              "admin",
+              "superadmin"
+            ],
+            "ruta": "/finanzas/facturas",
+            "boton": "Ir a Facturas"
+          }
+        ]
+      },
+      {
+        "titulo": "Webs de otros países",
+        "items": [
+          {
+            "titulo": "Prospectos de webs de otros países, con su país y su programa",
+            "texto": "Si un campus tiene webs en otros países o idiomas, se añaden en Productos › WooCommerce, en «Otras webs del catálogo», cada una con su país, e «Importar ahora» trae sus programas. El prospecto que entra por una de esas webs sale con su país y con su programa, aunque llegue en inglés o en francés. En el Catálogo y en la ficha, cada programa de esas webs lleva su país.",
+            "roles": [
+              "admin",
+              "superadmin"
+            ],
+            "ruta": "/productos/woocommerce",
+            "boton": "Ir a WooCommerce"
+          },
+          {
+            "titulo": "Cada país, a su propio flujo",
+            "texto": "En Conexión › Asignación de leads, cada país puede tener su propio destino: el escenario de Make que contesta al alumno en su idioma. El prospecto de ese país va a su destino con la misma gestora; los demás siguen como hasta ahora. Si el formulario no dice de qué web viene, el país sale de la sede («Enviado desde …»). Mientras no se configure nada, todo funciona igual que hoy.",
+            "roles": [
+              "admin",
+              "superadmin"
+            ],
+            "ruta": "/conexion/asignacion-leads",
+            "boton": "Ir a Asignación de leads"
+          }
+        ]
+      },
+      {
+        "titulo": "Moodle y tutores",
+        "items": [
+          {
+            "titulo": "Supervisión de tutores",
+            "texto": "Con el permiso «Supervisar tutores», en Mi campus sale la pestaña «Supervisión de tutores»: la carga de cada tutor de tus campus, su Mi campus (consultas por responder, entregas por corregir y lo que tiene por desarrollar), lo que redactan en Moodle y sus tareas. Solo se mira: no se puede tocar nada.",
+            "roles": [
+              "admin",
+              "superadmin"
+            ],
+            "ruta": "/mis-cursos/campus",
+            "boton": "Ir a Mi campus"
+          },
+          {
+            "titulo": "«Avisar al tutor», con la marca del campus",
+            "texto": "En Comisiones de tutores, «Avisar al tutor» manda el correo con la plantilla y la marca del campus, deja anotado quién lo mandó y cuándo, y avisa si ya se le mandó ese mes. Si los correos a tutores están parados, se ve la vista previa y no sale nada.",
+            "roles": [
+              "admin",
+              "superadmin"
+            ],
+            "ruta": "/tutores/comisiones",
+            "boton": "Ir a Comisiones"
+          },
+          {
+            "titulo": "Mi campus cuenta como Moodle",
+            "texto": "Las entregas por corregir y los alumnos de cada tutora salen como los enseña Moodle: según los grupos del curso y de cada tarea, y sin contar como alumnas a las personas del equipo.",
+            "roles": [
+              "tutor",
+              "tutor_redactor",
+              "admin",
+              "superadmin"
+            ],
+            "ruta": "/mis-cursos/campus",
+            "boton": "Ir a Mi campus"
+          },
+          {
+            "titulo": "Los avisos se retiran solos",
+            "texto": "El aviso de entregas de 48 h, el de la carga, los de consultas «cerca del plazo» y «fuera de plazo», y el de un Moodle a medio actualizar desaparecen de la campana en cuanto ya están atendidos.",
+            "roles": [
+              "tutor",
+              "admin",
+              "superadmin"
+            ]
+          }
+        ]
+      },
+      {
+        "titulo": "Diplomas",
+        "items": [
+          {
+            "titulo": "El diploma, en la ficha del alumno",
+            "texto": "En la ficha del cliente, la tarjeta «Diploma» dice si se le pidieron los datos y hasta cuándo, si los ha contestado y si el diploma ya está emitido y enviado. En Diplomas › Pendientes, a quien aún no ha contestado se le ve «Esperando al alumno».",
+            "roles": [
+              "gestor",
+              "admin",
+              "superadmin"
+            ],
+            "ruta": "/clientes/matriculas/diplomas",
+            "boton": "Ir a Diplomas"
+          },
+          {
+            "titulo": "Enviar varios diplomas a la vez",
+            "texto": "En Diplomas › Emitidos se marcan varios y «Enviar al alumno» los manda de una vez. Los que ya se enviaron, los revertidos y los que no tienen correo se quedan fuera, y se dice por qué.",
+            "roles": [
+              "admin",
+              "superadmin"
+            ],
+            "ruta": "/clientes/matriculas/diplomas",
+            "boton": "Ir a Diplomas"
+          }
+        ]
+      },
+      {
+        "titulo": "Usuarios y correo",
+        "items": [
+          {
+            "titulo": "El cambio de correo, en la ficha del usuario",
+            "texto": "En la ficha del usuario se ve si tiene un cambio de correo pendiente (a qué dirección, hasta cuándo vale y cuántos intentos lleva) y los anteriores, y se puede anular. El código no se ve nunca.",
+            "roles": [
+              "soporte",
+              "superadmin"
+            ],
+            "ruta": "/configuracion",
+            "boton": "Ir a Configuración"
+          },
+          {
+            "titulo": "Varios buzones de correo",
+            "texto": "En Correos › Buzones se conectan, se prueban y se quitan los buzones que lee la Bandeja (facturación, soporte, admisiones…), sin tocar el servidor. La contraseña se guarda cifrada y no se vuelve a ver. En la Bandeja se elige de qué buzón leer.",
+            "roles": [
+              "admin",
+              "superadmin",
+              "soporte"
+            ],
+            "ruta": "/correos",
+            "boton": "Ir a Correos",
+            "recorrido": "correos"
+          }
+        ]
+      },
+      {
+        "titulo": "Marketing y Claude",
+        "items": [
+          {
+            "titulo": "Meta Ads dice qué pasa",
+            "texto": "Si los datos no se pueden cargar, lo dice y ofrece «Reintentar», en vez de enseñar «Sin campañas». Y se distingue «no hay cuenta conectada» de «todavía no hay datos».",
+            "roles": [
+              "admin",
+              "superadmin"
+            ],
+            "ruta": "/meta-ads",
+            "boton": "Ir a Meta Ads"
+          },
+          {
+            "titulo": "El aviso de Meta, a quien puede arreglarlo",
+            "texto": "El aviso de que la conexión con Meta falla o está a punto de caducar ya solo llega a quien puede volver a conectar la cuenta de ese campus.",
+            "roles": [
+              "admin",
+              "superadmin"
+            ]
+          },
+          {
+            "titulo": "Aviso los lunes si una web cae en Google",
+            "texto": "Cada lunes, si los clics o las impresiones de Google de una web caen mucho contra la semana anterior, llega un aviso a la campana. En Tráfico orgánico se ve arriba la semana contra la anterior, y las búsquedas y las páginas se bajan en CSV.",
+            "roles": [
+              "admin",
+              "superadmin"
+            ],
+            "ruta": "/trafico-organico",
+            "boton": "Ir a Tráfico orgánico"
+          },
+          {
+            "titulo": "Feedback, en CSV",
+            "texto": "En el panel de Feedback, las respuestas filtradas por campus y periodo se bajan en CSV: fecha, campus, gestora, motivo, puntuación y comentario, sin datos de contacto.",
+            "roles": [
+              "gestor",
+              "lider_equipo",
+              "admin",
+              "superadmin"
+            ],
+            "ruta": "/informes/feedback",
+            "boton": "Ir a Feedback"
+          },
+          {
+            "titulo": "Claude lee Search Console y Google Analytics",
+            "texto": "Desde el conector del CRM, Claude consulta lo que guarda Search Console (lo más buscado, la evolución por semanas y la comparación con el periodo anterior) y Google Analytics 4 de cada campus.",
+            "roles": [
+              "admin",
+              "superadmin"
+            ],
+            "ruta": "/conexion/mcp",
+            "boton": "Ir a Conexión → MCP"
+          }
+        ]
+      },
+      {
+        "titulo": "Links de pago",
+        "items": [
+          {
+            "titulo": "La venta nace con el link",
+            "texto": "Al crear un link desde un prospecto, su venta queda creada a tu nombre, pendiente de cobro (en cuotas, con su plan), y el prospecto pasa a «Convertido». Si caduca o se anula sin pagarse, te avisamos y decides tú. En la venta, «Link de pago usado» une el cobro de Stripe aunque pagara con otro correo.",
+            "roles": ["gestor", "admin", "superadmin"],
+            "ruta": "/links-pago",
+            "boton": "Ir a Links de pago",
+            "recorrido": "links-pago"
+          }
+        ]
+      },
+      {
+        "titulo": "Recorridos",
+        "items": [
+          {
+            "titulo": "«Ver recorrido» desde Novedades",
+            "texto": "Cada novedad que tiene recorrido trae su botón «Ver recorrido»: te lleva a la pantalla y te la enseña paso a paso. Solo se abre al pulsarlo.",
+            "roles": ["gestor", "admin", "superadmin", "tutor", "tutor_redactor"]
+          },
+          {
+            "titulo": "Consultas y el chat del campus",
+            "texto": "Recorrido nuevo: las pendientes y su color, buscar, contestar y «Leer el campus ahora».",
+            "roles": ["tutor", "admin", "superadmin"],
+            "ruta": "/consultas",
+            "boton": "Ir a Consultas",
+            "recorrido": "consultas-chat"
+          },
+          {
+            "titulo": "Conciliación de facturas y cobros",
+            "texto": "Recorrido nuevo: campus y mes, facturas sin cobro, cobros sin factura y «Enlazar todas las seguras».",
+            "roles": ["admin", "superadmin"],
+            "ruta": "/finanzas/conciliacion/facturas",
+            "boton": "Ir a Conciliación",
+            "recorrido": "conciliacion-facturas"
+          },
+          {
+            "titulo": "Códigos promocionales y links creados en Stripe",
+            "texto": "El recorrido de Links de pago enseña ya los links creados directamente en Stripe y sus cobros por vincular, y el de Integraciones, los códigos promocionales.",
+            "roles": ["admin", "superadmin"],
+            "ruta": "/links-pago",
+            "boton": "Ir a Links de pago",
+            "recorrido": "links-pago"
+          },
+          {
+            "titulo": "El tablero, también de las redactoras, y el avance del alumno",
+            "texto": "El recorrido del tablero enseña el filtro «Equipo de trabajo» (desarrollo o tutoras redactoras), y la pestaña «Campus» de la ficha del cliente tiene el suyo.",
+            "roles": ["admin", "superadmin", "tutor_redactor"],
+            "ruta": "/tareas",
+            "boton": "Ir a Tareas",
+            "recorrido": "tablero"
+          },
+          {
+            "titulo": "Más pantallas con «Ver recorrido»",
+            "texto": "Tienen su recorrido Seguimiento de fin de mes, Conexión, Banco y Actividad de WhatsApp, Correos, Tutores, el proceso comercial, Convocatorias, Duplicados, Solicitud de admisión y las pantallas de Consultas (alumnos, carga, tutores, métricas y respuestas).",
+            "roles": [
+              "gestor",
+              "admin",
+              "superadmin"
+            ],
+            "ruta": "/prospectos/seguimiento",
+            "boton": "Ir a Seguimiento",
+            "recorrido": "seguimiento-fin-de-mes"
+          }
+        ]
+      },
+      {
+        "titulo": "Lo nuevo del 3 de diciembre",
+        "items": [
+          {
+            "titulo": "Cada cuota, con su factura",
+            "texto": "En la ficha de la venta, el plan de cuotas enseña la factura de cada cuota (se abre en PDF), «Emitir factura» si falta, o «Sin factura hasta que se cobre». Al cobrar una cuota o registrar un abono, antes de guardar, el CRM dice qué documento va a salir y por qué.",
+            "roles": [
+              "gestor",
+              "lider_equipo",
+              "admin",
+              "superadmin"
+            ],
+            "ruta": "/finanzas/ventas",
+            "boton": "Ir a Ventas"
+          },
+          {
+            "titulo": "Lo que no puedes hacer, en gris",
+            "texto": "Un botón para el que no tienes permiso ya no desaparece: sale apagado y, al pulsarlo, dice qué permiso falta y quién te lo puede dar.",
+            "roles": [
+              "gestor",
+              "lider_equipo",
+              "admin",
+              "superadmin"
+            ],
+            "ruta": "/prospectos",
+            "boton": "Ir a Prospectos"
+          },
+          {
+            "titulo": "Moodle avisa si un campus se desconecta",
+            "texto": "Si el Moodle de un campus deja de aceptar la conexión con el CRM, llega un aviso a la campana. Lleva a la tarjeta del campus en Integraciones, que dice qué pasó y cómo renovar la conexión ahí mismo.",
+            "roles": [
+              "admin",
+              "superadmin"
+            ],
+            "ruta": "/finanzas/integraciones?seccion=moodle",
+            "boton": "Ir a la conexión del campus"
+          },
+          {
+            "titulo": "Un solo aviso por tutora",
+            "texto": "Las consultas de alumnos cerca del plazo ya no llenan la campana con un aviso por consulta: llega uno solo por tutora y campus, con cuántas le quedan, y baja al responder.",
+            "roles": [
+              "tutor",
+              "tutor_redactor",
+              "admin",
+              "superadmin"
+            ],
+            "ruta": "/consultas",
+            "boton": "Ir a Consultas"
+          },
+          {
+            "titulo": "La cuenta de Moodle, en la ficha de cada persona",
+            "texto": "En Usuarios, la ficha de cada persona tiene el bloque «Cuenta de Moodle por campus»: si tiene cuenta en cada campus, y si su correo del CRM no es el de Moodle, la cuenta se busca por su correo de Moodle y se enlaza desde ahí.",
+            "roles": [
+              "admin",
+              "superadmin"
+            ],
+            "ruta": "/configuracion",
+            "boton": "Ir a Configuración"
+          },
+          {
+            "titulo": "Copia de las facturas que se envían",
+            "texto": "Cada factura o presupuesto que sale al cliente, con «Enviar factura» o con la factura automática, manda además una copia con el mismo PDF al correo de facturación de su empresa.",
+            "roles": [
+              "admin",
+              "superadmin"
+            ],
+            "ruta": "/finanzas/facturas",
+            "boton": "Ir a Facturas"
+          },
+          {
+            "titulo": "«Ver recorrido» en Email, Formularios, Widget web, Meta Ads y Google Analytics",
+            "texto": "Esas cinco pantallas tienen ya su recorrido: pulsa «Ver recorrido» arriba y te explica cada parte paso a paso.",
+            "roles": [
+              "admin",
+              "superadmin"
+            ]
+          }
+        ]
+      }
+    ],
+    "arreglos": [
+      "La paginación de Prospectos cabe en el móvil.",
+      "Una factura hecha a mano se une sola al cobro del mismo importe, y ese cobro ya no frena la cola.",
+      "Feedback: una fecha imposible en el filtro ya no da error, los días se cuentan en hora de Madrid, los campus de pruebas no suman y ya no se escribe a prospectos de campus desactivados.",
+      "Feedback: la encuesta se puede rellenar con el teclado y con lector de pantalla, el correo sale también en texto plano y el CSV dice cuándo se envió cada uno.",
+      "Los avisos de Moodle de una cuenta o una matrícula suspendida ya no hablan en masculino de todas.",
+      "En el móvil, el botón del rayo ya no tapa lo último de la ficha del cliente.",
+      "En Diplomas, «Aprobar y emitir», «Rechazar» y «Editar» se ven siempre, aunque la tabla no quepa.",
+      "La tabla de Actividad (Monitask) cabe en el móvil.",
+      "El CRM ya no satura los campus: las consultas a Moodle salen poco a poco, para que el campus no se caiga con «Database connection failed».",
+      "En el Registro, un admin de campus ya no puede saber si un correo es de otra persona al pedir un cambio de correo.",
+      "En Reportes, «Campus y país de entrada» cuenta a cada gestora su mitad de una venta compartida, no la venta entera.",
+      "La líder de equipo ve «Eliminar» en los prospectos de su equipo que no tienen venta.",
+      "Formaciones: el orden de los módulos se guarda 1, 2, 3… y ya no cambia al volver a guardar.",
+      "Tareas, Usuarios y el Manual usan los colores del diseño, también en modo oscuro.",
+      "Links de pago: al añadir cuotas, las nuevas vuelven a su día (29, 30 o 31) después de febrero en vez de quedarse en el 28, y con ellas las fechas de cobro en Stripe.",
+      "En Ventas, toda la fila abre la venta, y las cifras ya no se cortan en pantallas de 1280 px.",
+      "En la ficha del prospecto, la cabecera ya no aplasta el nombre: se lee entero a cualquier tamaño.",
+      "Una venta creada con un link de pago cuenta el día de su primer cobro, no el del link: ya no sale «500 € cobrados y 0 ventas».",
+      "Ventas compartidas: los cuatro informes que aún daban la venta entera a las dos gestoras cuentan ya solo la parte de cada una.",
+      "Abrir por enlace la venta, la cuota o el pago de otra gestora responde «no encontrada», como si no existiera.",
+      "Entrar en el chat de WhatsApp sin tenerlo activado dice «No tienes acceso», sin errores; y el superadmin sin WhatsApp ya no ve su tarjeta ni provoca errores en Webhooks y Links de pago.",
+      "Los iconos de la aplicación cargan bien desde cualquier pantalla."
+    ]
+  },
+  {
+    "version": "2.9.8",
+    "fecha": "2026-11-23",
+    "titulo": "Versión 2.9.8",
+    "intro": "Links de pago completos: cuotas con sus fechas, moneda y códigos, links de Stripe, embudo y seguimiento.",
+    "grupos": [
+      {
+        "titulo": "Links de pago",
+        "items": [
+          {
+            "titulo": "Cuotas con las fechas que elijas",
+            "texto": "Al crear un link «En cuotas» eliges la fecha de cada cuota, y puedes poner otro importe, un descuento o una inicial más las cuotas. Con Stripe conectado para cobros automáticos, Stripe cobra cada cuota en su fecha; si no, el asistente te dice por qué.",
+            "roles": ["gestor", "admin", "superadmin"],
+            "ruta": "/links-pago",
+            "boton": "Ir a Links de pago",
+            "recorrido": "links-pago"
+          },
+          {
+            "titulo": "La moneda de cada campus y códigos promocionales",
+            "texto": "Cada link sale en la moneda de su campus. Los códigos de campaña, con su fecha límite, se encienden campus a campus en Integraciones › Links de pago.",
+            "roles": ["gestor", "admin", "superadmin"],
+            "ruta": "/links-pago",
+            "boton": "Ir a Links de pago",
+            "recorrido": "integraciones-stripe"
+          },
+          {
+            "titulo": "Links creados directamente en Stripe",
+            "texto": "Los links hechos en Stripe también entran al CRM, en «Creados en Stripe». Sus cobros que no se sabe de qué venta son esperan en «Cobros de Stripe por vincular» hasta que eliges la venta.",
+            "roles": ["admin", "superadmin"],
+            "ruta": "/links-pago",
+            "boton": "Ir a Links de pago",
+            "recorrido": "links-pago"
+          },
+          {
+            "titulo": "Embudo y seguimiento de los links sin pagar",
+            "texto": "El embudo cuenta los links creados, abiertos y pagados, y las cuotas cobradas, por gestora y por campus. Un link que no se paga avisa a su gestora y se puede renovar; cada link enseña su estado. Se manda también desde el chat de WhatsApp o en una secuencia de correo.",
+            "roles": ["gestor", "admin", "superadmin"],
+            "ruta": "/links-pago",
+            "boton": "Ir a Links de pago",
+            "recorrido": "links-pago"
+          },
+          {
+            "titulo": "«FALTA CONECTAR STRIPE»",
+            "texto": "En un campus sin la clave de Stripe, el asistente lo dice nada más abrirlo y lleva a Integraciones para conectarla.",
+            "roles": ["gestor", "admin", "superadmin"],
+            "ruta": "/links-pago",
+            "boton": "Ir a Links de pago",
+            "recorrido": "links-pago"
+          }
+        ]
+      },
+      {
+        "titulo": "Facturas y Conciliación",
+        "items": [
+          {
+            "titulo": "«Emitir ya la factura de este cobro»",
+            "texto": "Al registrar una venta o un cobro puedes emitir su factura en el momento, sin esperar a la cola.",
+            "roles": ["gestor", "admin", "superadmin"],
+            "ruta": "/finanzas/facturas",
+            "boton": "Ir a Facturación",
+            "recorrido": "cola-facturacion"
+          },
+          {
+            "titulo": "Conciliación de facturas, cobros y cargos de Stripe",
+            "texto": "Facturas sin cobro, cobros sin factura y cargos de Stripe sin enlazar, por campus y mes, para enlazarlos o crear la venta.",
+            "roles": ["admin", "superadmin"],
+            "ruta": "/finanzas/conciliacion",
+            "boton": "Ir a Conciliación",
+            "recorrido": "conciliacion-facturas"
+          }
+        ]
+      }
+    ],
+    "arreglos": [
+      "Un webhook de Stripe sin cuerpo ya no se anota como rechazo de Stripe."
+    ]
+  },
+  {
+    "version": "2.9.7",
+    "fecha": "2026-11-23",
+    "titulo": "Versión 2.9.7",
+    "intro": "El menú, por permiso.",
+    "grupos": [],
+    "arreglos": [
+      "El menú enseña cada pantalla a quien tiene su permiso, sea cual sea su rol.",
+      "Productos: se ven los de todos los campus, para registrar la venta o el link de pago de un alumno de otro campus. Crear y editar productos sigue siendo solo en los campus de cada uno."
+    ]
+  },
+  {
+    "version": "2.9.6",
+    "fecha": "2026-11-23",
+    "titulo": "Versión 2.9.6",
+    "intro": "Versión de paridad con ISEIE.",
+    "grupos": [],
+    "arreglos": ["Misma versión que el CRM de ISEIE, que arregla allí el menú de «Links de pago». Aquí no cambia nada."]
+  },
+  {
+    "version": "2.9.5",
+    "fecha": "2026-11-23",
+    "titulo": "Versión 2.9.5",
+    "intro": "El país de los clientes, de verdad.",
+    "grupos": [],
+    "arreglos": [
+      "Un prospecto nuevo ya no nace «de España»: el país lo pone su ficha, el formulario de datos fiscales o el prefijo de su teléfono; si no se sabe, se pide al facturar.",
+      "Corregido el país de los prospectos que figuraban como España con teléfono de otro país y sin DNI ni código postal español."
+    ]
+  },
+  {
+    "version": "2.9.4",
+    "fecha": "2026-11-23",
+    "titulo": "Versión 2.9.4",
+    "intro": "El país del cliente en las facturas.",
+    "grupos": [],
+    "arreglos": [
+      "Las facturas ya no ponen «España» al final de la dirección de un cliente de otro país: el país sale de su ficha o, si no lo tiene, del prefijo de su teléfono; si no hay ninguno, se pide al emitir.",
+      "Corregidas las facturas ya emitidas que salieron con «España» siendo de clientes de fuera."
+    ]
+  },
+  {
+    "version": "2.9.3",
+    "fecha": "2026-11-20",
+    "titulo": "Versión 2.9.3",
+    "intro": "Arreglo del enlace a la venta al registrarla.",
+    "grupos": [],
+    "arreglos": [
+      "Al registrar una venta con link de pago, «Verlos en la venta» abre la ficha de la venta (antes llevaba a una página que no existía)."
+    ]
+  },
+  {
+    "version": "2.9.2",
+    "fecha": "2026-11-20",
+    "titulo": "Versión 2.9.2",
+    "intro": "El link de pago, en tres pasos: curso, pago único o cuotas, y crear.",
+    "grupos": [
+      {
+        "titulo": "Links de pago",
+        "items": [
+          {
+            "titulo": "Crear un link de pago sin buscar a nadie",
+            "texto": "«Crear link de pago»: eliges el curso, «Pago único» o «En cuotas» (cuántas) y pulsas «Crear link». No hace falta poner el nombre: cuando el alumno paga, el CRM busca su ficha por el correo (o la crea, a tu nombre) y le apunta la venta.",
+            "roles": [
+              "gestor",
+              "admin",
+              "superadmin"
+            ],
+            "ruta": "/links-pago",
+            "boton": "Ir a Links de pago"
+          },
+          {
+            "titulo": "En cuotas, Stripe cobra solo cada mes",
+            "texto": "Con «En cuotas», el link cobra la primera y guarda la tarjeta del alumno; las demás las cobra Stripe sola una vez al mes, y cada cobro salda su cuota en la venta. Si el campus aún no puede cobrar cuotas solas, el asistente te dice por qué.",
+            "roles": [
+              "gestor",
+              "admin",
+              "superadmin"
+            ],
+            "ruta": "/links-pago",
+            "boton": "Ir a Links de pago"
+          }
+        ]
+      }
+    ],
+    "arreglos": []
+  },
+  {
+    "version": "2.9.1",
+    "fecha": "2026-11-20",
+    "titulo": "Versión 2.9.1",
+    "intro": "Arreglo de facturación de cuotas.",
+    "grupos": [],
+    "arreglos": [
+      "Una cuota cobrada por Stripe en una venta a plazos sale otra vez en la cola de facturación aunque la venta tuviera una factura por el total: si las cuotas ya llevan su factura, cada cobro lleva la suya."
+    ]
+  },
+  {
+    "version": "2.9.0",
+    "fecha": "2026-11-19",
+    "titulo": "Versión 2.9.0",
+    "intro": "Cobro automático de las cuotas con Stripe: el alumno paga la primera y Stripe cobra las demás en las fechas que pactaste.",
+    "grupos": [
+      {
+        "titulo": "Links de pago",
+        "items": [
+          {
+            "titulo": "Cobro automático de las cuotas",
+            "texto": "Al registrar una venta a plazos o en «Generar plan de pago», marca «Cobrar automáticamente con Stripe en las fechas de las cuotas». Solo se manda el link de la primera cuota: al pagarlo, Stripe guarda la tarjeta y cobra las demás solas en las fechas que hayas puesto con el alumno. Cada cobro salda su cuota en el CRM. Si cambias una fecha o un importe, se cambia también en Stripe.",
+            "roles": [
+              "gestor",
+              "admin",
+              "superadmin"
+            ],
+            "ruta": "/finanzas/ventas",
+            "boton": "Ir a Ventas"
+          },
+          {
+            "titulo": "Si un cobro falla",
+            "texto": "Te avisa el CRM y al alumno le llega por correo el link de esa cuota. Si fue por falta de fondos, se reintenta una vez a los pocos días. En la ficha de la venta ves la tarjeta (las últimas cifras), qué cuotas cobrará Stripe y cuáles fallaron.",
+            "roles": [
+              "gestor",
+              "admin",
+              "superadmin"
+            ],
+            "ruta": "/finanzas/ventas",
+            "boton": "Ir a Ventas"
+          },
+          {
+            "titulo": "Se enciende por campus",
+            "texto": "Un admin lo activa en Integraciones › Links de pago, «Cobro automático de las cuotas con Stripe», y elige a los cuántos días se reintenta un cobro fallido.",
+            "roles": [
+              "admin",
+              "superadmin"
+            ],
+            "ruta": "/finanzas/integraciones",
+            "boton": "Ir a Integraciones"
+          }
+        ]
+      }
+    ],
+    "arreglos": []
+  },
+  {
+    "version": "2.8.4",
+    "fecha": "2026-11-19",
+    "titulo": "Versión 2.8.4",
+    "intro": "Resumen de todo lo nuevo de hoy: links de pago de Stripe con plan de cuotas, facturación más fácil de corregir y recorridos guiados al día.",
+    "grupos": [
+      {
+        "titulo": "Links de pago de Stripe",
+        "items": [
+          {
+            "titulo": "El link sale al registrar la venta",
+            "texto": "Al registrar una venta («Convertir lead»), deja marcado «Generar link de pago de Stripe». Si paga de una vez, sale un link por lo que queda por pagar. Si va a plazos, sale un link por cada cuota, con su importe y la fecha que pongas tú. Al terminar te los da todos listos para copiar y mandar al alumno.",
+            "roles": [
+              "gestor",
+              "admin",
+              "superadmin"
+            ],
+            "ruta": "/finanzas/ventas",
+            "boton": "Ir a Ventas"
+          },
+          {
+            "titulo": "La inicial también por link",
+            "texto": "Con «Parcial», marca «La inicial se paga con link de pago» si el alumno aún no la ha pagado: la inicial va como cuota 1 de hoy con su link, y cada cuota lleva el suyo. Cuando paga un link, se salda esa cuota.",
+            "roles": [
+              "gestor",
+              "admin",
+              "superadmin"
+            ],
+            "ruta": "/finanzas/ventas",
+            "boton": "Ir a Ventas"
+          },
+          {
+            "titulo": "«Generar plan de pago» en cada venta",
+            "texto": "En la ficha de la venta y en la lista de Ventas («Link» y «Plan»): un link por cada cuota pendiente, y «Copiar todos» con el mensaje para el alumno. Los links quedan guardados en la ficha de la venta y del prospecto para volver a buscarlos.",
+            "roles": [
+              "gestor",
+              "admin",
+              "superadmin"
+            ],
+            "ruta": "/finanzas/ventas",
+            "boton": "Ir a Ventas"
+          },
+          {
+            "titulo": "«Links de pago» en el menú",
+            "texto": "Todos tus links con su estado (pendiente, abierto, pagado, caducado o anulado), para copiarlos o anularlos. Todo link va con su venta: si el prospecto no tiene ninguna, primero se registra la venta.",
+            "roles": [
+              "gestor",
+              "admin",
+              "superadmin"
+            ],
+            "ruta": "/links-pago",
+            "boton": "Ir a Links de pago"
+          }
+        ]
+      },
+      {
+        "titulo": "Facturación",
+        "items": [
+          {
+            "titulo": "Las gestoras corrigen cualquier factura de su campus",
+            "texto": "Ves todas las facturas de tus campus y puedes editarlas (datos del cliente, concepto, IVA y fechas), anularlas con su abono y borrarlas. Una factura emitida solo se borra si se emitió por error; si era buena, se anula y sale su abono. El número no cambia.",
+            "roles": [
+              "gestor",
+              "admin",
+              "superadmin"
+            ],
+            "ruta": "/finanzas/facturas",
+            "boton": "Ir a Facturación"
+          },
+          {
+            "titulo": "La numeración, siempre seguida",
+            "texto": "El número de la factura o proforma al registrar una venta sigue el de las facturas y no se puede saltar ningún número de la serie.",
+            "roles": [
+              "gestor",
+              "admin",
+              "superadmin"
+            ],
+            "ruta": "/finanzas/facturas",
+            "boton": "Ir a Facturación"
+          },
+          {
+            "titulo": "«Ventas sin factura», sin las que ya tienen proforma",
+            "texto": "Una venta con su proforma ya cuenta como facturada y no sale en la lista de ventas sin factura.",
+            "roles": [
+              "admin",
+              "superadmin"
+            ],
+            "ruta": "/finanzas/facturas",
+            "boton": "Ir a Facturación"
+          }
+        ]
+      },
+      {
+        "titulo": "Recorridos guiados",
+        "items": [
+          {
+            "titulo": "Links de pago y facturas, con su recorrido al día",
+            "texto": "En «Links de pago», en la ficha de la venta y en Facturación, «Ver recorrido» enseña paso a paso lo nuevo: el link al registrar la venta, el plan de pago y cómo corregir, anular o borrar una factura.",
+            "roles": [
+              "gestor",
+              "admin",
+              "superadmin"
+            ],
+            "ruta": "/links-pago",
+            "boton": "Ver el recorrido"
+          }
+        ]
+      }
+    ],
+    "arreglos": [
+      "El aviso de prospecto nuevo trae lo que rellenó en el formulario (programa, mensaje y página).",
+      "«Links de pago» sale activo en el menú (antes, «Próximamente»)."
+    ]
+  },
+  {
+    "version": "2.8.3",
+    "fecha": "2026-11-19",
+    "titulo": "Versión 2.8.3",
+    "intro": "La inicial también por link de pago, y cada link con su venta.",
+    "grupos": [
+      {
+        "titulo": "Links de pago",
+        "items": [
+          {
+            "titulo": "La inicial, con su link, y las cuotas, con el suyo",
+            "texto": "Al registrar una venta a plazos, en «Parcial» deja marcado «La inicial se paga con link de pago»: la inicial va como cuota 1 de hoy con su link y cada cuota con el suyo, en la fecha que pongas (por ejemplo, el 25 de cada mes). Al registrar la venta te los da todos para copiar.",
+            "roles": ["gestor", "admin", "superadmin"],
+            "ruta": "/finanzas/ventas",
+            "boton": "Ir a Ventas"
+          },
+          {
+            "titulo": "Todo link de pago va con su venta",
+            "texto": "Ya no se crean links «sin venta»: si el prospecto no tiene ninguna, primero se registra la venta (y al registrarla sale el link).",
+            "roles": ["gestor", "admin", "superadmin"],
+            "ruta": "/links-pago",
+            "boton": "Ir a Links de pago"
+          }
+        ]
+      }
+    ],
+    "arreglos": [
+      "El número de la factura o proforma al registrar una venta sigue la numeración de las facturas y no se puede saltar: la serie de CEDIA se había quedado en 27500 y ya está otra vez en su número."
+    ]
+  },
+  {
+    "version": "2.8.2",
+    "fecha": "2026-11-19",
+    "titulo": "Versión 2.8.2",
+    "intro": "El link de pago sale al registrar la venta.",
+    "grupos": [
+      {
+        "titulo": "Links de pago",
+        "items": [
+          {
+            "titulo": "Genera el link de pago al registrar la venta",
+            "texto": "Al registrar una venta, deja marcado «Generar link de pago de Stripe»: si va fraccionada, sale un link por cada cuota con su importe y su fecha; si no, un link por lo que queda por pagar. Al terminar te los da listos para copiar y mandar al alumno, y quedan en la ficha de la venta y en la del prospecto para volver a buscarlos.",
+            "roles": ["gestor", "admin", "superadmin"],
+            "ruta": "/finanzas/ventas",
+            "boton": "Ir a Ventas"
+          }
+        ]
+      }
+    ],
+    "arreglos": [
+      "«Links de pago» sale activo en el menú (antes, «Próximamente»)."
+    ]
+  },
+  {
+    "version": "2.8.0",
+    "fecha": "2026-11-19",
+    "titulo": "Versión 2.8.0",
+    "intro": "Links de pago de Stripe a mano: en el menú, en cada venta y con plan de pago por cuotas.",
+    "grupos": [
+      {
+        "titulo": "Links de pago",
+        "items": [
+          {
+            "titulo": "«Links de pago» en el menú",
+            "texto": "Una pantalla con todos tus links (creados, abiertos, pagados, caducados) y el botón «Crear link de pago». El asistente busca al alumno, te deja elegir a cuál de sus ventas va el link y te propone lo que le queda por pagar.",
+            "roles": ["gestor", "admin", "superadmin"],
+            "ruta": "/links-pago",
+            "boton": "Ir a Links de pago"
+          },
+          {
+            "titulo": "Generar plan de pago",
+            "texto": "En una venta con cuotas, «Generar plan de pago» crea un link de Stripe por cada cuota pendiente, con su importe y su fecha. «Copiar todos» te deja el mensaje listo para mandárselo al alumno. Cuando paga un link, se salda esa cuota.",
+            "roles": ["gestor", "admin", "superadmin"],
+            "ruta": "/finanzas/ventas",
+            "boton": "Ir a Ventas"
+          },
+          {
+            "titulo": "Los botones, donde los buscas",
+            "texto": "«Crear link de pago» arriba en la ficha del prospecto y en la de la venta, y «Link» y «Plan» en cada venta por cobrar de la lista de Ventas.",
+            "roles": ["gestor", "admin", "superadmin"],
+            "ruta": "/finanzas/ventas",
+            "boton": "Ir a Ventas"
+          }
+        ]
+      }
+    ],
+    "arreglos": []
+  },
+  {
+    "version": "2.7.7",
+    "fecha": "2026-11-19",
+    "titulo": "Versión 2.7.7",
+    "intro": "Las gestoras corrigen, anulan y borran cualquier factura de su campus.",
+    "grupos": [
+      {
+        "titulo": "Facturación",
+        "items": [
+          {
+            "titulo": "Las gestoras corrigen cualquier factura",
+            "texto": "Las gestoras ven todas las facturas de su campus y pueden editarlas (datos del cliente, concepto, IVA y fechas), anularlas con su abono y borrarlas. Borra una factura emitida solo si se emitió por error; si era buena, anúlala. El número de la factura no cambia.",
+            "roles": [
+              "gestor",
+              "admin",
+              "superadmin"
+            ],
+            "ruta": "/finanzas/facturas",
+            "boton": "Ir a Facturación"
+          }
+        ]
+      }
+    ],
+    "arreglos": [
+      "El recorrido «Anular una factura» ya enseña «Editar» y la papelera, en vez de decir que una factura emitida no se toca."
+    ]
+  },
+  {
+    "version": "2.7.5",
+    "fecha": "2026-11-19",
+    "titulo": "Versión 2.7.5",
+    "intro": "Quien lleva la facturación ve todas las facturas, y administración corrige también las emitidas.",
+    "grupos": [
+      {
+        "titulo": "Facturación",
+        "items": [
+          {
+            "titulo": "Quien tiene acceso a Facturación ve todas las facturas",
+            "texto": "Si tienes acceso a Facturación, ves todas las facturas de tus campus, no solo las de tus ventas: la lista, las tarjetas de arriba, cada factura y su PDF. Las tarjetas suman lo mismo que ves en la lista.",
+            "roles": [
+              "gestor",
+              "admin",
+              "superadmin"
+            ],
+            "ruta": "/finanzas/facturas",
+            "boton": "Ir a Facturación"
+          },
+          {
+            "titulo": "Administración corrige las facturas emitidas y sus fechas",
+            "texto": "Admin y superadmin tienen «Editar» y «Cambiar fechas» también en las facturas ya emitidas, para poner la fecha en que se registró cada una. El número de la factura no cambia.",
+            "roles": [
+              "admin",
+              "superadmin"
+            ],
+            "ruta": "/finanzas/facturas",
+            "boton": "Ir a Facturación"
+          }
+        ]
+      }
+    ],
+    "arreglos": []
+  },
+  {
+    "version": "2.7.3",
+    "fecha": "2026-11-19",
+    "titulo": "Versión 2.7.3",
+    "intro": "El aviso de prospecto nuevo trae lo que rellenó en el formulario.",
+    "grupos": [
+      {
+        "titulo": "Prospectos",
+        "items": [
+          {
+            "titulo": "El aviso de prospecto nuevo trae lo que rellenó en el formulario",
+            "texto": "El correo que te avisa de un prospecto nuevo dice ahora el programa que le interesa, su mensaje, la página desde la que escribió, por dónde entró y el resto de lo que rellenó. Si solo dejó su teléfono por WhatsApp, también lo dice.",
+            "roles": [
+              "gestor",
+              "admin",
+              "superadmin"
+            ],
+            "ruta": "/prospectos",
+            "boton": "Ir a Prospectos"
+          }
+        ]
+      }
+    ],
+    "arreglos": []
+  },
+  {
+    "version": "2.7.2",
+    "fecha": "2026-11-19",
+    "titulo": "Versión 2.7.2",
+    "intro": "Llegan los links de pago de Stripe y las disputas, cada cobro salda su cuota, las facturas emitidas se anulan con su motivo, las vendedoras tienen su factura del mes y hay recorridos guiados en las pantallas de cobros. Desde esta versión, MultiCRM y CRM ISEIE llevan el mismo número.",
+    "grupos": [
+      {
+        "titulo": "Cobros con Stripe",
+        "items": [
+          {
+            "titulo": "Links de pago",
+            "texto": "Desde la ficha del prospecto o de la venta puedes crear un link de pago de Stripe, copiarlo y mandárselo al alumno. Cuando paga, el cobro entra solo en su venta. Si la venta no existe, se crea a tu nombre. Los links caducan solos y se pueden anular. Cada campus ya tiene su clave de Stripe puesta: no hay que configurar nada para empezar.",
+            "roles": [
+              "gestor",
+              "admin",
+              "superadmin"
+            ],
+            "ruta": "/prospectos",
+            "boton": "Ir a Prospectos"
+          },
+          {
+            "titulo": "Configurar los links de pago",
+            "texto": "En Integraciones, cada campus tiene su apartado «Links de pago»: la clave de Stripe con la que se crean, sus reglas (caducidad, moneda) y la dirección del aviso de Stripe, con un botón para copiarla.",
+            "roles": [
+              "admin",
+              "superadmin"
+            ],
+            "ruta": "/finanzas/integraciones",
+            "boton": "Ir a Integraciones"
+          },
+          {
+            "titulo": "Disputas de Stripe",
+            "texto": "Cuando un alumno reclama un pago a su banco, aparece en Finanzas › Disputas de Stripe, por empresa y campus, con el plazo para responder. Los admins reciben un aviso en la campana al entrar una y cuando quedan pocos días.",
+            "roles": [
+              "admin",
+              "superadmin"
+            ],
+            "ruta": "/finanzas/disputas",
+            "boton": "Ir a Disputas"
+          },
+          {
+            "titulo": "Cada cobro salda su cuota",
+            "texto": "Al apuntar un cobro, se salda la primera cuota pendiente, con su fecha y su importe. Si el cobro parece repetido, avisa antes de guardarlo. En la ficha de la venta puedes enlazar un pago de Stripe con su cobro, para que no quede suelto.",
+            "roles": [
+              "gestor",
+              "admin",
+              "superadmin"
+            ],
+            "ruta": "/finanzas/ventas",
+            "boton": "Ir a Ventas"
+          },
+          {
+            "titulo": "Pagos de Stripe, solo de tus campus",
+            "texto": "Pagos Stripe enseña, sincroniza y deja asociar solo los cargos de los campus que llevas.",
+            "roles": [
+              "admin",
+              "superadmin"
+            ],
+            "ruta": "/finanzas/pagos-stripe",
+            "boton": "Ir a Pagos Stripe"
+          }
+        ]
+      },
+      {
+        "titulo": "Ventas y facturas",
+        "items": [
+          {
+            "titulo": "Aviso de venta repetida",
+            "texto": "Si vas a crear una venta del mismo alumno y el mismo programa que otra que ya existe, el CRM te avisa antes. Si de verdad es otra venta, puedes seguir, y queda apuntado quién lo decidió.",
+            "roles": [
+              "gestor",
+              "admin",
+              "superadmin"
+            ],
+            "ruta": "/finanzas/ventas",
+            "boton": "Ir a Ventas"
+          },
+          {
+            "titulo": "Una factura emitida ya no se borra ni se cambia",
+            "texto": "Una factura emitida no se puede borrar ni cambiar. Si hay que dejarla sin efecto, se anula indicando el motivo y sale su abono. Queda apuntado quién la anuló y por qué.",
+            "roles": [
+              "admin",
+              "superadmin"
+            ],
+            "ruta": "/finanzas/facturas",
+            "boton": "Ir a Facturas"
+          },
+          {
+            "titulo": "Tu factura del mes",
+            "texto": "Los colaboradores, y las vendedoras que facturan a la empresa, tienen su factura del mes en «Mi factura»: la revisan y la suben desde ahí.",
+            "roles": [
+              "colaborador",
+              "tutor_redactor"
+            ],
+            "ruta": "/mi-factura",
+            "boton": "Ir a Mi factura"
+          },
+          {
+            "titulo": "Validar antes de pagar",
+            "texto": "Las facturas de colaboradores y vendedoras se validan antes de pagarlas: se ve cuáles están validadas y cuáles esperan.",
+            "roles": [
+              "admin",
+              "superadmin"
+            ],
+            "ruta": "/finanzas/facturas-colaboradores",
+            "boton": "Ir a Facturas de colaboradores"
+          }
+        ]
+      },
+      {
+        "titulo": "Para todos",
+        "items": [
+          {
+            "titulo": "Recorridos guiados",
+            "texto": "En Integraciones, en la ficha de la venta, en Facturas y en Pagos Stripe hay un botón «Ver recorrido» que te enseña la pantalla paso a paso. La primera vez sale solo. También funciona en el móvil.",
+            "roles": [
+              "gestor",
+              "admin",
+              "superadmin"
+            ],
+            "ruta": "/finanzas/integraciones",
+            "boton": "Ver en Integraciones"
+          },
+          {
+            "titulo": "El menú, por bloques",
+            "texto": "El menú está ordenado por bloques de uso: Hoy, Comercial, Captación y publicidad, Académico, Finanzas… Cada uno sigue viendo lo mismo que antes, solo que más fácil de encontrar.",
+            "roles": [],
+            "ruta": null,
+            "boton": null
+          },
+          {
+            "titulo": "Mi campus",
+            "texto": "Las tutoras tienen en «Mi campus» sus alumnos, el % hecho, las dudas, las entregas por corregir y los cursos por desarrollar.",
+            "roles": [
+              "tutor",
+              "tutor_redactor"
+            ],
+            "ruta": "/mis-cursos/campus",
+            "boton": "Ir a Mi campus"
+          }
+        ]
+      }
+    ],
+    "arreglos": [
+      "Las direcciones de los avisos (webhooks) que enseña Integraciones llevan la dirección completa del CRM.",
+      "Reportes, Comisiones y Por cobrar cuentan lo cobrado a partir de los pagos apuntados.",
+      "El CRM ya no pide al servidor lo que cada uno no puede ver: menos errores en segundo plano."
+    ]
+  },
+  {
+    "version": "2.6.0",
+    "fecha": "2026-11-18",
+    "titulo": "Versión 2.6.0",
+    "intro": "Las consultas de los alumnos llegan al CRM, Soporte guarda los tickets, los cursos pendientes tienen su pantalla y Claude ya consulta los Moodle de los campus. Además, casi todas las pantallas se abren con «Todos los proyectos» o con una empresa, cada uno puede cambiar su correo con un código, lo cobrado de cada venta es exacto y hay una tanda de arreglos de seguridad y de cobros. Esto es lo que llega después de la 2.5.39.",
+    "grupos": [
+      {
+        "titulo": "Para todos",
+        "items": [
+          {
+            "titulo": "Cambiar tu correo",
+            "texto": "Desde tu perfil puedes cambiar tu correo: te llega un código al correo nuevo y, al ponerlo, queda cambiado.",
+            "roles": [
+              "gestor",
+              "admin",
+              "superadmin"
+            ],
+            "ruta": "/perfil",
+            "boton": "Ir a mi perfil"
+          },
+          {
+            "titulo": "El buscador encuentra más",
+            "texto": "El buscador (Ctrl K) encuentra sin acentos y por teléfono aunque tenga espacios, y también tutores, facturas de colaboradores, diplomas y cursos de Moodle. Solo enseña lo que cada uno puede abrir.",
+            "roles": [
+              "gestor",
+              "admin",
+              "superadmin"
+            ],
+            "ruta": null,
+            "boton": null
+          }
+        ]
+      },
       {
         "titulo": "Consultas de alumnos",
         "items": [
@@ -178,16 +1708,6 @@ const LISTA = [
             ],
             "ruta": "/conexion/moodle",
             "boton": "Ir a Moodle"
-          },
-          {
-            "titulo": "El buscador encuentra más",
-            "texto": "El buscador (Ctrl K) encuentra también tutores, facturas de colaboradores, diplomas y cursos de Moodle, cada uno solo si puedes verlos.",
-            "roles": [
-              "admin",
-              "superadmin"
-            ],
-            "ruta": null,
-            "boton": null
           }
         ]
       },
@@ -212,32 +1732,43 @@ const LISTA = [
             ],
             "ruta": "/configuracion/claves",
             "boton": "Ir a Claves"
-          },
+          }
+        ]
+      },
+      {
+        "titulo": "Ventas, cobros y diplomas",
+        "items": [
           {
-            "titulo": "Recuperar la contraseña",
-            "texto": "Desde la pantalla de entrada se puede pedir un correo para poner una contraseña nueva.",
+            "titulo": "Lo cobrado de cada venta, exacto",
+            "texto": "Lo cobrado de una venta es la suma de sus pagos registrados. Se han quitado los cobros que estaban apuntados dos veces (a mano y por Stripe), así que «lo cobrado» de Ventas y de los rankings baja: era dinero contado dos veces. Lo que no estaba claro queda en una lista para revisarlo, sin borrar nada.",
             "roles": [
               "gestor",
               "admin",
               "superadmin"
             ],
-            "ruta": null,
-            "boton": null
-          }
-        ]
-      },
-      {
-        "titulo": "Matrículas, diplomas y cobros",
-        "items": [
+            "ruta": "/finanzas/ventas",
+            "boton": "Ir a Ventas"
+          },
           {
-            "titulo": "Matrículas con su historial y sus documentos",
-            "texto": "Cada matrícula guarda su historia completa y sus cinco documentos, se abre en un panel lateral y se filtra por empresa. Borrar una venta ya no borra su matrícula.",
+            "titulo": "Ventas de varios cursos, con su nombre",
+            "texto": "Las ventas con varios cursos se llaman por sus cursos («A + B»), sin «2x», y las que salen sin formación tienen su lista en Ventas.",
+            "roles": [
+              "gestor",
+              "admin",
+              "superadmin"
+            ],
+            "ruta": "/finanzas/ventas",
+            "boton": "Ir a Ventas"
+          },
+          {
+            "titulo": "Pedidos de WooCommerce en el CRM",
+            "texto": "Los pedidos de la tienda de cada campus pueden llegar al CRM y se enlazan con su prospecto. Se enciende campus a campus.",
             "roles": [
               "admin",
               "superadmin"
             ],
-            "ruta": "/clientes/matriculas",
-            "boton": "Ir a Matrículas"
+            "ruta": null,
+            "boton": null
           },
           {
             "titulo": "«Pasar a pendientes» pregunta antes",
@@ -251,21 +1782,31 @@ const LISTA = [
             "boton": "Ir a Diplomas"
           },
           {
-            "titulo": "Cobros repetidos",
-            "texto": "Los cobros apuntados dos veces y los apuntados a mano que repetían un pago de Stripe se quitan, y lo pagado de cada venta vuelve a cuadrar. Lo que no estaba claro queda en una lista para revisarlo, sin borrar nada.",
+            "titulo": "Facturas de colaboradores: «No lo he recibido»",
+            "texto": "El correo de factura pagada lleva el botón «No lo he recibido», y el enlace para subir la factura vale hasta el día 6 del mes siguiente.",
             "roles": [
               "admin",
               "superadmin"
             ],
             "ruta": null,
             "boton": null
+          },
+          {
+            "titulo": "Tablero: historial por integrante",
+            "texto": "El historial de tareas se puede ver persona a persona.",
+            "roles": [
+              "admin",
+              "superadmin"
+            ],
+            "ruta": "/tareas/historial",
+            "boton": "Ir al historial"
           }
         ]
       }
     ],
     "arreglos": [
       "«Contactar» en la cola del día marca hecho el paso que enseñaba: la persona ya no vuelve a salir al recargar.",
-      "Un formulario que llega por Make a un escenario sin campos configurados ya no se pierde: el CRM reconoce los campos habituales y avisa a los admins para completarlo.",
+      "El aviso de Stripe se acepta firmado: los cobros entran al momento, sin esperar al sondeo, y un mismo cargo solo se suma una vez.",
       "Cada uno ve y toca solo lo de sus campus también en Seguimiento, Reportes, Convocatorias, Duplicados, ventas, matrículas, facturas, metas, comisiones y tutores.",
       "El tutor ve solo lo suyo: sus cursos, sus consultas, sus mensajes y Novedades.",
       "La marca de arriba dice «360 CRM», y el Dashboard lleva sus tildes («Tu día de hoy», «Distribución», «Orígenes»…).",

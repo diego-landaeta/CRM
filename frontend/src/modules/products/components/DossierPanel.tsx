@@ -7,6 +7,7 @@ import { Progress } from '@/shared/components/ui/progress';
 import { Accordion, AccordionItem, AccordionTrigger, AccordionContent } from '@/shared/components/ui/accordion';
 import { UploadSimple, FileText, DownloadSimple, WarningCircle, Eye, EyeSlash } from '@phosphor-icons/react';
 import { getDossierUrl } from '../api/dossiers.api';
+import usePermission from '@/shared/hooks/usePermission';
 
 function formatBytes(bytes) {
   if (!bytes) return '—';
@@ -28,6 +29,10 @@ export default function DossierPanel({ productId, projectId }) {
     upload, download,
   } = useDossiers(productId, projectId);
 
+  // Subir pide `dossiers.upload` en el servidor: sin él, la zona de subida no
+  // sale (antes se veía y el servidor lo rechazaba).
+  const { can } = usePermission();
+  const puedeSubir = can('dossiers.upload');
   const [pendingFile, setPendingFile] = useState(null);
   const [uploadError, setUploadError] = useState(null);
   // CRM-149: preview inline del PDF activo (presigned URL en iframe).
@@ -66,7 +71,7 @@ export default function DossierPanel({ productId, projectId }) {
     onDrop,
     accept: { 'application/pdf': ['.pdf'] },
     maxFiles: 1,
-    disabled: uploading,
+    disabled: uploading || !puedeSubir,
   });
 
   async function handleUpload() {
@@ -86,10 +91,10 @@ export default function DossierPanel({ productId, projectId }) {
 
       {activeDossier && (
         <div className="rounded-lg border overflow-hidden">
-          <div className="flex items-center gap-3 p-4">
+          <div className="flex flex-wrap items-center gap-3 p-4">
             <FileText className="h-8 w-8 text-primary shrink-0" />
-            <div className="flex-1 min-w-0">
-              <p className="font-medium truncate">{activeDossier.filename_original}</p>
+            <div className="flex-1 min-w-[10rem]">
+              <p className="font-medium truncate" title={activeDossier.filename_original}>{activeDossier.filename_original}</p>
               <p className="text-sm text-muted-foreground">
                 v{activeDossier.version} &middot; {formatBytes(activeDossier.size_bytes)} &middot;
                 Subido por {activeDossier.subido_por_nombre} el {formatDate(activeDossier.created_at)}
@@ -115,28 +120,32 @@ export default function DossierPanel({ productId, projectId }) {
         </div>
       )}
 
-      <div
-        {...getRootProps()}
-        className={`flex flex-col items-center justify-center rounded-lg border-2 border-dashed p-8 text-center cursor-pointer transition-colors ${
+      {!puedeSubir && !activeDossier && !loading && (
+        <p className="text-sm text-muted-foreground">Este producto todavía no tiene dossier.</p>
+      )}
+
+      {puedeSubir && <div
+        {...getRootProps({ role: 'button', 'aria-label': 'Subir un dossier en PDF (arrástralo aquí o pulsa Intro para elegirlo)' })}
+        className={`flex flex-col items-center justify-center rounded-lg border-2 border-dashed p-8 text-center cursor-pointer transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
           isDragActive ? 'border-primary bg-primary/5' : 'border-muted-foreground/25 hover:border-primary/50'
         } ${uploading ? 'opacity-50 pointer-events-none' : ''}`}
       >
-        <input {...getInputProps()} />
+        <input {...getInputProps({ 'aria-label': 'Elegir el PDF del dossier' })} />
         <UploadSimple className="h-10 w-10 text-muted-foreground mb-3" />
         {isDragActive ? (
           <p className="text-primary font-medium">Suelta el PDF aqui</p>
         ) : (
           <>
             <p className="font-medium">Arrastra un archivo PDF o haz clic para seleccionar</p>
-            <p className="text-sm text-muted-foreground mt-1">Solo PDF, maximo 20 MB</p>
+            <p className="text-sm text-muted-foreground mt-1">Solo PDF, máximo 20 MB</p>
           </>
         )}
-      </div>
+      </div>}
 
-      {pendingFile && !uploading && (
+      {puedeSubir && pendingFile && !uploading && (
         <div className="flex items-center gap-3 rounded-lg border bg-muted/50 p-3">
           <FileText className="h-5 w-5 text-muted-foreground" />
-          <span className="flex-1 truncate text-sm">{pendingFile.name}</span>
+          <span className="flex-1 truncate text-sm" title={pendingFile.name}>{pendingFile.name}</span>
           <Button size="sm" onClick={handleUpload}>Subir</Button>
           <Button size="sm" variant="ghost" onClick={() => setPendingFile(null)}>Cancelar</Button>
         </div>
@@ -166,7 +175,7 @@ export default function DossierPanel({ productId, projectId }) {
                   <div key={dossier.id} className="flex items-center gap-3 rounded border p-3">
                     <FileText className="h-4 w-4 text-muted-foreground shrink-0" />
                     <div className="flex-1 min-w-0">
-                      <p className="text-sm truncate">
+                      <p className="text-sm truncate" title={dossier.filename_original}>
                         {dossier.filename_original}
                         {dossier.active && <Badge className="ml-2" variant="default">Activa</Badge>}
                         {!dossier.active && <Badge className="ml-2" variant="secondary">Inactiva</Badge>}

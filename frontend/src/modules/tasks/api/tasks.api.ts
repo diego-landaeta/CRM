@@ -19,6 +19,7 @@ import type {
   TeamMember,
   TeamRole,
   MyTeam,
+  TipoEquipo,
   HistorialTarea,
   FichaDeIntegrante,
 } from '../types';
@@ -33,6 +34,8 @@ export type Ambito = { issuerId?: number; projectId?: number };
 export type GetTasksParams = Ambito & {
   /** El equipo elegido arriba; 0 = «Sin equipo». */
   team_id?: number;
+  /** Solo los equipos de un tipo: desarrollo o tutoras redactoras (CRM#1015). */
+  team_tipo?: TipoEquipo;
   /** «Mi tablero»: lo que llevo, lo que supervisé y lo que creé (26/10/2026). Desde el 27/10, `ver`. */
   mias?: boolean;
   /** «Mis tareas», «Mi equipo» o «Todo» (27/10/2026). El servidor lo recorta al permiso. */
@@ -114,6 +117,8 @@ export type HistorialParams = Ambito & {
   ver?: 'mias' | 'equipo' | 'todo';
   /** 0 = «Sin equipo». */
   team_id?: number;
+  /** Solo los equipos de un tipo (CRM#1015). */
+  team_tipo?: TipoEquipo;
   /** Quien la hizo (el responsable). */
   assigned_to?: number;
   /** El día del cierre, en días de la oficina (YYYY-MM-DD). */
@@ -325,7 +330,7 @@ export async function getTeam(id: number): Promise<Team & { miembros: TeamMember
   return data;
 }
 
-export async function createTeam(body: { issuer_id: number; name: string; color?: string; tipo?: 'colaboradores' | 'tutores' }): Promise<Team> {
+export async function createTeam(body: { issuer_id: number; name: string; color?: string; tipo?: TipoEquipo }): Promise<Team> {
   const { data } = await client.post<Team>('/tasks/teams', body);
   return data;
 }
@@ -345,8 +350,8 @@ export async function updateTeamRole(teamId: number, roleId: number, body: Parti
   return data;
 }
 
-export async function getTeamCandidates(teamId: number): Promise<{ id: number; nombre: string; email: string; role: string }[]> {
-  const { data } = await client.get<{ id: number; nombre: string; email: string; role: string }[]>(`/tasks/teams/${teamId}/candidates`);
+export async function getTeamCandidates(teamId: number): Promise<{ id: number; nombre: string; email: string; role: string; active?: boolean }[]> {
+  const { data } = await client.get<{ id: number; nombre: string; email: string; role: string; active?: boolean }[]>(`/tasks/teams/${teamId}/candidates`);
   return data ?? [];
 }
 
@@ -358,4 +363,52 @@ export async function setTeamMember(teamId: number, userId: number, teamRoleId: 
 export async function removeTeamMember(teamId: number, userId: number): Promise<TeamMember[]> {
   const { data } = await client.delete<TeamMember[]>(`/tasks/teams/${teamId}/members/${userId}`);
   return data ?? [];
+}
+
+/* --- GitHub (CRM#737): el tablero, al día con las issues del repositorio --- */
+
+export type GithubEstado = {
+  /** GITHUB_TABLERO_ACTIVO en el servidor. Apagado, el webhook no está montado. */
+  activo: boolean;
+  config: {
+    repo: string; team_id: number | null; team_name: string | null;
+    supervisor_id: number | null; supervisor_name: string | null; copia_repo: string | null; updated_at: string;
+  } | null;
+  /** Lo que falta para que el webhook escriba en el tablero (vacío = listo). */
+  falta: string[];
+  /** Si están guardados: nunca se devuelven. */
+  secretos: { webhook_secret: boolean; token: boolean };
+  webhook_url: string;
+  eventos: string[];
+  equipos: { id: number; name: string; empresa: string | null }[];
+  personas: { id: number; nombre: string }[];
+  usuarios: { login: string; user_id: number; nombre: string; active: boolean; issues: number }[];
+  sin_usuario: { login: string; issues: number }[];
+  resumen: { total: number; abiertas: number; cerradas: number; por_definir: number; ultima_sincronizacion: string | null };
+  entregas: { evento: string; accion: string | null; number: number | null; resultado: string | null; recibida_at: string }[];
+};
+
+export async function getGithub(): Promise<GithubEstado> {
+  const { data } = await client.get<GithubEstado>('/tasks/github');
+  return data;
+}
+
+export async function updateGithub(body: { repo?: string; team_id?: number | null; supervisor_id?: number | null; copia_repo?: string | null }): Promise<GithubEstado> {
+  const { data } = await client.patch<GithubEstado>('/tasks/github', body);
+  return data;
+}
+
+export async function setGithubSecretos(body: { webhook_secret?: string; token?: string }): Promise<{ webhook_secret: boolean; token: boolean }> {
+  const { data } = await client.put<{ webhook_secret: boolean; token: boolean }>('/tasks/github/secretos', body);
+  return data;
+}
+
+export async function setGithubUsuario(login: string, userId: number): Promise<{ login: string; recolocadas: number }> {
+  const { data } = await client.put<{ login: string; recolocadas: number }>(`/tasks/github/usuarios/${encodeURIComponent(login)}`, { user_id: userId });
+  return data;
+}
+
+export async function removeGithubUsuario(login: string): Promise<{ login: string; recolocadas: number }> {
+  const { data } = await client.delete<{ login: string; recolocadas: number }>(`/tasks/github/usuarios/${encodeURIComponent(login)}`);
+  return data;
 }

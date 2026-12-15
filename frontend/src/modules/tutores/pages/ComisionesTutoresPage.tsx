@@ -1,19 +1,22 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Coins, ArrowsClockwise, Warning, Info, CheckCircle, ArrowCounterClockwise, CaretRight, Envelope, Bank, Copy, PaperPlaneTilt, X, PencilSimple, ArrowUUpLeft } from '@phosphor-icons/react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import { Coins, ArrowsClockwise, Warning, WarningCircle, Info, CheckCircle, ArrowCounterClockwise, CaretRight, Envelope, Bank, Copy, PaperPlaneTilt } from '@phosphor-icons/react';
 import { useAuth } from '@/contexts/AuthContext';
 import { useProjectContext } from '@/contexts/ProjectContext';
 import { toast } from '@/shared/hooks/useToast';
 import PageHeader from '@/shared/components/ui/PageHeader';
+// El recorrido guiado de la pantalla (#941): señala, paso a paso, cada parte.
+import VerRecorrido from '@/shared/components/ui/VerRecorrido';
 import KpiCard from '@/shared/components/ui/KpiCard';
 import EmptyState from '@/shared/components/ui/EmptyState';
 import { Button } from '@/shared/components/ui/button';
 import Entregables from '../components/Entregables';
 import LoQueFactura from '../components/LoQueFactura';
+import AvisarTutorDialog, { avisadoEnLaFila, cuandoFue } from '../components/AvisarTutorDialog';
 import { useProyectosDelAmbito } from '@/shared/hooks/useAmbito';
 import usePermission from '@/shared/hooks/usePermission';
 import {
   tutoresApi,
-  type ComisionReal, type ResumenComision, type AjustesTutores, type PagoSinFormacion, type AvisoAlTutor,
+  type ComisionReal, type ResumenComision, type AjustesTutores, type PagoSinFormacion,
 } from '../api/tutores.api';
 
 // Lo que hay que pagarle a cada tutor este mes, y el botón de darlo por pagado.
@@ -79,27 +82,25 @@ export default function ComisionesTutoresPage() {
   const issuerId = !projectId ? activeIssuerId : null;
 
   const [periodo, setPeriodo] = useState(mesActual());
-  // «Avisar tutor»: primero se mira lo que sale, y solo entonces se manda.
-  const [aviso, setAviso] = useState<AvisoAlTutor | null>(null);
-  const [preparando, setPreparando] = useState<number | null>(null);
-  const [enviando, setEnviando] = useState(false);
-  // Retocar el correo antes de mandarlo. La plantilla no puede preverlo todo —un
-  // mes con devolución, algo que explicarle— y salirse al webmail para eso deja
-  // el envío sin anotar en ninguna parte.
-  const [editando, setEditando] = useState(false);
-  const [asuntoEd, setAsuntoEd] = useState('');
-  const cuerpoRef = useRef<HTMLDivElement | null>(null);
+  // «Avisar al tutor»: la fila de la que se abre el diálogo (CRM#165 / CRM-ISEIE#188).
+  const [avisando, setAvisando] = useState<ResumenComision | null>(null);
   const [resumen, setResumen] = useState<ResumenComision[]>([]);
+  // Con el mes vacío, el último que sí tiene comisiones (CRM#1269: el mes actual suele
+  // salir vacío y no se sabía adónde ir). null: no hay ninguno o el mes no está vacío.
+  const [ultimoConComisiones, setUltimoConComisiones] = useState<string | null>(null);
   const [lineas, setLineas] = useState<ComisionReal[]>([]);
   const [sinFormacion, setSinFormacion] = useState<PagoSinFormacion[]>([]);
   const [ajustes, setAjustes] = useState<AjustesTutores | null>(null);
   const [abierto, setAbierto] = useState<number | null>(null);
   const [cargando, setCargando] = useState(true);
+  // El servidor no ha respondido: no es lo mismo que «ninguna comisión» (QA de la #1413).
+  const [fallo, setFallo] = useState(false);
   const [trabajando, setTrabajando] = useState(false);
   const [cambiando, setCambiando] = useState<number | null>(null);
 
   const cargar = useCallback(async () => {
     setCargando(true);
+    setFallo(false);
     try {
       const finDeMes = new Date(Number(periodo.slice(0, 4)), Number(periodo.slice(5, 7)), 0)
         .toISOString().slice(0, 10);
@@ -111,13 +112,27 @@ export default function ComisionesTutoresPage() {
         tutoresApi.pagosSinFormacion(`${periodo}-01`, finDeMes, projectId, issuerId),
       ]);
       setResumen(r.success ? (r.data || []) : []);
+      setUltimoConComisiones(null);
+      if (r.success && !(r.data || []).length) {
+        // Sin mes, el resumen trae todos los meses del mismo ámbito: el mayor es el último.
+        const todos = await tutoresApi.resumenComisiones({ projectId, issuerId }).catch(() => null);
+        const meses: string[] = ((todos?.data || []) as ResumenComision[]).map((x) => x.periodo);
+        const ultimo = meses.length ? meses.reduce((m, p) => (p > m ? p : m)) : null;
+        setUltimoConComisiones(ultimo && ultimo !== periodo ? ultimo : null);
+      }
       setLineas(l.success ? (l.data || []) : []);
       setAjustes(a.success ? a.data : null);
       setSinFormacion(sf.success ? (sf.data || []) : []);
+    } catch {
+      setFallo(true);
+      setResumen([]); setLineas([]); setSinFormacion([]); setUltimoConComisiones(null);
     } finally { setCargando(false); }
   }, [periodo, projectId, issuerId, puede]);
 
   useEffect(() => { if (puede) cargar(); }, [cargar, puede]);
+
+  // Sin respuesta todavía (o sin respuesta, a secas) no hay cifra: un «0,00 €» se lee como dato.
+  const sinCifras = fallo || (cargando && resumen.length === 0);
 
   const total = useMemo(() => ({
     pendiente: resumen.reduce((s, r) => s + Number(r.pendiente), 0),
@@ -148,51 +163,6 @@ export default function ComisionesTutoresPage() {
       toast({ title: 'No se ha podido calcular', description: e instanceof Error ? e.message : '', variant: 'destructive' });
     } finally { setTrabajando(false); }
   }
-
-  /**
-   * Prepara el aviso y lo enseña. No manda nada.
-   *
-   * Un correo que sale mal no se puede recoger, y este lleva una cifra por la
-   * que el tutor va a facturar: se mira antes.
-   */
-  async function verElAviso(r: ResumenComision) {
-    setPreparando(r.tutor_id);
-    try {
-      const res = await tutoresApi.previoDelAviso(r.tutor_id, r.periodo);
-      if (!res.success || !res.data) throw new Error(res.error || 'no se pudo preparar');
-      // Cada aviso se abre SIN retocar, aunque el anterior se retocara: lo que
-      // se escribió para un tutor no puede salir hacia otro.
-      setEditando(false);
-      setAsuntoEd(res.data.asunto);
-      setAviso(res.data);
-    } catch (err) {
-      toast({ title: 'No se puede avisar todavía', description: err instanceof Error ? err.message : '', variant: 'destructive' });
-    } finally { setPreparando(null); }
-  }
-
-  async function mandarElAviso() {
-    if (!aviso) return;
-    setEnviando(true);
-    try {
-      // Si se ha retocado, va lo retocado; si no, no se manda nada y el
-      // servidor lo compone como siempre. El cuerpo se lee del propio recuadro
-      // —es el que se ha estado editando— y no de un estado paralelo que
-      // tendria que ir sincronizando a cada tecla.
-      const retoque = editando && cuerpoRef.current
-        ? { asunto: asuntoEd.trim(), html: cuerpoRef.current.innerHTML }
-        : undefined;
-      const res = await tutoresApi.avisarTutor(aviso.tutorId, aviso.periodo, retoque);
-      if (!res.success) throw new Error(res.error || 'no se pudo enviar');
-      toast({ title: `Avisado ${aviso.nombre}`, description: `Correo enviado a ${aviso.email}.` });
-      setAviso(null);
-      cargar();
-    } catch (err) {
-      // El motivo se enseña entero: «no se pudo enviar» a secas manda a mirar
-      // el sitio equivocado, y el de Brevo suele ser el remitente sin verificar.
-      toast({ title: 'No se ha enviado', description: err instanceof Error ? err.message : '', variant: 'destructive' });
-    } finally { setEnviando(false); }
-  }
-
 
   async function pagar(r: ResumenComision) {
     setTrabajando(true);
@@ -255,7 +225,10 @@ export default function ComisionesTutoresPage() {
   }
 
   return (
-    <div className="space-y-3">
+    /* Margen de scroll en lo que señala el recorrido (#941): la barra fija de
+       arriba no tapa el principio al subir hasta ello. En el móvil la cabecera
+       de esta pantalla ocupa cuatro filas (la barra mide más de 300 px). */
+    <div className="space-y-3 [&_[data-recorrido]]:scroll-mt-40 max-sm:[&_[data-recorrido]]:scroll-mt-96">
       <PageHeader
         title="Comisiones de tutores"
         subtitle={projectId
@@ -265,21 +238,8 @@ export default function ComisionesTutoresPage() {
           : `${mesLegible(periodo)} · todos los proyectos`}
         actions={(
           <>
-            {/* El campus, dentro de la empresa. Sin esto habia que cambiar el
-                selector de arriba para mirar uno solo. */}
-            {activeIssuer && !elegido && campus.length > 1 && (
-              <select
-                value={soloCampus ?? ''}
-                onChange={(e) => setSoloCampus(e.target.value ? Number(e.target.value) : null)}
-                aria-label="Filtrar por campus"
-                className="h-9 px-2 rounded-md border border-border bg-card text-sm">
-                <option value="">Todos los campus</option>
-                {campus.map((c) => <option key={c.id} value={c.id}>{c.nombre}</option>)}
-              </select>
-            )}
-            <input type="month" value={periodo} onChange={(e) => setPeriodo(e.target.value)}
-              className="h-9 px-2 rounded-md border border-border bg-card text-sm" />
-            <Button variant="outline" size="sm" onClick={calcular} disabled={trabajando}>
+            <VerRecorrido id="comisiones-tutores" listo={!cargando} />
+            <Button data-recorrido="comtutores-calcular" variant="outline" size="sm" onClick={calcular} disabled={trabajando}>
               <ArrowsClockwise size={14} weight="bold" className="mr-1.5" />
               {trabajando ? 'Calculando…' : 'Calcular'}
             </Button>
@@ -287,13 +247,36 @@ export default function ComisionesTutoresPage() {
         )}
       />
 
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+      {/* El campus y el mes, en la pantalla y no en la cabecera (#1390): con
+          ellos arriba no cabía el título. Es lo que señala el paso «El mes». */}
+      <div data-recorrido="comtutores-periodo" role="group" aria-label="Periodo" className="flex flex-wrap items-center gap-2">
+        {/* El campus, dentro de la empresa. Sin esto habia que cambiar el
+            selector de arriba para mirar uno solo. */}
+        {activeIssuer && !elegido && campus.length > 1 && (
+          <select
+            value={soloCampus ?? ''}
+            onChange={(e) => setSoloCampus(e.target.value ? Number(e.target.value) : null)}
+            aria-label="Filtrar por campus"
+            className="h-9 px-2 rounded-md border border-border bg-card text-sm">
+            <option value="">Todos los campus</option>
+            {campus.map((c) => <option key={c.id} value={c.id}>{c.nombre}</option>)}
+          </select>
+        )}
+        <label className="inline-flex items-center gap-2 text-sm">
+          <span className="text-muted-foreground">Mes</span>
+          <input type="month" value={periodo} onChange={(e) => setPeriodo(e.target.value)}
+            aria-label="Mes"
+            className="h-9 px-2 rounded-md border border-border bg-card text-sm" />
+        </label>
+      </div>
+
+      <div data-recorrido="comtutores-tarjetas" className="grid grid-cols-1 sm:grid-cols-3 gap-3">
         <KpiCard icon={Coins} iconBg="bg-warning-soft text-warning-soft-foreground"
-          label="Por pagar" value={euros(total.pendiente)} />
+          label="Por pagar" value={sinCifras ? '—' : euros(total.pendiente)} />
         <KpiCard icon={CheckCircle} iconBg="bg-success-soft text-success-soft-foreground"
-          label="Ya pagado este mes" value={euros(total.pagada)} />
+          label="Ya pagado este mes" value={sinCifras ? '—' : euros(total.pagada)} />
         <KpiCard icon={Coins} iconBg="bg-info-soft text-info-soft-foreground"
-          label="Cobrado de sus formaciones" value={euros(total.base)} />
+          label="Cobrado de sus formaciones" value={sinCifras ? '—' : euros(total.base)} />
       </div>
 
       {ajustes && (
@@ -311,7 +294,7 @@ export default function ComisionesTutoresPage() {
       {/* El dinero que no se puede atribuir. Se enseña a proposito: esconderlo
           haria parecer cuadrado un mes que no lo esta. */}
       {sinFormacion.length > 0 && (
-        <div className="bg-warning-soft border border-warning/30 rounded-lg p-3">
+        <div data-recorrido="comtutores-sin-formacion" className="bg-warning-soft border border-warning/30 rounded-lg p-3">
           <p className="font-semibold text-warning-soft-foreground flex items-center gap-1.5 text-sm">
             <Warning size={16} weight="fill" />
             {euros(total.sinAtribuir)} cobrados sin saber de qué formación son
@@ -325,25 +308,35 @@ export default function ComisionesTutoresPage() {
         </div>
       )}
 
-      <div className="bg-card border border-border rounded-lg overflow-hidden">
+      <div data-recorrido="comtutores-lista" className="bg-card border border-border rounded-lg overflow-hidden">
         <div className="px-4 py-3 border-b border-border flex items-center justify-between gap-3">
           <span className="text-sm font-semibold">
-            {cargando ? 'cargando…' : `${resumen.length} ${resumen.length === 1 ? 'tutor' : 'tutores'} en ${mesLegible(periodo)}`}
+            {cargando ? 'cargando…' : fallo ? 'Sin datos' : `${resumen.length} ${resumen.length === 1 ? 'tutor' : 'tutores'} en ${mesLegible(periodo)}`}
           </span>
-          <span className="text-lg font-bold tabular-nums">{euros(total.pendiente)}</span>
+          <span className="text-lg font-bold tabular-nums">{sinCifras ? '—' : euros(total.pendiente)}</span>
         </div>
 
-        {!cargando && resumen.length === 0 ? (
-          <EmptyState icon={Coins} title="Ninguna comisión este mes"
-            description="Pulsa Calcular para crearlas a partir de los cobros. Si sigue vacío: o no hay tutores con formaciones, o sus fechas de inicio son posteriores, o los cobros no están atados al catálogo." />
+        {!cargando && fallo ? (
+          <EmptyState icon={WarningCircle} title="No se han podido cargar las comisiones de los tutores"
+            description="No es que no haya: el servidor no ha respondido. Vuelve a intentarlo."
+            action={<button type="button" onClick={() => cargar()} className="inline-flex items-center h-9 px-4 rounded-md border border-border bg-card text-sm font-semibold hover:bg-muted">Reintentar</button>} />
+        ) : !cargando && resumen.length === 0 ? (
+          <EmptyState icon={Coins} title={`Ninguna comisión en ${mesLegible(periodo)}`}
+            description={`${ultimoConComisiones ? `La última es de ${mesLegible(ultimoConComisiones)}. ` : ''}Pulsa Calcular para crearlas a partir de los cobros. Si sigue vacío: o no hay tutores con formaciones, o sus fechas de inicio son posteriores, o los cobros no están atados al catálogo.`}
+            action={ultimoConComisiones ? (
+              <Button type="button" variant="outline" size="sm" onClick={() => setPeriodo(ultimoConComisiones)}>
+                Ver {mesLegible(ultimoConComisiones)}
+              </Button>
+            ) : null} />
         ) : (
           <div className="divide-y divide-border">
-            {resumen.map((r) => {
+            {resumen.map((r, i) => {
               const suyas = lineas.filter((l) => l.tutor_id === r.tutor_id);
               const desplegado = abierto === r.tutor_id;
               return (
                 <div key={`${r.periodo}-${r.tutor_id}`}>
-                  <div className="px-4 py-3 flex flex-wrap items-center gap-3">
+                  {/* La primera fila: el paso «Pagar y avisar» del recorrido. */}
+                  <div data-recorrido={i === 0 ? 'comtutores-fila' : undefined} className="px-4 py-3 flex flex-wrap items-center gap-3">
                     {/* El ancho minimo importa: con `min-w-0` este hueco se
                         encogia hasta nada en cuanto la fila llevaba una cosa
                         mas —el «avisado el ...» de quien ya tiene aviso— y el
@@ -396,22 +389,26 @@ export default function ComisionesTutoresPage() {
                       </Button>
                     )}
 
-                    {/* «Avisar tutor». Va junto a pagar y no dentro del
-                        desplegable: es la otra cosa que se hace con una fila. */}
-                    {esAdmin && can('tutores.liquidar') && Number(r.pendiente) > 0 && (
-                      <Button size="sm" variant="outline" disabled={preparando === r.tutor_id}
+                    {/* «Avisar al tutor» (CRM#165 / CRM-ISEIE#188). Va junto a pagar
+                        y no dentro del desplegable: es la otra cosa que se hace
+                        con una fila. Lo que pide el servidor: `tutores.avisar` y
+                        gestionar colaboraciones (`exigirGestion`), no liquidar. */}
+                    {puede && can('tutores.avisar') && Number(r.pendiente) > 0 && (
+                      <Button size="sm" variant="outline"
                         title={r.tutor_email ? `Escribir a ${r.tutor_email}` : 'Este tutor no tiene correo en su ficha'}
-                        onClick={() => verElAviso(r)}>
+                        onClick={() => setAvisando(r)}>
                         <PaperPlaneTilt size={14} weight="bold" className="mr-1.5" />
-                        {preparando === r.tutor_id ? 'Preparando…' : 'Avisar tutor'}
+                        Avisar al tutor
                       </Button>
                     )}
 
-                    {/* Que ya se le aviso se dice al lado, no en el estado del
-                        dinero: sigue debiendosele hasta que se le pague. */}
+                    {/* Que ya se le avisó, quién y cuántas veces, al lado: no en el
+                        estado del dinero, que sigue debiéndosele hasta que se pague. */}
                     {r.avisado_at && (
-                      <span className="text-xs text-muted-foreground shrink-0" title={r.avisado_at}>
-                        avisado el {soloFecha(r.avisado_at)}
+                      // «05/03/2026» en hora de Madrid, igual que el diálogo (con
+                      // formatDateNumeric salía «5/3/2026»).
+                      <span className="text-xs text-muted-foreground shrink-0" title={`Avisado el ${cuandoFue(r.avisado_at)}`}>
+                        {avisadoEnLaFila(r)}
                       </span>
                     )}
                     {Number(r.pendiente) === 0 && r.ultima_liquidacion && (
@@ -526,126 +523,16 @@ export default function ComisionesTutoresPage() {
         )}
       </div>
 
-      {/* La vista previa. Existe porque un correo no se recoge, y este lleva la
-          cifra por la que el tutor va a facturar.
-
-          `!m-0` en la capa: es hija del `space-y-3` de la pagina, que le mete
-          `margin-top` a todo hijo que no sea el primero. Con `fixed inset-0`
-          ese margen la baja 12 px y deja arriba una franja sin oscurecer.
-          `ConfirmDialog` y `PromptDialog` ya lo llevan por lo mismo. */}
-      {aviso && (
-        <div className="fixed inset-0 !m-0 z-50 flex items-center justify-center p-4 bg-black/50"
-          onClick={() => !enviando && setAviso(null)}>
-          {/* Columna con el pie FIJO: antes la tarjeta entera hacía scroll y
-              los botones se iban con él — había que bajar para poder enviar.
-              Ahora solo se desplaza el correo, y «Enviar» está siempre. */}
-          <div onClick={(e) => e.stopPropagation()}
-            className="bg-card border border-border rounded-lg shadow-2xl w-full max-w-3xl max-h-[88vh] flex flex-col">
-            <div className="flex items-start justify-between gap-3 p-4 border-b border-border shrink-0">
-              <div className="min-w-0">
-                <h2 className="font-bold truncate">Avisar a {aviso.nombre}</h2>
-                <p className="text-xs text-muted-foreground truncate">
-                  {aviso.email} · {aviso.mes}
-                </p>
-              </div>
-              <div className="flex items-center gap-2 shrink-0">
-                {/* Retocar el correo antes de mandarlo. A quién va NO se toca:
-                    sale del tutor, en el servidor. */}
-                {!editando ? (
-                  <Button variant="outline" size="sm" onClick={() => setEditando(true)} disabled={enviando}>
-                    <PencilSimple size={13} weight="bold" className="mr-1.5" /> Editar
-                  </Button>
-                ) : (
-                  <Button variant="outline" size="sm" disabled={enviando}
-                    onClick={() => {
-                      // Se vuelve al texto de la plantilla, y se vuelve de
-                      // verdad: el recuadro lo lleva editando el navegador, así
-                      // que hay que devolvérselo a mano.
-                      if (cuerpoRef.current) cuerpoRef.current.innerHTML = aviso.html;
-                      setAsuntoEd(aviso.asunto);
-                      setEditando(false);
-                    }}>
-                    <ArrowUUpLeft size={13} weight="bold" className="mr-1.5" /> Descartar cambios
-                  </Button>
-                )}
-                <button type="button" onClick={() => setAviso(null)} disabled={enviando}
-                  className="text-muted-foreground hover:text-foreground">
-                  <X size={16} weight="bold" />
-                </button>
-              </div>
-            </div>
-
-            <div className="p-4 space-y-3 overflow-y-auto flex-1 min-h-0">
-              {editando ? (
-                <label className="flex items-center gap-2 text-xs">
-                  <span className="text-muted-foreground shrink-0">Asunto</span>
-                  <input
-                    value={asuntoEd}
-                    onChange={(e) => setAsuntoEd(e.target.value)}
-                    className="flex-1 min-w-0 h-8 px-2.5 rounded-md border border-border bg-background text-sm outline-none focus:ring-2 focus:ring-primary/40"
-                  />
-                </label>
-              ) : (
-                <div className="text-xs">
-                  <span className="text-muted-foreground">Asunto: </span>
-                  <span className="font-medium">{aviso.asunto}</span>
-                </div>
-              )}
-
-              {/* El correo tal cual va a salir, y sobre FONDO BLANCO aunque el CRM
-                  esté en oscuro: así se ve en la bandeja de quien lo recibe.
-                  Con el fondo del panel no era solo cuestión de gusto — los
-                  grises del correo, pensados para papel blanco, quedaban
-                  ilegibles sobre oscuro y media tabla no se leía. */}
-              {/* Editando, se escribe SOBRE el propio correo: se ve lo que va a
-                  salir mientras se cambia, y la tabla de la cuenta sigue en su
-                  sitio. Lo que se mande es el contenido de este recuadro. */}
-              <div
-                ref={cuerpoRef}
-                contentEditable={editando}
-                suppressContentEditableWarning
-                spellCheck={editando}
-                className={`border rounded-md p-4 text-sm overflow-x-auto ${
-                  editando
-                    ? 'border-primary ring-2 ring-primary/30 outline-none'
-                    : 'border-border'
-                }`}
-                style={{ background: '#ffffff', color: '#18181b', colorScheme: 'light' }}
-                dangerouslySetInnerHTML={{ __html: aviso.html }}
-              />
-
-              {editando && (
-                <p className="text-xs text-muted-foreground flex gap-1.5">
-                  <PencilSimple size={13} weight="bold" className="shrink-0 mt-0.5" />
-                  <span>
-                    Escribe directamente sobre el correo. Se manda tal y como queda aquí —
-                    <strong> a {aviso.email}</strong>, que eso no se cambia.
-                  </span>
-                </p>
-              )}
-
-              {!aviso.tieneIban && (
-                <p className="text-xs flex gap-1.5 text-warning-soft-foreground">
-                  <Warning size={14} weight="fill" className="shrink-0 mt-0.5" />
-                  <span>No tenemos su IBAN. El correo se lo pide — cuando conteste, hay que meterlo en su ficha.</span>
-                </p>
-              )}
-            </div>
-
-            <div className="flex flex-wrap items-center justify-end gap-2 p-4 border-t border-border shrink-0">
-              {editando && (
-                <span className="text-xs text-muted-foreground mr-auto">Con tus cambios</span>
-              )}
-              <Button variant="outline" size="sm" onClick={() => setAviso(null)} disabled={enviando}>
-                Cancelar
-              </Button>
-              <Button size="sm" onClick={mandarElAviso} disabled={enviando || (editando && !asuntoEd.trim())}>
-                <PaperPlaneTilt size={14} weight="bold" className="mr-1.5" />
-                {enviando ? 'Enviando…' : `Enviar a ${aviso.email}`}
-              </Button>
-            </div>
-          </div>
-        </div>
+      {/* La vista previa y el envío (CRM#165 / CRM-ISEIE#188): primero se ve el
+          correo tal cual sale, y si ya se le mandó el de ese mes, se dice. */}
+      {avisando && (
+        <AvisarTutorDialog
+          tutorId={avisando.tutor_id}
+          periodo={avisando.periodo}
+          ambito={{ projectId, issuerId }}
+          onClose={() => setAvisando(null)}
+          onEnviado={() => { setAvisando(null); cargar(); }}
+        />
       )}
     </div>
   );

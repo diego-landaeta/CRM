@@ -8,12 +8,13 @@ import { idsDelAmbito } from '@/shared/lib/ambitoInforme';
 
 const PAGE_SIZE = 20;
 
-const URL_DEFAULTS: { q: string; estado: string; seg: string; paso: string; origen: string; resp: string; prod: string; multi: string; from: string; to: string; sort: string; dir: string; page: number; dup: string; rein: string; qf: string } = {
+const URL_DEFAULTS: { q: string; estado: string; seg: string; paso: string; origen: string; pais: string; resp: string; prod: string; multi: string; from: string; to: string; sort: string; dir: string; page: number; dup: string; rein: string; qf: string } = {
   q: '',
   estado: '',
   seg: '',   // por que seguimiento va: 1..4, o 5 = «cinco o mas»
   paso: '',  // en que paso del proceso comercial va (la clave del paso)
   origen: '',
+  pais: '',  // país de entrada (#221): código ISO o sin_pais
   resp: '',
   prod: '',
   multi: '',  // CSV de project ids (vacío = sólo proyecto activo)
@@ -58,6 +59,8 @@ export interface UseLeadsResult {
   setFilterSeguimiento: (v: string) => void;
   filterOrigen: string;
   setFilterOrigen: (v: string) => void;
+  filterPais: string;
+  setFilterPais: (v: string) => void;
   filterResponsable: string;
   setFilterResponsable: (v: string) => void;
   filterProducto: string;
@@ -103,8 +106,8 @@ export function useLeads(): UseLeadsResult {
   const pid = activeProject?.id;
 
   const [urlFilters, setUrlFilters] = useUrlFilters(URL_DEFAULTS);
-  const { q: search, estado: filterEstado, seg: filterSeguimiento, paso: filterPaso, origen: filterOrigen, resp: filterResponsable, prod: filterProducto, multi: multiRaw, from: dateFrom, to: dateTo, sort: sortRaw, dir: dirRaw, page, dup: filterDup, rein: filterReincidente, qf: filtroRapido } = urlFilters as {
-    q: string; estado: string; seg: string; paso: string; origen: string; resp: string; prod: string; multi: string; from: string; to: string; sort: string; dir: string; page: number; dup: string; rein: string; qf: string;
+  const { q: search, estado: filterEstado, seg: filterSeguimiento, paso: filterPaso, origen: filterOrigen, pais: filterPais, resp: filterResponsable, prod: filterProducto, multi: multiRaw, from: dateFrom, to: dateTo, sort: sortRaw, dir: dirRaw, page, dup: filterDup, rein: filterReincidente, qf: filtroRapido } = urlFilters as {
+    q: string; estado: string; seg: string; paso: string; origen: string; pais: string; resp: string; prod: string; multi: string; from: string; to: string; sort: string; dir: string; page: number; dup: string; rein: string; qf: string;
   };
   // Default CRONOLÓGICO ('recent') descendente = más reciente primero.
   const sortMode = (['value', 'recent', 'urgency', 'recent_value'].includes(sortRaw) ? sortRaw : 'recent') as 'value' | 'recent' | 'urgency' | 'recent_value';
@@ -125,6 +128,8 @@ export function useLeads(): UseLeadsResult {
   // que el enlace se puede compartir y sobrevive a recargar.
   const setFilterPaso = useCallback((v: string) => setUrlFilters({ paso: v, page: 1 }), [setUrlFilters]);
   const setFilterOrigen = useCallback((v: string) => setUrlFilters({ origen: v, page: 1 }), [setUrlFilters]);
+  // País de entrada (#221): el del subdominio por el que entró el prospecto.
+  const setFilterPais = useCallback((v: string) => setUrlFilters({ pais: v, page: 1 }), [setUrlFilters]);
   const setFilterResponsable = useCallback((v: string) => setUrlFilters({ resp: v, page: 1 }), [setUrlFilters]);
   const setFilterProducto = useCallback((v: string) => setUrlFilters({ prod: v, page: 1 }), [setUrlFilters]);
   const setSelectedProjectIds = useCallback((ids: number[]) => setUrlFilters({ multi: ids.length ? ids.join(',') : '', page: 1 }), [setUrlFilters]);
@@ -188,6 +193,7 @@ export function useLeads(): UseLeadsResult {
       if (filterSeguimiento) params.set('seguimiento', filterSeguimiento);
       if (filterPaso) params.set('pasoProceso', filterPaso);
       if (filterOrigen) params.set('canal', filterOrigen);
+      if (filterPais) params.set('paisEntrada', filterPais);
       if (filterResponsable === 'unassigned') params.set('unassigned', 'true');
       else if (filterResponsable) params.set('responsableId', filterResponsable);
       if (filterProducto) params.set('productId', filterProducto);
@@ -217,7 +223,7 @@ export function useLeads(): UseLeadsResult {
     } finally {
       if (!controller.signal.aborted) setLoading(false);
     }
-  }, [pid, page, debouncedSearch, filterEstado, filterSeguimiento, filterPaso, filterOrigen, filterResponsable, filterProducto, selectedProjectIds, isAllProjects, projects, idsDelAmbito, dateFrom, dateTo, sortMode, sortDir, filterDup, filterReincidente, filtroRapido]);
+  }, [pid, page, debouncedSearch, filterEstado, filterSeguimiento, filterPaso, filterOrigen, filterPais, filterResponsable, filterProducto, selectedProjectIds, isAllProjects, projects, idsDelAmbito, dateFrom, dateTo, sortMode, sortDir, filterDup, filterReincidente, filtroRapido]);
 
   // Trae TODOS los leads que cumplen los filtros actuales (sin paginar) para
   // exportar. El listado va paginado de 20 en 20; el export debe llevarse todo
@@ -230,7 +236,8 @@ export function useLeads(): UseLeadsResult {
           ? (selectedProjectIds.length > 0 ? selectedProjectIds : idsDelAmbito)
           : selectedProjectIds);
     const hasMulti = scopeIds.length > 0;
-    if (!hasMulti && !pid) return [];
+    // Un campus de verdad: con «Todos» `pid` vale -1, y `projectId=-1` da 400 (CRM#859).
+    if (!hasMulti && !(pid && pid > 0)) return [];
     const ignoreFilters = !!opts?.ignoreFilters;
     const baseParams = () => {
       const p = new URLSearchParams();
@@ -243,6 +250,7 @@ export function useLeads(): UseLeadsResult {
         if (filterSeguimiento) p.set('seguimiento', filterSeguimiento);
         if (filterPaso) p.set('pasoProceso', filterPaso);
         if (filterOrigen) p.set('canal', filterOrigen);
+        if (filterPais) p.set('paisEntrada', filterPais);
         if (filterResponsable === 'unassigned') p.set('unassigned', 'true');
         else if (filterResponsable) p.set('responsableId', filterResponsable);
         if (filterProducto) p.set('productId', filterProducto);
@@ -276,7 +284,7 @@ export function useLeads(): UseLeadsResult {
       page += 1;
     }
     return all;
-  }, [pid, debouncedSearch, filterEstado, filterSeguimiento, filterPaso, filterOrigen, filterResponsable, filterProducto, selectedProjectIds, isAllProjects, projects, idsDelAmbito, dateFrom, dateTo, sortMode, sortDir, filterDup, filterReincidente, filtroRapido]);
+  }, [pid, debouncedSearch, filterEstado, filterSeguimiento, filterPaso, filterOrigen, filterPais, filterResponsable, filterProducto, selectedProjectIds, isAllProjects, projects, idsDelAmbito, dateFrom, dateTo, sortMode, sortDir, filterDup, filterReincidente, filtroRapido]);
 
   useEffect(() => () => {
     if (abortRef.current) abortRef.current.abort();
@@ -290,10 +298,12 @@ export function useLeads(): UseLeadsResult {
         const p = new URLSearchParams();
         if (debouncedSearch) p.set('search', debouncedSearch);
         if (filterOrigen) p.set('canal', filterOrigen);
+        if (filterPais) p.set('paisEntrada', filterPais);
         if (filterResponsable && filterResponsable !== 'unassigned') p.set('responsableId', filterResponsable);
         if (filterProducto) p.set('productId', filterProducto);
         if (dateFrom) p.set('dateFrom', dateFrom);
-        if (dateTo) p.set('dateTo', dateTo);
+        if (dateTo) p.set('dateTo', dateTo);        
+        if (filterEstado) p.set('status', filterEstado);
         const qs = p.toString();
         return qs ? `&${qs}` : '';
       };
@@ -341,7 +351,7 @@ export function useLeads(): UseLeadsResult {
     } catch {
       // Stats son secundarios, no bloquear UI
     }
-  }, [pid, isAllProjects, projects, selectedProjectIds, idsDelAmbito, debouncedSearch, filterOrigen, filterResponsable, filterProducto, dateFrom, dateTo]);
+  }, [pid, isAllProjects, projects, selectedProjectIds, idsDelAmbito, debouncedSearch, filterOrigen, filterPais, filterResponsable, filterProducto, dateFrom, dateTo]);
 
   useEffect(() => {
     fetchLeads();
@@ -368,6 +378,8 @@ export function useLeads(): UseLeadsResult {
     setFilterPaso,
     filterOrigen,
     setFilterOrigen,
+    filterPais,
+    setFilterPais,
     filterResponsable,
     setFilterResponsable,
     filterProducto,
@@ -411,6 +423,8 @@ export interface UseLeadDetailResult {
   statusHistory: any[];
   loading: boolean;
   error: string | null;
+  /** El código HTTP del fallo (403: es de otra gestora), o null. */
+  errorStatus: number | null;
   refetch: () => Promise<void>;
   updateStatus: (status: string, motivo?: string) => Promise<any>;
   addInteraction: (tipo: string, nota: string, fecha?: string) => Promise<any>;
@@ -424,6 +438,7 @@ export function useLeadDetail(id: number | string | null | undefined): UseLeadDe
   const [lead, setLead] = useState<Lead | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [errorStatus, setErrorStatus] = useState<number | null>(null);
 
   // Token de request: evita que una respuesta lenta de un lead anterior pise
   // los datos del lead actual (race condition al navegar rápido entre fichas).
@@ -434,6 +449,7 @@ export function useLeadDetail(id: number | string | null | undefined): UseLeadDe
     const myReq = ++reqIdRef.current;
     setLoading(true);
     setError(null);
+    setErrorStatus(null);
     try {
       const res = await client.get(`/leads/${id}`);
       if (reqIdRef.current !== myReq) return; // respuesta obsoleta: ignorar
@@ -443,6 +459,7 @@ export function useLeadDetail(id: number | string | null | undefined): UseLeadDe
     } catch (err: any) {
       if (reqIdRef.current !== myReq) return; // respuesta obsoleta: ignorar
       setError(err?.message || String(err));
+      setErrorStatus(typeof err?.status === 'number' ? err.status : null);
       setLead(null);
     } finally {
       if (reqIdRef.current === myReq) setLoading(false);
@@ -486,7 +503,7 @@ export function useLeadDetail(id: number | string | null | undefined): UseLeadDe
     producto_interes_id: { label: 'Producto de interés' },
     canal: { label: 'Canal' },
     responsable_id: { label: 'Responsable' },
-    custom_fields: { label: 'Campos custom' },
+    custom_fields: { label: 'Campos personalizados' },
   };
   const fmtVal = (v: string | null | undefined) => (v == null || v === '' ? '∅' : (v.length > 60 ? v.slice(0, 60) + '…' : v));
 
@@ -619,6 +636,7 @@ export function useLeadDetail(id: number | string | null | undefined): UseLeadDe
     statusHistory,
     loading,
     error,
+    errorStatus,
     refetch: fetchLead,
     updateStatus,
     addInteraction,

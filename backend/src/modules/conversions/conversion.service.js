@@ -1,12 +1,19 @@
 import { AppError } from '../../shared/utils/AppError.js';
+import { marcarAdicionales } from './adicionales.js';
+import { programarAlta } from '../apostillas/apostillas.alta.js';
 import { nombreDeLasLineas } from './nombre-de-las-lineas.js';
+import { activa as facturaAutomaticaActiva } from '../factura-automatica/factura-automatica.config.js';
 import * as conversionModel from './conversion.model.js';
 import * as commissionModel from '../commissions/commission.model.js';
+import * as installmentsModel from './installments.model.js';
+import { avisoComisionPagada, avisoComisionPagadaAlApuntar, negarSiLaVentaNoSeBorra } from './cobro-facturado.js';
 import * as seqModel from '../email-sequences/sequence.model.js';
 import { query } from '../../shared/config/db.js';
 import { logger } from '../../shared/utils/logger.js';
 import * as leadModel from '../leads/lead.model.js';
 import { dispararCobro } from '../webhooks-salientes/webhooks-salientes.service.js';
+import { buscarVentaRepetida, errorVentaYaExiste, apuntarForzada } from './venta-repetida.js';
+import { alVender } from '../cursos-pendientes/cursos-pendientes.venta.js';
 
 /**
  * SE HA APUNTADO (O CAMBIADO) UN COBRO: el único sitio desde el que
@@ -81,7 +88,21 @@ async function validarFechaNoAnteriorAlLead(leadId, fechaConversion) {
   }
 }
 
-export async function create(data, userId) {
+/**
+ * Alta de una venta.
+ *
+ * `opciones.repetida` (CRM#898): quien llama ya buscó la venta repetida y
+ * trae lo que encontró (o null). Lo usa `createSale`, que lo mira ANTES de
+ * crear el prospecto. Sin él, se busca aquí con el prospecto de la venta.
+ * `data.forzar` crea la venta aunque repita otra, y lo deja apuntado.
+ */
+export async function create(data, userId, opciones = {}) {
+  const forzar = Boolean(data.forzar);
+  delete data.forzar;
+  const envioFactura = data.envio_factura || null;
+  delete data.envio_factura;
+  const datosFiscales = data.datos_fiscales || null;
+  delete data.datos_fiscales;
   // Validar que el lead pertenece al project_id
   const ok = await conversionModel.leadBelongsToProject(data.lead_id, data.project_id);
   if (!ok) throw new AppError('El lead no pertenece a este proyecto', 400, 'LEAD_PROJECT_MISMATCH');
@@ -93,7 +114,10 @@ export async function create(data, userId) {
 
   // Con lineas, el nombre son sus cursos, sin «2x» (#223): ver nombre-de-las-lineas.js.
   // Va antes de los cruces con el catalogo: «Curso A» cruza, «1x Curso A» no.
-  const deLasLineas = nombreDeLasLineas(data.items);
+  // Los adicionales (la apostilla, CRM#1298) son líneas de la venta pero no su
+  // curso: se marcan aquí y no dan nombre a la venta ni la dejan sin curso.
+  if (Array.isArray(data.items) && data.items.length) data.items = await marcarAdicionales(data.items);
+  const deLasLineas = nombreDeLasLineas((data.items || []).filter((it) => !it?.adicional));
   if (deLasLineas) data.producto_contratado = deLasLineas;
 
   // Auto-lookup de producto_contratado_id si llega el texto pero no el id.
@@ -152,7 +176,52 @@ export async function create(data, userId) {
     }
   }
 
+  // EL MISMO ALUMNO YA TIENE ESTE PROGRAMA (CRM#898): 409 con la venta que
+  // existe, para apuntar ahí el cobro en vez de crear otra.
+  const repetida = 'repetida' in opciones
+    ? opciones.repetida
+    : await buscarVentaRepetida({
+      projectId: data.project_id,
+      productoId: data.producto_contratado_id || null,
+      productoTexto: data.producto_contratado || null,
+      leadId: data.lead_id,
+    });
+  if (repetida && !forzar) throw errorVentaYaExiste(repetida);
+
   const conv = await conversionModel.create({ ...data, changed_by: userId });
+
+  // Apostilla de La Haya (CRM#1130): si la venta la lleva, nace su ficha y se
+  // avisa a su gestora. Después de responder y sin poder tumbar la venta.
+  programarAlta(conv.id);
+
+  // «Enviar factura automáticamente» y «Enviar a este correo» (#764, 24/11):
+  // antes de que el primer cobro llegue a la factura automática (más abajo,
+  // `autoInvoice`), para que el formulario vaya ya al correo confirmado.
+  if (envioFactura) {
+    try {
+      const { guardarEnLaVenta } = await import('../factura-automatica/factura-automatica.envio.js');
+      await guardarEnLaVenta(conv.id, envioFactura, userId);
+    } catch (err) {
+      logger.warn({ err: err.message, conversionId: conv.id }, 'no se pudo guardar el envío de la factura (no bloqueante)');
+    }
+  }
+
+  // Los datos fiscales que cargó la gestora (25/11), en la ficha, antes de que
+  // el primer cobro llegue a la factura automática (`autoInvoice`, más abajo).
+  if (datosFiscales && data.lead_id) {
+    try {
+      const { normalizar } = await import('../factura-automatica/datos-fiscales.js');
+      const { guardarFichaFiscal } = await import('../factura-automatica/factura-automatica.model.js');
+      await guardarFichaFiscal(data.lead_id, normalizar(datosFiscales));
+    } catch (err) {
+      logger.warn({ err: err.message, conversionId: conv.id }, 'no se pudieron guardar los datos fiscales de la venta (no bloqueante)');
+    }
+  }
+
+  if (repetida && forzar) {
+    await apuntarForzada(conv.id, repetida.id, userId);
+    logger.info({ conversionId: conv.id, repetidaDe: repetida.id, userId }, 'venta repetida creada igualmente (forzar)');
+  }
 
   // Si al cliente ya se le habia emitido una PROFORMA antes de registrar la venta,
   // se engancha ahora. Sin esto la proforma quedaba suelta y no aparecia en su ficha
@@ -172,6 +241,12 @@ export async function create(data, userId) {
   } catch (err) {
     logger.warn({ err: err.message }, 'enganche de proforma suelta fallo (no bloqueante)');
   }
+
+  // Cursos vendidos sin desarrollar (#770): si la venta lleva alguno marcado así
+  // en Productos, se crea su «Curso pendiente» (o se suma la alumna), se asigna
+  // a su responsable y se le avisa con la fecha límite. `alVender` no lanza:
+  // un fallo se queda en el log y la venta sigue.
+  await alVender({ conversionId: conv.id, userId });
 
   // Hook: crear comision automaticamente si hay regla
   commissionModel.createCommissionForConversion(conv.id).catch(err =>
@@ -199,6 +274,25 @@ export async function create(data, userId) {
 // - Con paymentInfo {paymentId, importe} → factura por ese abono.
 // - Sin paymentInfo (legacy) → factura por el total de la conversión.
 export function autoInvoice(conversionId, userId = null, paymentInfo = null) {
+  /*
+    FACTURA AUTOMATICA CON FORMULARIO (#764). Solo con FACTURA_AUTOMATICA_ACTIVA
+    encendido y en los campus de FACTURA_AUTOMATICA_CAMPUS. No revive el camino
+    frenado de abajo: pide los datos fiscales al alumno y emite con ellos (ver
+    modules/factura-automatica). Apagado, o si la venta no le toca (ya se
+    facturaba a mano, tiene proforma), el cobro va a la cola como hasta ahora.
+  */
+  if (paymentInfo?.paymentId && facturaAutomaticaActiva()) {
+    import('../factura-automatica/factura-automatica.service.js')
+      .then((fa) => fa.alCobrar({ conversionId, paymentId: paymentInfo.paymentId }))
+      .then((tomado) => {
+        if (!tomado) {
+          logger.info({ conversionId, userId, paymentId: paymentInfo.paymentId },
+            'cobro a la cola de facturacion: la emision es manual (freno del 14/09)');
+        }
+      })
+      .catch((err) => logger.warn({ err: err.message, conversionId }, 'factura automatica: fallo (no bloqueante)'));
+    return;
+  }
   /*
     FRENADO A PROPOSITO. Ya no emite nada: el cobro se queda en la cola de
     facturacion y alguien la emite a mano, poniendo el numero.
@@ -263,14 +357,30 @@ export function autoInvoice(conversionId, userId = null, paymentInfo = null) {
       return;
     }
 
+    // Facturacion pausada por la auditoria (#765): el cobro espera en la cola
+    // de la pausa y se factura, en orden de cobro, al reanudar.
+    if (paymentInfo?.paymentId) {
+      const auditoria = await import('../facturacion-auditoria/facturacion-auditoria.service.js');
+      if (await auditoria.encolarSiPausada({ paymentId: paymentInfo.paymentId, conversionId, userId })) return;
+    }
+
     const inv = paymentInfo?.paymentId
-      ? await m.emitirFacturaDePago(conversionId, paymentInfo, userId)
+      ? await m.emitirFacturaDePago(conversionId, { ...paymentInfo, fechaDelCobro: true }, userId)
       : await m.autoEmitirPorPago(conversionId, userId);
     if (inv?.codigo) {
       logger.info({ conversionId, paymentId: paymentInfo?.paymentId, invoiceId: inv.id, codigo: inv.codigo },
         'auto-factura por pago');
     }
-  })().catch((err) => logger.warn({ err: err.message, conversionId }, 'auto-factura por pago fallo (no bloqueante)'));
+  })().catch((err) => {
+    // Posible duplicada (CRM#819 / CRM-ISEIE#500): la emision automatica no
+    // decide. No emite, y el cobro se queda en la cola con ese motivo.
+    if (err?.code === 'POSIBLE_DUPLICADA') {
+      logger.info({ conversionId, paymentId: paymentInfo?.paymentId, otra: err.data?.otra?.numero },
+        'factura automatica no emitida: posible duplicada; el cobro queda en la cola');
+      return;
+    }
+    logger.warn({ err: err.message, conversionId }, 'auto-factura por pago fallo (no bloqueante)');
+  });
   /* eslint-enable no-unreachable */
 }
 
@@ -310,7 +420,7 @@ export async function update(id, fields) {
 export async function addPayment(conversionId, data, { userId = null } = {}) {
   const { permitir_duplicado, ...pago } = data || {};
   const result = await conversionModel.addPayment(conversionId, pago,
-    { allowDuplicate: !!permitir_duplicado });
+    { allowDuplicate: !!permitir_duplicado, manual: true });
   if (result.error === 'NOT_FOUND') throw new AppError('Conversion no encontrada', 404, 'CONVERSION_NOT_FOUND');
   if (result.error === 'OVERPAY') throw new AppError('El importe excede el pendiente', 400, 'OVERPAY');
   if (result.error === 'DUPLICATE') {
@@ -320,10 +430,35 @@ export async function addPayment(conversionId, data, { userId = null } = {}) {
       + 'Si de verdad son dos cobros distintos, marca la casilla de duplicado permitido.',
       409, 'DUPLICATE_PAYMENT');
   }
-  // Recalcular comision en cada pago (importe_base = importe_pagado actualizado)
-  commissionModel.recalculateCommission(conversionId).catch(err =>
-    logger.warn({ err: err.message, conversionId }, 'recalculateCommission failed (non-blocking)')
-  );
+  if (result.error === 'CARGO_STRIPE_SUELTO') {
+    // Mismo código que el duplicado: la pantalla ya pregunta «¿registrarlo
+    // igualmente?» y, con un sí, vuelve con `permitir_duplicado` (CRM#888).
+    const d = result.existing;
+    throw new AppError(
+      `Ese pago ya entró por Stripe: un cargo de ${Number(d.importe).toFixed(2)} EUR el ${String(d.fecha).slice(0, 10)} `
+      + 'de este cliente, sin enlazar a ningún cobro. Enlázalo desde la ficha de la venta en vez de apuntarlo otra vez.',
+      409, 'DUPLICATE_PAYMENT', { cargo: d });
+  }
+  if (result.error === 'DUPLICATE_AUTOMATICO') {
+    const d = result.existing;
+    const deDonde = d.origen === 'paypal' ? 'PayPal' : 'el extracto del banco';
+    throw new AppError(
+      `Ese cobro ya entró solo desde ${deDonde}: ${Number(d.importe).toFixed(2)} EUR el ${String(d.fecha).slice(0, 10)}. `
+      + 'No se puede apuntar otra vez a mano.',
+      409, 'DUPLICATE_AUTOMATIC_PAYMENT');
+  }
+  // Recalcular comision en cada pago (importe_base = importe_pagado actualizado).
+  // La de la gestora ya PAGADA no se reescribe (CRM#1230): lo pagado es lo que
+  // salió; lo de este cobro se regulariza a mano, igual que al borrar. Y no en
+  // silencio (revisión de Diego, 28/11): se espera al recálculo para devolver el
+  // aviso, que sale en pantalla. Si falla, el cobro ya está apuntado: no frena.
+  let aviso = null;
+  try {
+    aviso = avisoComisionPagadaAlApuntar(
+      await commissionModel.recalculateCommission(conversionId, { conservarPagada: true }));
+  } catch (err) {
+    logger.warn({ err: err.message, conversionId }, 'recalculateCommission failed (non-blocking)');
+  }
   // Auto-factura al registrar el abono: una factura por ESTE pago (su monto).
   if (result.payment?.id) {
     autoInvoice(conversionId, null, { paymentId: result.payment.id, importe: Number(result.payment.importe) });
@@ -331,20 +466,51 @@ export async function addPayment(conversionId, data, { userId = null } = {}) {
     // proforma «Cobrada».
     cobroApuntado(result.payment.id, { userId, metodo: result.payment.metodo });
   }
-  return result;
+  return { ...result, aviso };
 }
 
-export async function removePayment(paymentId) {
-  const deleted = await conversionModel.deletePayment(paymentId);
+export async function removePayment(paymentId, { userId = null, ip = null } = {}) {
+  const deleted = await conversionModel.deletePayment(paymentId, { userId, ip });
   if (!deleted) throw new AppError('Pago no encontrado', 404, 'PAYMENT_NOT_FOUND');
-  return { message: 'Pago eliminado' };
+  await recalcularComisionTrasBorrar(deleted.conversion_id);
+  return { message: 'Pago eliminado', aviso: avisoComisionPagada(deleted.comision_pagada) };
+}
+
+// La comision sale de lo cobrado: al quitar un cobro se recalcula, igual que
+// al apuntarlo (CRM#1230: el cobro repetido inflaba tambien la comision). Pero
+// la ya PAGADA no se rebaja: ese dinero ya salio; se avisa y se regulariza a
+// mano. Lo mismo para «Eliminar pago» y «Deshacer el pago».
+async function recalcularComisionTrasBorrar(conversionId) {
+  try {
+    await commissionModel.recalculateCommission(conversionId, { conservarPagada: true });
+  } catch (err) {
+    logger.warn({ err: err.message, conversionId }, 'recalculateCommission failed (non-blocking)');
+  }
+}
+
+// «Deshacer el pago» de una cuota: borra su cobro con la misma regla que
+// «Eliminar pago» y recalcula la comision igual (CRM#1228 + CRM#1230).
+export async function unpayInstallment(instId, { userId = null, ip = null } = {}) {
+  const cuota = await installmentsModel.unpay(instId, { userId, ip });
+  if (!cuota) return null;
+  const { comision_pagada: comisionPagada, ...resto } = cuota;
+  await recalcularComisionTrasBorrar(resto.conversion_id);
+  return { ...resto, aviso: avisoComisionPagada(comisionPagada) };
 }
 
 export async function remove(id, { reason, motivo, userId } = {}) {
   const existing = await conversionModel.findById(id);
   if (!existing) throw new AppError('Conversion no encontrada', 404, 'CONVERSION_NOT_FOUND');
 
-  // Antes de borrar, dejamos rastro en lead_interactions para auditoría.
+  // Con facturas sin anular o comisiones ya pagadas no se borra (CRM#1234): se
+  // mira antes, para contestar pronto. Lo que manda es la comprobación del
+  // modelo, con la venta bloqueada; Moodle y Stripe van después de ella, dentro
+  // del borrado (revisión de Diego, 28/11).
+  await negarSiLaVentaNoSeBorra({ query }, id);
+  await conversionModel.deleteConversion(id);
+
+  // Rastro en lead_interactions para auditoría, cuando ya se ha borrado: un 409
+  // (o Stripe que no deja cancelar) no deja una nota de algo que no pasó.
   if (existing.lead_id && reason) {
     try {
       const { query } = await import('../../shared/config/db.js');
@@ -365,7 +531,6 @@ export async function remove(id, { reason, motivo, userId } = {}) {
     }
   }
 
-  await conversionModel.deleteConversion(id);
   await devolverEstadoSiNoQuedanVentas(existing.lead_id, userId);
   return { message: 'Conversion eliminada', reason, motivo };
 }

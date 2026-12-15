@@ -1,13 +1,12 @@
 import { useEffect, useState, lazy, Suspense, useRef } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import client from '@/shared/api/client';
 import { useProjectContext } from '@/contexts/ProjectContext';
-import { useAuth } from '@/contexts/AuthContext';
 import PageHeader from '@/shared/components/ui/PageHeader';
 import KpiCard from '@/shared/components/ui/KpiCard';
 import EmptyState from '@/shared/components/ui/EmptyState';
 import SkeletonTable from '@/shared/components/ui/SkeletonTable';
-import { CurrencyEur, ArrowRight, Receipt, CheckCircle, Plus, GraduationCap, CaretDown, User, Users, Robot } from '@phosphor-icons/react';
+import { CurrencyEur, WarningCircle, Receipt, CheckCircle, Plus, CaretDown, User, Users, Robot } from '@phosphor-icons/react';
 import usePermission from '@/shared/hooks/usePermission';
 import { formatDate } from '@/shared/lib/format';
 // Los nombres de curso guardados antes del #234 llevan «&amp;»: se enseñan con la letra.
@@ -17,9 +16,27 @@ import { decodificarEntidades } from '@/shared/lib/entidadesHtml';
 import { mesDe } from '@/modules/sales/components/FiltroPeriodo';
 import RangoRapido, { rangoDe } from '@/shared/components/ui/RangoRapido';
 import { esProyectoIA } from '@/shared/lib/proyectosIA';
+import useUrlFilters from '@/shared/hooks/useUrlFilters';
+import useAmbitoEnUrl from '@/shared/hooks/useAmbitoEnUrl';
+import { enteroDeUrl, fechaDeUrl, repartoDeUrl } from '@/modules/sales/lib/filtrosEnUrl';
+
+// Los filtros de la pantalla, en la dirección (#1194): recargar, volver atrás
+// desde la ficha de una venta o pasar el enlace los conserva. Lo que vale lo de
+// siempre no se escribe. Fuera del componente: `useUrlFilters` pide un objeto estable.
+// Las fechas: sin `desde`/`hasta` en la dirección, las de siempre (este mes, o
+// el año en curso en un proyecto IA). Borrar una a mano es «sin fecha» y se
+// escribe `SIN_FECHA`: si se quitara de la dirección volvería la de siempre.
+const FILTROS = { desde: '', hasta: '', gestora: '', curso: '', reparto: 'todas' };
+const SIN_FECHA = 'no';
+const fechaDeLaDireccion = (valor: string, porDefecto: string) => (
+  valor === SIN_FECHA ? '' : (fechaDeUrl(valor) || porDefecto)
+);
+// El recorrido guiado de la pantalla (#941). Sustituye a «Tutoriales», que abría
+// una ventana con texto: ahora se señala, paso a paso, lo que se tiene delante.
+import VerRecorrido from '@/shared/components/ui/VerRecorrido';
 
 const RegisterSaleDialog = lazy(() => import('@/modules/sales/components/RegisterSaleDialog'));
-const TutorialesVentas = lazy(() => import('@/modules/sales/components/TutorialesVentas'));
+import AccionesCobroVenta from '@/modules/links-pago/components/AccionesCobroVenta';
 const TopProductsCard = lazy(() => import('@/modules/sales/components/TopProductsCard'));
 const MyGoalCard = lazy(() => import('@/modules/sales/components/MyGoalCard'));
 const GestoresStatsTable = lazy(() => import('@/modules/sales/components/GestoresStatsTable'));
@@ -112,23 +129,14 @@ export default function IncomePage({ title = 'Ingresos', subtitlePrefix = 'Todas
   // Lo del #44, solo en pruebas (`shared/lib/proyectosIA`).
   const esIA = esProyectoIA(activeProject);
 
-  // Se ajusta cuando se sabe de que proyecto se trata, y UNA sola vez por
-  // proyecto: si se forzara en cada render, cambiar el filtro a mano no
-  // serviria de nada.
-  const rangoAjustado = useRef<number | null>(null);
-  useEffect(() => {
-    if (!esIA || !activeProject?.id) return;
-    if (rangoAjustado.current === activeProject.id) return;
-    rangoAjustado.current = activeProject.id;
-    const hoy = new Date();
-    setRango({
-      from: `${hoy.getFullYear()}-01-01`,
-      to: rangoDe('hoy').to,
-    });
-  }, [esIA, activeProject?.id]);
+  // El periodo con el que abre un proyecto IA es el año en curso (ver más
+  // abajo). Antes se ajustaba con un efecto, una vez por proyecto; ahora es el
+  // valor por defecto de la dirección: un enlace con fechas las respeta.
   const issuerIdParam = activeIssuerId ?? null;
-  const { user } = useAuth();
-  const isAdmin = user?.role === 'admin' || user?.role === 'superadmin';
+  // La lista y el filtro de gestoras y el «Equipo de ventas»: por permiso y alcance
+  // (25/11/2026), no por rol: soporte tiene Ingresos y no le salían.
+  const { can, veGestoras } = usePermission();
+  const isAdmin = veGestoras && can('ventas.view_equipo');
   const [items, setItems] = useState([]);
   const [loading, setLoading] = useState(true);
   const [registerOpen, setRegisterOpen] = useState(false);
@@ -137,7 +145,6 @@ export default function IncomePage({ title = 'Ingresos', subtitlePrefix = 'Todas
   // Van AQUI y no solo en /ventas: esta es la pantalla que se usa --Finanzas >
   // Ventas--, y son dos componentes distintos con el mismo nombre. Ponerlo solo
   // en el otro fue como no ponerlo.
-  const { can } = usePermission();
   const puedeSinGestora = can('conversions.sin_gestora');
   const puedeDeOtra = can('leads.assign');
   const [modoVenta, setModoVenta] = useState<'existing' | 'otra_gestora' | 'sin_gestora'>('existing');
@@ -151,23 +158,49 @@ export default function IncomePage({ title = 'Ingresos', subtitlePrefix = 'Todas
     function fuera(e: MouseEvent) {
       if (!menuVentaRef.current?.contains(e.target as Node)) setMenuVenta(false);
     }
+    // Escape lo cierra y deja el foco en su botón (QA de la #1413): antes solo se cerraba con el ratón.
+    function tecla(e: KeyboardEvent) {
+      if (e.key !== 'Escape') return;
+      setMenuVenta(false);
+      menuVentaRef.current?.querySelector<HTMLElement>('button[aria-haspopup]')?.focus();
+    }
     document.addEventListener('mousedown', fuera);
-    return () => document.removeEventListener('mousedown', fuera);
+    document.addEventListener('keydown', tecla);
+    return () => {
+      document.removeEventListener('mousedown', fuera);
+      document.removeEventListener('keydown', tecla);
+    };
   }, [menuVenta]);
   function abrirVenta(modo: 'existing' | 'otra_gestora' | 'sin_gestora') {
     setModoVenta(modo);
     setMenuVenta(false);
     setRegisterOpen(true);
   }
-  const [tutorialesOpen, setTutorialesOpen] = useState(false);
   const [reloadKey, setReloadKey] = useState(0);
-  const [viewUserId, setViewUserId] = useState('all');
+  // El servidor no ha respondido: no es lo mismo que «sin ventas» (QA de la #1413).
+  const [fallo, setFallo] = useState(false);
+  // Un valor de la dirección que no se entiende se ignora (`filtrosEnUrl`).
+  const [filtros, setFiltros] = useUrlFilters(FILTROS);
+  useAmbitoEnUrl();
   const [gestores, setGestores] = useState([]);
-  const [filterCurso, setFilterCurso] = useState('all');
+  const [gestoresCargadas, setGestoresCargadas] = useState(false);
+  const [cursos, setCursos] = useState([]);
+  const [cursosCargados, setCursosCargados] = useState(false);
+  // La gestora de la dirección: solo para quien ve las del equipo, y solo si
+  // está en su lista (cuando ya ha llegado). Aun así el servidor la recorta a
+  // su alcance: una gestora nunca ve lo de otra aunque el enlace la nombre.
+  const gestoraUrl = enteroDeUrl(filtros.gestora);
+  const viewUserId = isAdmin && gestoraUrl
+    && (!gestoresCargadas || gestores.some((g: { user_id: number }) => Number(g.user_id) === gestoraUrl))
+    ? String(gestoraUrl) : 'all';
+  const setViewUserId = (v: string) => setFiltros({ gestora: v === 'all' ? '' : v });
+  // El curso, igual: si ya está la lista y no aparece, no se filtra por él.
+  const filterCurso = filtros.curso && (!cursosCargados || (cursos as string[]).includes(filtros.curso))
+    ? filtros.curso : 'all';
+  const setFilterCurso = (v: string) => setFiltros({ curso: v === 'all' ? '' : v });
   // Todas · Solo compartidas · Solo enteras (#163): las ventas atendidas entre
   // dos gestoras, aparte. El servidor filtra; la parte de cada una no cambia.
-  const [filterCompartidas, setFilterCompartidas] = useState<'todas' | 'solo' | 'enteras'>('todas');
-  const [cursos, setCursos] = useState([]);
+  const filterCompartidas = repartoDeUrl(filtros.reparto);
   const [page, setPage] = useState(1);
   const [total, setTotal] = useState(0);
   const [totales, setTotales] = useState({
@@ -175,7 +208,7 @@ export default function IncomePage({ title = 'Ingresos', subtitlePrefix = 'Todas
     facturadas: 0, sinFactura: 0, noRequiereFactura: 0, pendientesDeFacturar: 0,
     facturasDeAntes: { n: 0, importe: 0 },
     facturadoEnPeriodo: { n: 0, importe: 0 },
-    cobrosDelPeriodo: { matricula: { n: 0, importe: 0 }, cuotas: { n: 0, importe: 0 } }, facturasPorClase: { venta: { n: 0, importe: 0 }, cuota: { n: 0, importe: 0 }, parte: { n: 0, importe: 0 }, suelta: { n: 0, importe: 0 } }, porProyecto: [],
+    cobrosDelPeriodo: { matricula: { n: 0, importe: 0 }, cuotas: { n: 0, importe: 0 } }, facturasPorClase: { venta: { n: 0, importe: 0 }, cuota: { n: 0, importe: 0 }, parte: { n: 0, importe: 0 }, suelta: { n: 0, importe: 0 } }, porProyecto: [], cobradoDeMas: { n: 0, importe: 0 },
   });
   // Por defecto, ESTE MES. Diego: «por defecto es este mes». Sin fechas la
   // lista era el historico entero, y la etiqueta venta/cuota solo tiene sentido
@@ -188,7 +221,18 @@ export default function IncomePage({ title = 'Ingresos', subtitlePrefix = 'Todas
    * atras: Tarot tiene 23 ventas de enero a julio, asi que la pantalla abria
    * con seis ceros y parecia que no habia nada. El año en curso los enseña.
    */
-  const [rango, setRango] = useState(rangoDe('mes'));
+  const hoy = new Date();
+  const rangoPorDefecto = esIA ? { from: `${hoy.getFullYear()}-01-01`, to: rangoDe('hoy').to } : rangoDe('mes');
+  const rango = {
+    from: fechaDeLaDireccion(filtros.desde, rangoPorDefecto.from),
+    to: fechaDeLaDireccion(filtros.hasta, rangoPorDefecto.to),
+  };
+  // Lo que es igual al periodo de siempre no se escribe; una fecha borrada, sí.
+  const enDireccion = (valor: string, porDefecto: string) => (valor === porDefecto ? '' : (valor || SIN_FECHA));
+  const setRango = (r: { from: string; to: string }) => setFiltros({
+    desde: enDireccion(r.from, rangoPorDefecto.from),
+    hasta: enDireccion(r.to, rangoPorDefecto.to),
+  });
   // La lista de abajo con fechas puestas: ventas + cuotas facturadas, cada una
   // con su etiqueta. Sin fechas, la lista sigue siendo la de ventas.
   const [filas, setFilas] = useState<any[]>([]);
@@ -207,7 +251,8 @@ export default function IncomePage({ title = 'Ingresos', subtitlePrefix = 'Todas
       ...(issuerIdParam ? { issuerId: issuerIdParam } : {}),
       periodo: 'all' } })
       .then((r) => setGestores(r?.data?.gestores || []))
-      .catch(() => setGestores([]));
+      .catch(() => setGestores([]))
+      .finally(() => setGestoresCargadas(true));
   }, [projectIdParam, issuerIdParam, isAdmin, reloadKey]);
 
   useEffect(() => {
@@ -219,7 +264,8 @@ export default function IncomePage({ title = 'Ingresos', subtitlePrefix = 'Todas
     if (effectiveResponsableId) params.responsableId = effectiveResponsableId;
     client.get('/conversions/productos', { params })
       .then((r) => setCursos(r?.data || []))
-      .catch(() => setCursos([]));
+      .catch(() => setCursos([]))
+      .finally(() => setCursosCargados(true));
   }, [projectIdParam, issuerIdParam, effectiveResponsableId, reloadKey]);
 
   // Cualquier cambio de filtro devuelve a la primera pagina, y tira el desglose
@@ -244,6 +290,7 @@ export default function IncomePage({ title = 'Ingresos', subtitlePrefix = 'Todas
     let cancelado = false;
     (async () => {
       setLoading(true);
+      setFallo(false);
       try {
         const params: Record<string, any> = { page, limit: PER_PAGE };
         if (projectIdParam) params.projectId = projectIdParam;
@@ -275,11 +322,12 @@ export default function IncomePage({ title = 'Ingresos', subtitlePrefix = 'Todas
           } else { setFilas([]); setTotalFilas(0); }
           // Los totales vienen del servidor sobre TODO el filtro; antes se
           // sumaban las filas cargadas y las tarjetas no cuadraban nunca.
-          setTotales(res.totales || { importe: 0, pagado: 0, pendiente: 0, iva: 0, facturadas: 0, sinFactura: 0, noRequiereFactura: 0, pendientesDeFacturar: 0, facturasDeAntes: { n: 0, importe: 0 }, facturadoEnPeriodo: { n: 0, importe: 0 }, cobrosDelPeriodo: { matricula: { n: 0, importe: 0 }, cuotas: { n: 0, importe: 0 } }, facturasPorClase: { venta: { n: 0, importe: 0 }, cuota: { n: 0, importe: 0 }, parte: { n: 0, importe: 0 }, suelta: { n: 0, importe: 0 } }, porProyecto: [] });
+          setTotales(res.totales || { importe: 0, pagado: 0, pendiente: 0, iva: 0, facturadas: 0, sinFactura: 0, noRequiereFactura: 0, pendientesDeFacturar: 0, facturasDeAntes: { n: 0, importe: 0 }, facturadoEnPeriodo: { n: 0, importe: 0 }, cobrosDelPeriodo: { matricula: { n: 0, importe: 0 }, cuotas: { n: 0, importe: 0 } }, facturasPorClase: { venta: { n: 0, importe: 0 }, cuota: { n: 0, importe: 0 }, parte: { n: 0, importe: 0 }, suelta: { n: 0, importe: 0 } }, porProyecto: [], cobradoDeMas: { n: 0, importe: 0 } });
         }
       } catch {
         if (cancelado) return;
-        setItems([]); setTotal(0); setFilas([]); setTotalFilas(0); setTotales({ importe: 0, pagado: 0, pendiente: 0, iva: 0, facturadas: 0, sinFactura: 0, noRequiereFactura: 0, pendientesDeFacturar: 0, facturasDeAntes: { n: 0, importe: 0 }, facturadoEnPeriodo: { n: 0, importe: 0 }, cobrosDelPeriodo: { matricula: { n: 0, importe: 0 }, cuotas: { n: 0, importe: 0 } }, facturasPorClase: { venta: { n: 0, importe: 0 }, cuota: { n: 0, importe: 0 }, parte: { n: 0, importe: 0 }, suelta: { n: 0, importe: 0 } }, porProyecto: [] });
+        setFallo(true);
+        setItems([]); setTotal(0); setFilas([]); setTotalFilas(0); setTotales({ importe: 0, pagado: 0, pendiente: 0, iva: 0, facturadas: 0, sinFactura: 0, noRequiereFactura: 0, pendientesDeFacturar: 0, facturasDeAntes: { n: 0, importe: 0 }, facturadoEnPeriodo: { n: 0, importe: 0 }, cobrosDelPeriodo: { matricula: { n: 0, importe: 0 }, cuotas: { n: 0, importe: 0 } }, facturasPorClase: { venta: { n: 0, importe: 0 }, cuota: { n: 0, importe: 0 }, parte: { n: 0, importe: 0 }, suelta: { n: 0, importe: 0 } }, porProyecto: [], cobradoDeMas: { n: 0, importe: 0 } });
       } finally { if (!cancelado) setLoading(false); }
     })();
     return () => { cancelado = true; };
@@ -327,7 +375,11 @@ export default function IncomePage({ title = 'Ingresos', subtitlePrefix = 'Todas
   const totalPages = Math.max(1, Math.ceil(totalLista / PER_PAGE));
 
   return (
-    <div className="space-y-5 pb-8">
+    /* El margen de scroll de lo que señala el recorrido (#941): al ir a un paso
+       que queda más arriba («Atrás») o a uno más alto que la pantalla (la lista),
+       el recorrido lo sube hasta el borde y la barra fija de arriba le tapaba el
+       principio (97 px en el PC, 236 px a 375 con los botones debajo). */
+    <div className="space-y-5 pb-8 [&_[data-recorrido]]:scroll-mt-40 max-sm:[&_[data-recorrido]]:scroll-mt-64">
       <PageHeader
         title={title}
         /* Con una empresa elegida decia «en Todos los proyectos», que es
@@ -340,40 +392,21 @@ export default function IncomePage({ title = 'Ingresos', subtitlePrefix = 'Todas
            SubNav de Finanzas (dos barras). Ahora van como acciones del PageHeader,
            que las sube a la barra con el título. En Ventas el SubNav ya no sale
            (ver SIN_SUBMENU en FinanzasLayout) y «Análisis de ventas» se alcanza
-           desde el botón «Análisis». */
+           desde su enlace junto a los filtros (#1390). */
         actions={(
           <>
         {/* Como leer esta pantalla. Casi todas las dudas salen de comparar
-            cifras que cuentan cosas distintas, asi que se explica aqui mismo. */}
+            cifras que cuentan cosas distintas, asi que se explica aqui mismo,
+            señalando cada parte (#941). Solo con el botón (CRM#1012). */}
         {!esIA && (<>
-        <button
-          type="button"
-          onClick={() => setTutorialesOpen(true)}
-          title="Cómo leer esta pantalla"
-          className="inline-flex items-center justify-center gap-1.5 h-9 px-3 rounded-md border border-border text-sm font-semibold hover:bg-muted"
-        >
-          <GraduationCap size={16} weight="duotone" className="text-primary" />
-          Tutoriales
-        </button>
-        <button
-          type="button"
-          onClick={() => navigate('/finanzas/ventas-analisis')}
-          className="inline-flex items-center justify-center gap-1.5 h-9 px-3 rounded-md border border-border text-sm font-semibold hover:bg-muted"
-        >
-          Análisis
-        </button>
-        {/* «Sin formación» (#41) tampoco está en el menú lateral: sin el SubNav,
-            desde Ventas solo se llega por aquí. */}
-        <button
-          type="button"
-          onClick={() => navigate('/finanzas/ventas-sin-formacion')}
-          className="inline-flex items-center justify-center gap-1.5 h-9 px-3 rounded-md border border-border text-sm font-semibold hover:bg-muted"
-        >
-          Sin formación
-        </button>
+        {/* Ingresos es esta misma pantalla con otro título: su recorrido es el
+            suyo, con su propia marca de «ya visto» (#941, Finanzas). */}
+        {title === 'Ingresos'
+          ? <VerRecorrido id="ingresos" listo={!loading} />
+          : <VerRecorrido id="ventas" listo={!loading} />}
         </>)}
         {activeProject?.id && !esIA && ((puedeSinGestora || puedeDeOtra) ? (
-          <div ref={menuVentaRef} className="relative self-start sm:self-auto">
+          <div ref={menuVentaRef} data-recorrido="ventas-nueva" className="relative self-start sm:self-auto">
             <button
               type="button"
               onClick={() => setMenuVenta((v) => !v)}
@@ -387,7 +420,7 @@ export default function IncomePage({ title = 'Ingresos', subtitlePrefix = 'Todas
             </button>
             {menuVenta && (
               <>
-                <div role="menu" className="absolute right-0 z-20 mt-1 w-72 overflow-hidden rounded-md border border-border bg-card shadow-lg">
+                <div role="menu" aria-label="Nueva venta" className="absolute right-0 z-20 mt-1 w-72 overflow-hidden rounded-md border border-border bg-card shadow-lg">
                   <button
                     type="button" role="menuitem" onClick={() => abrirVenta('existing')}
                     className="flex w-full items-start gap-2.5 px-3 py-2.5 text-left hover:bg-muted"
@@ -429,6 +462,7 @@ export default function IncomePage({ title = 'Ingresos', subtitlePrefix = 'Todas
         ) : (
           <button
             type="button"
+            data-recorrido="ventas-nueva"
             onClick={() => abrirVenta('existing')}
             className="inline-flex items-center justify-center gap-1.5 h-9 px-3 rounded-md bg-primary text-primary-foreground text-sm font-semibold hover:bg-primary/90 self-start sm:self-auto"
           >
@@ -441,10 +475,6 @@ export default function IncomePage({ title = 'Ingresos', subtitlePrefix = 'Todas
       />
 
       <Suspense fallback={null}>
-        {tutorialesOpen && <TutorialesVentas onCerrar={() => setTutorialesOpen(false)} />}
-      </Suspense>
-
-      <Suspense fallback={null}>
         <RegisterSaleDialog
           open={registerOpen}
           modoInicial={modoVenta}
@@ -455,7 +485,7 @@ export default function IncomePage({ title = 'Ingresos', subtitlePrefix = 'Todas
       </Suspense>
 
       {(
-        <div className="bg-card border border-border rounded-lg p-3 flex items-center gap-3 flex-wrap">
+        <div data-recorrido="ventas-filtros" className="bg-card border border-border rounded-lg p-3 flex items-center gap-3 flex-wrap">
           {/*
             Empresa y proyecto, aquí dentro.
 
@@ -492,9 +522,10 @@ export default function IncomePage({ title = 'Ingresos', subtitlePrefix = 'Todas
               : (activeProject?.id === -1 || !activeProject?.id) ? 'all'
               : `proj:${activeProject.id}`;
             return (
-              <>
-                <label className="text-xs font-semibold text-muted-foreground">Empresa o proyecto:</label>
+              <span className="inline-flex flex-wrap items-center gap-2">
+                <label className="text-xs font-semibold text-muted-foreground" htmlFor="ingresos-ambito">Empresa o proyecto:</label>
                 <select
+                  id="ingresos-ambito"
                   value={valor}
                   onChange={(e) => {
                     const v = e.target.value;
@@ -530,13 +561,14 @@ export default function IncomePage({ title = 'Ingresos', subtitlePrefix = 'Todas
                     </optgroup>
                   )}
                 </select>
-              </>
+              </span>
             );
           })()}
           {isAdmin && gestores.length > 0 && (
-            <>
-              <label className="text-xs font-semibold text-muted-foreground">Ver ventas de:</label>
+            <span className="inline-flex flex-wrap items-center gap-2">
+              <label className="text-xs font-semibold text-muted-foreground" htmlFor="ingresos-gestora">Ver ventas de:</label>
               <select
+                id="ingresos-gestora"
                 value={viewUserId}
                 onChange={(e) => setViewUserId(e.target.value)}
                 className="h-9 px-3 rounded-md border border-border bg-card text-sm font-medium min-w-[200px]"
@@ -548,12 +580,13 @@ export default function IncomePage({ title = 'Ingresos', subtitlePrefix = 'Todas
                   </option>
                 ))}
               </select>
-            </>
+            </span>
           )}
           {cursos.length > 1 && (
-            <>
-              <label className="text-xs font-semibold text-muted-foreground">Curso:</label>
+            <span className="inline-flex flex-wrap items-center gap-2">
+              <label className="text-xs font-semibold text-muted-foreground" htmlFor="ingresos-curso">Curso:</label>
               <select
+                id="ingresos-curso"
                 value={filterCurso}
                 onChange={(e) => setFilterCurso(e.target.value)}
                 className="h-9 px-3 rounded-md border border-border bg-card text-sm font-medium min-w-[200px] max-w-[320px]"
@@ -561,32 +594,57 @@ export default function IncomePage({ title = 'Ingresos', subtitlePrefix = 'Todas
                 <option value="all">— Todos los cursos —</option>
                 {cursos.map((c) => <option key={c} value={c}>{decodificarEntidades(c)}</option>)}
               </select>
-            </>
+            </span>
           )}
-          <label className="text-xs font-semibold text-muted-foreground" htmlFor="filtro-compartidas">Reparto:</label>
-          <select
-            id="filtro-compartidas"
-            value={filterCompartidas}
-            onChange={(e) => setFilterCompartidas(e.target.value as 'todas' | 'solo' | 'enteras')}
-            className="h-9 px-3 rounded-md border border-border bg-card text-sm font-medium"
-          >
-            <option value="todas">Todas</option>
-            <option value="solo">Solo compartidas</option>
-            <option value="enteras">Solo enteras</option>
-          </select>
+          {/* Etiqueta y desplegable juntos (UX 28/11, #1269): sueltos, al
+              partirse la fila «Reparto:» se quedaba al final de una y el
+              desplegable saltaba a la siguiente. */}
+          <span className="inline-flex items-center gap-2">
+            <label className="text-xs font-semibold text-muted-foreground" htmlFor="filtro-compartidas">Reparto:</label>
+            <select
+              id="filtro-compartidas"
+              value={filterCompartidas}
+              onChange={(e) => setFiltros({ reparto: e.target.value })}
+              className="h-9 px-3 rounded-md border border-border bg-card text-sm font-medium"
+            >
+              <option value="todas">Todas</option>
+              <option value="solo">Solo compartidas</option>
+              <option value="enteras">Solo de una gestora</option>
+            </select>
+          </span>
           {/* Aqui habia OTRO RangoRapido, ademas del de la fila «Rápido:»: salian
               dos filas de «Hoy · Ayer · …» en Ingresos y en Ventas, que es esta
               misma pantalla (#223, #234). Queda el de su fila. */}
-          <label className="text-xs font-semibold text-muted-foreground">Desde:</label>
-          <input type="date" value={rango.from} onChange={(e) => setRango((v) => ({ ...v, from: e.target.value }))}
-            className="h-9 px-2 rounded-md border border-border bg-card text-sm" />
-          <label className="text-xs font-semibold text-muted-foreground">Hasta:</label>
-          <input type="date" value={rango.to} onChange={(e) => setRango((v) => ({ ...v, to: e.target.value }))}
-            className="h-9 px-2 rounded-md border border-border bg-card text-sm" />
-          {(viewUserId !== 'all' || filterCurso !== 'all' || filterCompartidas !== 'todas' || rango.from !== rangoDe('mes').from || rango.to !== rangoDe('mes').to) && (
-            <button type="button" onClick={() => { setViewUserId('all'); setFilterCurso('all'); setFilterCompartidas('todas'); setRango(rangoDe('mes')); }} className="text-[11px] text-primary hover:underline">
+          {/* Igual que «Reparto:» (#1269): cada etiqueta con su control. Sueltas, en
+              el móvil «Ver ventas de:» y «Desde:» se quedaban al final de una fila
+              y su desplegable o su fecha saltaban a la siguiente (QA de #1240). */}
+          <span className="inline-flex items-center gap-2">
+            <label className="text-xs font-semibold text-muted-foreground" htmlFor="ingresos-desde">Desde:</label>
+            <input id="ingresos-desde" type="date" value={rango.from} onChange={(e) => setRango({ ...rango, from: e.target.value })}
+              className="h-9 px-2 rounded-md border border-border bg-card text-sm" />
+          </span>
+          <span className="inline-flex items-center gap-2">
+            <label className="text-xs font-semibold text-muted-foreground" htmlFor="ingresos-hasta">Hasta:</label>
+            <input id="ingresos-hasta" type="date" value={rango.to} onChange={(e) => setRango({ ...rango, to: e.target.value })}
+              className="h-9 px-2 rounded-md border border-border bg-card text-sm" />
+          </span>
+          {(viewUserId !== 'all' || filterCurso !== 'all' || filterCompartidas !== 'todas' || rango.from !== rangoPorDefecto.from || rango.to !== rangoPorDefecto.to) && (
+            // Limpia también la dirección (el campus no: ese se cambia arriba).
+            <button type="button" onClick={() => setFiltros.reset()} className="text-[11px] text-primary hover:underline">
               Quitar filtros
             </button>
+          )}
+          {/* «Análisis de ventas» y «Sin formación» (#41) bajan de la cabecera a
+              los filtros (#1390): con ellos arriba los botones caían en dos filas.
+              No están en el menú lateral; desde aquí se llega a un clic. */}
+          {!esIA && (
+            <nav aria-label="Otras vistas de las ventas" className="ml-auto inline-flex items-center gap-3 text-sm font-semibold">
+              <Link to="/finanzas/ventas-analisis" className="inline-flex items-center min-h-8 text-primary hover:underline">Análisis de ventas</Link>
+              {/* Solo quien ve las ventas del equipo: al resto le daría «No tienes acceso». */}
+              {can('ventas.view_equipo') && (
+                <Link to="/finanzas/ventas-sin-formacion" className="inline-flex items-center min-h-8 text-primary hover:underline">Ventas sin formación</Link>
+              )}
+            </nav>
           )}
 
           {/* Atajos. Van en su propia fila y ocupando el ancho para que no
@@ -601,7 +659,10 @@ export default function IncomePage({ title = 'Ingresos', subtitlePrefix = 'Todas
         </div>
       )}
 
-      <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-3">
+      {/* Seis en fila solo desde 1536 px: a 1280, con el menú abierto, las cifras
+          («14.005,00 €») se cortaban (Diego, 03/12). Y en el móvil, una por fila:
+          a 375 px, en dos columnas, «87.600,00 €» se salía de la tarjeta. */}
+      <div data-recorrido="ventas-tarjetas" className="grid grid-cols-1 min-[420px]:grid-cols-2 md:grid-cols-3 2xl:grid-cols-6 gap-3">
         <KpiCard
           icon={Receipt}
           iconBg="bg-info-soft text-info-soft-foreground"
@@ -617,7 +678,7 @@ export default function IncomePage({ title = 'Ingresos', subtitlePrefix = 'Todas
             fechas» no significa nada. */}
         {/* En IA no se facturan cuotas: son suscripciones que cobra Stripe. */}
         {(rango.from && rango.to) && !esIA && (
-          <div title={`Facturas con etiqueta CUOTA emitidas en estas fechas: las mismas que se ven en Facturación con este filtro`}>
+          <div data-recorrido="ventas-cuotas-facturadas" title={`Facturas con etiqueta CUOTA emitidas en estas fechas: las mismas que se ven en Facturación con este filtro`}>
             <KpiCard
               icon={Receipt}
               iconBg="bg-info-soft text-info-soft-foreground"
@@ -635,7 +696,7 @@ export default function IncomePage({ title = 'Ingresos', subtitlePrefix = 'Todas
             El detalle va en el texto que sale al pasar el raton, que es donde
             lo pidio Diego — la tarjeta enseña la proporcion de un vistazo. */}
         {!esIA && (
-        <div title={`${totales.facturadas} ventas facturadas · ${totales.noRequiereFactura} no necesitan factura · ${totales.pendientesDeFacturar} pendientes de facturar`}>
+        <div data-recorrido="ventas-por-facturar" title={`${totales.facturadas} ventas facturadas · ${totales.noRequiereFactura} no necesitan factura · ${totales.pendientesDeFacturar} pendientes de facturar`}>
           <KpiCard
             icon={Receipt}
             iconBg="bg-success-soft text-success-soft-foreground"
@@ -686,11 +747,22 @@ export default function IncomePage({ title = 'Ingresos', subtitlePrefix = 'Todas
         )}
       </div>
 
+      {/* #692: «Cobrado» y «Pagado» salen ya de los pagos registrados, como en
+          Análisis y en el ranking. Si alguna venta suma más pagos que su
+          importe, se dice aquí en vez de dejar que se compense con otras. */}
+      {(totales.cobradoDeMas?.n ?? 0) > 0 && (
+        <p role="note" className="text-xs rounded-md border border-warning/40 bg-warning-soft text-warning-soft-foreground px-3 py-2">
+          <strong>{totales.cobradoDeMas.n}</strong>{' '}
+          {totales.cobradoDeMas.n === 1 ? 'venta de estas tiene' : 'ventas de estas tienen'} pagos por encima de su importe:{' '}
+          <strong>{fmt(totales.cobradoDeMas.importe)}</strong> de más. Suele ser un cobro repetido o un importe mal puesto.
+        </p>
+      )}
+
 
       {/* Con una empresa elegida: en que campus hubo ventas y cuotas. La suma
           de cada columna es la tarjeta de arriba; si no, es un fallo. */}
       {activeIssuer && (totales.porProyecto || []).length > 0 && (
-        <div className="bg-card border border-border rounded-lg overflow-hidden">
+        <div data-recorrido="ventas-por-proyecto" className="bg-card border border-border rounded-lg overflow-hidden">
           <div className="px-4 py-2.5 border-b border-border flex items-center justify-between">
             <span className="text-sm font-semibold">Por proyecto · {activeIssuer.nombre}</span>
             <span className="text-[11px] text-muted-foreground">{totales.porProyecto.length} con movimiento</span>
@@ -735,7 +807,7 @@ export default function IncomePage({ title = 'Ingresos', subtitlePrefix = 'Todas
       {/* Lo unico que hay que HACER: las ventas que esperan factura. Lleva a la
           pantalla donde se emiten, que cuenta exactamente lo mismo. */}
       {!esIA && totales.pendientesDeFacturar > 0 && (
-        <div className="rounded-lg border border-warning/30 bg-warning-soft px-3 py-2.5 flex flex-wrap items-center gap-x-2 gap-y-1">
+        <div data-recorrido="ventas-esperan-factura" className="rounded-lg border border-warning/30 bg-warning-soft px-3 py-2.5 flex flex-wrap items-center gap-x-2 gap-y-1">
           <p className="text-sm text-warning-soft-foreground">
             <strong>{totales.pendientesDeFacturar}</strong>{' '}
             {totales.pendientesDeFacturar === 1 ? 'venta de estas fechas espera factura' : 'ventas de estas fechas esperan factura'}.
@@ -762,7 +834,7 @@ export default function IncomePage({ title = 'Ingresos', subtitlePrefix = 'Todas
         Solo sale cuando de verdad hay descuadre que explicar.
       */}
       {totales.facturasDeAntes?.n > 0 && (
-        <div className="rounded-lg border border-info/30 bg-info-soft px-3 py-2.5">
+        <div data-recorrido="ventas-facturas-de-antes" className="rounded-lg border border-info/30 bg-info-soft px-3 py-2.5">
           <p className="text-sm text-info-soft-foreground">
             <strong>{totales.facturasDeAntes.n}</strong>{' '}
             {totales.facturasDeAntes.n === 1 ? 'factura de este periodo no es de una venta de este periodo' : 'facturas de este periodo no son de ventas de este periodo'}
@@ -858,7 +930,7 @@ export default function IncomePage({ title = 'Ingresos', subtitlePrefix = 'Todas
         <Suspense fallback={null}>
           <TopProductsCard projectId={projectIdParam} issuerId={issuerIdParam}
             from={rango.from || null} to={rango.to || null}
-            responsableId={effectiveResponsableId} days={null} limit={5} title={effectiveResponsableId ? `Programas vendidos por ${gestores.find(g => g.user_id === effectiveResponsableId)?.nombre || 'gestor'}` : 'Programas más vendidos'} />
+            responsableId={effectiveResponsableId} compartidas={filterCompartidas === 'todas' ? null : filterCompartidas} days={null} limit={5} title={effectiveResponsableId ? `Programas vendidos por ${gestores.find(g => g.user_id === effectiveResponsableId)?.nombre || 'gestor'}` : 'Programas más vendidos'} />
         </Suspense>
       </div>
 
@@ -875,12 +947,18 @@ export default function IncomePage({ title = 'Ingresos', subtitlePrefix = 'Todas
 
       {loading ? (
         <SkeletonTable rows={5} columns={6} />
+      ) : fallo ? (
+        <div className="bg-card border border-border rounded-lg overflow-hidden">
+          <EmptyState icon={WarningCircle} title="No se han podido cargar las ventas"
+            description="No es que no haya: el servidor no ha respondido. Vuelve a intentarlo."
+            action={<button type="button" onClick={() => setReloadKey((k) => k + 1)} className="inline-flex items-center h-9 px-4 rounded-md border border-border bg-card text-sm font-semibold hover:bg-muted">Reintentar</button>} />
+        </div>
       ) : visibleItems.length === 0 ? (
         <div className="bg-card border border-border rounded-lg overflow-hidden">
           <EmptyState icon={CurrencyEur} title={conFechas ? 'Sin ventas ni cuotas en estas fechas' : 'Sin ventas'} description={conFechas ? 'Ni se vendió ni se facturó ninguna cuota en el periodo elegido' : 'Las conversiones aparecerán aquí cuando un lead compre'} />
         </div>
       ) : (
-        <div className="bg-card border border-border rounded-lg overflow-hidden">
+        <div data-recorrido="ventas-lista" className="bg-card border border-border rounded-lg overflow-hidden">
           {/* Desktop table */}
           <div className="hidden md:block overflow-x-auto">
             <table className="tabla-cifras w-full text-sm">
@@ -900,8 +978,12 @@ export default function IncomePage({ title = 'Ingresos', subtitlePrefix = 'Todas
                 </tr>
               </thead>
               <tbody>
+                {/* La fila abre la VENTA (plan de cuotas, cobros, facturas), no el prospecto: había que
+                    buscar una flechita para llegar (Diego, 03/12). Al prospecto se va desde la venta,
+                    con «Ficha del cliente». */}
                 {visibleItems.map((r: any) => (
-                  <tr key={r.clave} className="border-b last:border-0 hover:bg-muted/30 cursor-pointer" onClick={() => navigate(`/prospectos/${r.lead_id}`)}>
+                  <tr key={r.clave} className="border-b last:border-0 hover:bg-muted/30 cursor-pointer" title={r.venta_id ? 'Abrir la venta' : 'Abrir la ficha del prospecto'}
+                    onClick={() => navigate(r.venta_id ? `/finanzas/ventas/${r.venta_id}` : `/prospectos/${r.lead_id}`)}>
                     <td className="px-4 py-3 text-muted-foreground whitespace-nowrap">{formatDate(r.fecha)}</td>
                     <td className="px-4 py-3">
                       <Tipo tipo={r.tipo} compartida={r.compartida} />
@@ -927,15 +1009,11 @@ export default function IncomePage({ title = 'Ingresos', subtitlePrefix = 'Todas
                         'bg-warning-soft text-warning-soft-foreground'
                       }`}>{r.estado}</span>
                     </td>
-                    <td className="px-4 py-3 text-right">
-                      <button
-                        type="button"
-                        onClick={(e) => { e.stopPropagation(); navigate(`/finanzas/ventas/${r.venta_id}`); }}
-                        title="Ver detalle de la venta"
-                        className="text-muted-foreground hover:text-primary p-1 rounded focus:outline-none focus:ring-2 focus:ring-primary/40"
-                      >
-                        <ArrowRight size={14} />
-                      </button>
+                    <td className="px-4 py-3 text-right whitespace-nowrap">
+                      {/* «Crear link de pago» y «Generar plan de pago» en cada venta por cobrar (Diego, 19/11). */}
+                      {r.venta_id && r.estado !== 'pagado' && (
+                        <AccionesCobroVenta compacto leadId={r.lead_id} conversionId={r.venta_id} />
+                      )}
                     </td>
                   </tr>
                 ))}
@@ -946,11 +1024,11 @@ export default function IncomePage({ title = 'Ingresos', subtitlePrefix = 'Todas
           {/* Mobile cards */}
           <div className="md:hidden divide-y divide-border">
             {visibleItems.map((r: any) => (
-              <button key={r.clave} type="button" onClick={() => navigate(`/prospectos/${r.lead_id}`)} className="w-full text-left p-4 space-y-2 hover:bg-muted/30 transition-colors focus:outline-none focus:ring-2 focus:ring-primary/40">
+              <button key={r.clave} type="button" onClick={() => navigate(r.venta_id ? `/finanzas/ventas/${r.venta_id}` : `/prospectos/${r.lead_id}`)} className="w-full text-left p-4 space-y-2 hover:bg-muted/30 transition-colors focus:outline-none focus:ring-2 focus:ring-primary/40">
                 <div className="flex items-start justify-between gap-3">
                   <div className="min-w-0">
-                    <div className="flex items-center gap-2"><Tipo tipo={r.tipo} compartida={r.compartida} /><span className="font-semibold truncate">{r.cliente || 'Sin nombre'}</span></div>
-                    <div className="text-xs text-muted-foreground truncate">{decodificarEntidades(r.producto) || '—'}</div>
+                    <div className="flex items-center gap-2"><Tipo tipo={r.tipo} compartida={r.compartida} /><span className="min-w-0 font-semibold break-words">{r.cliente || 'Sin nombre'}</span></div>
+                    <div className="text-xs text-muted-foreground line-clamp-2 break-words">{decodificarEntidades(r.producto) || '—'}</div>
                   </div>
                   <span className={`px-2 py-0.5 rounded text-[10px] font-medium flex-shrink-0 ${
                     r.estado === 'pagado' ? 'bg-success-soft text-success-soft-foreground' :
@@ -971,14 +1049,14 @@ export default function IncomePage({ title = 'Ingresos', subtitlePrefix = 'Todas
           </div>
 
           {totalPages > 1 && (
-            <div className="flex items-center justify-between gap-3 px-4 py-3 border-t border-border text-sm">
-              <span className="text-muted-foreground">
+            <div className="flex flex-wrap items-center justify-between gap-3 px-4 py-3 border-t border-border text-sm">
+              <span className="text-muted-foreground whitespace-nowrap">
                 {(page - 1) * PER_PAGE + 1}–{Math.min(page * PER_PAGE, totalLista)} de {totalLista}
               </span>
               <div className="flex items-center gap-2">
                 <button type="button" disabled={page <= 1} onClick={() => setPage((v) => Math.max(1, v - 1))}
                   className="h-8 px-3 rounded-md border border-border disabled:opacity-40 hover:bg-muted">Anterior</button>
-                <span className="text-muted-foreground tabular-nums">{page} / {totalPages}</span>
+                <span className="text-muted-foreground tabular-nums whitespace-nowrap">{page} / {totalPages}</span>
                 <button type="button" disabled={page >= totalPages} onClick={() => setPage((v) => Math.min(totalPages, v + 1))}
                   className="h-8 px-3 rounded-md border border-border disabled:opacity-40 hover:bg-muted">Siguiente</button>
               </div>

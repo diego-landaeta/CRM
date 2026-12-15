@@ -1,4 +1,5 @@
-import { useEffect, useMemo, useState } from 'react';
+import { appPublicUrl } from '@/shared/lib/direccionesPublicas';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { Plus, WarningCircle, Lock } from '@phosphor-icons/react';
 import { useAuth } from '@/contexts/AuthContext';
@@ -8,9 +9,11 @@ import ConfirmDialog from '@/shared/components/ui/ConfirmDialog';
 import Card from '@/shared/components/ui/Card';
 import { toast } from '@/shared/hooks/useToast';
 import {
-  avisoCambioCorreo, createUser, deactivateUser, listEmpresas, reactivateUser, setUserPassword, updateUser, confirmarCorreoDeUsuario,
-  type CrmUser, type Empresa,
+  avisoCambioCorreo, createUser, deactivateUser, desbloquearBrevo, listBrevoBloqueos, listEmpresas, reactivateUser,
+  setUserPassword, updateUser, type BrevoBloqueo, type CrmUser, type Empresa,
 } from '../api/users.api';
+import { porPersona } from '../lib/brevoBloqueo';
+import VerComoFunciona from '@/shared/components/ui/VerComoFunciona';
 import useUsers from '../hooks/useUsers';
 import useAvailabilityMap from '../hooks/useAvailabilityMap';
 import UsersToolbar from './UsersToolbar';
@@ -21,6 +24,7 @@ import { mensajeNoLoTienes } from '../lib/rolesAsignables';
 import InviteLinkBanner from './InviteLinkBanner';
 import AvailabilityDialog from './AvailabilityDialog';
 import usePermission from '@/shared/hooks/usePermission';
+import { esCuentaDeTutor } from '../cuentaDeTutor';
 
 export default function UsersPanel() {
   const { projects, user: me } = useAuth();
@@ -71,6 +75,32 @@ export default function UsersPanel() {
     if (!esSuperadmin) return;
     listEmpresas().then(setEmpresas).catch(() => setEmpresas(undefined));
   }, [esSuperadmin]);
+  // Correos que Brevo no entrega (migración 290). Si falla o está apagado, sin marcas:
+  // la lista sigue funcionando igual.
+  const [bloqueosBrevo, setBloqueosBrevo] = useState<Map<number, BrevoBloqueo>>(new Map());
+  // Si la revisión de Brevo está encendida en este servidor («Ver cómo funciona», CRM#856).
+  // null mientras no se sabe; si no contesta, apagada.
+  const [brevoActivo, setBrevoActivo] = useState<boolean | null>(null);
+  const cargarBloqueosBrevo = useCallback(() => {
+    listBrevoBloqueos()
+      .then((r) => { setBloqueosBrevo(porPersona(r.bloqueos)); setBrevoActivo(r.activo); })
+      .catch(() => { setBloqueosBrevo(new Map()); setBrevoActivo(false); });
+  }, []);
+  useEffect(() => { cargarBloqueosBrevo(); }, [cargarBloqueosBrevo]);
+
+  async function desbloquearEnBrevo(user: CrmUser) {
+    try {
+      await desbloquearBrevo(user.id);
+      toast({
+        title: 'Desbloqueado en Brevo',
+        description: `Los correos del CRM vuelven a salir hacia ${user.email}. Si el buzón no existe, Brevo lo volverá a bloquear.`,
+      });
+      cargarBloqueosBrevo();
+    } catch (err: any) {
+      toast({ title: 'No se pudo desbloquear', description: err?.message, variant: 'destructive' });
+    }
+  }
+
   // Sin la migración 203 el listado trae `empresa_ids: null` en todos.
   const faltaMigracionEmpresas = lista.visibles.length > 0 && lista.visibles.every((u) => u.empresa_ids === null);
 
@@ -89,10 +119,9 @@ export default function UsersPanel() {
           ...(values.excepciones && Object.keys(values.excepciones).length ? { excepciones: values.excepciones } : {}),
         });
         if (setPasswordToken) {
-          const base = (import.meta.env.BASE_URL || '/crm/').replace(/\/$/, '');
           setInvitacion({
             email: values.email,
-            url: `${window.location.origin}${base}/set-password?token=${setPasswordToken}`,
+            url: appPublicUrl(`/set-password?token=${setPasswordToken}`),
           });
           toast({ title: 'Usuario creado', description: 'Comparte el link de invitación que aparece arriba.' });
         } else {
@@ -106,8 +135,8 @@ export default function UsersPanel() {
         const cambiaCorreo = esSuperadmin && correoNuevo !== dialogo.user.email.toLowerCase();
         await updateUser(dialogo.user.id, {
           nombre: values.nombre,
-          // #211: con código de serie; «aplicar sin código», al momento.
-          ...(cambiaCorreo ? { email: correoNuevo, reenviarEnlace: values.reenviarEnlace, conCodigo: !values.aplicarSinCodigo } : {}),
+          // Al momento y sin código (Diego, 06/11, #688).
+          ...(cambiaCorreo ? { email: correoNuevo, reenviarEnlace: values.reenviarEnlace } : {}),
           role: values.role,
           // Se manda SIEMPRE, aunque venga vacia: una lista vacia significa
           // «quitale los de mas», y omitirla dejaria imposible volver atras.
@@ -121,30 +150,13 @@ export default function UsersPanel() {
           // Las empresas enteras (#220): solo viajan si las ha podido tocar.
           ...(values.empresaIds !== undefined ? { empresaIds: values.empresaIds } : {}),
         });
-        // #211: el código le ha llegado a la persona; quien edita lo mete aquí.
-        const conCodigo = cambiaCorreo && !values.aplicarSinCodigo;
-        let correoConfirmado = false;
-        if (conCodigo) {
-          for (let intento = 0; intento < 5 && !correoConfirmado; intento++) {
-            const codigo = window.prompt(`Le hemos mandado un código de 6 cifras a ${correoNuevo}. Escribe el que te diga ${values.nombre} (caduca en 15 minutos):`);
-            if (codigo === null) break;
-            try {
-              await confirmarCorreoDeUsuario(dialogo.user.id, codigo.trim());
-              correoConfirmado = true;
-            } catch (e: any) {
-              toast({ title: 'Ese código no vale', description: e?.message, variant: 'destructive' });
-            }
-          }
-        }
         toast(sinProyectos
           ? {
             title: 'Usuario actualizado, sin proyectos',
             description: `${values.nombre} ya no tiene ningún proyecto asignado: al entrar no verá nada.`,
           }
-          : conCodigo && !correoConfirmado
-            ? { title: 'Usuario actualizado, el correo no', description: `Sigue entrando con ${dialogo.user.email}. Para cambiarlo, vuelve a guardar ${correoNuevo} y mete el código que le llegue.` }
           : cambiaCorreo
-            ? { title: 'Usuario actualizado', description: `${values.nombre} entra ahora con ${correoNuevo}. Sus sesiones se han cerrado.` }
+            ? { title: 'Usuario actualizado', description: `${values.nombre} entra ahora con ${correoNuevo}. Una sesión que ya tuviera abierta puede seguir hasta 8 horas.` }
             : { title: 'Usuario actualizado', description: values.nombre });
       }
       setDialogo(null);
@@ -166,7 +178,7 @@ export default function UsersPanel() {
       await setUserPassword(dialogo.user.id, password, repetida);
       toast({
         title: 'Contraseña actualizada',
-        description: `${dialogo.user.nombre} deberá entrar con la nueva. Sus sesiones se han cerrado.`,
+        description: `${dialogo.user.nombre} deberá entrar con la nueva. Una sesión que ya tuviera abierta puede seguir hasta 8 horas.`,
       });
     } catch (err: any) {
       toast({ title: 'Error', description: err?.message, variant: 'destructive' });
@@ -266,13 +278,17 @@ export default function UsersPanel() {
           <h2 className="text-seccion">Gestión de usuarios</h2>
           <p className="text-normal text-muted-foreground mt-0.5">Quién entra al CRM, con qué rol y en qué proyectos</p>
         </div>
-        <button
-          onClick={() => setDialogo({ modo: 'crear' })}
-          aria-label="Crear usuario"
-          className="flex-shrink-0 flex items-center gap-2 h-9 px-3 sm:px-4 rounded-md bg-primary text-primary-foreground text-sm font-semibold hover:bg-primary/90 transition-colors"
-        >
-          <Plus size={14} weight="bold" /> <span className="hidden sm:inline">Crear usuario</span>
-        </button>
+        <div className="flex flex-wrap items-center justify-end gap-2">
+          {/* Probar los correos bloqueados en Brevo (CRM#856): solo al pulsarlo. */}
+          {brevoActivo !== null && <VerComoFunciona id="brevo-bloqueados" apagada={!brevoActivo} />}
+          <button
+            onClick={() => setDialogo({ modo: 'crear' })}
+            aria-label="Crear usuario"
+            className="flex-shrink-0 flex items-center gap-2 h-9 px-3 sm:px-4 rounded-md bg-primary text-primary-foreground text-sm font-semibold hover:bg-primary/90 transition-colors"
+          >
+            <Plus size={14} weight="bold" /> <span className="hidden sm:inline">Crear usuario</span>
+          </button>
+        </div>
       </div>
 
       {invitacion && (
@@ -280,9 +296,9 @@ export default function UsersPanel() {
       )}
 
       {lista.truncado && (
-        <div className="rounded-md border border-amber-300 dark:border-amber-800 bg-amber-50 dark:bg-amber-950/30 p-3 text-xs flex items-start gap-2">
-          <WarningCircle size={15} weight="duotone" className="text-amber-600 flex-shrink-0 mt-px" />
-          <p className="text-amber-900 dark:text-amber-200">
+        <div className="rounded-md border border-warning/30 bg-warning-soft p-3 text-xs flex items-start gap-2">
+          <WarningCircle size={15} weight="duotone" className="text-warning flex-shrink-0 mt-px" />
+          <p className="text-warning-soft-foreground">
             Se muestran <strong>{lista.cargados}</strong> de <strong>{lista.total}</strong> usuarios.
             El buscador solo mira los cargados — buscar sobre el total necesita que el endpoint acepte búsqueda.
           </p>
@@ -306,6 +322,7 @@ export default function UsersPanel() {
           users={lista.visibles}
           projects={projects || []}
           disponibilidad={disponibilidad.porUsuario}
+          bloqueosBrevo={bloqueosBrevo}
           openMenuId={openMenuId}
           onOpenMenu={setOpenMenuId}
           onEdit={(u) => { setOpenMenuId(null); setDialogo({ modo: 'editar', user: u }); }}
@@ -330,7 +347,8 @@ export default function UsersPanel() {
           key={dialogo.modo === 'editar' ? dialogo.user.id : 'nuevo'}
           user={dialogo.modo === 'editar' ? dialogo.user : null}
           projects={projects || []}
-          canResetPassword={esSuperadmin && can('users.contrasena')}
+          // El superadmin, a cualquiera; el admin, a los tutores de sus campus (#246, 09/12).
+          canResetPassword={can('users.contrasena') && (esSuperadmin || (dialogo.modo === 'editar' && esCuentaDeTutor(dialogo.user)))}
           canChangeEmail={esSuperadmin && can('users.empresas')}
           onCheckEmail={() => (dialogo.modo === 'editar' ? avisoCambioCorreo(dialogo.user.id) : Promise.resolve(null))}
           loading={guardando}
@@ -339,6 +357,13 @@ export default function UsersPanel() {
           onResetPassword={reiniciarPassword}
           empresas={esSuperadmin && can('users.empresas') ? empresas : undefined}
           faltaMigracionEmpresas={faltaMigracionEmpresas}
+          bloqueoBrevo={dialogo.modo === 'editar' ? bloqueosBrevo.get(dialogo.user.id) ?? null : null}
+          onDesbloquearBrevo={dialogo.modo === 'editar' && can('users.brevo_desbloquear')
+            ? () => desbloquearEnBrevo(dialogo.user)
+            : undefined}
+          verCambiosDeCorreo={dialogo.modo === 'editar' && can('users.cambios_correo')}
+          verCuentaMoodle={dialogo.modo === 'editar' && can('users.edit')}
+          verCursosMoodle={dialogo.modo === 'editar' && can('tutores.cursos_moodle')}
         />
       )}
 

@@ -8,6 +8,7 @@ import { applyMapping } from '../webhook-tokens/mapeo.js';
 import * as model from './matricula.model.js';
 import { obtenerArchivo, conArchivos } from './admision.archivos.js';
 import { avisarAdmision } from './admision.aviso.js';
+import { telefonoParaGuardar } from '../../shared/utils/normalizePhone.js';
 
 /**
  * EL WEBHOOK DE ADMISIÓN (#198).
@@ -24,8 +25,11 @@ import { avisarAdmision } from './admision.aviso.js';
  *   2. Los documentos (DNI por las dos caras, foto, título, firma), como archivo,
  *      URL o imagen en texto (admision.archivos.js). La firma, transparente y
  *      recortada al trazo, como la del diploma (#349).
- *   3. Se une a la persona: su prospecto por el correo y, si no, por el teléfono;
- *      si no existe, se crea SIN GESTORA (ver `prospectoDe`). Y su venta, si la hay.
+ *   3. Se une a la persona: su prospecto por el correo y, si no, por el móvil (si
+ *      solo hay una ficha con él). Si no tiene ficha, NO se crea ninguna: la
+ *      solicitud se guarda sola (decisión de Diego, 18/11; ver `prospectoDe`). Y su
+ *      venta, si la hay. Su DNI, dirección y país pasan a los datos fiscales de la
+ *      ficha que estén vacíos (`completarDatosFiscales`).
  *   4. El mismo envío dos veces no crea dos matrículas (`envio_huella`).
  *
  * Un documento que no vale (no es imagen ni PDF, pasa de 10 MB, la URL no
@@ -50,7 +54,8 @@ export const DOCUMENTOS = { dni_frente: 'dni', dni_dorso: 'dni_dorso', foto: 'fo
 const CLAVE = { dni: 'dni_doc_key', dni_dorso: 'dni_dorso_key', foto: 'foto_key', titulo: 'titulo_doc_key', firma: 'firma_key' };
 const URL_DOC = { dni: 'dni_doc_url', dni_dorso: 'dni_dorso_url', foto: 'foto_url', titulo: 'titulo_doc_url', firma: 'firma_url' };
 
-const LARGO = { nombre: 200, email: 200, telefono: 50, documento_tipo: 30, dni: 40, pais: 80, curso_solicitado: 255 };
+const LARGO = { nombre: 200, email: 200, telefono: 50, documento_tipo: 30, dni: 40, pais: 80, curso_solicitado: 255,
+  ciudad: 120, codigo_postal: 20 };
 
 /** ¿Es un archivo del multipart o una imagen en texto, no un dato? */
 const esArchivo = (v) => (v && typeof v === 'object' && !Array.isArray(v) && v.__archivo)
@@ -105,36 +110,92 @@ export function huellaDelEnvio(body, archivos = []) {
 }
 
 /**
- * El prospecto de la persona en ese campus: primero por el correo, luego por el
- * teléfono (findDuplicateByEmailOrPhone ya ordena así). Si no existe y llegan
- * nombre y correo, se crea.
- *
- * SIN GESTORA (decidido el 20/10, Diego lo puede cambiar): quien rellena la
- * solicitud de admisión ya se está matriculando, no hay nada que venderle. Si
- * entrara en el reparto, a una gestora le caería «un prospecto nuevo» que ya
- * compró, contaría en su cola y en sus cifras, y podría llamar a alguien ya
- * matriculado. Si existe, se une a su ficha con su gestora de siempre; la
- * solicitud sale igualmente en Matrículas, y se le puede asignar gestora a mano.
+ * El móvil para compararlo: solo los dígitos y, de ellos, los 9 últimos, para que no
+ * importe el prefijo («+34 611 222 333», «0034611222333» y «611222333» son el mismo).
+ * Con menos de 7 dígitos no es un móvil y no une a nadie: null.
  */
-async function prospectoDe(projectId, persona, huella) {
-  if (!persona.email && !persona.telefono) return { leadId: null, creado: false };
-  const existente = await leadModel.findDuplicateByEmailOrPhone(persona.email, persona.telefono, projectId);
-  if (existente) return { leadId: existente.id, creado: false };
-  if (!persona.nombre || !persona.email) return { leadId: null, creado: false };
-  const lead = await leadModel.createLeadWithRoundRobin({
-    projectId,
-    nombre: persona.nombre,
-    email: persona.email,
-    telefono: persona.telefono,
-    productoInteresId: null,
-    notas: 'Creado por la solicitud de admisión',
-    landingUrl: null,
-    utms: { utm_source: 'admision', utm_medium: 'webhook' },
-    customFields: {},
-    skipRoundRobin: true,
-    idempotencyKey: `admision:${huella}`,
-  });
-  return { leadId: lead.id, creado: true };
+export function movilNormalizado(v) {
+  const d = String(v ?? '').replace(/\D/g, '');
+  return d.length >= 7 ? d.slice(-9) : null;
+}
+/** Los dígitos de la columna, en SQL. */
+const DIGITOS_SQL = (col) => `regexp_replace(COALESCE(${col}, ''), '[^0-9]', '', 'g')`;
+
+/**
+ * Las fichas del campus con ese móvil (13/11/2026, Diego: «une por correo o móvil»):
+ * las que acaban en los mismos dígitos. Hasta dos: con una basta saber que hay más.
+ */
+async function fichasPorMovil(projectId, telefono) {
+  const movil = movilNormalizado(telefono);
+  if (!movil) return [];
+  const { rows } = await query(
+    `SELECT l.id FROM leads l
+      WHERE l.project_id = $1 AND l.deleted_at IS NULL
+        AND length(${DIGITOS_SQL('l.telefono')}) >= 7
+        AND right(${DIGITOS_SQL('l.telefono')}, $3) = $2
+      ORDER BY l.created_at DESC, l.id DESC LIMIT 2`, [projectId, movil, movil.length]);
+  return rows.map((r) => r.id);
+}
+
+/**
+ * La ficha de la persona en ese campus, si ya la tiene: primero por el correo y, si
+ * no, por el móvil (`fichasPorMovil`). Si no la tiene, NO se crea.
+ *
+ * LA SOLICITUD DE ADMISIÓN ES RESPALDO DE DATOS PARA MATRICULAR, NO UN PROSPECTO
+ * (Diego, 18/11/2026): «no es para gestionar ni vender; […] solamente es respaldo de
+ * datos», «debe salir para todos los gestores, no asignarse a nadie; es la copia
+ * para cuando las gestoras venden o están a punto de vender, para matricular».
+ * Hasta el 18/11 se creaba un prospecto sin gestora (decisión del 20/10); esos
+ * prospectos se borraron y ya no se crea ninguno. Si la persona tiene ficha (la
+ * gestora que le está vendiendo), la solicitud se une a ella, con su venta y sus
+ * datos fiscales vacíos; si no, se guarda sola (`lead_id` NULL) y la ven todas las
+ * gestoras del campus en Solicitud de admisión, sin que entre en el reparto.
+ */
+async function prospectoDe(projectId, persona) {
+  // POR EL CORREO Y, SI NO, POR EL MÓVIL (13/11/2026). Una solicitud con el teléfono
+  // de otra persona (mal escrito, o compartido en una familia o una centralita) puede
+  // caer en la ficha de esa otra persona, con el DNI y la firma a la vista de su
+  // gestora: pasó en las pruebas del 13/11 con dos fichas reales, y por eso se quitó.
+  // Diego lo vuelve a pedir («une por correo o móvil»), con dos frenos: el correo
+  // manda (se mira antes) y, si el móvil está en MÁS DE UNA ficha del campus, no se
+  // une a ninguna, porque no hay forma de saber cuál es; queda la nota en `interno`.
+  if (persona.email) {
+    const existente = await leadModel.findDuplicateByEmailOrPhone(persona.email, null, projectId);
+    if (existente) return { leadId: existente.id, por: 'correo' };
+  }
+  const porMovil = await fichasPorMovil(projectId, persona.telefono);
+  if (porMovil.length === 1) return { leadId: porMovil[0], por: 'movil' };
+  if (porMovil.length > 1) return { leadId: null, nota: 'movil_en_varias_fichas' };
+  // Sin ficha: la solicitud queda sola, sin prospecto (18/11/2026, ver arriba).
+  return { leadId: null };
+}
+
+/**
+ * Los datos de la solicitud a la ficha fiscal (13/11/2026): el documento, la
+ * dirección, la ciudad, el código postal y el país, SOLO en los que estén vacíos.
+ * Nunca se escribe encima de lo que ya tiene: lo puso la gestora o salió en una
+ * factura, y una solicitud con una errata no lo puede cambiar.
+ *
+ * El país tiene «España» por defecto en la base (migración 090), así que en casi
+ * todas las fichas nunca está vacío. Se cambia solo si sigue con ese valor y la ficha
+ * no tiene ni documento ni dirección fiscal: nadie ha rellenado sus datos fiscales.
+ */
+export async function completarDatosFiscales(leadId, datos) {
+  const v = (x) => (x == null || x === '' ? null : x);
+  const { rowCount } = await query(
+    `UPDATE leads SET
+       identificacion_fiscal = CASE WHEN NULLIF(btrim(identificacion_fiscal), '') IS NULL THEN COALESCE($2, identificacion_fiscal) ELSE identificacion_fiscal END,
+       direccion_fiscal      = CASE WHEN NULLIF(btrim(direccion_fiscal), '') IS NULL THEN COALESCE($3, direccion_fiscal) ELSE direccion_fiscal END,
+       ciudad_fiscal         = CASE WHEN NULLIF(btrim(ciudad_fiscal), '') IS NULL THEN COALESCE($4, ciudad_fiscal) ELSE ciudad_fiscal END,
+       codigo_postal_fiscal  = CASE WHEN NULLIF(btrim(codigo_postal_fiscal), '') IS NULL THEN COALESCE($5, codigo_postal_fiscal) ELSE codigo_postal_fiscal END,
+       pais_fiscal           = CASE WHEN NULLIF(btrim(pais_fiscal), '') IS NULL
+                                      OR (pais_fiscal = 'España' AND NULLIF(btrim(identificacion_fiscal), '') IS NULL
+                                          AND NULLIF(btrim(direccion_fiscal), '') IS NULL)
+                                    THEN COALESCE($6, pais_fiscal) ELSE pais_fiscal END
+     WHERE id = $1 AND deleted_at IS NULL
+       AND COALESCE($2, $3, $4, $5, $6) IS NOT NULL`,
+    [leadId, v(datos.dni), v(datos.direccion), v(datos.ciudad), v(datos.codigo_postal), v(datos.pais)]);
+  return rowCount > 0;
 }
 
 /** La venta de ese prospecto en ese campus que aún no tiene matrícula (la más reciente). */
@@ -179,12 +240,12 @@ const respuesta = (huella, interno) => ({ status: 200, data: { recibido: true, e
 /**
  * Y TARDA LO MISMO PASE LO QUE PASE. La respuesta ya no decía nada, pero el tiempo
  * sí (prueba de caja negra, 24/10): un correo nuevo tardaba unos 10 ms más que uno
- * que ya era prospecto (se crea el prospecto), y una solicitud repetida volvía antes
+ * que ya era prospecto (entonces se creaba el prospecto), y una solicitud repetida volvía antes
  * de descargar sus documentos, así que poniendo de documento un enlace propio se
  * sabía si esa persona ya había mandado la suya. Por eso los documentos se descargan
  * y preparan SIEMPRE, antes de mirar nada de la persona, y desde ahí la respuesta
  * sale a los RESPUESTA_FIJA_MS: lo que depende de si la persona existe (buscarla,
- * crearla, guardar la solicitud) pasa dentro de ese tiempo. Todo sigue en el momento:
+ * unirla a su ficha, guardar la solicitud) pasa dentro de ese tiempo. Todo sigue en el momento:
  * si la base falla, la web recibe el error y puede reenviar, como antes.
  *
  * 500 ms y no 300: guardar una solicitud nueva con documentos grandes (2 × 9 MB) tardó
@@ -235,7 +296,14 @@ export async function recibirAdmision(token, body, archivos = [], opcionesArchiv
     persona.nombre = `${persona.nombre ? `${persona.nombre} ` : ''}${apellidos}`.slice(0, LARGO.nombre);
   }
   if (persona.email) persona.email = persona.email.toLowerCase();
+  // EL TELÉFONO, CON SU PREFIJO (17/11/2026): llegaba «56 912345678» y así iba a la
+  // solicitud, sin «+»: el botón de WhatsApp no funcionaba. El envío tal cual llegó
+  // sigue en `datos_admision`.
+  persona.telefono = telefonoParaGuardar(persona.telefono);
   persona.fecha_nacimiento = fechaDeNacimiento(mapeado.fecha_nacimiento);
+  // La ciudad y el código postal no tienen columna en la matrícula (van en el envío):
+  // solo para los datos fiscales de la ficha (`completarDatosFiscales`).
+  const fiscal = { ciudad: texto(mapeado.ciudad, 'ciudad'), codigo_postal: texto(mapeado.codigo_postal, 'codigo_postal') };
 
   // Los documentos, ANTES de mirar si la persona ya existe (ver RESPUESTA_FIJA_MS), a la
   // vez (un formulario puede mandar cinco enlaces: uno detrás de otro, la web daba el
@@ -244,6 +312,21 @@ export async function recibirAdmision(token, body, archivos = [], opcionesArchiv
   const obtenidos = await Promise.all(pendientes.map(([destino, tipo]) => obtenerArchivo(mapeado[destino], archivos, opcionesArchivo)
     .then((archivo) => (archivo ? prepararDocumento(tipo, archivo) : null))
     .then((archivo) => ({ archivo }), (error) => ({ error }))));
+
+  // UN ENVÍO VACÍO NO ES UNA SOLICITUD (13/11/2026). En Psiko entró una con un único
+  // campo, `_cors`: una petición previa del formulario, sin nada de la persona. Se
+  // guardaba como solicitud vacía y sin ficha. Sin nombre, correo, teléfono, documento
+  // de identidad ni ningún archivo, se contesta 400 y no se guarda nada. No delata a
+  // nadie: no depende de si la persona existe.
+  const hayPersona = ['nombre', 'email', 'telefono', 'dni'].some((c) => persona[c]);
+  const hayDocumento = obtenidos.some((o) => o.archivo);
+  if (!hayPersona && !hayDocumento) {
+    return {
+      status: 400,
+      data: { recibido: false, error: 'Solicitud vacía: falta el nombre, el correo o algún documento.' },
+      interno: { accion: 'vacia' },
+    };
+  }
 
   const salida = Date.now() + (opcionesArchivo.respuestaMs ?? RESPUESTA_FIJA_MS);
   const responder = async (interno) => { await esperarHasta(salida); return respuesta(huella, interno); };
@@ -255,12 +338,20 @@ export async function recibirAdmision(token, body, archivos = [], opcionesArchiv
     if (existente) return responder({ matriculaId: existente.id, accion: 'duplicate_skipped' });
   }
 
-  let prospecto = { leadId: null, creado: false };
+  let prospecto = { leadId: null };
   try {
-    prospecto = await prospectoDe(projectId, persona, huella);
+    prospecto = await prospectoDe(projectId, persona);
   } catch (err) {
     // Sin prospecto la solicitud se guarda igual; se puede vincular después.
-    logger.warn({ err: err.message, projectId }, 'Admisión: no se pudo unir ni crear el prospecto');
+    logger.warn({ err: err.message, projectId }, 'Admisión: no se pudo buscar la ficha de la persona');
+  }
+  if (prospecto.leadId) {
+    try {
+      await completarDatosFiscales(prospecto.leadId, { ...persona, ...fiscal });
+    } catch (err) {
+      // La solicitud se guarda igual: los datos fiscales se pueden poner a mano.
+      logger.warn({ err: err.message, projectId, leadId: prospecto.leadId }, 'Admisión: no se pudieron pasar los datos fiscales a la ficha');
+    }
   }
   let conversionId = await ventaDe(projectId, prospecto.leadId);
 
@@ -325,7 +416,8 @@ export async function recibirAdmision(token, body, archivos = [], opcionesArchiv
     matriculaId: matricula.id,
     accion: 'created',
     leadId: prospecto.leadId,
-    leadCreado: prospecto.creado,
+    unidaPor: prospecto.por || null,
+    nota: prospecto.nota || null,
     conversionId,
     documentos: { guardados, rechazados },
   });

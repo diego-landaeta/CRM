@@ -7,7 +7,7 @@ import { notifyUsers } from '../notifications/notifications.service.js';
 import * as leadModel from '../leads/lead.model.js';
 import * as model from './feedback.model.js';
 import { versionDe } from './cabecera.js';
-import { DISPARADORES } from './motivos.js';
+import { DISPARADORES, MOTIVOS } from './motivos.js';
 import {
   ESCALA, PREGUNTAS, preguntasPara, limpiarRespuestas, textoDeRespuesta, lineaDe, diasHastaVolver,
 } from './preguntas.js';
@@ -31,10 +31,39 @@ import {
  * quedan como «bloqueado», con el motivo, y se cuentan aparte en el panel.
  */
 
-/** A dónde lleva el enlace del correo. /testeo tiene su propia dirección. */
-function baseDeLaEncuesta() {
-  return (process.env.FEEDBACK_BASE_URL || process.env.CRM_BASE_URL || 'http://localhost:5173/crm')
-    .replace(/\/+$/, '');
+/**
+ * A dónde lleva el enlace del correo. /testeo tiene su propia dirección.
+ *
+ * El `localhost` de reserva es SOLO para desarrollo. En producción, sin
+ * FEEDBACK_BASE_URL ni CRM_BASE_URL, el correo salía con un enlace a
+ * localhost que la persona no puede abrir: la encuesta perdida y nadie se
+ * enteraba (#1154). Ahora eso no arranca (`comprobarBaseDeLaEncuesta`) y, si
+ * aun así llegara aquí, falla en vez de mandar el enlace roto.
+ */
+const RESERVA_LOCAL = 'http://localhost:5173/crm';
+
+function baseConfigurada(env = process.env) {
+  return String(env.FEEDBACK_BASE_URL || env.CRM_BASE_URL || '').trim().replace(/\/+$/, '');
+}
+
+export function baseDeLaEncuesta(env = process.env) {
+  const base = baseConfigurada(env);
+  if (base) return base;
+  if (env.NODE_ENV === 'production') {
+    throw new Error('Falta FEEDBACK_BASE_URL o CRM_BASE_URL: el correo de feedback saldría con enlaces a localhost');
+  }
+  return RESERVA_LOCAL;
+}
+
+/**
+ * Al arrancar: en producción, sin la dirección, el servidor no se levanta.
+ * Mejor un arranque que falla y se ve en PM2 que doscientos correos al día con
+ * un enlace que no abre (#1154).
+ */
+export function comprobarBaseDeLaEncuesta(env = process.env) {
+  if (env.NODE_ENV === 'production' && !baseConfigurada(env)) {
+    throw new Error('Falta FEEDBACK_BASE_URL o CRM_BASE_URL en el .env: sin ellas los correos de feedback llevarían enlaces a localhost');
+  }
 }
 
 export function enlaceDe(token, { vista = false } = {}) {
@@ -129,14 +158,38 @@ export function correoDe(d, token, { vista = false } = {}) {
         <a href="${escapar(enlaceDe(token, { vista }))}" style="color:#5b6572;word-break:break-all">${escapar(enlaceDe(token, { vista }))}</a></p>
     </div>
   </div></body></html>`;
-  return { asunto, html };
+  // La parte de TEXTO PLANO (#1154): sin ella el correo era solo HTML, que
+  // algunos filtros puntúan como spam y que los clientes de solo texto no
+  // pueden leer. Brevo la manda como la otra mitad de un `multipart/alternative`.
+  const texto = [
+    ...(vista ? ['VISTA PREVIA: esto es lo que recibirá la persona. Todavía no se le ha enviado.', ''] : []),
+    nombre ? `Hola, ${nombre}:` : 'Hola:',
+    '',
+    `Hace unos días nos pediste información ${d.producto ? `sobre ${d.producto}` : 'sobre nuestro programa'} y no seguiste adelante.`,
+    'Nos ayudaría mucho saber por qué: son dos clics y nos sirve para mejorar.',
+    '',
+    `Contestar: ${enlaceDe(token, { vista })}`,
+    '',
+    'Gracias por tu tiempo,',
+    d.proyecto ? `el equipo de ${d.proyecto}` : 'el equipo',
+    '',
+    '--',
+    'Este correo es automático: no lo contestes, nadie lo leería.',
+  ].join('\n');
+  return { asunto, html, texto };
 }
 
-async function avisarAGestora(envio, { titulo, mensaje }) {
-  if (!envio?.gestora_id) return;
+/**
+ * El aviso, a la gestora del envío salvo que se diga otra (`a`): la respuesta
+ * va a quien tiene que actuar, que es quien lleva ahora al prospecto o quien
+ * recibió el recordatorio (#593).
+ */
+async function avisarAGestora(envio, { titulo, mensaje, a = null }) {
+  const destinataria = a || envio?.gestora_id;
+  if (!destinataria) return;
   try {
     await notifyUsers({
-      targetUserIds: [envio.gestora_id],
+      targetUserIds: [destinataria],
       type: 'feedback',
       title: titulo,
       message: mensaje,
@@ -174,12 +227,13 @@ function remitenteDe(datos) {
 
 /** Manda el correo de una fila ya creada y deja anotado cómo fue. */
 async function mandar(envio, datos) {
-  const { asunto, html } = correoDe(datos, envio.token);
+  const { asunto, html, texto } = correoDe(datos, envio.token);
   const remitente = remitenteDe(datos);
   const correo = {
     to: { email: envio.email, name: datos.nombre || undefined },
     subject: asunto,
     htmlContent: html,
+    textContent: texto,
     tags: ['feedback', envio.disparador],
     projectId: envio.project_id,
     fromEmail: remitente.email,
@@ -188,12 +242,19 @@ async function mandar(envio, datos) {
     clave: `feedback:${envio.lead_id}`,
   };
   // Por la cuenta de Brevo de la marca si la tiene; si no sale con su
-  // remitente, `sendEmail` lo reintenta solo por la del CRM.
-  const r = await sendEmail(correo);
+  // remitente, `sendEmail` lo reintenta solo por la del CRM. Si algo revienta
+  // por el camino, la fila queda «fallido» y no «pendiente» para siempre: así
+  // la vuelta siguiente la reintenta (#593).
+  let r;
+  try {
+    r = await sendEmail(correo);
+  } catch (err) {
+    r = { sent: false, reason: 'ERROR', message: err.message };
+  }
 
   let fila;
   if (r?.sent || r?.reason === 'YA_ENVIADO') {
-    fila = await model.marcarEnvio(envio.id, { estado: 'enviado', enviado: true });
+    fila = await model.marcarEnvio(envio.id, { estado: 'enviado', enviado: true, intento: true });
     await apuntarEnSuHistorial(envio.lead_id,
       `📨 Correo de feedback enviado («¿por qué has desistido?») · ${DISPARADORES[envio.disparador]}`);
     await avisarAGestora(fila, {
@@ -201,10 +262,10 @@ async function mandar(envio, datos) {
       mensaje: `A ${datos.nombre || 'un prospecto'}: le preguntamos por qué no siguió (${DISPARADORES[envio.disparador].toLowerCase()}).`,
     });
   } else if (r?.reason === 'FRENO_DE_PRUEBAS') {
-    fila = await model.marcarEnvio(envio.id, { estado: 'bloqueado', nota: r.detalle || 'Freno de correos de pruebas' });
+    fila = await model.marcarEnvio(envio.id, { estado: 'bloqueado', nota: r.detalle || 'Freno de correos de pruebas', intento: true });
   } else {
     fila = await model.marcarEnvio(envio.id, {
-      estado: 'fallido', nota: r?.message || r?.reason || 'Brevo no lo aceptó' });
+      estado: 'fallido', nota: r?.message || r?.reason || 'Brevo no lo aceptó', intento: true });
     logger.warn({ leadId: envio.lead_id, r }, 'feedback: el correo no salió');
   }
   return fila;
@@ -251,11 +312,12 @@ async function mandarVistaPrevia(envio, datos, userId) {
   const { rows } = await query('SELECT email, nombre FROM users WHERE id = $1', [userId]);
   const quien = rows[0];
   if (!quien?.email) return;
-  const { asunto, html } = correoDe(datos, envio.token, { vista: true });
+  const { asunto, html, texto } = correoDe(datos, envio.token, { vista: true });
   await sendEmail({
     to: { email: quien.email, name: quien.nombre },
     subject: `[Vista previa] ${asunto}`,
     htmlContent: html,
+    textContent: texto,
     fromName: remitenteDe(datos).nombre,
     tags: ['feedback', 'vista-previa'],
     projectId: envio.project_id,
@@ -281,7 +343,11 @@ export async function noEnviar(leadId, userId) {
   if (!envio || envio.estado !== 'revision') {
     throw new AppError('Este correo ya no está pendiente de revisar', 409, 'NO_PENDIENTE');
   }
-  const fila = await model.marcarEnvio(envio.id, { estado: 'cancelado', nota: `Descartado por el usuario ${userId}` });
+  // Con el NOMBRE de quien lo decidió: la ficha enseñaba «Descartado por el
+  // usuario 12», que no le dice nada a nadie (#1154).
+  const { rows } = await query('SELECT nombre FROM users WHERE id = $1', [userId]);
+  const fila = await model.marcarEnvio(envio.id, {
+    estado: 'cancelado', nota: `lo descartó ${rows[0]?.nombre || 'alguien del equipo'} tras revisarlo` });
   await apuntarEnSuHistorial(leadId, '🚫 Correo de feedback preparado y NO enviado', userId);
   return fila;
 }
@@ -325,6 +391,11 @@ export async function responder(token, { motivo, comentario, respuestas = {} } =
   const f = await model.porToken(token);
   if (!f) throw new AppError('Este enlace no es válido', 404, 'NOT_FOUND');
   if (f.respondido_at) return { ya: true };
+  // Solo cuenta lo que se le mandó a la persona. La vista previa («quiero
+  // verlo») lleva el token de verdad y solo el navegador impedía contestarla:
+  // una respuesta así sumaba en «Por qué no compran» y no en «Respondidos»,
+  // y las cifras dejaban de cuadrar (#593).
+  if (f.estado !== 'enviado') throw new AppError('Esta encuesta no está abierta', 409, 'NO_ABIERTA');
   const fila = await model.guardarRespuesta(f.id, { motivo: r.motivo, comentario: r.motivo_otro || null, respuestas: r });
   if (!fila) return { ya: true };
   // En su historial, TODO lo que contestó, pregunta a pregunta y tal como se
@@ -342,10 +413,11 @@ export async function responder(token, { motivo, comentario, respuestas = {} } =
   const comento = r.comentarios ? ` · comentó: «${corto(r.comentarios)}»` : '';
   // «Que me contacte más adelante»: a la agenda de su gestora, el día que eligió.
   let volver = '';
+  let rec = null;
   if (r.avisar === 'si') {
     const avisar = PREGUNTAS.find((p) => p.clave === 'avisar');
     const cuando = avisar.sub.opciones.find((o) => o.clave === r.avisar_cuando)?.texto.toLowerCase() || 'sin decir cuándo';
-    const rec = await model.agendarVuelta(f.lead_id, {
+    rec = await model.agendarVuelta(f.lead_id, {
       dias: diasHastaVolver(r),
       nota: `📅 Volver a contactar: lo pidió en la encuesta de feedback (${cuando}). No siguió por: ${textoDeRespuesta('motivo', r.motivo, r.motivo_otro)}`,
       gestoraDelEnvio: f.gestora_id,
@@ -353,16 +425,21 @@ export async function responder(token, { motivo, comentario, respuestas = {} } =
       logger.warn({ err: err.message, leadId: f.lead_id }, 'feedback: no se pudo agendar la vuelta');
       return null;
     });
+    const deBaja = rec && rec.disponible === false ? ' (su gestora no está disponible ahora: habría que reasignarlo)' : '';
     await apuntarEnSuHistorial(f.lead_id, rec
-      ? `📅 Pidió que le volvamos a contactar (${cuando}): recordatorio puesto para el ${rec.dia}.`
+      ? `📅 Pidió que le volvamos a contactar (${cuando}): recordatorio puesto para el ${rec.dia}${deBaja}.`
       : `📅 Pidió que le volvamos a contactar (${cuando}), pero no tiene gestora: no se ha podido agendar.`);
     volver = rec
       ? ` · quiere que le vuelvas a contactar: lo tienes en recordatorios para el ${rec.dia}`
       : ' · quiere que le vuelvan a contactar';
   }
+  // A quien tiene el recordatorio o, si no lo hay, a quien lleva ahora al
+  // prospecto: si lo reasignaron después del envío, la de antes recibía «lo
+  // tienes en recordatorios» de un recordatorio que estaba en otra agenda (#593).
   await avisarAGestora(fila, {
     titulo: 'Te han contestado al feedback',
     mensaje: `${f.lead_nombre || 'Un prospecto'}: ${textoDeRespuesta('motivo', r.motivo, r.motivo_otro)}${nota}${volver}${comento}`,
+    a: rec?.created_by || f.responsable_actual || null,
   });
   return { ya: false };
 }
@@ -380,9 +457,14 @@ export function resumenDePreguntas(contestadas) {
       .filter((x) => x.v !== undefined);
     const base = { clave: p.clave, tipo: p.tipo, texto: textos[i].texto, respondieron: valores.length };
     const escrito = p.tipo === 'texto' ? p.clave : `${p.clave}_otro`;
-    const escritos = p.escribir || p.tipo === 'texto'
-      ? contestadas
-        .filter((c) => (c.respuestas || {})[escrito])
+    const conTexto = p.escribir || p.tipo === 'texto'
+      ? contestadas.filter((c) => (c.respuestas || {})[escrito])
+      : null;
+    // Se enseñan los 40 últimos, pero se dice cuántos escribieron en total: el
+    // panel ponía «40 de 120 respuestas» como si solo hubieran escrito 40 (#593).
+    if (conTexto) base.escritos_total = conTexto.length;
+    const escritos = conTexto
+      ? conTexto
         .slice(0, 40)
         .map((c) => ({
           texto: c.respuestas[escrito], lead_id: c.lead_id, lead_nombre: c.lead_nombre,
@@ -417,6 +499,99 @@ export function resumenDePreguntas(contestadas) {
   }).flat();
 }
 
+const FECHA = /^\d{4}-\d{2}-\d{2}$/;
+
+/**
+ * Una fecha AAAA-MM-DD que exista de verdad, o null. El formato solo no basta:
+ * `2026-02-30` pasaba y PostgreSQL tumbaba el panel con un 500 (#593, punto 20).
+ */
+export function fechaValida(texto) {
+  if (!FECHA.test(texto || '')) return null;
+  const [a, m, d] = texto.split('-').map(Number);
+  const f = new Date(Date.UTC(a, m - 1, d));
+  return f.getUTCFullYear() === a && f.getUTCMonth() === m - 1 && f.getUTCDate() === d ? texto : null;
+}
+
+/**
+ * Las cifras del panel de Feedback, ya montadas: totales con la tasa, cada
+ * desglose y el resumen pregunta a pregunta.
+ *
+ * La usan la pantalla (`GET /api/feedback/panel`) y el MCP (informe
+ * «feedback»). Antes el MCP llamaba al modelo a pelo: no traía la tasa ni la
+ * nota media de cada pregunta, y sí las respuestas en bruto, así que Claude
+ * tenía que calcularlas por su cuenta y no siempre le salían igual (#1154).
+ */
+export async function resumenDelPanel(filtros) {
+  const { contestadas, ...datos } = await model.panel(filtros);
+  const totales = datos.totales;
+  return {
+    ...datos,
+    totales: {
+      ...totales,
+      tasa: totales.enviados ? Math.round((totales.respondidos * 1000) / totales.enviados) / 10 : 0,
+    },
+    motivos: MOTIVOS,
+    // Pregunta a pregunta: cuántos eligieron cada cosa y lo que escribieron.
+    preguntas: resumenDePreguntas(contestadas),
+    disparadores: DISPARADORES,
+  };
+}
+
+/**
+ * Una celda de CSV, entre comillas y a salvo de fórmulas: lo escribe gente de
+ * fuera (la encuesta es pública), y un comentario `=HYPERLINK(…)` se abría en
+ * Excel como fórmula. Igual que `celdaCsv` del frontend (#593).
+ */
+const PELIGRO = /^[=+\-@\t\r]/;
+const BOM = String.fromCharCode(0xFEFF);
+export function celdaCsv(v) {
+  let s = String(v ?? '');
+  if (typeof v === 'string' && PELIGRO.test(s)) s = `'${s}`;
+  return `"${s.replace(/"/g, '""')}"`;
+}
+
+export const SEPARADOR_CSV = ';';
+export const CABECERA_CSV = ['Fecha', 'Campus', 'Gestora', 'Motivo', 'Puntuación', 'Comentario'];
+
+/**
+ * El CSV de las respuestas del panel (#1157): fecha (en que contestó, hora de
+ * Madrid), campus, gestora, motivo, puntuación (la nota de atención, 1 a 5) y
+ * comentario. Sin correo, teléfono ni token: el modelo ni los pide.
+ *
+ * Comentario: «Deja tus comentarios» y, tras una nota de 3 o menos, lo que
+ * contó de la atención. Lo escrito en «Otro motivo» va con el motivo. Las
+ * respuestas de la encuesta de antes solo traen `motivo` y `comentario` (que
+ * era el «Otro motivo»).
+ */
+export function respuestasEnCsv(filas) {
+  // Punto y coma, como el Registro (#1269): con coma, un Excel en español
+  // abierto con doble clic lo metía todo en una columna.
+  const lineas = [CABECERA_CSV.map(celdaCsv).join(SEPARADOR_CSV)];
+  for (const f of filas) {
+    const r = f.respuestas || {};
+    const motivo = r.motivo ?? f.motivo;
+    const motivoOtro = r.motivo_otro ?? f.comentario;
+    const nota = Number.isInteger(Number(r.nota_atencion)) && r.nota_atencion != null ? Number(r.nota_atencion) : '';
+    const comentario = [
+      r.nota_atencion_otro ? `Sobre la atención: ${r.nota_atencion_otro}` : null,
+      r.comentarios || null,
+    ].filter(Boolean).join(' · ');
+    lineas.push([
+      f.fecha || '', f.campus || '', f.gestora || 'Sin gestora',
+      motivo ? textoDeRespuesta('motivo', motivo, motivoOtro) : '',
+      nota, comentario,
+    ].map(celdaCsv).join(SEPARADOR_CSV));
+  }
+  // Con BOM: sin él, Excel abre las tildes como «Ã³».
+  return `${BOM}${lineas.join('\r\n')}\r\n`;
+}
+
+/** Las respuestas filtradas, ya en CSV, y cuántas son. */
+export async function exportarRespuestas(filtros) {
+  const filas = await model.respuestasParaExportar(filtros);
+  return { csv: respuestasEnCsv(filas), total: filas.length, tope: model.TOPE_EXPORTAR };
+}
+
 /** El proceso del 7.º día: una vuelta. Devuelve cuántos se pidieron. */
 /**
  * El 7.º día, en TANDAS (Diego, 28/09: «máximo 200 correos diarios, así que
@@ -427,17 +602,73 @@ export function resumenDePreguntas(contestadas) {
 export async function vueltaDelDia7({ pila = 25, tope = 200, maxDias = 30, inicio = null } = {}) {
   const hoy = await model.correosDeHoy();
   const hueco = Math.max(0, Math.min(pila, tope - hoy));
-  if (!hueco) return { candidatos: 0, pedidos: 0, hoy, tope };
-  const ids = await model.candidatosDelDia7({ tope: hueco, maxDias, inicio });
+  if (!hueco) return { candidatos: 0, pedidos: 0, reintentos: 0, hoy, tope };
+
+  // Los que NO salieron, contados aparte (#1154). Antes un correo que Brevo
+  // rechazaba contaba como «pedido» y la vuelta terminaba bien: el monitor de
+  // tareas la pintaba en verde aunque no saliera ninguno.
+  const fallos = { n: 0, ultimo: null };
+  const anotarFallo = (motivo) => { fallos.n += 1; fallos.ultimo = String(motivo || 'sin motivo'); };
+
+  // Primero lo que se quedó sin salir: esa persona lleva más esperando (#593).
+  const reintentos = await reintentar(hueco, anotarFallo);
+  const quedan = hueco - reintentos;
+
+  const ids = quedan > 0 ? await model.candidatosDelDia7({ tope: quedan, maxDias, inicio }) : [];
   let pedidos = 0;
   for (const id of ids) {
     try {
-      if (await pedirFeedback(id, 'dia7')) pedidos += 1;
+      const fila = await pedirFeedback(id, 'dia7');
+      if (fila) pedidos += 1;
+      if (fila?.estado === 'fallido') anotarFallo(fila.nota_envio);
     } catch (err) {
+      anotarFallo(err.message);
       logger.warn({ err: err.message, leadId: id }, 'feedback: fallo pidiéndolo al 7.º día');
     }
   }
-  return { candidatos: ids.length, pedidos, hoy: hoy + pedidos, tope };
+  return {
+    candidatos: ids.length, pedidos, reintentos, fallidos: fallos.n, ultimoFallo: fallos.ultimo,
+    hoy: hoy + pedidos + reintentos, tope,
+  };
+}
+
+/**
+ * Lo que el monitor de tareas tiene que ver de una vuelta del 7.º día: si algún
+ * correo no salió, la vuelta es un fallo, con cuántos y el último motivo. Si
+ * salieron todos, null (#1154).
+ */
+export function falloDeLaVuelta(r) {
+  if (!r?.fallidos) return null;
+  const cuantos = r.fallidos === 1 ? '1 correo de feedback no salió' : `${r.fallidos} correos de feedback no salieron`;
+  return `${cuantos}: ${r.ultimoFallo || 'sin motivo'}`;
+}
+
+/**
+ * Vuelve a mandar los que fallaron o se quedaron a medias. Antes, la persona
+ * ya tenía fila y el día 7 la saltaba: si Brevo caía una tarde, esas personas
+ * se quedaban sin encuesta para siempre (#593). Si entretanto compró o ya la
+ * recibió por otra ficha, no se manda: queda «cancelado» y dicho por qué.
+ */
+async function reintentar(tope, anotarFallo = () => {}) {
+  const filas = await model.reintentables({ tope });
+  let hechos = 0;
+  for (const envio of filas) {
+    try {
+      if (!(await model.sigueTocandole(envio.lead_id))) {
+        await model.marcarEnvio(envio.id, { estado: 'cancelado', nota: 'No se reintenta: ya compró o ya la recibió por otra ficha' });
+        continue;
+      }
+      const datos = await model.datosDelLead(envio.lead_id);
+      if (!datos || datos.deleted_at || datos.es_prueba) continue;
+      const fila = await mandar(envio, datos);
+      hechos += 1;
+      if (fila?.estado === 'fallido') anotarFallo(fila.nota_envio);
+    } catch (err) {
+      anotarFallo(err.message);
+      logger.warn({ err: err.message, leadId: envio.lead_id }, 'feedback: fallo reintentándolo');
+    }
+  }
+  return hechos;
 }
 
 export { model };

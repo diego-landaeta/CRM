@@ -2,6 +2,7 @@ import { useState, useEffect, useRef, Suspense, lazy } from 'react';
 import { Outlet, useLocation, useNavigate } from 'react-router-dom';
 import Sidebar from './Sidebar';
 import Toaster from './Toaster';
+import ErrorBoundary from './ErrorBoundary';
 import CommandPalette from './CommandPalette';
 import { List, X } from '@phosphor-icons/react';
 import { cn } from '@/shared/lib/utils';
@@ -11,9 +12,10 @@ import { useAuth } from '@/contexts/AuthContext';
 import { tieneWhatsapp } from '@/shared/lib/roles';
 import NeedsProjectBanner from '@/shared/components/ui/NeedsProjectBanner';
 import EmptyState from '@/shared/components/ui/EmptyState';
-import { LockKey } from '@phosphor-icons/react';
+import { LockKey, Key } from '@phosphor-icons/react';
 import usePermission from '@/shared/hooks/usePermission';
-import { rutaPermitida } from './Sidebar';
+import { rutaPermitida, permisoQueFalta } from './Sidebar';
+import { abrirPedirAcceso } from '@/modules/soporte/lib/accesos';
 
 // Rutas que SÍ funcionan en modo "Todos los proyectos" (vista global).
 // El resto requiere un proyecto concreto (catálogo, settings, finanzas, etc.).
@@ -40,6 +42,9 @@ const ALL_PROJECTS_OK = [
   // Consultas de alumnos (#188, #189): cada fila dice de qué campus es, y el
   // tutor ve lo suyo sin mirar la cabecera.
   /^\/consultas(?:\/.*)?$/,
+  // Incidencias (#253): con una empresa o «Todos», las de sus campus; cada
+  // fila dice de dónde es, y el servidor recorta a cada uno lo suyo.
+  /^\/incidencias$/,
   // Feedback (#170): sin campus ni empresa, el servidor suma todos los que ve
   // cada uno (sin los de pruebas). Diego, 02/11: «el panel de feedback está
   // fallando»: con «Todos los proyectos» salía «Selecciona un proyecto».
@@ -63,7 +68,18 @@ const ALL_PROJECTS_OK = [
   // con ámbito «toda la empresa» (migración 206) y la pantalla y el servidor ya lo
   // resuelven. El muro lo dejaba usable solo con un campus elegido. Diego, 19/10: «los
   // webhooks en producción solo se ven por campus y debe ser por empresa».
-  /^\/conexion\/webhook-transferencias$/,
+  /^\/conexion\/webhooks\/transferencias\/?$/,
+  // Su dirección de antes (#690) redirige a la de arriba; si el muro la parara,
+  // los enlaces viejos (Novedades, marcadores) se quedarían en «elige un campus».
+  /^\/conexion\/webhook-transferencias\/?$/,
+  // Las de antes de Make y de los webhooks de prospectos (#690), solo para que
+  // redirijan: los avisos de Make enlazan `/captacion/make/:id`. Adonde llevan
+  // sí es de un campus, y el muro lo pide ahí, ya con la dirección nueva.
+  /^\/captacion\/(?:make|webhooks)(?:\/\d+)?\/?$/,
+  // El resumen de Conexión › Webhooks (#690): con una empresa o «Todos», los
+  // webhooks de sus campus, cada uno con el suyo. Las pestañas de prospectos y
+  // Make siguen siendo de un campus: se montan para uno.
+  /^\/conexion\/webhooks\/?$/,
   // Asignación de leads: con «todos», todas las configuraciones y decisiones que ve cada uno.
   /^\/conexion\/asignacion-leads$/,
   // El botón de WhatsApp de la web: con una empresa o «Todos», sus pulsaciones
@@ -141,6 +157,10 @@ const ALL_PROJECTS_OK = [
   // campus menos los de pruebas. Sincronizar Stripe o crear una nómina sigue
   // pidiendo UN campus: cada uno tiene su cuenta y sus nóminas.
   /^\/finanzas\/pagos-stripe$/,
+  // Disputas de Stripe (#396): por empresa y por campus, en los de quien mira.
+  /^\/finanzas\/disputas$/,
+  // Conciliación (#905) y sus pestañas: sin campus, los de quien mira (el servidor recorta).
+  /^\/finanzas\/conciliacion(?:\/[a-z-]+)?$/,
   /^\/finanzas\/nominas$/,
   // #218, tanda 3: pantallas de UN campus que, con una empresa o «Todos», ya no
   // se tapian: piden el campus DENTRO (Proceso comercial, Buscar duplicados,
@@ -150,6 +170,9 @@ const ALL_PROJECTS_OK = [
   /^\/prospectos\/duplicados$/,
   /^\/prospectos\/revision-duplicados$/,
   /^\/meta-ads$/,
+  /^\/google-analytics$/, // CRM#55: pide el campus dentro, como Meta Ads
+  /^\/trafico-organico$/, // CRM#36: pide el campus dentro, como Google Analytics
+  /^\/google-ads$/, // CRM#54: pide el campus dentro, como Meta Ads
   /^\/chat-ia$/,
   /^\/conexion\/moodle(?:\/\d+)?$/,
   // CRM#632 (auditoría del 03/11): el admin con varios campus se quedaba en el
@@ -215,7 +238,15 @@ const CON_SOCIEDAD_OK = [
   // con ámbito «toda la empresa» (migración 206) y la pantalla y el servidor ya lo
   // resuelven. El muro lo dejaba usable solo con un campus elegido. Diego, 19/10: «los
   // webhooks en producción solo se ven por campus y debe ser por empresa».
-  /^\/conexion\/webhook-transferencias$/,
+  /^\/conexion\/webhooks\/transferencias\/?$/,
+  // Su dirección de antes (#690), que redirige a la de arriba, y las de Make y
+  // los webhooks de prospectos (redirigen; el muro se pide ya en la nueva).
+  /^\/conexion\/webhook-transferencias\/?$/,
+  /^\/captacion\/(?:make|webhooks)(?:\/\d+)?\/?$/,
+  // El resumen de Conexión › Webhooks (#690): con una empresa o «Todos», los
+  // webhooks de sus campus, cada uno con el suyo. Las pestañas de prospectos y
+  // Make siguen siendo de un campus: se montan para uno.
+  /^\/conexion\/webhooks\/?$/,
   // Asignación de leads (CRM#513): con una empresa, sus configuraciones y las
   // decisiones de sus campus, con un filtro de campus. Diego, 28/10: «tengo que
   // verlo por empresa y campus».
@@ -370,6 +401,8 @@ const CON_SOCIEDAD_OK = [
   /^\/finanzas\/por-pagar$/,
   /^\/finanzas\/comisiones$/,
   /^\/finanzas\/pagos-stripe$/,
+  /^\/finanzas\/disputas$/,
+  /^\/finanzas\/conciliacion(?:\/[a-z-]+)?$/,
   /^\/finanzas\/pendiente-facturar$/,
   // Nominas. Las paga la SOCIEDAD, asi que verlas campus a campus obligaba a
   // sumar siete pantallas a mano. Leer acepta varios; crear una nomina,
@@ -391,6 +424,9 @@ const CON_SOCIEDAD_OK = [
   /^\/prospectos\/duplicados$/,
   /^\/prospectos\/revision-duplicados$/,
   /^\/meta-ads$/,
+  /^\/google-analytics$/, // CRM#55: pide el campus dentro, como Meta Ads
+  /^\/trafico-organico$/, // CRM#36: pide el campus dentro, como Google Analytics
+  /^\/google-ads$/, // CRM#54: pide el campus dentro, como Meta Ads
   /^\/chat-ia$/,
   /^\/conexion\/moodle(?:\/\d+)?$/,
   // CRM#632 (auditoría del 03/11): el admin con varios campus se quedaba en el
@@ -439,12 +475,26 @@ function PantallaConPermiso({ pathname, children }) {
   // Sin el mapa de permisos todavía (al entrar), `can` dice que no a todo: no se
   // decide nada hasta que llegue, o saldría un «No tienes acceso» falso.
   if (!permissions || rutaPermitida(pathname, can)) return children;
+  // CRM#820: en vez de «pídeselo a un administrador» (¿a quién, por dónde?), el
+  // botón pide ESE permiso a soporte, con su clave ya puesta.
+  const falta = permisoQueFalta(pathname, can);
   return (
     <div className="p-6 max-w-2xl mx-auto">
       <EmptyState
         icon={LockKey}
         title="No tienes acceso a esta pantalla"
-        description="Si crees que deberías verla, pídeselo a un administrador."
+        description={falta
+          ? `Te falta el permiso «${falta}». Si lo necesitas, pídeselo a soporte: lo preparan y lo confirma quien pueda darlo.`
+          : 'Si crees que deberías verla, pídeselo a soporte: lo preparan y lo confirma quien pueda darlo.'}
+        action={(
+          <button
+            type="button"
+            onClick={() => abrirPedirAcceso(falta ? { tipo: 'permiso', permiso: falta } : {})}
+            className="inline-flex items-center gap-1.5 h-9 px-3 rounded-md bg-primary text-primary-foreground text-sm font-semibold hover:opacity-90"
+          >
+            <Key size={14} weight="bold" /> {falta ? 'Pedir este permiso' : 'Pedir acceso o permiso'}
+          </button>
+        )}
       />
     </div>
   );
@@ -469,6 +519,8 @@ function AllProjectsGuard({ pathname, children }) {
 }
 
 import Topbar from './Topbar';
+import PresentadorRecorrido from './PresentadorRecorrido';
+import RecorridoDeLaDireccion from './RecorridoDeLaDireccion';
 import { CabeceraProvider } from './CabeceraContext';
 
 const FloatingDock = lazy(() => import('./FloatingDock'));
@@ -477,6 +529,9 @@ const PWAInstallPrompt = lazy(() => import('./PWAInstallPrompt'));
 const PWAUpdatePrompt = lazy(() => import('./PWAUpdatePrompt'));
 const KeyboardShortcutsModal = lazy(() => import('./KeyboardShortcutsModal'));
 const OfflineBanner = lazy(() => import('./OfflineBanner'));
+const PedirAcceso = lazy(() => import('@/modules/soporte/components/PedirAcceso'));
+// Facturación pausada por la auditoría (#765): solo superadmin y admin, en todas las pantallas.
+const AvisoFacturacionPausada = lazy(() => import('@/modules/invoices/components/AvisoFacturacionPausada'));
 // Avisa de una llamada de WhatsApp desde cualquier pantalla del CRM. Va aqui
 // y no en el modulo de WhatsApp a proposito: la llamada se pierde justo
 // cuando la gestora esta en otra parte y el movil no lo tiene delante.
@@ -493,7 +548,7 @@ const NEW_ACTIONS = {
   '/clientes': { url: '/prospectos?new=1', label: 'prospecto' },
   '/productos': { url: '/productos?new=1', label: 'producto' },
   '/captacion': { url: '/captacion?new=1', label: 'formulario' },
-  '/captacion/webhooks': { url: '/captacion/webhooks?new=1', label: 'webhook' },
+  '/conexion/webhooks/prospectos': { url: '/conexion/webhooks/prospectos?new=1', label: 'webhook' },
   '/secuencias-email': { url: '/secuencias-email?new=1', label: 'secuencia' },
   // Egresos vive en /finanzas/egresos: /accounting/expenses no existe en este CRM (#227).
   '/finanzas/egresos': { url: '/finanzas/egresos?new=1', label: 'egreso' },
@@ -513,11 +568,12 @@ const G_TARGETS = {
 };
 
 export default function AppLayout() {
-  const { permissions } = useAuth();
+  const { permissions, user } = useAuth();
   // Quien no tiene WhatsApp —el colaborador (QA del 07/10), el tutor (QA del
   // 22/10)…— recibe un 403 del servidor, y estos avisos preguntaban cada pocos
   // segundos. Se decide con el mismo criterio que el servidor: su permiso (#423).
-  const sinWhatsapp = !tieneWhatsapp(permissions);
+  // Y la casilla «usa WhatsApp» de su ficha (23/11): apagada, tampoco.
+  const sinWhatsapp = !tieneWhatsapp(permissions, user);
   const [mobileOpen, setMobileOpen] = useState(false);
   const [collapsed, setCollapsed] = useState(() => {
     try { return localStorage.getItem(COLLAPSED_KEY) === '1'; } catch { return false; }
@@ -606,12 +662,16 @@ export default function AppLayout() {
     }
 
     function onOpenShortcuts() { setShortcutsOpen(true); }
+    // El recorrido general en el móvil abre antes el menú (CRM#1012).
+    function onAbrirMenu() { setMobileOpen(true); }
 
     window.addEventListener('keydown', onKey);
     window.addEventListener('crm:open-shortcuts', onOpenShortcuts);
+    window.addEventListener('crm:abrir-menu', onAbrirMenu);
     return () => {
       window.removeEventListener('keydown', onKey);
       window.removeEventListener('crm:open-shortcuts', onOpenShortcuts);
+      window.removeEventListener('crm:abrir-menu', onAbrirMenu);
       clearGPending();
     };
   }, [navigate, pathname]);
@@ -664,6 +724,10 @@ export default function AppLayout() {
       */}
       <div className={cn('transition-[margin] duration-200', collapsed ? 'lg:ml-16' : 'lg:ml-64')}>
         <Topbar onAbrirMenu={() => setMobileOpen(true)} />
+        {/* El recorrido que se pide con «Recorrido» en la cabecera (CRM#1012). */}
+        <PresentadorRecorrido />
+        {/* «Ver recorrido» desde Novedades: abre el de ?recorrido= al llegar (3.0.0). */}
+        <RecorridoDeLaDireccion />
         {/* El `p-4` del movil lo anulan a mano dos pantallas que van de borde a borde:
             el chat de WhatsApp (chat.css, `margin: -16px`) y Mensajes (`-m-4`).
             Si cambia este relleno, hay que cambiarlas tambien. */}
@@ -674,6 +738,11 @@ export default function AppLayout() {
           tabIndex={-1}
           className="p-4 lg:p-6 xl:p-8 focus:outline-none"
         >
+        {/* El aviso de la facturación pausada (#765). Fuera del `key` de la ruta:
+            no parpadea al cambiar de pantalla. Sin permiso o apagada, no pinta nada. */}
+        <Suspense fallback={null}>
+          <AvisoFacturacionPausada />
+        </Suspense>
         <Suspense fallback={
           <div className="flex items-center justify-center py-20">
             <div className="w-8 h-8 border-4 border-primary/30 border-t-primary rounded-full animate-spin" />
@@ -681,11 +750,15 @@ export default function AppLayout() {
         }>
           {/* Fade-in suave en cada cambio de ruta — key={pathname} fuerza remount */}
           <div key={pathname} className="animate-in fade-in duration-200">
-            <PantallaConPermiso pathname={pathname}>
-              <AllProjectsGuard pathname={pathname}>
-                <Outlet />
-              </AllProjectsGuard>
-            </PantallaConPermiso>
+            {/* Una pantalla que revienta no se lleva el menú, y al cambiar de
+                pantalla el aviso se va: el `key` lo vuelve a montar (CRM#625). */}
+            <ErrorBoundary dentro>
+              <PantallaConPermiso pathname={pathname}>
+                <AllProjectsGuard pathname={pathname}>
+                  <Outlet />
+                </AllProjectsGuard>
+              </PantallaConPermiso>
+            </ErrorBoundary>
           </div>
           </Suspense>
         </main>
@@ -714,6 +787,11 @@ export default function AppLayout() {
       </Suspense>
       <Suspense fallback={null}>
         <OfflineBanner />
+      </Suspense>
+      {/* «Pedir acceso o permiso» (CRM#820): se abre desde el menú de usuario y
+          desde «No tienes acceso», en cualquier pantalla. */}
+      <Suspense fallback={null}>
+        <PedirAcceso />
       </Suspense>
       {!sinWhatsapp && (
         <Suspense fallback={null}>

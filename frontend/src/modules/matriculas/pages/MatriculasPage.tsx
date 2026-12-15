@@ -16,6 +16,8 @@ import WebhooksTab from '../components/WebhooksTab';
 import MatriculaDetail from '../components/MatriculaDetail';
 import { CERTIFEX_PANEL } from '@/shared/lib/certifexPanel';
 import { ponerAmbito, TODOS_LOS_PROYECTOS } from '@/shared/lib/ambitoInforme';
+// El recorrido guiado del listado (#941, tanda G). Certificaciones y Diplomas no lo llevan: son de Certifex.
+import VerRecorrido from '@/shared/components/ui/VerRecorrido';
 
 // Certificaciones (Certifex). Diego, 30/09: «meterlo en la parte de matrículas en
 // una subsección que sea certificaciones [...] cuando alguien termina la formación,
@@ -83,13 +85,29 @@ export default function MatriculasPage() {
   const nombreAmbito = activeIssuerId ? (activeIssuer?.nombre || 'esta empresa')
     : campusElegido ? (campusElegido.nombre || 'este campus') : 'todos los campus';
   const { can, tieneRol } = usePermission();
-  const [tab, setTab] = useState('list');
   // Certificaciones tiene dirección propia (/clientes/matriculas/certificaciones):
   // la campana enlaza ahí y no depende del proyecto elegido, porque Certifex va por
   // campus de Certifex, no por proyecto del CRM.
   const location = useLocation();
   const navigate = useNavigate();
   const [params, setParams] = useSearchParams();
+  // `?pestana=webhooks` abre la de webhooks: el apartado Conexión › Webhooks (#690)
+  // enlaza aquí el de admisión. Al pasar a otra pestaña se quita de la dirección,
+  // para que recargar no devuelva a la de webhooks.
+  const [tab, setTab] = useState(() => (params.get('pestana') === 'webhooks' ? 'webhooks' : 'list'));
+  useEffect(() => {
+    if (params.get('pestana') === 'webhooks') setTab('webhooks');
+  }, [params]);
+  useEffect(() => {
+    // En Certificaciones y Diplomas, `pestana` es la suya (la de Diplomas: «Emitidos»,
+    // la ficha `?pestana=emitidos&exp=…`): no se toca (CRM#1423).
+    if (enCertifex) return;
+    if (tab !== 'webhooks' && params.has('pestana')) {
+      const sin = new URLSearchParams(params);
+      sin.delete('pestana');
+      setParams(sin, { replace: true });
+    }
+  }, [tab]); // eslint-disable-line react-hooks/exhaustive-deps
   // Certificaciones y Diplomas (Certifex) se encienden por configuración
   // (VITE_CERTIFEX_PANEL, ver shared/lib/certifexPanel.ts): apagadas en producción
   // mientras no se enlace Certifex; apagadas, la dirección cae en el listado.
@@ -224,21 +242,27 @@ export default function MatriculasPage() {
   }
 
   return (
-    <div className="space-y-5 pb-8">
+    /* El margen de scroll de lo que señala el recorrido (#941, tanda G): que la
+       barra fija de arriba no tape el principio de lo señalado. */
+    <div className="space-y-5 pb-8 [&_[data-recorrido]]:scroll-mt-40 max-sm:[&_[data-recorrido]]:scroll-mt-64">
       <PageHeader
-        title="Matrículas"
+        /* Cada pestaña con su nombre, el del menú: en Diplomas decía «Solicitud de admisión». */
+        title={enDiplomas ? 'Diplomas' : enCertificaciones ? 'Certificaciones' : 'Solicitud de admisión'}
         subtitle={enDiplomas
-          ? 'Diplomas: lo que piden los alumnos al terminar, y los diplomas emitidos, enviados y revocados'
+          ? 'Lo que piden los alumnos al terminar, y los diplomas emitidos, enviados y revocados'
           : enCertificaciones
-          ? 'Certificaciones: quien termina la formación se aprueba aquí, y Certifex emite su título'
-          : `${stats.total || 0} matrículas en ${campusDelServidor.find((c) => String(c.id) === filtros.campusId)?.nombre || nombreAmbito}`}
+          ? 'Quien termina la formación se aprueba aquí, y Certifex emite su título'
+          : `${stats.total || 0} ${stats.total === 1 ? 'solicitud' : 'solicitudes'} en ${campusDelServidor.find((c) => String(c.id) === filtros.campusId)?.nombre || nombreAmbito}`}
+        actions={enCertifex ? null : <VerRecorrido id="solicitud-admision" listo={!loading} />}
       />
 
-      <div className="flex overflow-x-auto border-b border-border [&>button]:shrink-0">
+      <div data-recorrido="admision-pestanas" className="flex overflow-x-auto border-b border-border [&>button]:shrink-0">
         <button
           onClick={() => { setTab('list'); if (enCertifex) navigate('/clientes/matriculas'); }}
-          className={`flex items-center gap-2 px-3 h-9 text-sm font-bold border-b-2 focus:outline-none focus:ring-2 focus:ring-primary/40 ${!enCertifex && tab === 'list' ? 'border-primary text-primary' : 'border-transparent text-muted-foreground'}`}
+          className={`flex items-center gap-2 px-3 h-9 text-sm font-bold border-b-2 focus:outline-none focus:ring-2 focus:ring-primary/40 ${!enCertifex && (tab === 'list' || (tab === 'webhooks' && !verEmisiones)) ? 'border-primary text-primary' : 'border-transparent text-muted-foreground'}`}
         >
+          {/* Con `?pestana=webhooks` y sin permiso para esa pestaña se enseña el
+              listado (más abajo): se marca el listado, no ninguna. */}
           <GraduationCap size={14} /> Listado
         </button>
         {/* Los webhooks, como en la API: solo admin y super admin (#198). */}
@@ -275,7 +299,7 @@ export default function MatriculasPage() {
           <EmptyState icon={SealCheck} title="Solo administración" description="Los diplomas los aprueba, envía y revoca administración. Para verlos, pide que te den «Diplomas (Certifex) · Ver»." />
         ) : (
           <Suspense fallback={<SkeletonTable rows={5} columns={6} />}>
-            <CertifexDiplomasPage soloLectura={diplomasSoloLectura} soloEmitir={diplomasSoloEmitir} />
+            <CertifexDiplomasPage soloLectura={diplomasSoloLectura} soloEmitir={diplomasSoloEmitir} puedeRevertir={can('diplomas.revertir')} />
           </Suspense>
         )
       ) : enCertificaciones ? (
@@ -305,7 +329,7 @@ export default function MatriculasPage() {
               </div>
             )}
             <Suspense fallback={<SkeletonTable rows={5} columns={6} />}>
-              {vistaCert === 'consultas' ? <CertifexConsultasPage embebida /> : <CertifexEmisionesPage embebida />}
+              {vistaCert === 'consultas' ? <CertifexConsultasPage embebida /> : <CertifexEmisionesPage embebida puedeEditar={can('diplomas.emit')} />}
             </Suspense>
           </div>
         )
@@ -315,7 +339,7 @@ export default function MatriculasPage() {
             description="Cada webhook de admisión se conecta al formulario de un campus. Elige uno arriba para ver o crear el suyo." />
         )
       ) : <>
-      <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-5 gap-2">
+      <div data-recorrido="admision-cifras" className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-5 gap-2">
         {[
           { label: 'Total', value: stats.total, color: '#64748b' },
           // Lo que acaba de llegar del formulario de admisión (#199).
@@ -333,23 +357,25 @@ export default function MatriculasPage() {
 
       {/* Como en Prospectos: arriba el buscador, «Limpiar» y «Actualizar»; el
           resto de filtros, en el desplegable «Filtros» con sus píldoras. */}
-      <BarraFiltros
-        busqueda={search}
-        onBusqueda={setSearch}
-        placeholder="Buscar por nombre, email o DNI"
-        hayFiltros={hayFiltros}
-        onLimpiar={quitarFiltros}
-        onActualizar={load}
-        actualizando={loading}
-      />
-      <MatriculasFiltros filtros={filtros} onCambio={setFiltros} cursos={cursos} campus={campusDelAmbito} />
+      <div data-recorrido="admision-filtros" className="space-y-5">
+        <BarraFiltros
+          busqueda={search}
+          onBusqueda={setSearch}
+          placeholder="Buscar por nombre, email o DNI"
+          hayFiltros={hayFiltros}
+          onLimpiar={quitarFiltros}
+          onActualizar={load}
+          actualizando={loading}
+        />
+        <MatriculasFiltros filtros={filtros} onCambio={setFiltros} cursos={cursos} campus={campusDelAmbito} />
+      </div>
 
-      <div className="bg-card border border-border rounded-2xl overflow-hidden">
+      <div data-recorrido="admision-lista" className="bg-card border border-border rounded-2xl overflow-hidden">
         {loading ? <SkeletonTable rows={5} columns={6} /> : data.length === 0 ? (
           // Los textos de Diego (#199): sin filtros, cómo empezar; con filtros,
           // decirlo y dejar quitarlos.
           hayFiltros ? (
-            <EmptyState icon={GraduationCap} title="Ninguna matrícula con estos filtros" description={undefined}
+            <EmptyState icon={GraduationCap} title="Ninguna solicitud con estos filtros" description={undefined}
               action={(
                 <button type="button" onClick={quitarFiltros}
                   className="h-9 px-3 rounded-lg border border-border bg-card text-sm font-semibold hover:bg-muted focus:outline-none focus:ring-2 focus:ring-primary/40">
@@ -358,7 +384,11 @@ export default function MatriculasPage() {
               )} />
           ) : (
             <EmptyState icon={GraduationCap} title="Aún no ha llegado ninguna solicitud"
-              description="Conecta el formulario de admisión en la pestaña Webhooks de admisión." />
+              // La pestaña de webhooks solo la ve administración: a quien no la ve,
+              // no se le manda a ella (CRM#1423).
+              description={verEmisiones
+                ? 'Conecta el formulario de admisión en la pestaña Webhooks de admisión.'
+                : 'Cuando alguien envíe el formulario de admisión, saldrá aquí.'} />
           )
         ) : (
           <>
@@ -370,7 +400,11 @@ export default function MatriculasPage() {
                     {/* Las columnas de Diego (#199): Persona · Curso · Campus · Recibida · Estado · Documentos · Venta */}
                     <th className="text-left px-4 py-2.5 font-bold">Persona</th>
                     <th className="text-left px-4 py-2.5 font-bold">Curso</th>
-                    <th className="text-left px-4 py-2.5 font-bold">Campus</th>
+                    {/* La empresa y el campus de cada solicitud (13/11/2026): con «Todos» o una empresa arriba
+                        se mezclan campus de varias, y tiene que verse a quién pertenece cada una. */}
+                    <th className="text-left px-4 py-2.5 font-bold">Empresa · campus</th>
+                    {/* La gestora de su ficha (13/11/2026: «que se puedan vincular a su gestora»). */}
+                    <th className="text-left px-4 py-2.5 font-bold">Gestora</th>
                     <th className="text-left px-4 py-2.5 font-bold">Recibida <span className="font-medium normal-case">(hora de Madrid)</span></th>
                     <th className="text-center px-4 py-2.5 font-bold">Estado</th>
                     <th className="text-left px-4 py-2.5 font-bold">Documentos</th>
@@ -386,7 +420,13 @@ export default function MatriculasPage() {
                         <div className="text-xs text-muted-foreground">{m.lead_email}</div>
                       </td>
                       <td className="px-4 py-3 text-xs">{m.curso || '—'}</td>
-                      <td className="px-4 py-3 text-xs">{m.campus_nombre || '—'}</td>
+                      <td className="px-4 py-3 text-xs">
+                        <div className="font-semibold">{m.empresa_nombre || 'Sin empresa'}</div>
+                        <div className="text-muted-foreground">{m.campus_nombre || '—'}</div>
+                      </td>
+                      <td className="px-4 py-3 text-xs">
+                        {m.gestora_nombre || <span className="text-muted-foreground">Sin gestora</span>}
+                      </td>
                       <td className="px-4 py-3 text-xs tabular-nums whitespace-nowrap">{enHoraDeMadrid(m.recibida_at)}</td>
                       <td className="px-4 py-3 text-center">
                         <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold border ${ESTADO_COLOR[m.estado]}`}>{ESTADO_LABEL[m.estado]}</span>
@@ -395,8 +435,9 @@ export default function MatriculasPage() {
                       <td className="px-4 py-3 text-xs"><Venta conversionId={m.conversion_id} /></td>
                       <td className="px-4 py-3 text-right">
                         <button
+                          data-recorrido="admision-ver"
                           onClick={() => setDetail(m)}
-                          aria-label="Ver detalle de matrícula"
+                          aria-label="Ver la solicitud de admisión"
                           className="p-1.5 rounded hover:bg-muted focus:outline-none focus:ring-2 focus:ring-primary/40"
                         >
                           <Eye size={14} />
@@ -420,8 +461,9 @@ export default function MatriculasPage() {
                     <p className="text-sm font-semibold truncate">{m.lead_nombre || '—'}</p>
                     <p className="text-[11px] text-muted-foreground truncate">{m.lead_email}</p>
                     <p className="text-[11px] text-muted-foreground truncate">
-                      {m.curso || 'Sin curso'}{m.campus_nombre ? ` · ${m.campus_nombre}` : ''}
+                      {m.curso || 'Sin curso'}{m.campus_nombre ? ` · ${m.campus_nombre}` : ''}{m.empresa_nombre ? ` · ${m.empresa_nombre}` : ''}
                     </p>
+                    <p className="text-[11px] text-muted-foreground truncate">{m.gestora_nombre ? `Gestora: ${m.gestora_nombre}` : 'Sin gestora'}</p>
                     <div className="flex items-center gap-3 text-[11px] pt-0.5">
                       <Documentos documentos={m.documentos} />
                       <Venta conversionId={m.conversion_id} />
@@ -429,8 +471,9 @@ export default function MatriculasPage() {
                   </div>
                   <div className="flex flex-col items-end gap-1.5 flex-shrink-0">
                     <button
+                      data-recorrido="admision-ver"
                       onClick={() => setDetail(m)}
-                      aria-label="Ver detalle de matrícula"
+                      aria-label="Ver la solicitud de admisión"
                       className="h-8 w-8 inline-flex items-center justify-center rounded hover:bg-muted text-muted-foreground focus:outline-none focus:ring-2 focus:ring-primary/40"
                     >
                       <Eye size={14} />
@@ -454,16 +497,18 @@ export default function MatriculasPage() {
 
       </>}
 
-      {/* Los botones de estado, solo para quien puede usarlos: el servidor deja
-          cambiar el estado a admin y super admin (a la gestora le daba 403). La
-          clave con el estado vuelve a montar la ficha con lo nuevo tras validar. */}
+      {/* Los botones de estado, solo para quien puede usarlos: el servidor pide
+          `matriculas.cambiar_estado` (a la gestora le daba 403; soporte lo trae
+          de serie y no le salían). La clave con el estado vuelve a montar la
+          ficha con lo nuevo tras validar. */}
       {detail && (
         <MatriculaDetail key={`${detail.id}-${detail.estado}`} matricula={detail} onClose={cerrarFicha} onChange={() => load()}
-          onEstado={tieneRol('superadmin', 'admin') ? handleEstado : undefined} pausada={!!rechazoTarget} />
+          onEstado={can('matriculas.cambiar_estado') ? handleEstado : undefined} pausada={!!rechazoTarget}
+          puedeAsignar={can('leads.assign')} verFacturas={can('facturas.view')} />
       )}
       <PromptDialog
         open={!!rechazoTarget}
-        title="Rechazar matrícula"
+        title="Rechazar la solicitud"
         message="Indica el motivo del rechazo para que el solicitante pueda recibirlo."
         placeholder="Ej: documentación incompleta o ilegible…"
         multiline

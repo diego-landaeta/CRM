@@ -3,18 +3,27 @@ import { AppError } from '../../shared/utils/AppError.js';
 import { logger } from '../../shared/utils/logger.js';
 import { conLoDelCrm, exigirMisMatriculas } from './certifex.emisiones.js';
 import * as model from './certifex.model.js';
-import { programasPara, datosDeCandidato, formacionesDeCentro, proyectoDeCentro } from './certifex.programa.js';
+import { formacionesDeCentro, proyectoDeCentro } from './certifex.programa.js';
 import { sincronizarTemario } from '../products/temario.js';
-import { certifex, recorrer } from './certifex.cliente.js';
+import { certifex, certifexPuede, recorrer } from './certifex.cliente.js';
 import { alcanceDe, acotar, exigirCentro, exigirExpedientes, NO_ENCONTRADA } from './certifex.alcance.js';
-import { prepararEmision, emitirConPrograma, emitirMatriculas, resultadoBloqueado } from './certifex.emision.js';
-import { conDestinatario } from './certifex.envios.js';
+import { prepararEmision, emitirConPrograma, emitirMatriculas, resultadoBloqueado, tituloAlEmitir } from './certifex.emision.js';
+import { aprobarAvisos, conDestinatario, soltarEnvio, tomarEnvio } from './certifex.envios.js';
+import { pasarAPendientes, REF_CURSO_CRM } from './certifex.pendientes.js';
+import { conConfirmacion } from '../diploma-confirmacion/diploma-confirmacion.puerta.js';
+import { conReversiones } from './certifex.revertir.js';
+import { conEdicion, conProgramaCrm } from './certifex.enriquecer.js';
+import { emitidoPorElCrm, revertiblePorEsteCrm } from './certifex.marcas.js';
+
+// Se siguen exportando desde aquí (los usaban así); viven en sus módulos (#624: sin ciclos).
+export { conEdicion, conProgramaCrm, emitidoPorElCrm };
+export { avisoSinTerminar } from './certifex.pendientes.js';
 import { conFirma, correoDe, firmaTransparente, guardarFirmaSubida, origenesDeFirma, pngDe } from './certifex.firma.js';
 import {
   listarSolicitudesSchema, listarDiplomasSchema, porAvisarSchema, aprobarEmitirSchema, rechazarSchema, emitirDiplomasSchema,
   avisosSchema, avisosRechazoSchema, revocarSchema, corregirSchema, editarSchema, formacionesSchema, listarTerminadosSchema,
   sincronizarTemarioSchema, nuevoDiplomaSchema, pedirDiplomaSchema,
-  mensajeDeValidacion, normalizarNombreDiploma,
+  mensajeDeValidacion,
 } from './certifex.validation.js';
 
 /**
@@ -63,7 +72,7 @@ export function diaDe(iso) {
  * fechas, curso (en diplomas), estado del aviso o `todo=1` (exportar) se recorre y se
  * pagina aqui.
  */
-async function listado(ruta, params, f, { fecha, extra = null }) {
+async function listado(ruta, params, f, { fecha, extra = null, pararPorFecha = true }) {
   const pagina = f.pagina ?? 1;
   const tam = f.tam ?? 50;
   const conFechas = !!(f.desde || f.hasta);
@@ -83,9 +92,10 @@ async function listado(ruta, params, f, { fecha, extra = null }) {
   };
   const r = await recorrer(ruta, params, {
     filtro: (row) => enRango(row) && (!extra || extra(row)),
-    // Lo de antes de `desde` ya no puede entrar si lo que sigue es aun mas antiguo.
+    // Lo de antes de `desde` ya no puede entrar si lo que sigue es aun mas antiguo. Solo si
+    // `fecha` es por lo que Certifex ordena (lo mas reciente primero); si no, se recorre todo.
     fecha,
-    antiguo: f.desde ? (row) => { const d = diaDe(fecha(row)); return !!d && d < f.desde; } : null,
+    antiguo: f.desde && pararPorFecha ? (row) => { const d = diaDe(fecha(row)); return !!d && d < f.desde; } : null,
   });
   if (f.todo === '1') return { filas: r.filas, total: r.filas.length, pagina: 1, tam: r.filas.length, truncado: r.truncado };
   return { filas: r.filas.slice((pagina - 1) * tam, pagina * tam), total: r.filas.length, pagina, tam, truncado: r.truncado };
@@ -122,37 +132,11 @@ export async function solicitudes(req, res, next) {
     if ((f.estado ?? 'pendiente') !== 'rechazada') {
       await conProgramaCrm(data.filas);
       await conFirma(data.filas);
+      // #1135: a quién ya se le pidieron los datos del diploma (y en qué está).
+      await conConfirmacion(data.filas);
     }
     res.json({ success: true, data });
   } catch (err) { next(err); }
-}
-
-/**
- * Lo revisado a mano de cada fila sin diploma (`edicion`): el correo del CRM, la
- * formacion elegida y el programa editado, con quien y cuando. null si no hay nada.
- * Si la base no contesta, el listado sale igual, sin ediciones.
- */
-async function conEdicion(filas) {
-  const sinTitulo = filas.filter((c) => !c.nexpediente);
-  for (const c of filas) c.edicion = null;
-  if (!sinTitulo.length) return;
-  try {
-    const m = await model.edicionesDe(sinTitulo.map((c) => c.matriculaId));
-    for (const c of sinTitulo) c.edicion = m.get(c.matriculaId) ?? null;
-  } catch (e) {
-    logger.warn({ err: e.message }, 'Certifex: no se pudo leer lo revisado a mano');
-  }
-}
-
-/**
- * El programa que se imprimiria si se emite ahora (`programaCrm`): el de la formacion
- * vendida, o null con el motivo. Es lo que se revisa antes de aprobar.
- */
-async function conProgramaCrm(filas) {
-  const sinTitulo = filas.filter((c) => !c.nexpediente);
-  for (const c of filas) c.programaCrm = null;
-  const m = await programasPara(sinTitulo.map(datosDeCandidato));
-  for (const c of sinTitulo) c.programaCrm = m.get(c.matriculaId) ?? null;
 }
 
 async function conAvisoRechazo(filas) {
@@ -169,10 +153,73 @@ async function conAvisoRechazo(filas) {
 }
 
 /**
+ * #624: las matrículas cuyo diploma se REVIRTIÓ y que no son solicitudes (se emitieron desde
+ * Certificaciones › Emisiones, sin que el alumno lo pidiera). Diego: «Tras revertir, la fila …
+ * vuelve a «Aprobados sin diploma», donde ya funciona «Editar» (formación y programa) y «Emitir»».
+ * Esa lista sale de las solicitudes aprobadas; estas no lo son, así que se buscan aparte: los
+ * anulados de Certifex que aún no tienen número que valga (`vigente`), y de ellos su matrícula
+ * aprobada y sin diploma, buscada solo en su curso. Solo se pregunta a Certifex si el registro del
+ * CRM tiene alguna reversión de esos campus que no esté resuelta (ver `resueltas`) y cuya matrícula
+ * no esté ya en la lista (lo normal es que no). Si algo falla, la lista sale sin ellas.
+ */
+async function revertidasSinPedir({ centro, centros, deMios, q, vistas }) {
+  try {
+    if (!(await model.tablaReversionesExiste())) return [];
+    const pendientes = (await model.reversionesConMatricula({ centro, centros }))
+      .filter((r) => !vistas.has(r.matriculaId) && !resueltas.has(r.nexpediente));
+    if (!pendientes.length) return [];
+    if (!(await certifexPuede('revertir'))) return [];
+    const matriculas = new Set(pendientes.map((r) => r.matriculaId));
+    const anulados = await recorrer('/diplomas', { estado: 'anulados', centro }, {
+      filtro: (d) => !!(d?.anulada && d.anulacion?.matriculaId && deMios(d) && matriculas.has(d.anulacion.matriculaId)),
+    });
+    // Ya se volvió a emitir (tenga hoy o no un número que valga): esa matrícula tiene un número y no
+    // vuelve aquí por esta reversión (si se revierte el nuevo, es otra reversión). Se recuerda.
+    // Con el curso cerrado (se revocó un diploma de ese curso, y revocar no se deshace) tampoco: no se
+    // vuelve a emitir (15.ª auditoría: lo mismo que dicen el panel y el buscador).
+    for (const d of anulados.filas) if (d.anulacion?.sustituidaPor || d.anulacion?.cursoCerrado) resueltas.add(d.nexpediente);
+    // Sin reemitir: la matrícula sigue sin número (aprobada y sin diploma).
+    anulados.filas = anulados.filas.filter((d) => !d.anulacion.sustituidaPor && !d.anulacion.cursoCerrado && !vistas.has(d.anulacion.matriculaId));
+    const grupos = new Map();
+    for (const d of anulados.filas) {
+      const clave = `${String(d.centro).toUpperCase()}|${d.cursoRef}`;
+      const g = grupos.get(clave) ?? { centro: String(d.centro).toUpperCase(), curso: d.cursoRef, ids: new Set() };
+      g.ids.add(d.anulacion.matriculaId);
+      grupos.set(clave, g);
+    }
+    const filas = [];
+    for (const g of grupos.values()) {
+      const r = await recorrer('/candidatos', { estado: 'aprobada', centro: g.centro, curso: g.curso, q }, {
+        filtro: (c) => g.ids.has(c.matriculaId) && !c.nexpediente && !c.solicitud,
+        completo: (hallados) => hallados.length >= g.ids.size,
+      });
+      filas.push(...r.filas);
+    }
+    return filas;
+  } catch (e) {
+    logger.warn({ err: e.message }, 'Certifex: no se pudieron traer las revertidas sin solicitud');
+    return [];
+  }
+}
+
+/**
+ * Los números anulados que ya se volvieron a emitir: una vez reemitidos, su matrícula ya no vuelve
+ * a «Aprobados sin diploma» por esa reversión. Se recuerdan (en este proceso) para no preguntar a
+ * Certifex en cada carga (13.ª auditoría, punto 4).
+ */
+const resueltas = new Set();
+
+/** Para las pruebas: olvida qué reversiones estaban resueltas. */
+export function olvidarResueltas() {
+  resueltas.clear();
+}
+
+/**
  * Lo que espera a una persona DESPUES de aprobar, dentro de las solicitudes:
  *  · `porAvisar`: con diploma emitido y vigente, y ningun aviso aprobado todavia.
  *    Es el «pendiente de aviso»: ver el PDF y, si esta bien, enviarlo al alumno.
- *  · `sinEmitir`: aprobadas sin diploma (la emision fallo o se corto). Se reintenta.
+ *  · `sinEmitir`: aprobadas sin diploma (la emision fallo o se corto, o se revirtio para
+ *    corregirlo, #624; tambien lo revertido que no era una solicitud: `revertidasSinPedir`).
  */
 async function despuesDeAprobar({ centro, centros = null, q }) {
   if (centros && centros.size === 0) return { porAvisar: [], sinEmitir: [], truncado: false };
@@ -180,6 +227,7 @@ async function despuesDeAprobar({ centro, centros = null, q }) {
   const aprobadas = await recorrer('/candidatos', { estado: 'aprobada', solicitadas: '1', centro, q }, { filtro: deMios });
   const conTitulo = aprobadas.filas.filter((c) => c.nexpediente);
   const sinEmitir = aprobadas.filas.filter((c) => !c.nexpediente);
+  sinEmitir.push(...await revertidasSinPedir({ centro, centros, deMios, q, vistas: new Set(aprobadas.filas.map((c) => c.matriculaId)) }));
   if (!conTitulo.length) return { porAvisar: [], sinEmitir, truncado: aprobadas.truncado };
 
   const buscados = new Set(conTitulo.map((c) => c.nexpediente));
@@ -207,10 +255,18 @@ export async function porAvisar(req, res, next) {
     const data = ambito.vacio
       ? { porAvisar: [], sinEmitir: [], truncado: false }
       : await despuesDeAprobar({ centro: ambito.centro, centros: ambito.centros ?? null, q: f.q });
-    for (const c of data.porAvisar) if (c.diploma) c.diploma.emitidoEnCrm = emitidoPorElCrm(c.diploma);
+    // `emitidoEnCrm`: decide «Enviar»; `revertibleAqui`: solo «Revertir» (#624, 14.ª auditoría).
+    for (const c of data.porAvisar) {
+      if (!c.diploma) continue;
+      c.diploma.emitidoEnCrm = emitidoPorElCrm(c.diploma);
+      c.diploma.revertibleAqui = revertiblePorEsteCrm(c.diploma);
+    }
     await conEdicion([...data.porAvisar, ...data.sinEmitir]);
     await conLoDelCrm([...data.porAvisar, ...data.sinEmitir], req.user);
     await conProgramaCrm(data.sinEmitir);
+    // #624: lo que vuelve aquí tras «Revertir» dice qué número se anuló, quién y por qué.
+    // (Lo que faltara apuntar lo apunta una tarea programada: un GET no escribe.)
+    await conReversiones(data.sinEmitir);
     res.json({ success: true, data });
   } catch (err) { next(err); }
 }
@@ -337,9 +393,18 @@ export async function avisos(req, res, next) {
   try {
     const { nexpedientes } = parsear(avisosSchema, req.body);
     await exigirExpedientes(await alcanceDe(req.user), nexpedientes);
-    const data = await certifex('POST', '/avisos', { nexpedientes, aprobadoPor: quien(req) }, { timeoutMs: 120_000 });
-    logger.info({ userId: req.user.userId, n: nexpedientes.length, correoActivo: data?.correoActivo }, 'Certifex: avisos de diploma aprobados');
-    res.json({ success: true, data });
+    // El mismo candado que el lote de Emitidos (#1201): si ese diploma se está enviando ahora
+    // (fila y lote a la vez, o dos pestañas), 409 y no sale un segundo correo.
+    const { mios, ocupados } = tomarEnvio([...new Set(nexpedientes)]);
+    try {
+      if (ocupados.size) throw new AppError(`Ese diploma se está enviando ahora (${[...ocupados].join(', ')}): espera a que acabe y refresca la lista.`, 409, 'ENVIO_EN_CURSO');
+      // El envío de siempre (certifex.envios.js): a nombre de quien pulsa, y apunta cuándo se le
+      // mandó (#768) si el correo de Certifex está encendido. El lote de Emitidos usa el mismo.
+      const data = await aprobarAvisos(req.user, nexpedientes);
+      res.json({ success: true, data });
+    } finally {
+      soltarEnvio(mios);
+    }
   } catch (err) { next(err); }
 }
 
@@ -371,6 +436,31 @@ async function solicitudDe(matriculaId) {
 }
 
 /**
+ * La matrícula que se va a editar: la solicitud (lo de siempre, una sola búsqueda) o, si no
+ * lo es, una matrícula que el alumno no ha pedido, desde Certificaciones › Emisiones (#624,
+ * prevención). Esa segunda búsqueda va acotada al campus (y al correo, si se sabe) que manda
+ * la pantalla: el campus solo acota, el alcance se comprueba después con el de la matrícula.
+ * Sin campus no se busca fuera de las solicitudes. Si Certifex corta la lista antes de
+ * encontrarla, no se dice «no existe»: se dice que no se pudo comprobar.
+ */
+async function matriculaParaEditar(matriculaId, centro, q) {
+  const s = await solicitudDe(matriculaId);
+  if (s || !centro) return s;
+  const buscar = async (params) => recorrer('/candidatos', { estado: 'todas', centro, ...params }, {
+    filtro: (c) => c.matriculaId === matriculaId,
+    completo: (hallados) => hallados.length >= 1,
+  });
+  let r = q ? await buscar({ q }) : null;
+  if (!r?.filas[0]) r = await buscar({});
+  if (r.filas[0]) return r.filas[0];
+  if (r.truncado) {
+    throw new AppError(`No se ha podido comprobar en Certifex esa matrícula (el campus ${centro} tiene demasiadas): no se ha guardado nada.`, 503, 'CERTIFEX_LISTA_CORTADA');
+  }
+  return null;
+}
+
+
+/**
  * «Editar» en una solicitud sin diploma: revisar con que datos se trabaja antes de
  * aprobar. null en un campo quita esa edicion.
  *
@@ -378,18 +468,46 @@ async function solicitudDe(matriculaId) {
  *    quien imprime, y alli queda quien lo reviso. Se manda primero: si Certifex dice
  *    que ya hay diploma o que el nombre no vale, no se guarda nada mas.
  *  · `emailCrm`, `productoId`, `programa`: van a certifex_solicitudes, con quien y cuando.
+ *  · `titulo`: el título que se imprimirá (#1504), también ahí; null vuelve al del curso.
+ *    Solo si el Certifex conectado lo imprime (`titulacion` en su `/yo`): si no, guardarlo
+ *    haría creer que el diploma saldrá con él.
  *
  * Con diploma emitido no se edita (409): lo que cambia entonces es el diploma, y eso es
  * «Corregir» (mismo numero, auditado). Devuelve la fila como la ve el panel.
  */
+/**
+ * Un Certifex anterior al tipo de documento (0046) ignora el campo sin decir nada: el panel
+ * creería que el diploma saldrá con «CURP» y saldría con «DNI». Si se mandó un tipo y la
+ * respuesta no lo trae, se dice.
+ */
+function exigirTipoGuardado(tipo, r) {
+  if (tipo !== undefined && !(r && Object.prototype.hasOwnProperty.call(r, 'tipoDocumento'))) {
+    throw new AppError('El Certifex conectado todavía no guarda el tipo de documento: el diploma saldría con «DNI». El DNI sí se ha guardado.', 409, 'TIPO_DOCUMENTO_NO_DISPONIBLE');
+  }
+}
+
 export async function editar(req, res, next) {
   try {
     const d = parsear(editarSchema, req.body);
-    const c = await solicitudDe(d.matriculaId);
+    const c = await matriculaParaEditar(d.matriculaId, d.centro, d.q);
     if (!c) throw new AppError('Esa solicitud no esta en Certifex (o no es de los campus de este CRM).', 404, 'NOT_FOUND');
     exigirCentro(await alcanceDe(req.user), c.centro, 'Esa solicitud no esta en Certifex (o no es de tus campus).');
     if (c.nexpediente) {
       throw new AppError(`Ya tiene el diploma emitido (${c.nexpediente}): se cambia con «Corregir», no aqui.`, 409, 'YA_EMITIDO');
+    }
+    // Una matrícula que el alumno no ha pedido (desde Certificaciones › Emisiones, #624) solo se
+    // edita para lo que pide la issue: elegir la formación vendida y su programa, que es lo que
+    // decide qué se imprime en vez de lo de Moodle. Su nombre, su DNI y su correo no se tocan
+    // desde aquí (7.ª auditoría): no hay solicitud que revisar.
+    if (!c.solicitud) {
+      const otros = ['nombre', 'dni', 'tipoDocumento', 'emailCrm'].filter((k) => d[k] !== undefined);
+      if (otros.length) {
+        throw new AppError('En una matrícula que el alumno no ha pedido solo se elige la formación vendida y su programa: el nombre, el DNI y el correo no se cambian desde aquí.', 400, 'VALIDATION_ERROR');
+      }
+    }
+    // Quitarlo (null) siempre se puede; ponerlo, solo si el Certifex conectado lo imprime.
+    if (d.titulo != null && !(await tituloAlEmitir())) {
+      throw new AppError('El Certifex conectado todavía no imprime un título distinto del curso: de momento se corrige después de emitir, con «Corregir título».', 400, 'TITULO_NO_DISPONIBLE');
     }
     if (d.productoId != null) {
       const { formaciones: lista, motivo } = await formacionesDeCentro(c.centro);
@@ -401,9 +519,16 @@ export async function editar(req, res, next) {
     // El DNI vive en Certifex, en el alumno, como el nombre: es quien lo imprime (Carlos,
     // 20/10). Va antes que el resto: si Certifex lo rechaza (otro alumno ya lo tiene, o ya hay
     // diploma), no se guarda nada más.
-    if (d.dni !== undefined) {
-      const r = await certifex('POST', '/solicitudes/dni', { matriculaId: d.matriculaId, dni: d.dni, editadoPor: quien(req) });
-      c.titular = { ...(c.titular ?? {}), dni: r?.dni ?? d.dni };
+    // El tipo de documento (14/12: CURP, Pasaporte…) va en la misma llamada; si solo cambia el
+    // tipo, se manda el DNI que ya tiene.
+    if (d.dni !== undefined || d.tipoDocumento !== undefined) {
+      const dni = d.dni !== undefined ? d.dni : (c.titular?.dni ?? null);
+      const r = await certifex('POST', '/solicitudes/dni', {
+        matriculaId: d.matriculaId, dni, editadoPor: quien(req),
+        ...(d.tipoDocumento !== undefined ? { tipoDocumento: d.tipoDocumento } : {}),
+      });
+      exigirTipoGuardado(d.tipoDocumento, r);
+      c.titular = { ...(c.titular ?? {}), dni: r?.dni ?? dni, ...(d.tipoDocumento !== undefined ? { tipoDocumento: d.tipoDocumento } : {}) };
     }
 
     if (d.nombre !== undefined) {
@@ -416,7 +541,7 @@ export async function editar(req, res, next) {
       };
     }
 
-    const cambios = { emailCrm: d.emailCrm, productoId: d.productoId, programa: d.programa };
+    const cambios = { emailCrm: d.emailCrm, productoId: d.productoId, programa: d.programa, titulo: d.titulo };
     if (Object.values(cambios).some((v) => v !== undefined)) {
       await model.guardarEdicion(d.matriculaId, cambios, quien(req), {
         centro: c.centro,
@@ -435,7 +560,7 @@ export async function editar(req, res, next) {
     await conFirma([c]);
     logger.info({
       userId: req.user.userId, matriculaId: d.matriculaId,
-      campos: ['nombre', 'dni', 'emailCrm', 'productoId', 'programa'].filter((k) => d[k] !== undefined),
+      campos: ['nombre', 'dni', 'emailCrm', 'productoId', 'programa', 'titulo'].filter((k) => d[k] !== undefined),
     }, 'Certifex: solicitud revisada antes de aprobar');
     res.json({ success: true, data: c });
   } catch (err) { next(err); }
@@ -516,12 +641,9 @@ export async function verFirma(req, res, next) {
   } catch (err) { next(err); }
 }
 
-/**
- * Referencias de curso de lo que se crea desde el CRM: 900.000.000 + el id de la formación.
- * Es el rango que Certifex reserva a lo que no viene de Moodle (REF_CURSO_CRM): ni un
- * barrido del campus lo pisa ni se busca en Moodle al emitir.
- */
-const REF_CURSO_CRM = 900_000_000;
+// Referencias de curso de lo que se crea desde el CRM: REF_CURSO_CRM (900.000.000, en
+// certifex.pendientes.js) + el id de la formación. Es el rango que Certifex reserva a lo
+// que no viene de Moodle: ni un barrido del campus lo pisa ni se busca en Moodle al emitir.
 
 /**
  * POST /diplomas/nuevo { centro, leadId, productoId, nombre?, dni } — «Nuevo diploma»: crea la
@@ -563,8 +685,14 @@ export async function nuevo(req, res, next) {
     let avisoDni = null;
     if (!r.nexpediente) {
       try {
-        const rd = await certifex('POST', '/solicitudes/dni', { matriculaId: r.matriculaId, dni: d.dni, editadoPor: quien(req) });
+        const rd = await certifex('POST', '/solicitudes/dni', {
+          matriculaId: r.matriculaId, dni: d.dni, editadoPor: quien(req),
+          ...(d.tipoDocumento ? { tipoDocumento: d.tipoDocumento } : {}),
+        });
         dni = rd?.dni ?? d.dni;
+        if (d.tipoDocumento && !(rd && Object.prototype.hasOwnProperty.call(rd, 'tipoDocumento'))) {
+          avisoDni = `El diploma se ha creado con su documento, pero el Certifex conectado todavía no guarda el tipo (${d.tipoDocumento}): saldría «DNI». Cámbialo con «Editar» cuando se pueda.`;
+        }
       } catch (e) {
         logger.warn({ err: e.message, matriculaId: r.matriculaId }, 'Certifex: el DNI del nuevo diploma no se pudo guardar');
         avisoDni = `El diploma se ha creado, pero Certifex no ha guardado su DNI: ${String(e.message || 'no contesta').replace(/\.\s*$/, '')}. Ponlo con «Sin DNI · Poner»: sin él no se puede emitir.`;
@@ -602,35 +730,6 @@ async function candidatoDe(matriculaId, centro, cursoRef) {
 }
 
 /**
- * ¿Le falta algo para darlo por terminado? (#629 / CRM-ISEIE #356). null si no.
- *
- * Certifex lo da por terminado si ha entregado todas las tareas que cuenta su plugin, y
- * hasta el plugin 2.8.2 contaba solo las visibles: en un máster con los módulos ocultos,
- * entregar el módulo 1 ya era «todas». Así que antes de pedirle el diploma se mira lo
- * que de verdad dice que terminó: la nota y las actividades calificadas. Con el campus sin
- * actividades publicadas (total 0) el avance no se sabe y no cuenta como que falte.
- * La misma regla y el mismo texto están en el frontal (piezas.tsx, `avisoSinTerminar`).
- */
-export function avisoSinTerminar(c) {
-  const total = Number(c?.actividades?.total) || 0;
-  const calificadas = Number(c?.actividades?.calificadas) || 0;
-  const faltaAvance = total > 0 && calificadas < total;
-  const faltaNota = c?.notaFinal == null;
-  if (!faltaAvance && !faltaNota) return null;
-  const e = c?.entregas;
-  const partes = [];
-  if (e && Number(e.total) > 0) {
-    partes.push(`${Number(e.entregadas) < Number(e.total) ? 'Solo ha' : 'Ha'} entregado ${Number(e.entregadas)} de ${Number(e.total)} tareas visibles`);
-  } else {
-    partes.push('No hay datos de sus tareas entregadas');
-  }
-  if (faltaAvance) partes.push(`tiene ${calificadas} de ${total} actividades calificadas`);
-  if (faltaNota) partes.push('no tiene nota');
-  const frase = partes.length > 1 ? `${partes.slice(0, -1).join(', ')} y ${partes[partes.length - 1]}` : partes[0];
-  return { faltaAvance, faltaNota, mensaje: `${frase}: ¿seguro?` };
-}
-
-/**
  * POST /diplomas/pedir { matriculaId, centro, cursoRef?, forzar? } — «Pasar a pendientes». Diego,
  * 22/10/2026: «que se pueda pasar de sin emitir a pendientes». Hay alumnos con su
  * matrícula de Moodle (y su nota) que no salen en Pendientes porque Moodle no los da por
@@ -652,6 +751,9 @@ export function avisoSinTerminar(c) {
  * Sin terminar (#629: avance de calificadas < 100 % o sin nota) devuelve 409
  * `SIN_TERMINAR` con el aviso, salvo que llegue `forzar: true`, que el panel manda solo
  * tras confirmarlo en la página. Lo de quién lo forzó queda en el log.
+ *
+ * Lo hace `pasarAPendientes` (certifex.pendientes.js), que usa también el aviso de Moodle
+ * de curso terminado (#768, paso 1).
  */
 export async function pedir(req, res, next) {
   try {
@@ -660,61 +762,10 @@ export async function pedir(req, res, next) {
     exigirCentro(await alcanceDe(req.user), cod, `${NO_ENCONTRADA} (${d.matriculaId})`);
     const c = await candidatoDe(d.matriculaId, cod, d.cursoRef);
     if (!c) throw new AppError(`${NO_ENCONTRADA} (${d.matriculaId})`, 404, 'NOT_FOUND');
-    if (c.nexpediente) {
-      throw new AppError(`Ya tiene el diploma emitido (${c.nexpediente}): está en Emitidos.`, 409, 'YA_EMITIDO');
-    }
-    if (c.solicitud) {
-      throw new AppError('Ya está pedido: búscalo en Pendientes (o en Rechazados, si se rechazó).', 409, 'YA_PEDIDO');
-    }
-    // Lo creado desde el CRM («Nuevo diploma») no es de Moodle: no hay matrícula que enganchar.
-    if (Number(c.curso?.ref) >= REF_CURSO_CRM) {
-      throw new AppError('Esta matrícula no viene de Moodle: se creó desde el CRM. Búscala en Pendientes.', 409, 'NO_ES_DE_MOODLE');
-    }
-    const sinTerminar = avisoSinTerminar(c);
-    if (sinTerminar && !d.forzar) throw new AppError(sinTerminar.mensaje, 409, 'SIN_TERMINAR');
-    const email = String(c.titular?.email ?? '').trim().toLowerCase() || null;
-    const dni = String(c.titular?.dni ?? '').trim() || null;
-    if (!email && !dni) {
-      throw new AppError('Este alumno no tiene correo ni DNI en Moodle: Certifex no puede encontrarlo para pedir su diploma.', 400, 'SIN_CORREO');
-    }
-    const curso = String(c.curso?.nombre ?? '').trim();
-    if (!curso) throw new AppError('Certifex no da el nombre del curso de esta matrícula: no se puede pedir el diploma.', 502, 'CERTIFEX_SIN_CURSO');
-    const nombre = normalizarNombreDiploma(c.titular?.nombre ?? '');
-    if (!nombre) {
-      throw new AppError(
-        `El nombre que tiene en Moodle («${String(c.titular?.nombre ?? '').trim() || 'vacío'}») no vale para un diploma: hace falta nombre y apellidos, solo con letras. Corrígelo en Moodle y vuelve a intentarlo.`,
-        400, 'NOMBRE_NO_VALIDO',
-      );
-    }
-
-    const r = await certifex('POST', '/matriculas', {
-      centro: cod, nombre, email, ...(dni ? { dni } : {}), curso, creadoPor: quien(req),
-    });
-    const misma = Number(r?.matriculaId) === d.matriculaId;
-    if (!r?.vinculadaMoodle || !misma) {
-      logger.error({
-        userId: req.user.userId, centro: cod, matriculaId: d.matriculaId,
-        devuelta: r?.matriculaId ?? null, vinculadaMoodle: !!r?.vinculadaMoodle, nexpediente: r?.nexpediente ?? null,
-      }, 'Certifex: «Pasar a pendientes» no enganchó la matrícula de Moodle');
-      const queHizo = !r?.matriculaId
-        ? 'Certifex no ha dicho qué matrícula ha usado.'
-        : r.nexpediente
-          ? `Ha encontrado otra matrícula de ese alumno en el mismo curso (nº ${r.matriculaId}) que ya tiene el diploma ${r.nexpediente}.`
-          : r.vinculadaMoodle
-            ? `Ha usado otra matrícula de Moodle de ese alumno en el mismo curso (nº ${r.matriculaId}): revisa en Pendientes cuál es la buena antes de aprobar.`
-            : `Ha creado una solicitud aparte (nº ${r.matriculaId}), sin lo de Moodle, que saldrá en Pendientes: no la apruebes y pide a administración que la rechace.`;
-      throw new AppError(`Certifex no ha enganchado esta matrícula de Moodle, así que no se ha pasado a Pendientes. ${queHizo}`, 502, 'CERTIFEX_NO_ENGANCHA');
-    }
-    if (r.nexpediente) {
-      throw new AppError(`Ya tiene el diploma emitido (${r.nexpediente}): está en Emitidos.`, 409, 'YA_EMITIDO');
-    }
-    logger.info({
-      userId: req.user.userId, centro: cod, matriculaId: d.matriculaId, yaPedido: !!r.yaExistia,
-      ...(sinTerminar ? { forzado: true, faltaNota: sinTerminar.faltaNota, faltaAvance: sinTerminar.faltaAvance } : {}),
-    }, 'Certifex: pasado a Pendientes desde el CRM');
+    const r = await pasarAPendientes(c, cod, { creadoPor: quien(req), forzar: !!d.forzar, log: { userId: req.user.userId } });
     res.json({
       success: true,
-      data: { matriculaId: d.matriculaId, centro: cod, curso, nombre, yaPedido: !!r.yaExistia },
+      data: { matriculaId: d.matriculaId, centro: cod, curso: r.curso, nombre: r.nombre, yaPedido: r.yaPedido },
     });
   } catch (err) { next(err); }
 }
@@ -724,7 +775,8 @@ export async function formaciones(req, res, next) {
   try {
     const { centro } = parsear(formacionesSchema, req.query);
     exigirCentro(await alcanceDe(req.user), centro, 'Campus no encontrado.');
-    res.json({ success: true, data: await formacionesDeCentro(centro.toUpperCase()) });
+    // `tituloAlEmitir`: si «Revisar datos antes de aprobar» deja cambiar el título (#1504).
+    res.json({ success: true, data: { ...(await formacionesDeCentro(centro.toUpperCase())), tituloAlEmitir: await tituloAlEmitir() } });
   } catch (err) { next(err); }
 }
 
@@ -751,12 +803,6 @@ export async function sincronizarFormacion(req, res, next) {
 
 // ─────────────────────────────────────────────── diplomas emitidos
 
-/**
- * ¿Lo emitio este CRM? Certifex apunta quien emitio como «persona (CRM X)» cuando viene
- * del CRM. Lo emitido fuera (desde el panel de Certifex, o los antiguos de 2023 y 2024)
- * no esta «pendiente de aviso»: nadie del CRM lo aprobo ni tiene que mandarlo.
- */
-export const emitidoPorElCrm = (d) => /\(CRM\b[^)]*\)\s*$/i.test(String(d?.emitidaPor ?? ''));
 
 const AVISO = {
   pendiente: (d) => !d.aviso && emitidoPorElCrm(d),
@@ -782,19 +828,41 @@ async function contarPorEnviar(ambito) {
   return r.filas.length;
 }
 
-/** Los diplomas emitidos: vigentes (pestaña Enviados) o revocados, con su aviso. */
+/**
+ * Los diplomas emitidos: vigentes (pestaña Enviados), revocados o, desde la #624,
+ * anulados (pestaña Revertidos: el número anulado, quién, cuándo, por qué y con qué número
+ * se volvió a emitir), con su aviso.
+ */
 export async function diplomas(req, res, next) {
   try {
     const f = parsear(listarDiplomasSchema, req.query);
     const ambito = acotar(await alcanceDe(req.user), f.centro);
     if (ambito.vacio) return res.json({ success: true, data: paginaVacia(f) });
+    // #624: un Certifex que aún no revierte (sin su 0045) no conoce «anulados» y contestaría con un
+    // error. Se dice que no lo hay (`sinRevertir`): la pantalla oculta esa pestaña. Si no se puede
+    // saber, se pregunta igual y lo que conteste Certifex es lo que se ve.
+    if (f.estado === 'anulados' && (await certifexPuede('revertir').catch(() => true)) === false) {
+      return res.json({ success: true, data: { ...paginaVacia(f), sinRevertir: true } });
+    }
     const filtros = [];
     if (f.curso !== undefined) filtros.push((d) => Number(d.cursoRef) === f.curso);
     if (f.aviso) filtros.push(AVISO[f.aviso]);
     const data = await listado('/diplomas', {
       estado: f.estado ?? 'vigentes', centro: ambito.centro, q: f.q,
-    }, f, { fecha: (d) => d?.emitidoEn, extra: ambos(filtros.length ? (d) => filtros.every((fn) => fn(d)) : null, deMisCentros(ambito)) });
-    for (const d of data.filas) d.emitidoEnCrm = emitidoPorElCrm(d);
+    }, f, {
+      // En Revertidos (#624) «desde/hasta» es cuándo se revirtió, que es lo que enseña.
+      fecha: (d) => (f.estado === 'anulados' ? d?.anulacion?.en : d?.emitidoEn),
+      // En Revertidos no se deja de pedir por fecha: el Certifex actual los ordena por la
+      // reversión, pero uno anterior los ordenaba por la emisión (uno emitido hace meses pudo
+      // revertirse hoy), y no compensa arriesgarse a saltarse alguno. Son pocos.
+      pararPorFecha: f.estado !== 'anulados',
+      extra: ambos(filtros.length ? (d) => filtros.every((fn) => fn(d)) : null, deMisCentros(ambito)),
+    });
+    // `emitidoEnCrm`: decide «Enviar»; `revertibleAqui`: solo «Revertir» (#624, 14.ª auditoría).
+    for (const d of data.filas) {
+      d.emitidoEnCrm = emitidoPorElCrm(d);
+      d.revertibleAqui = revertiblePorEsteCrm(d);
+    }
     // A quién se manda (el titular) y quién lo aprobó, para «Aviso al alumno» (05/11/2026).
     await conDestinatario(data.filas, { query });
     res.json({ success: true, data });

@@ -5,6 +5,8 @@ import type { Invoice, InvoiceItem } from '../api/invoices.api';
 import { emitirPreguntandoSiPasa } from '../lib/masQueLoCobrado';
 import { toast } from '@/shared/hooks/useToast';
 import client from '@/shared/api/client';
+import { paisDelCliente } from '../lib/paisDelCliente';
+import { NUMERO_LO_DA_EL_CRM } from '../lib/numeroLoDaElCrm';
 
 const EmitirBorradorDialog = lazy(() => import('./EmitirBorradorDialog'));
 const FiscalDataDialog = lazy(() => import('./FiscalDataDialog'));
@@ -91,7 +93,9 @@ export default function InvoiceButton({ projectId, leadId, conversionId, items, 
     setChoiceOpen(false);
     setWorking(true);
     try {
-      const lead = await invoicesApi.leadFiscalData(leadId);
+      // Con la venta: si el alumno contestó el formulario de datos fiscales
+      // (#764), la factura sale con lo que dio, como la automática y la cola.
+      const lead = await invoicesApi.leadFiscalData(leadId, conversionId);
       if (!lead.success || !lead.data) {
         toast({ title: 'Error', description: 'No se pudieron cargar datos del cliente', variant: 'destructive' });
         return;
@@ -111,7 +115,7 @@ export default function InvoiceButton({ projectId, leadId, conversionId, items, 
           clienteDireccion: d.direccion_fiscal || undefined,
           clienteCiudad: d.ciudad_fiscal || undefined,
           clienteCp: d.codigo_postal_fiscal || undefined,
-          clientePais: d.pais_fiscal || 'España',
+          clientePais: paisDelCliente(d.pais_fiscal, d.telefono) || undefined,
           clienteEmail: d.email, clienteTelefono: d.telefono,
           items, metodoPago: metodoDefault as 'transferencia', piePago: pieDefault,
           ...(numero ? { numero: Number(numero) } : {}),
@@ -135,8 +139,9 @@ export default function InvoiceButton({ projectId, leadId, conversionId, items, 
         return;
       }
 
-      const res = await emitirPreguntandoSiPasa((permitir) => invoicesApi.create({
+      const res = await emitirPreguntandoSiPasa((permitir, duplicada) => invoicesApi.create({
         ...(permitir ? { permitirMasDeLoCobrado: true } : {}),
+        ...(duplicada ? { confirmar_duplicada: true } : {}),
         projectId, leadId, conversionId,
         borrador: complete ? undefined : true,
         clienteNombre: d.nombre,
@@ -144,7 +149,7 @@ export default function InvoiceButton({ projectId, leadId, conversionId, items, 
         clienteDireccion: d.direccion_fiscal || undefined,
         clienteCiudad: d.ciudad_fiscal || undefined,
         clienteCp: d.codigo_postal_fiscal || undefined,
-        clientePais: d.pais_fiscal || 'España',
+        clientePais: paisDelCliente(d.pais_fiscal, d.telefono) || undefined,
         clienteEmail: d.email,
         clienteTelefono: d.telefono,
         items,
@@ -224,8 +229,7 @@ export default function InvoiceButton({ projectId, leadId, conversionId, items, 
                 </span>
               )}
               <span className="block text-[11px] text-warning-soft-foreground mt-1.5">
-                ⚠ Comprueba la numeración en el Excel de facturación primero. Si hay discrepancia,
-                contacta con soporte; y si hace falta, genera {sinPago ? 'la proforma' : 'la factura'} manualmente y avisa.
+                ⚠ {NUMERO_LO_DA_EL_CRM}
               </span>
             </label>
 
@@ -256,8 +260,7 @@ export default function InvoiceButton({ projectId, leadId, conversionId, items, 
                 </span>
               )}
               <span className="block text-[11px] text-warning-soft-foreground mt-1.5">
-                ⚠ Comprueba la numeración en el Excel de facturación primero. Si hay discrepancia,
-                contacta con soporte; y si hace falta, genera {sinPago ? 'la proforma' : 'la factura'} manualmente y avisa.
+                ⚠ {NUMERO_LO_DA_EL_CRM}
               </span>
             </label>
 
@@ -296,7 +299,16 @@ export default function InvoiceButton({ projectId, leadId, conversionId, items, 
             onClose={() => setFiscalOpen(false)}
             onCreated={(id) => {
               setFiscalOpen(false);
-              invoicesApi.openPdf(id).catch((e: unknown) => toast({ title: 'No se pudo abrir el PDF', description: (e as { message?: string })?.message, variant: 'destructive' }));
+              invoicesApi.openPdf(id).catch((e: unknown) => {
+                const msg = (e as { message?: string })?.message || '';
+                // Emitida sin DNI o sin dirección (Diego, 09/12/2026): tiene su número,
+                // pero no se descarga hasta completar los datos.
+                if (/datos fiscales|debes rellenar/i.test(msg)) {
+                  toast({ title: '✓ Factura emitida', description: `${msg} Hazlo con «Completar datos» en Facturación.` });
+                } else {
+                  toast({ title: 'No se pudo abrir el PDF', description: msg, variant: 'destructive' });
+                }
+              });
               refresh();
               onInvoiced?.();
             }}

@@ -2,7 +2,6 @@ import { useEffect, useState } from 'react';
 import { Trash, Warning } from '@phosphor-icons/react';
 import client from '@/shared/api/client';
 import { toast } from '@/shared/hooks/useToast';
-import { useAuth } from '@/contexts/AuthContext';
 import usePermission from '@/shared/hooks/usePermission';
 
 interface LeadLite {
@@ -31,10 +30,10 @@ const MOTIVOS_DE_GESTORA = ['test', 'spam', 'duplicado_manual'];
 
 // Soft delete. Permite recuperar el lead luego desde DB si hace falta.
 export default function SoftDeleteDialog({ open, lead, onClose, onDeleted }: Props) {
-  const { user } = useAuth();
   // Lo que dice el servidor (#423): sale si salía antes Y tiene el permiso.
   const { can } = usePermission();
-  const esJefe = (user?.role === 'superadmin' || user?.role === 'admin' || user?.role === 'soporte') && can('leads.delete_cualquiera');
+  // Todos los motivos, con el permiso que el servidor mira para eso; sin rol (CRM#1220).
+  const esJefe = can('leads.delete_cualquiera');
   const motivos = esJefe ? REASONS : REASONS.filter((r) => MOTIVOS_DE_GESTORA.includes(r.value));
   const [reason, setReason] = useState<string>('spam');
   const [motivo, setMotivo] = useState('');
@@ -55,7 +54,7 @@ export default function SoftDeleteDialog({ open, lead, onClose, onDeleted }: Pro
     try {
       const res = await client.delete(`/leads/${lead.id}`, { data: { reason, motivo: motivo || null } } as any);
       if (res.success) {
-        toast({ title: 'Lead eliminado', description: `${lead.nombre} (${REASONS.find((r) => r.value === reason)?.label})` });
+        toast({ title: 'Prospecto eliminado', description: `${lead.nombre} (${REASONS.find((r) => r.value === reason)?.label})` });
         onDeleted?.();
       }
     } catch (err: any) {
@@ -111,7 +110,7 @@ export default function SoftDeleteDialog({ open, lead, onClose, onDeleted }: Pro
           <div className="flex items-start gap-2 p-3 rounded-md bg-warning-soft border border-warning/30">
             <Warning size={16} className="text-warning flex-shrink-0 mt-0.5" weight="duotone" />
             <p className="text-[11px] text-warning">
-              Soft delete: el prospecto se oculta de las listas y stats pero queda en la base de datos para auditoría. Se puede restaurar.
+              El prospecto deja de salir en las listas y en las cifras, pero se guarda y se puede recuperar.
             </p>
           </div>
         </div>

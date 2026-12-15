@@ -2,6 +2,7 @@ import { comoIds } from '../../shared/utils/roles.js';
 import { comoLista } from '../../shared/utils/ambito.js';
 import { query, getClient } from '../../shared/config/db.js';
 import { logger } from '../../shared/utils/logger.js';
+import { COBRADO_DE } from '../conversions/cobrado.js';
 
 // ===== RULES =====
 
@@ -18,10 +19,12 @@ export async function listRules({ projectId, projectIds = null, userId, productI
             pr.nombre as project_nombre
      FROM commission_rules cr
      JOIN users u ON u.id = cr.user_id
-     JOIN products p ON p.id = cr.product_id
+     -- LEFT: la regla sin producto vale para todas las ventas de la gestora; con
+     -- un JOIN normal no casaba con ningún producto y no salía en el diálogo.
+     LEFT JOIN products p ON p.id = cr.product_id
      JOIN projects pr ON pr.id = cr.project_id
      WHERE ${conds.join(' AND ')}
-     ORDER BY pr.nombre, u.nombre, p.nombre`,
+     ORDER BY pr.nombre, u.nombre, p.nombre NULLS FIRST`,
     params
   );
   return rows;
@@ -105,10 +108,10 @@ export async function listCommissions({ userId, estado, from, to, projectId, pro
             l.nombre as lead_nombre,
             cv.fecha_conversion as fecha_compra,
             cv.producto_contratado,
-            cv.importe_total as conv_total, cv.importe_pagado as conv_pagado,
+            cv.importe_total as conv_total, cob.cobrado as conv_pagado,
             CASE
-              WHEN cv.importe_pagado >= cv.importe_total THEN 'pagado'
-              WHEN cv.importe_pagado > 0 THEN 'parcial'
+              WHEN cob.cobrado >= cv.importe_total THEN 'pagado'
+              WHEN cob.cobrado > 0 THEN 'parcial'
               ELSE 'pendiente'
             END as estado_pago,
             pr.nombre as proyecto_nombre
@@ -116,6 +119,8 @@ export async function listCommissions({ userId, estado, from, to, projectId, pro
      JOIN users u ON u.id = c.user_id
      LEFT JOIN products p ON p.id = c.product_id
      JOIN conversions cv ON cv.id = c.conversion_id
+     -- Lo cobrado de la venta es la suma de sus pagos (#692).
+     CROSS JOIN LATERAL (SELECT ${COBRADO_DE('cv')} AS cobrado) cob
      LEFT JOIN leads l ON l.id = cv.lead_id
      LEFT JOIN projects pr ON pr.id = cv.project_id
      ${where}
@@ -144,14 +149,15 @@ function evalCondition(cond, ctx) {
   }
 }
 
-export async function createCommissionForConversion(conversionId) {
+export async function createCommissionForConversion(conversionId, { conservarPagada = false } = {}) {
   const c = await getClient();
   try {
     await c.query('BEGIN');
     // Conversion + responsable + project
     const { rows: cvRows } = await c.query(
       `SELECT cv.id, cv.lead_id, cv.project_id, cv.producto_contratado_id,
-              cv.importe_total, cv.importe_pagado, cv.fecha_conversion,
+              -- La base «cobrado» sale de los pagos, no del campo guardado (#692).
+              cv.importe_total, ${COBRADO_DE('cv')} AS importe_pagado, cv.fecha_conversion,
               l.responsable_id
        FROM conversions cv JOIN leads l ON l.id = cv.lead_id WHERE cv.id = $1`,
       [conversionId]
@@ -203,18 +209,33 @@ export async function createCommissionForConversion(conversionId) {
              base_calc = EXCLUDED.base_calc,
              rule_id = EXCLUDED.rule_id,
              updated_at = NOW()
+       ${conservarPagada ? "WHERE commissions.estado <> 'pagado'" : ''}
        RETURNING *`,
       [conversionId, rule.id, cv.responsable_id, cv.producto_contratado_id || null, base, rule.pct, importe, rule.base_calc]
     );
+    // Se la ha saltado por estar pagada: se devuelve tal cual está, con lo que
+    // saldría ahora, para que quien apunta el cobro reciba el aviso.
+    if (!rows[0] && conservarPagada) {
+      const { rows: [pagada] } = await c.query(
+        `SELECT id, conversion_id, user_id, estado, importe_comision::float8 AS importe_comision,
+                fecha_pago::text AS fecha_pago
+           FROM commissions WHERE conversion_id = $1 AND estado = 'pagado'`,
+        [conversionId]);
+      await c.query('COMMIT');
+      return pagada ? { ...pagada, conservada: true, importe_recalculado: importe } : null;
+    }
     await c.query('COMMIT');
     return rows[0];
   } catch (err) { await c.query('ROLLBACK'); throw err; }
   finally { c.release(); }
 }
 
-export async function recalculateCommission(conversionId) {
+// `conservarPagada`: al apuntar o borrar un cobro (CRM#1230) la comision ya
+// pagada no se toca; se deja como esta (devuelve `conservada: true` e
+// `importe_recalculado`) y quien apunta o borra recibe el aviso.
+export async function recalculateCommission(conversionId, { conservarPagada = false } = {}) {
   // Misma logica: actualiza importe_base/importe_comision basado en lo cobrado
-  return createCommissionForConversion(conversionId);
+  return createCommissionForConversion(conversionId, { conservarPagada });
 }
 
 export async function payCommission(id, fechaPago, notas) {

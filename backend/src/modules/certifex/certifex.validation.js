@@ -96,6 +96,9 @@ export const listarEmisionesSchema = z.object({
   tam: z.coerce.number().int().positive().max(200).optional(),
   curso: z.coerce.number().int().optional(),
   q: z.string().trim().max(100).optional(),
+  // #624, prevención: con `conPrograma=1`, cada fila sin título trae el programa que se
+  // imprimiría (`programaCrm`) y lo revisado a mano (`edicion`). Sin él, como siempre.
+  conPrograma: z.enum(['0', '1']).optional(),
 });
 
 export const cursosSchema = z.object({
@@ -175,7 +178,8 @@ export const listarSolicitudesSchema = z.object({
 });
 
 export const listarDiplomasSchema = z.object({
-  estado: z.enum(['vigentes', 'revocados', 'todos']).optional(),
+  // `anulados` (#624): los revertidos antes de enviarlos.
+  estado: z.enum(['vigentes', 'revocados', 'anulados', 'todos']).optional(),
   aviso: z.enum(['pendiente', 'fuera', 'enviado', 'no_salio']).optional(),
   ...filtrosPanel,
 }).refine((f) => f.curso === undefined || f.centro, { message: 'Para filtrar por formacion elige antes el campus', path: ['curso'] });
@@ -201,11 +205,27 @@ export const avisosSchema = z.object({
   nexpedientes: z.array(nexp).min(1, 'Elige al menos un diploma').max(50, 'Maximo 50 por vez: dividelo en tandas'),
 });
 
+/**
+ * «Enviar al alumno» en lote desde Emitidos (#1201): 10 por llamada, como emitir. Cada aviso
+ * genera el PDF y manda un correo, y Certifex#146 frena lo que pide a Moodle: el panel parte
+ * el lote en tandas de 10.
+ */
+export const TANDA_AVISOS_LOTE = 10;
+export const avisosLoteSchema = z.object({
+  nexpedientes: z.array(nexp).min(1, 'Elige al menos un diploma').max(TANDA_AVISOS_LOTE, `Maximo ${TANDA_AVISOS_LOTE} por vez: dividelo en tandas`),
+});
+
 export const avisosRechazoSchema = z.object({
   matriculaIds: ids(50, 'Maximo 50 por vez: dividelo en tandas'),
 });
 
 export const revocarSchema = z.object({ nexpediente: nexp, motivo });
+
+/**
+ * Revertir (#624): un diploma emitido desde el CRM y aun sin enviar. El numero se anula
+ * y la matricula vuelve a «Aprobados sin diploma». Motivo obligatorio, como revocar.
+ */
+export const revertirSchema = z.object({ nexpediente: nexp, motivo });
 
 /**
  * El programa a imprimir escrito a mano. Mismos limites que Certifex (validarProgramaCrm):
@@ -257,17 +277,44 @@ export const MSG_FALTA_DNI = 'Falta el DNI (o NIE o pasaporte) del alumno: es ob
 export const dniObligatorio = z.preprocess((v) => (v === undefined ? null : v), dniDiploma)
   .refine((v) => v !== null, { message: MSG_FALTA_DNI });
 
+/**
+ * Tipo de documento que se imprime delante del número (Diego, 14/12/2026: una alumna mexicana
+ * dio su CURP y el diploma decía «DNI»). La misma regla que Certifex: 2 a 20 caracteres, letras
+ * (con tilde), puntos y espacios. Vacío, null o «DNI» = el de siempre (null).
+ */
+const tipoDocumento = z.preprocess(
+  (v) => (typeof v === 'string' ? (v.replace(/\s+/g, ' ').trim() || null) : v),
+  z.union([
+    z.string().regex(/^\p{L}[\p{L}. ]*[\p{L}.]$/u, 'El tipo de documento solo lleva letras, puntos y espacios').min(2).max(20),
+    z.null(),
+  ]),
+).transform((v) => (v && v.toUpperCase() === 'DNI' ? null : v));
+
 export const editarSchema = z.object({
   matriculaId: z.number().int().positive(),
+  // #624: solo para encontrar una matrícula que no es una solicitud (Emisiones): el
+  // campus y el correo acotan la búsqueda. No dan alcance: se comprueba con la matrícula.
+  centro: centro.optional(),
+  q: z.string().trim().max(100).optional(),
   nombre: nombreDiploma.optional(),
   dni: dniDiploma.optional(),
+  tipoDocumento: tipoDocumento.optional(),
   emailCrm: z.preprocess(
     (v) => (typeof v === 'string' && v.trim() === '' ? null : v),
     z.union([z.string().trim().toLowerCase().email('Correo no valido').max(254), z.null()]),
   ).optional(),
   productoId: z.union([z.number().int().positive(), z.null()]).optional(),
   programa: z.union([programaEditado, z.null()]).optional(),
-}).refine((d) => ['nombre', 'dni', 'emailCrm', 'productoId', 'programa'].some((k) => d[k] !== undefined), { message: 'No hay nada que guardar' });
+  // El título que se imprimirá (#1504), como lo admite Certifex: 3 a 300 caracteres, con los
+  // espacios normalizados. Vacío o null = quitarlo (sale el nombre del curso).
+  titulo: z.preprocess(
+    (v) => (typeof v === 'string' ? (v.replace(/\s+/g, ' ').trim() || null) : v),
+    z.union([
+      z.string().min(3, 'El título del diploma tiene al menos 3 caracteres').max(300, 'El título del diploma no pasa de 300 caracteres'),
+      z.null(),
+    ]),
+  ).optional(),
+}).refine((d) => ['nombre', 'dni', 'tipoDocumento', 'emailCrm', 'productoId', 'programa', 'titulo'].some((k) => d[k] !== undefined), { message: 'No hay nada que guardar' });
 
 export const formacionesSchema = z.object({ centro });
 
@@ -283,6 +330,7 @@ export const nuevoDiplomaSchema = z.object({
   productoId: z.number().int().positive(),
   nombre: nombreDiploma.optional(),
   dni: dniObligatorio,
+  tipoDocumento: tipoDocumento.optional(),
 });
 
 /**

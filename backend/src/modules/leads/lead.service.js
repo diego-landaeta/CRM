@@ -2,17 +2,20 @@ import { AppError } from '../../shared/utils/AppError.js';
 import * as leadModel from './lead.model.js';
 import * as seqModel from '../email-sequences/sequence.model.js';
 import { query } from '../../shared/config/db.js';
-import { sendLeadAssignedEmail } from '../../shared/services/brevo.service.js';
 import { logger } from '../../shared/utils/logger.js';
 import { normalizePhone } from '../../shared/utils/normalizePhone.js';
 import { notifyAdmins, notifyUsers } from '../notifications/notifications.service.js';
 import * as dupQueue from './dup-queue.service.js';
 import * as leadProducts from './lead-products.service.js';
-import { deducirCanal } from './canal.js';
+import { deducirCanal, clicsDelOrigen, utmsDeLaDireccion } from './canal.js';
+import { resolverPrograma } from './programa.js';
+// La campaña, el conjunto y el anuncio de Meta de cada prospecto (puerta 8, CRM#806).
+import { resolverOrigenMeta, formacionDeLaPublicidad, guardarOrigenMeta } from './origen-meta.js';
 import { planificarPasosDeLead, ajustarPaso } from '../proceso/proceso.model.js';
 import { cruzarConPulsacion } from '../widget/widget.pulsaciones.js';
+import { avisarGestoraDelLeadNuevo } from './aviso-gestora.js';
 import { avanzarPorContacto } from '../../shared/services/estado-prospecto.service.js';
-import { soloLoSuyo, ROLES_DE_TUTOR } from '../../shared/utils/roles.js';
+import { soloLoSuyo, ROLES_DE_TUTOR, esRolDeGestora } from '../../shared/utils/roles.js';
 
 // Dispara secuencias de email activas que tengan el trigger indicado
 async function triggerSequences(triggerEvent, leadId, projectId) {
@@ -53,27 +56,12 @@ async function triggerSequences(triggerEvent, leadId, projectId) {
  *
  * Lo que venga suelto en el cuerpo MANDA sobre lo que diga la direccion: si
  * alguien se molesto en mapearlo a mano, sabra por que.
+ *
+ * Recortadas a su columna de `lead_utms` (canal.js): la validación del webhook
+ * solo mira los campos sueltos, no lo que viene dentro de la dirección, y un
+ * `utm_content` de más de 255 tumbaba el alta entera (#48, revisión de Diego).
  */
-function utmsDeLaUrl(url) {
-  if (!url || typeof url !== 'string') return {};
-  let params;
-  try {
-    params = new URL(url).searchParams;
-  } catch {
-    return {};   // no es una direccion valida: no se inventa nada
-  }
-  const sacar = (clave) => {
-    const v = params.get(clave);
-    return v && v.trim() ? v.trim() : undefined;
-  };
-  return {
-    utm_source: sacar('utm_source'),
-    utm_medium: sacar('utm_medium'),
-    utm_campaign: sacar('utm_campaign'),
-    utm_content: sacar('utm_content'),
-    utm_term: sacar('utm_term'),
-  };
-}
+const utmsDeLaUrl = (url) => utmsDeLaDireccion(url);
 
 // ============================================================
 // WEBHOOK (publico, autenticado por API key)
@@ -108,12 +96,27 @@ async function _createLeadCore(project, leadData) {
   // llego con `utm_source=fb` dentro de la direccion y se guardo como «directo».
   //
   // Este es el sitio por el que pasan las dos.
+  //
+  // La página también puede llegar como `page_url` (Elementor, Make): sin
+  // `landing_url`, se usa esa. De ella salen el canal, el producto y el país (#221).
+  if (!leadData.landing_url && typeof leadData.page_url === 'string' && leadData.page_url.trim()) {
+    leadData.landing_url = leadData.page_url.trim();
+  }
   for (const k of ['utm_source', 'utm_medium', 'utm_campaign', 'utm_content', 'utm_term']) {
     if (!leadData[k]) {
       const deLaUrl = utmsDeLaUrl(leadData?.landing_url);
       if (deLaUrl[k]) leadData[k] = deLaUrl[k];
     }
   }
+  // De qué campaña, conjunto y anuncio de Meta viene (puerta 8, CRM#806). Solo
+  // lee; si falla, el prospecto entra igual, sin ese dato.
+  let origenMeta = null;
+  try {
+    origenMeta = await resolverOrigenMeta(project.id, leadData);
+  } catch (err) {
+    logger.warn({ err: err.message, projectId: project.id }, 'origen de Meta: no se pudo resolver');
+  }
+
   // Idempotency: si Make reintenta con el mismo key dentro de 24h, devolvemos
   // el lead que ya creamos en lugar de duplicar.
   if (leadData.idempotency_key) {
@@ -134,18 +137,19 @@ async function _createLeadCore(project, leadData) {
   // El SKU es clave en multi-sitio (mismo catálogo, nombres distintos por idioma).
   // landing_url (slug) cubre el caso de subdominios espejo donde el form NO
   // manda SKU explícito pero la URL termina en el slug del producto.
-  let productoInteresId = leadData.producto_interes_id || null;
-  if (!productoInteresId && leadData.producto_interes_sku) {
-    const product = await leadModel.findProductBySku(leadData.producto_interes_sku, project.id);
-    if (product) productoInteresId = product.id;
-  }
-  if (!productoInteresId && leadData.producto_interes) {
-    const product = await leadModel.findProductByName(leadData.producto_interes, project.id);
-    if (product) productoInteresId = product.id;
-  }
-  if (!productoInteresId && leadData.landing_url) {
-    const product = await leadModel.findProductByLandingSlug(leadData.landing_url, project.id);
-    if (product) productoInteresId = product.id;
+  // Si entra por una web de catálogo con su país (otra web del campus en otro
+  // país o idioma; migración 346), primero se busca en SU catálogo: `programa.js`.
+  const programa = await resolverPrograma(project.id, leadData);
+  let productoInteresId = programa?.id || null;
+  // Y si no vino ninguna, la de su publicidad de Meta: la única del conjunto o de
+  // la campaña (puerta 8). Un formulario instantáneo no trae página de la que
+  // sacarla, pero su conjunto sí suele tener su formación.
+  if (!productoInteresId && origenMeta) {
+    try {
+      productoInteresId = await formacionDeLaPublicidad(project.id, origenMeta);
+    } catch (err) {
+      logger.warn({ err: err.message, projectId: project.id }, 'origen de Meta: no se pudo sacar la formación');
+    }
   }
 
   // Resolver responsable forzado (Make decide): id directo > email > nombre.
@@ -188,12 +192,19 @@ async function _createLeadCore(project, leadData) {
   // devuelve, y `const` no se puede leer antes de su linea: daba
   // `ReferenceError: Cannot access 'canalDetectado' before initialization`, o
   // sea un 500 cada vez que entraba esa rama.
-  const canalDetectado = leadData.canal || deducirCanal({
+  const canalDeducido = deducirCanal({
     utm_source: leadData.utm_source,
     utm_medium: leadData.utm_medium,
     referrer: leadData.referrer,
     landing_url: leadData.landing_url,
+    gclid: leadData.gclid,
+    fbclid: leadData.fbclid,
+    ttclid: leadData.ttclid,
   });
+  // Con un anuncio, un conjunto o una campaña de Meta reconocidos, no es «directo»
+  // (un formulario instantáneo de Meta llega por Make sin UTM ni dirección).
+  const canalDetectado = leadData.canal
+    || (origenMeta && canalDeducido === 'directo' ? 'meta_ads' : canalDeducido);
 
   // Burst-merge: si el MISMO email/tel pide el MISMO producto en una ventana
   // corta (default 2min), no creamos un lead nuevo — sumamos una interacción
@@ -254,6 +265,8 @@ async function _createLeadCore(project, leadData) {
     esPropuesto,
     propuestoDe,
     forcedResponsableId: skipAssign ? null : forcedResponsableId,
+    // Si ya tiene ficha aquí, para su gestora (14/12): ver createLeadWithRoundRobin.
+    preferirGestoraDelDuplicado: true,
     skipRoundRobin: skipAssign,
     idempotencyKey: leadData.idempotency_key || null,
     customFields: leadData.custom_fields || null,
@@ -265,9 +278,20 @@ async function _createLeadCore(project, leadData) {
       utm_term: leadData.utm_term || null,
       landing_url: leadData.landing_url || null,
       referrer: leadData.referrer || null,
+      ...clicsDelOrigen(leadData),
       canal_detectado: canalDetectado,
     },
   });
+
+  // El origen de Meta, aparte del alta (puerta 8): si la columna no está o algo
+  // falla, el prospecto ya ha entrado y se completa en la siguiente sincronización.
+  if (origenMeta) {
+    try {
+      await guardarOrigenMeta(lead.id, origenMeta, { canal: canalDetectado });
+    } catch (err) {
+      logger.warn({ err: err.message, leadId: lead.id }, 'origen de Meta: no se pudo guardar');
+    }
+  }
 
   // Si es spam recurrente, lo marcamos como eliminado automaticamente con
   // motivo 'spam' (auditoria) y NO disparamos secuencias ni notificaciones.
@@ -313,18 +337,9 @@ async function _createLeadCore(project, leadData) {
   // Va a ELLA, no a los admin: es su prospecto. Y no duplica ningun correo —
   // hoy no se manda ninguno al asignar.
   //
-  // Sin responsable no hay a quien avisar: pasa cuando el reparto esta apagado
-  // o no hay gestoras en el proyecto, y de eso ya avisa el panel de la cola.
-  if (lead.responsable_id) {
-    notifyUsers({
-      targetUserIds: [lead.responsable_id],
-      type: 'lead_asignado',
-      title: `Nuevo prospecto: ${lead.nombre || 'sin nombre'}`,
-      message: canalDetectado ? `Entro por ${canalDetectado}.` : 'Te lo ha asignado el reparto automatico.',
-      link_path: `/prospectos/${lead.id}`,
-      metadata: { lead_id: lead.id, project_id: project.id },
-    }).catch(() => {});
-  }
+  // La campana y el correo salen de `aviso-gestora.js`, el mismo sitio que usan
+  // el webhook de formularios y el de token (que hasta el 18/11 no avisaban).
+  avisarGestoraDelLeadNuevo({ lead, proyecto: project, canal: canalDetectado });
 
   // Disparar email sequences con trigger lead_created (async)
   triggerSequences('lead_created', lead.id, project.id);
@@ -357,26 +372,6 @@ async function _createLeadCore(project, leadData) {
         addedByUserId: null,
       });
     }
-  }
-
-  // Notificar al gestor asignado (async - no bloquea respuesta del webhook <500ms)
-  if (lead.responsableId) {
-    (async () => {
-      try {
-        const { rows } = await query(`SELECT id, nombre, email FROM users WHERE id = $1`, [lead.responsableId]);
-        if (rows[0]?.email) {
-          const baseUrl = process.env.CRM_BASE_URL || 'http://localhost:5173/crm';
-          await sendLeadAssignedEmail({
-            gestor: rows[0],
-            lead: { id: lead.id, nombre: lead.nombre, email: lead.email, telefono: lead.telefono },
-            proyecto: { id: project.id, nombre: project.nombre, slug: project.slug, logo_url: project.logo_url, emoji: project.emoji },
-            baseUrl,
-          });
-        }
-      } catch (err) {
-        logger.warn({ err: err.message, leadId: lead.id }, 'Notificacion gestor fallo');
-      }
-    })();
   }
 
   return {
@@ -685,8 +680,8 @@ export async function addReminder(leadId, fechaRecordatorio, nota, userId) {
   return await leadModel.createReminder(leadId, fechaRecordatorio, nota, userId);
 }
 
-export async function markReminderComplete(reminderId) {
-  await leadModel.completeReminder(reminderId);
+export async function markReminderComplete(reminderId, userId = null) {
+  await leadModel.completeReminder(reminderId, userId);
   return { message: 'Recordatorio completado' };
 }
 
@@ -700,8 +695,8 @@ export async function reassign(leadId, newResponsableId, userId) {
   // bandeja de alguien que no atiende prospectos no lo llama nadie.
   const { rows: destino } = await query(
     `SELECT nombre, role, COALESCE(gestor_colaboraciones, false) AS colaboraciones
-       FROM users WHERE id = $1 AND active = true`, [newResponsableId]);
-  if (!destino.length) throw new AppError('Esa persona no existe o está desactivada', 400, 'DESTINO_INVALIDO');
+       FROM users WHERE id = $1 AND active = true AND NOT ya_no_trabaja_aqui`, [newResponsableId]);
+  if (!destino.length) throw new AppError('Esa persona no existe, está desactivada o ya no trabaja aquí', 400, 'DESTINO_INVALIDO');
   const quien = destino[0];
   // El tutor redactor (CRM#708) tampoco lleva prospectos.
   if (ROLES_DE_TUTOR.includes(quien.role)) {
@@ -733,15 +728,19 @@ export async function reassign(leadId, newResponsableId, userId) {
     // llamando a alguien que ya no lleva.
     //
     // Dos avisos y no uno con los dos destinatarios: dicen cosas distintas.
-    notifyUsers({
-      targetUserIds: [newResponsableId],
-      type: 'lead_reasignado',
-      title: `Te han pasado un prospecto: ${lead.nombre || 'sin nombre'}`,
-      message: `${actorName} te lo asigno (antes lo llevaba ${prevName}).`,
-      link_path: `/prospectos/${leadId}`,
-      metadata: { lead_id: leadId },
-      triggered_by_user_id: userId,
-    }).catch(() => {});
+    // Si se la asigna a sí misma (CRM#1337, «Asignármela y registrar la
+    // venta»), avisarle «te la asignaste tú» no dice nada.
+    if (newResponsableId !== userId) {
+      notifyUsers({
+        targetUserIds: [newResponsableId],
+        type: 'lead_reasignado',
+        title: `Te han pasado un prospecto: ${lead.nombre || 'sin nombre'}`,
+        message: `${actorName} te lo asigno (antes lo llevaba ${prevName}).`,
+        link_path: `/prospectos/${leadId}`,
+        metadata: { lead_id: leadId },
+        triggered_by_user_id: userId,
+      }).catch(() => {});
+    }
 
     // A quien lo pierde, solo si habia alguien y no es quien hizo el cambio:
     // avisar a una persona de algo que acaba de hacer ella es ruido.
@@ -968,7 +967,7 @@ export async function createManualLead({ project_id, nombre, email, telefono, wh
   // responsable en el webhook y este camino ni se usa.
   let forcedResponsableId = null;
   const advanceRoundRobin = false;
-  if (creatorUser && (creatorUser.role === 'gestor' || creatorUser.role === 'admin')) {
+  if (creatorUser && (esRolDeGestora(creatorUser.role) || creatorUser.role === 'admin')) {
     forcedResponsableId = creatorUser.userId;
   }
 
@@ -1014,6 +1013,13 @@ export async function createManualLead({ project_id, nombre, email, telefono, wh
       utm_term: null,
       landing_url: null,
       canal_detectado: canal || 'directo',
+      // De dónde viene, si lo dice quien llama (p. ej. un link de pago: fuente
+      // `link_de_pago`). Solo fuente, medio y campaña.
+      ...(opts.utms ? {
+        utm_source: opts.utms.utm_source || null,
+        utm_medium: opts.utms.utm_medium || null,
+        utm_campaign: opts.utms.utm_campaign || null,
+      } : {}),
     },
     customFields: custom_fields,
   });

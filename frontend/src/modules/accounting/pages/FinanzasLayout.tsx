@@ -2,7 +2,7 @@ import { useProjectContext } from '@/contexts/ProjectContext';
 import { Outlet, useLocation } from 'react-router-dom';
 import {
   Calculator, ChartBar, TrendUp, Receipt, TrendDown, GraduationCap,
-  Wallet, HandCoins, CurrencyEur, PlugsConnected, WarningCircle, CreditCard,
+  Wallet, HandCoins, CurrencyEur, PlugsConnected, WarningCircle, CreditCard, ShieldWarning, ArrowsLeftRight, Prohibit,
 } from '@phosphor-icons/react';
 import SubNav from '@/shared/components/ui/SubNav';
 import BetaDisclaimer from '@/shared/components/ui/BetaDisclaimer';
@@ -16,6 +16,8 @@ export const TABS = [
   { label: 'Conversiones', to: '/finanzas/conversiones', icon: CurrencyEur },
   { label: 'Egresos', to: '/finanzas/egresos', icon: TrendDown },
   { label: 'Por cobrar', to: '/finanzas/por-cobrar', icon: Wallet },
+  // CRM#1439: lo que vence sin pagar, quién se suspende por impago y quién se reactiva.
+  { label: 'Impagos', to: '/finanzas/impagos', icon: Prohibit },
   { label: 'Por pagar', to: '/finanzas/por-pagar', icon: Receipt },
   { label: 'Comisiones', to: '/finanzas/comisiones', icon: HandCoins },
   { label: 'Nóminas', to: '/finanzas/nominas', icon: Calculator },
@@ -24,6 +26,10 @@ export const TABS = [
   // a las que les falta un dato para poder cerrarse (#41).
   { label: 'Sin formación', to: '/finanzas/ventas-sin-formacion', icon: GraduationCap },
   { label: 'Pagos Stripe', to: '/finanzas/pagos-stripe', icon: CreditCard },
+  // Las disputas de Stripe (#396), al lado de los pagos de los que salen.
+  { label: 'Disputas', to: '/finanzas/disputas', icon: ShieldWarning },
+  // Conciliación (#905): lo cobrado y facturado sin enlazar. `end: false`: sigue marcada en sus pestañas.
+  { label: 'Conciliación', to: '/finanzas/conciliacion', icon: ArrowsLeftRight, end: false },
   { label: 'Facturas', to: '/finanzas/facturas', icon: Receipt },
   // Facturas de colaboradores (#202): en evaluación, solo en /testeo y en local.
   { label: 'Facturas de colaboradores', to: '/finanzas/facturas-colaboradores', icon: Receipt },

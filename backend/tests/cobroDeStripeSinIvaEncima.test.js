@@ -50,10 +50,26 @@ function responder(sql, p = []) {
   }
   if (/^UPDATE stripe_payments SET link_method = \$2, linked_at = \$3 WHERE id = \$1 AND link_method = \$4$/.test(s)) return r([]);
 
-  // conversion.model.addPayment
-  if (/^SELECT id, importe_total, importe_pagado FROM conversions WHERE id = \$1 FOR UPDATE/.test(s)) {
+  // conversion.model.addPayment. Lo cobrado sale de los pagos (#692).
+  const sumaPagos = (id) => [...db.payments.values()]
+    .filter((x) => x.conversion_id === id)
+    .reduce((t, x) => Number((t + x.importe).toFixed(2)), 0);
+  if (/^SELECT c\.id, c\.importe_total, \(SELECT COALESCE\(SUM\(cp\.importe\), 0\) FROM conversion_payments cp WHERE cp\.conversion_id = c\.id\) AS cobrado FROM conversions c WHERE c\.id = \$1 FOR UPDATE/.test(s)) {
     const c = db.conversions.get(Number(p[0]));
-    return r(c ? [{ ...c }] : []);
+    return r(c ? [{ ...c, cobrado: sumaPagos(c.id) }] : []);
+  }
+  // cobrado.js · recalcularCobrado: importe_pagado = suma de los pagos (#692).
+  if (/^UPDATE conversions c SET importe_pagado = \(SELECT COALESCE\(SUM\(cp\.importe\), 0\)/.test(s)) {
+    const c = db.conversions.get(Number(p[0]));
+    if (!c) return r([]);
+    c.importe_pagado = sumaPagos(c.id);
+    return r([{ importe_pagado: c.importe_pagado }]);
+  }
+  // La venta de un link pasa a la fecha de su primer cobro (03/12): aquí no hay ventas de link.
+  if (/^UPDATE conversions c SET fecha_conversion = \$2::date/.test(s)) return r([]);
+  if (/^SELECT conversion_id FROM conversion_payments WHERE id = \$1$/.test(s)) {
+    const cp = db.payments.get(Number(p[0]));
+    return r(cp ? [{ conversion_id: cp.conversion_id }] : []);
   }
   if (/^INSERT INTO conversion_payments/.test(s)) {
     const cp = {
@@ -67,7 +83,12 @@ function responder(sql, p = []) {
     db.conversions.get(Number(p[1])).importe_pagado = Number(p[0]);
     return r([]);
   }
-  if (/^SELECT id, importe_previsto FROM conversion_installments/.test(s)) return r([]);
+  // saldar-cuotas.js (CRM#888): la venta no tiene plan de cuotas.
+  if (/^SELECT importe_total FROM conversions WHERE id = \$1$/.test(s)) {
+    const c = db.conversions.get(Number(p[0]));
+    return r(c ? [{ importe_total: c.importe_total }] : []);
+  }
+  if (/^SELECT id, numero, importe_previsto, fecha_vencimiento, fecha_cobro, concepto, enviar_email FROM conversion_installments/.test(s)) return r([]);
 
   // Facturas
   if (/FROM invoices i LEFT JOIN projects p ON p\.id = i\.project_id/.test(s)) {
@@ -146,9 +167,15 @@ const CARGO = {
 };
 
 // La factura que saco la cola: exenta, por lo cobrado (como la 2026/0196 a las 09:24).
-function facturaDeLaCola(paymentId) {
+//
+// Desde CRM#793 (18/11) una factura EMITIDA no se corrige: responde 409 y se
+// anula con su motivo. Las reglas de abajo siguen valiendo para lo que aun se
+// corrige —un borrador del cobro, sin numero—, que es lo que se prueba aqui;
+// la emitida tiene su propia prueba al final de este bloque.
+function facturaDeLaCola(paymentId, { emitida = false } = {}) {
   return {
-    id: 411, codigo: '2026/0196', numero: 196, ano: 2026, serie: 'CEDIA', tipo: 'normal', estado: 'pagada',
+    id: 411, ano: 2026, serie: 'CEDIA', tipo: 'normal',
+    ...(emitida ? { codigo: '2026/0196', numero: 196, estado: 'pagada' } : { codigo: null, numero: null, estado: 'borrador' }),
     project_id: 2, conversion_id: 643, payment_id: paymentId, issuer_id: 8,
     items: [{ descripcion: 'Producto/servicio: servicio académico, Curso de Escalas', cantidad: 1, precio_unitario: 412.25 }],
     base_imponible: 412.25, iva_pct: 0, iva_importe: 0, iva_incluido: false, total: 412.25,
@@ -206,6 +233,17 @@ describe.each([
     // El cobro sigue siendo lo que cobro Stripe, y la venta igual.
     expect(db.payments.get(cp.id).importe).toBe(412.25);
     expect(db.conversions.get(643).importe_pagado).toBe(412.25);
+    expect(sqls.some((s) => /^UPDATE conversion_payments/.test(s))).toBe(false);
+  });
+
+  it('la factura ya emitida la corrige el admin (Diego 19/11) y el cobro no se mueve', async () => {
+    const cp = await cobroDeStripe();
+    db.invoices.set(411, facturaDeLaCola(cp.id, { emitida: true }));
+
+    const { error } = await corregirFactura(411, CORRECCION_CON_IVA);
+
+    expect(error).toBeUndefined();
+    expect(db.payments.get(cp.id).importe).toBe(412.25);
     expect(sqls.some((s) => /^UPDATE conversion_payments/.test(s))).toBe(false);
   });
 });

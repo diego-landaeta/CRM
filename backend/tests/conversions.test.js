@@ -39,6 +39,7 @@ describe('POST /api/conversions - crear conversion', () => {
       .send({
         lead_id: testLeadId,
         project_id: testProjectId,
+        fecha_inicio: '2026-12-01',
         producto_contratado: 'Curso Test',
         importe_total: 1000,
         importe_pagado: 0,
@@ -57,6 +58,7 @@ describe('POST /api/conversions - crear conversion', () => {
       .send({
         lead_id: testLeadId,
         project_id: testProjectId,
+        fecha_inicio: '2026-12-01',
         producto_contratado: 'Curso Cash',
         importe_total: 500,
         importe_pagado: 500,
@@ -85,6 +87,7 @@ describe('POST /api/conversions - crear conversion', () => {
       .send({
         lead_id: testLeadId,
         project_id: testProjectId,
+        fecha_inicio: '2026-12-01',
         producto_contratado: 'Fail',
         importe_total: 100,
         importe_pagado: 200,
@@ -98,6 +101,7 @@ describe('POST /api/conversions - crear conversion', () => {
       .send({
         lead_id: testLeadId,
         project_id: 999,
+        fecha_inicio: '2026-12-01',
         producto_contratado: 'Fail',
         importe_total: 100,
       });
@@ -147,13 +151,18 @@ describe('GET /api/conversions/by-lead/:leadId - historial de compras', () => {
 
 describe('POST /api/conversions/:id/payments - abonos parciales', () => {
   let convId;
+  // Una venta nueva para cada prueba, cada una de un programa distinto: dos del
+  // mismo programa para el mismo alumno son una venta repetida (CRM#898, 409).
+  let vuelta = 0;
   beforeEach(async () => {
+    vuelta += 1;
     const res = await request.post('/api/conversions')
       .set('Authorization', `Bearer ${adminToken}`)
       .send({
         lead_id: testLeadId,
         project_id: testProjectId,
-        producto_contratado: 'Para abonos',
+        fecha_inicio: '2026-12-01',
+        producto_contratado: `Para abonos ${vuelta}`,
         importe_total: 1000,
         importe_pagado: 0,
         metodo_pago: 'fraccionado',
@@ -213,6 +222,7 @@ describe('PATCH /api/conversions/:id - editar', () => {
       .send({
         lead_id: testLeadId,
         project_id: testProjectId,
+        fecha_inicio: '2026-12-01',
         producto_contratado: 'Para editar',
         importe_total: 1500,
         importe_pagado: 500,

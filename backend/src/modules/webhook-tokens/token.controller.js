@@ -5,6 +5,7 @@ import { recibirAdmision } from '../matriculas/admision.service.js';
 import { conArchivos } from '../matriculas/admision.archivos.js';
 import * as leadModel from '../leads/lead.model.js';
 import { duplicadoParaAlta, apuntarReenvio, avisarDuplicado } from '../leads/duplicado-en-alta.js';
+import { avisarGestoraDelLeadNuevo } from '../leads/aviso-gestora.js';
 import { decidirFormulario, apuntarFormulario } from '../asignacion/asignacion.service.js';
 import { AppError } from '../../shared/utils/AppError.js';
 import { tieneRol } from '../../shared/utils/roles.js';
@@ -141,7 +142,7 @@ export async function publicReceive(req, res, next) {
     // La solicitud de admisión (#198): datos, documentos y persona. Ver admision.service.js.
     if (tok.kind === 'matriculas') {
       const r = await recibirAdmision(tok, req.body || {}, req.files || []);
-      return res.status(r.status).json({ success: true, data: r.data });
+      return res.status(r.status).json({ success: r.status < 400, data: r.data });
     }
 
     const mapped = applyMapping(req.body || {}, tok.field_mapping || {});
@@ -165,12 +166,14 @@ export async function publicReceive(req, res, next) {
         productoInteresId,
         notas: mapped.notas || null,
         duplicadoDe: dup.duplicadoDe,
+        preferirGestoraDelDuplicado: true, // si ya tiene ficha aquí, su gestora (14/12)
         reincidente: dup.reincidente,
         landingUrl: mapped.landing_url || null,
         utms: { utm_source: mapped.utm_source || 'webhook', utm_medium: mapped.utm_medium || 'token', utm_campaign: mapped.utm_campaign || tok.token.slice(0, 20) },
         customFields: mapped.custom_fields || {},
       });
       avisarDuplicado(lead, dup, { origen: 'webhook con token', productoInteresId });
+      avisarGestoraDelLeadNuevo({ lead, canal: 'webhook' });
       await apuntarFormulario(porActividad, lead, { email: mapped.email, origen: 'webhook con token' });
       return res.status(201).json({ success: true, data: { lead_id: lead.id, action: dup.duplicadoDe ? 'created_duplicate' : 'created' } });
     }

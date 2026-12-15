@@ -4,12 +4,13 @@ import PageHeader from '@/shared/components/ui/PageHeader';
 import EmptyState from '@/shared/components/ui/EmptyState';
 import { useAuth } from '@/contexts/AuthContext';
 import { useProjectContext } from '@/contexts/ProjectContext';
-import { toast } from '@/shared/hooks/useToast';
+import usePermission from '@/shared/hooks/usePermission';
 import {
   cursosApi, ESTADOS, TIPOS, type CursoPendiente, type EstadoCurso, type Resumen,
 } from '../api/cursosPendientes.api';
 import FichaDelPendiente from '../components/FichaDelPendiente';
 import NuevoPendiente from '../components/NuevoPendiente';
+import ControlDeSubidas from '../components/ControlDeSubidas';
 
 /**
  * Cursos pendientes, por campus (#336): sustituye al Excel de las tutoras.
@@ -26,7 +27,8 @@ import NuevoPendiente from '../components/NuevoPendiente';
 export const dias = (c: Pick<CursoPendiente, 'dias_para_la_fecha' | 'estado'>): string => {
   const d = c.dias_para_la_fecha;
   if (d == null) return '—';
-  if (['publicado', 'cerrado', 'cancelado'].includes(c.estado)) return '—';
+  // Entregado (#770): la fecha ya no corre para el tutor.
+  if (['entregado', 'publicado', 'cerrado', 'cancelado'].includes(c.estado)) return '—';
   if (d === 0) return 'hoy';
   return d < 0 ? `${d} d` : `+${d} d`;
 };
@@ -38,7 +40,8 @@ const fecha = (iso: string | null) => (iso
 const ESTADO_TONO: Record<EstadoCurso, string> = {
   pendiente_asignar: 'bg-warning-soft text-warning-soft-foreground',
   asignado: 'bg-muted text-foreground',
-  en_desarrollo: 'bg-primary/10 text-primary',
+  en_desarrollo: 'bg-info-soft text-info-soft-foreground',
+  entregado: 'bg-warning-soft text-warning-soft-foreground',
   publicado: 'bg-success-soft text-success-soft-foreground',
   cerrado: 'bg-muted text-muted-foreground',
   cancelado: 'bg-muted text-muted-foreground line-through',
@@ -51,9 +54,10 @@ function Avance({ c }: { c: CursoPendiente }) {
 
 export default function CursosPendientesPage() {
   const { user } = useAuth() as { user: { role?: string; userId?: number; id?: number } | null };
-  const esTutora = user?.role === 'tutor';
+  // El tutor redactor (#708) también desarrolla cursos: ve lo suyo, como una tutora (#770).
+  const esTutora = user?.role === 'tutor' || user?.role === 'tutor_redactor';
   const supervisa = user?.role === 'admin' || user?.role === 'superadmin';
-  const puedeCrear = ['admin', 'superadmin', 'soporte', 'gestor'].includes(user?.role || '');
+  const puedeCrear = ['admin', 'superadmin', 'soporte', 'gestor', 'lider_equipo'].includes(user?.role || '');
 
   const [resumen, setResumen] = useState<Resumen | null>(null);
   const [cursos, setCursos] = useState<CursoPendiente[]>([]);
@@ -69,8 +73,17 @@ export default function CursosPendientesPage() {
   const [soloRetrasados, setSoloRetrasados] = useState(false);
   const [tutoraFiltro, setTutoraFiltro] = useState<number | ''>('');
   const [cargando, setCargando] = useState(true);
+  // Si no carga, se dice aquí (QA de la #1411): no un aviso flotante y, debajo, todo a cero.
+  const [fallo, setFallo] = useState<string | null>(null);
   const [abierto, setAbierto] = useState<number | null>(null);
   const [creando, setCreando] = useState(false);
+  // Control de subidas (#771): una segunda vista, para quien lleva las subidas y administración.
+  const { can } = usePermission();
+  const veSubidas = can('tutores.gestionar');
+  const [vista, setVista] = useState<'cursos' | 'subidas'>(
+    () => (new URLSearchParams(window.location.search).get('vista') === 'subidas' ? 'subidas' : 'cursos'),
+  );
+  const enSubidas = veSubidas && vista === 'subidas';
 
   const cargar = useCallback(async () => {
     setCargando(true);
@@ -83,8 +96,9 @@ export default function CursosPendientesPage() {
       const [r, l] = await Promise.all([cursosApi.resumen(issuerId ? { issuerId } : {}), cursosApi.listar(params)]);
       setResumen(r);
       setCursos(l);
+      setFallo(null);
     } catch (e) {
-      toast({ title: 'No se pudieron cargar los cursos pendientes', description: (e as Error).message, variant: 'destructive' });
+      setFallo((e as Error).message || 'Error del servidor');
     } finally { setCargando(false); }
   }, [campus, verCerrados, soloRetrasados, tutoraFiltro, issuerId]);
 
@@ -130,7 +144,15 @@ export default function CursosPendientesPage() {
         </p>
       )}
 
+      {fallo && (
+        <div role="alert" className="rounded-md border border-destructive/40 bg-destructive/10 px-3 py-2 text-sm text-foreground">
+          No se han podido cargar los cursos pendientes ({fallo}).
+          <button type="button" onClick={cargar} className="ml-2 inline-flex h-8 items-center rounded-md border border-border bg-card px-3 font-semibold hover:bg-muted">Reintentar</button>
+        </div>
+      )}
+
       {/* El campus es lo primero: una pestaña por campus, con sus contadores, también los que están a 0. */}
+      {!(fallo && !resumen) && (
       <div className="flex flex-wrap gap-2" role="tablist" aria-label="Campus">
         <PestañaCampus
           activa={campus === 'todos'} onClick={() => setCampus('todos')}
@@ -143,13 +165,28 @@ export default function CursosPendientesPage() {
           />
         ))}
       </div>
+      )}
 
+      {veSubidas && (
+        <div className="inline-flex rounded-md border border-border bg-card p-0.5 text-xs font-bold" role="tablist" aria-label="Vista">
+          {([['cursos', 'Cursos'], ['subidas', 'Control de subidas']] as const).map(([v, etiqueta]) => (
+            <button key={v} type="button" role="tab" aria-selected={vista === v} onClick={() => setVista(v)}
+              className={`rounded px-3 py-1.5 ${vista === v ? 'bg-primary text-primary-foreground' : 'text-muted-foreground hover:bg-muted'}`}>
+              {etiqueta}
+            </button>
+          ))}
+        </div>
+      )}
+
+      {enSubidas ? (
+        <ControlDeSubidas projectId={campus === 'todos' ? null : campus} issuerId={issuerId} onAbrirCurso={setAbierto} />
+      ) : (<>
       <div className="flex flex-wrap items-center gap-2">
         {contadores && (
           <div className="flex flex-wrap gap-x-4 gap-y-1 text-sm">
-            <span><strong className="tabular-nums">{contadores.abiertos}</strong> abiertos</span>
-            <span className={contadores.retrasados ? 'text-destructive font-semibold' : ''}><strong className="tabular-nums">{contadores.retrasados}</strong> retrasados</span>
-            <span><strong className="tabular-nums">{contadores.alumnas_esperando}</strong> alumnas esperando</span>
+            <span><strong className="tabular-nums">{contadores.abiertos}</strong> {contadores.abiertos === 1 ? 'abierto' : 'abiertos'}</span>
+            <span className={contadores.retrasados ? 'text-destructive-soft-foreground font-semibold' : ''}><strong className="tabular-nums">{contadores.retrasados}</strong> {contadores.retrasados === 1 ? 'retrasado' : 'retrasados'}</span>
+            <span><strong className="tabular-nums">{contadores.alumnas_esperando}</strong> {contadores.alumnas_esperando === 1 ? 'alumna esperando' : 'alumnas esperando'}</span>
             {supervisa && <span><strong className="tabular-nums">{contadores.sin_tutora}</strong> sin tutora</span>}
           </div>
         )}
@@ -183,7 +220,7 @@ export default function CursosPendientesPage() {
 
       {cargando && !cursos.length ? (
         <p className="p-6 text-center text-sm text-muted-foreground">Cargando…</p>
-      ) : !cursos.length ? (
+      ) : fallo && !cursos.length ? null : !cursos.length ? (
         <div className="rounded-lg border border-border bg-card">
           <EmptyState
             icon={GraduationCap}
@@ -221,12 +258,12 @@ export default function CursosPendientesPage() {
                         <p className="text-[11px] text-muted-foreground">{TIPOS[c.tipo]}</p>
                       </td>
                       <td className="px-3 py-2.5 text-right tabular-nums">{c.alumnas_esperando}{c.alumnas_total !== c.alumnas_esperando ? <span className="text-muted-foreground"> / {c.alumnas_total}</span> : null}</td>
-                      <td className={`px-3 py-2.5 ${c.retrasado ? 'font-semibold text-destructive' : ''}`}>{fecha(c.fecha_comprometida)}</td>
-                      <td className={`px-3 py-2.5 text-right tabular-nums ${c.retrasado ? 'font-bold text-destructive' : ''}`}>
+                      <td className={`px-3 py-2.5 ${c.retrasado ? 'font-semibold text-destructive-soft-foreground' : ''}`}>{fecha(c.fecha_comprometida)}</td>
+                      <td className={`px-3 py-2.5 text-right tabular-nums whitespace-nowrap ${c.retrasado ? 'font-bold text-destructive-soft-foreground' : ''}`}>
                         {c.retrasado && <Warning size={12} weight="fill" className="mr-1 inline" />}{dias(c)}
                       </td>
                       <td className="px-3 py-2.5">
-                        <span className={`rounded px-1.5 py-0.5 text-[11px] font-semibold ${ESTADO_TONO[c.estado]}`}>{ESTADOS[c.estado]}</span>
+                        <span className={`whitespace-nowrap rounded px-1.5 py-0.5 text-[11px] font-semibold ${ESTADO_TONO[c.estado]}`}>{ESTADOS[c.estado]}</span>
                       </td>
                       <td className="px-3 py-2.5 text-xs"><Avance c={c} /></td>
                       <td className="px-3 py-2.5 text-xs">{c.tutora || <span className="text-muted-foreground">Sin asignar</span>}</td>
@@ -242,6 +279,7 @@ export default function CursosPendientesPage() {
       {supervisa && resumen?.carga_por_tutora && resumen.carga_por_tutora.length > 0 && (
         <SupervisionCarga resumen={resumen} />
       )}
+      </>)}
 
       {abierto != null && (
         <FichaDelPendiente
@@ -271,8 +309,8 @@ function PestañaCampus({ activa, onClick, nombre, abiertos, retrasados, esperan
     >
       <p className="text-xs font-bold">{nombre}</p>
       <p className="mt-0.5 flex gap-2 text-[11px] text-muted-foreground tabular-nums">
-        <span>{abiertos} abiertos</span>
-        <span className={retrasados ? 'font-semibold text-destructive' : ''}>{retrasados} retrasados</span>
+        <span>{abiertos} {abiertos === 1 ? 'abierto' : 'abiertos'}</span>
+        <span className={retrasados ? 'font-semibold text-destructive-soft-foreground' : ''}>{retrasados} {retrasados === 1 ? 'retrasado' : 'retrasados'}</span>
         <span className="inline-flex items-center gap-0.5"><Users size={10} /> {esperando}</span>
       </p>
     </button>
@@ -282,8 +320,8 @@ function PestañaCampus({ activa, onClick, nombre, abiertos, retrasados, esperan
 /** La carga de cada tutora y el tiempo medio venta → habilitada, por campus (solo supervisión). */
 function SupervisionCarga({ resumen }: { resumen: Resumen }) {
   return (
-    <div className="grid gap-4 md:grid-cols-2">
-      <div className="rounded-lg border border-border bg-card p-4">
+    <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+      <div className="min-w-0 overflow-x-auto rounded-lg border border-border bg-card p-4">
         <h2 className="text-sm font-semibold">Carga por tutora</h2>
         <p className="mb-2 text-xs text-muted-foreground">Cursos abiertos; un máster pesa más que un curso.</p>
         <table className="w-full text-xs">
@@ -299,13 +337,13 @@ function SupervisionCarga({ resumen }: { resumen: Resumen }) {
                 <td className="py-1.5 text-right tabular-nums">{t.cursos}</td>
                 <td className="py-1.5 text-right tabular-nums">{t.diplomados}</td>
                 <td className="py-1.5 text-right tabular-nums">{t.masters}</td>
-                <td className={`py-1.5 text-right tabular-nums ${t.retrasados ? 'font-bold text-destructive' : ''}`}>{t.retrasados}</td>
+                <td className={`py-1.5 text-right tabular-nums ${t.retrasados ? 'font-bold text-destructive-soft-foreground' : ''}`}>{t.retrasados}</td>
               </tr>
             ))}
           </tbody>
         </table>
       </div>
-      <div className="rounded-lg border border-border bg-card p-4">
+      <div className="min-w-0 overflow-x-auto rounded-lg border border-border bg-card p-4">
         <h2 className="text-sm font-semibold">Tiempos, por campus</h2>
         <p className="mb-2 text-xs text-muted-foreground">Desde la venta hasta que la alumna queda habilitada, y publicados con alguien sin habilitar más de 48 h.</p>
         <table className="w-full text-xs">
@@ -318,7 +356,7 @@ function SupervisionCarga({ resumen }: { resumen: Resumen }) {
               <tr key={i.project_id} className="border-t border-border">
                 <td className="py-1.5 font-semibold">{i.campus}</td>
                 <td className="py-1.5 text-right tabular-nums">{i.dias_medios_venta_a_habilitada ?? '—'}</td>
-                <td className={`py-1.5 text-right tabular-nums ${i.publicados_sin_habilitar ? 'font-bold text-destructive' : ''}`}>{i.publicados_sin_habilitar}</td>
+                <td className={`py-1.5 text-right tabular-nums ${i.publicados_sin_habilitar ? 'font-bold text-destructive-soft-foreground' : ''}`}>{i.publicados_sin_habilitar}</td>
               </tr>
             ))}
           </tbody>

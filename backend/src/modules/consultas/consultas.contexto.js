@@ -15,6 +15,7 @@ import {
   cursosDe, tareasDeCursos, entregasSinCorregir, urlDelCampus, MoodleError,
 } from '../../shared/services/moodle.client.js';
 import { conexionDelCampus } from '../tutores/tutor.campus.js';
+import { peticionCerrada } from '../../shared/services/moodle.limitador.js';
 
 /** La ficha se pide al abrir cada consulta y lee el campus: un minuto de copia. */
 const CACHE_MS = 60_000;
@@ -31,7 +32,8 @@ export async function contextoDeLaConsulta(c, { quien = 'admin', userId = null, 
   if (!refrescar && guardada && Date.now() - guardada.at < CACHE_MS) return guardada.ficha;
   const ficha = await leerFicha(c, { quien, userId, opciones });
   if (cache.size > 500) cache.clear();
-  cache.set(clave, { at: Date.now(), ficha });
+  // Leída con la petición ya cerrada, la ficha puede llevar fallos que no son del campus.
+  if (!peticionCerrada()) cache.set(clave, { at: Date.now(), ficha });
   return ficha;
 }
 
@@ -72,7 +74,7 @@ async function leerFicha(c, { quien, userId, opciones }) {
     }));
     const tareas = await tareasDeCursos(conexion, cursos.map((k) => k.id), opciones);
     const lista = [...tareas.entries()].flatMap(([cursoId, ts]) => ts.map((t) => ({ ...t, cursoId })));
-    const entregas = await entregasSinCorregir(conexion, lista.map((t) => t.id), opciones);
+    const entregas = await entregasSinCorregir(conexion, lista, opciones);
     const susCursos = await cursosDeLaTutora(conexion, c.project_id, quien === 'tutor' ? userId : null, opciones);
     ficha.entregas = lista.flatMap((t) => (entregas.get(t.id) || [])
       .filter((e) => e.alumnoId === Number(c.alumno_moodle_id))

@@ -1,8 +1,9 @@
 import { logger } from '../shared/utils/logger.js';
 import { query } from '../shared/config/db.js';
+import { ROLES_DE_GESTORA } from '../shared/utils/roles.js';
 import { sendEmail } from '../shared/services/brevo.service.js';
 import * as informes from '../modules/reports/report.model.js';
-import { vigilar } from './latido.js';
+import { vigilar, horaDe } from './latido.js';
 import { correoSemanalDireccion, correoSemanalGestora } from './correosDelEquipo.js';
 
 /**
@@ -39,7 +40,8 @@ import { correoSemanalDireccion, correoSemanalGestora } from './correosDelEquipo
  * Lo demas —prospectos, convertidos, ventas— si sale de `overview` y cuadra.
  */
 
-const HORA = parseInt(process.env.REPORTE_SEMANAL_HORA || '8', 10);
+// La hora, de la pantalla (#1276), de REPORTE_SEMANAL_HORA o las 8.
+const hora = () => horaDe('reporte_semanal', 'REPORTE_SEMANAL_HORA', 8);
 const TICK_MS = parseInt(process.env.REPORTE_SEMANAL_TICK_MS || String(30 * 60 * 1000), 10);
 const AL_ARRANCAR_MS = parseInt(process.env.AVISOS_AL_ARRANCAR_MS || String(60 * 1000), 10);
 
@@ -79,7 +81,9 @@ async function destinatarios(aviso = 'reporte_semanal', roles = ['admin', 'super
   const { rows } = await query(
     `SELECT u.id, u.nombre, u.email, u.role
        FROM users u
-      WHERE u.active AND u.email IS NOT NULL
+      WHERE u.active
+        AND NOT u.ya_no_trabaja_aqui
+        AND u.email IS NOT NULL
         AND u.role = ANY($1)
         AND NOT COALESCE(u.gestor_colaboraciones, false)
         AND NOT EXISTS (
@@ -203,7 +207,7 @@ async function vuelta() {
     // Lunes, y a la hora. La hora se mira en cada vuelta en vez de programar a
     // una exacta: un reinicio a las 08:05 no se salta el reporte, y la clave
     // impide que salga dos veces.
-    if (hoy.getDay() !== 1 || hoy.getHours() !== HORA) return;
+    if (hoy.getDay() !== 1 || hoy.getHours() !== hora()) return;
 
     // 28/09: con datos y con la marca, y POR EMPRESA (ver `correosDelEquipo`).
     // Direccion recibe una seccion por cada empresa que lleva; cada gestora,
@@ -211,7 +215,7 @@ async function vuelta() {
     const { semana } = semanas(hoy);
     const tandas = [
       ['reporte_semanal', ['admin', 'superadmin'], correoSemanalDireccion, 'reporte-semanal'],
-      ['semana_gestora', ['gestor'], correoSemanalGestora, 'semana-gestora'],
+      ['semana_gestora', ROLES_DE_GESTORA, correoSemanalGestora, 'semana-gestora'],
     ];
     for (const [aviso, roles, arma, etiqueta] of tandas) {
       const gente = await destinatarios(aviso, roles);
@@ -242,13 +246,10 @@ async function vuelta() {
 }
 
 export function startReporteSemanalScheduler() {
-  if (process.env.REPORTE_SEMANAL_DISABLED === '1') {
-    logger.info('Reporte semanal desactivado (REPORTE_SEMANAL_DISABLED=1)');
-    return;
-  }
   // Y una vuelta al minuto de arrancar, por lo mismo que el resumen del día.
-  vigilar('reporte_semanal', 'Reporte semanal', vuelta, TICK_MS, { alArrancarMs: AL_ARRANCAR_MS });
-  logger.info({ tickMs: TICK_MS, hora: HORA }, 'Reporte semanal iniciado');
+  vigilar('reporte_semanal', 'Reporte semanal', vuelta, TICK_MS, { apagadaCon: 'REPORTE_SEMANAL_DISABLED', cadaCon: 'REPORTE_SEMANAL_TICK_MS',
+    horas: [{ con: 'REPORTE_SEMANAL_HORA', defecto: 8, etiqueta: 'Hora del reporte (los lunes)' }], alArrancarMs: AL_ARRANCAR_MS });
+  logger.info({ tickMs: TICK_MS, hora: hora() }, 'Reporte semanal iniciado');
 }
 
 export const _internos = { semanas, comparar, cuerpo, destinatarios, vuelta };

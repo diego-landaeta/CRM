@@ -1,14 +1,19 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import {
   EnvelopeSimple, MagnifyingGlass, X, ArrowClockwise, Warning, PaperPlaneTilt, Prohibit,
-  TrayArrowDown,
+  TrayArrowDown, GearSix,
 } from '@phosphor-icons/react';
 import { toast } from '@/shared/hooks/useToast';
 import PageHeader from '@/shared/components/ui/PageHeader';
 import EmptyState from '@/shared/components/ui/EmptyState';
 import { Button } from '@/shared/components/ui/button';
 import RangoRapido from '@/shared/components/ui/RangoRapido';
-import { correosApi, type CorreoEnLista, type CorreoCompleto } from '../api/correos.api';
+import usePermission from '@/shared/hooks/usePermission';
+// El recorrido guiado de la pantalla (#941, tanda E).
+import VerRecorrido from '@/shared/components/ui/VerRecorrido';
+import { correosApi, type CorreoEnLista, type CorreoCompleto, type Buzon } from '../api/correos.api';
+import BuzonesDialog from '../components/BuzonesDialog';
 
 /**
  * La bandeja del CRM: lo que manda y lo que recibe, con su texto (#146).
@@ -28,6 +33,11 @@ import { correosApi, type CorreoEnLista, type CorreoCompleto } from '../api/corr
  * «Enviados»—. Se descartó Brevo Inbound: obliga a apuntar un subdominio entero
  * a Brevo y deja fuera el correo normal del buzón, que es justo el que se quiere
  * ver. El CRM lo abre en SOLO LECTURA: no marca, no borra, no mueve nada.
+ *
+ * VARIOS BUZONES (#1032). Diego, 23/11: «conectar varios correos de Hostinger
+ * como hicimos en CEDIA». Se conectan en «Buzones» (permiso `correos.buzones`)
+ * y aquí se elige uno o se ven todos juntos, cada correo con su buzón. Sin
+ * ninguno conectado, se sigue leyendo el del servidor como antes.
  */
 
 /**
@@ -44,10 +54,10 @@ const PESTANAS = [
 ] as const;
 
 const COLOR: Record<string, string> = {
-  enviado: 'text-emerald-600 dark:text-emerald-400',
-  recibido: 'text-sky-600 dark:text-sky-400',
-  bloqueado: 'text-amber-600 dark:text-amber-400',
-  fallido: 'text-red-600 dark:text-red-400',
+  enviado: 'text-success',
+  recibido: 'text-info',
+  bloqueado: 'text-warning',
+  fallido: 'text-destructive',
 };
 
 const ROTULO: Record<string, string> = {
@@ -63,6 +73,83 @@ const cuando = (iso: string) => {
     + `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
 };
 
+/**
+ * El documento que va en el marco. Cada enlace sale con `target="_blank"`: el
+ * `<base target>` de serie no basta, porque un enlace con su propio `target`
+ * (`_self`, `_top`…) cambiaba el marco por otra página y el correo desaparecía.
+ * DOMParser no ejecuta nada ni carga imágenes: solo lee.
+ */
+function documentoDelCorreo(html: string): string {
+  const crudo = '<!doctype html><html><head><meta charset="utf-8"><base target="_blank">'
+    + '<style>body{margin:0;padding:16px;font:14px/1.5 system-ui,sans-serif;color:#18181b;background:#fff;'
+    + 'overflow-wrap:anywhere}img{max-width:100%;height:auto}table{max-width:100%}</style></head><body>'
+    + html + '</body></html>';
+  const doc = new DOMParser().parseFromString(crudo, 'text/html');
+  doc.querySelectorAll('a[href], area[href]').forEach((a) => {
+    a.setAttribute('target', '_blank');
+    a.setAttribute('rel', 'noopener noreferrer');
+  });
+  return '<!doctype html>' + doc.documentElement.outerHTML;
+}
+
+/**
+ * El texto del correo, AISLADO. Lo que llega a un buzón no lo escribimos
+ * nosotros: puede traer cualquier HTML. Pintado dentro de la página, sus
+ * atributos (`onerror`, `onload`…) se ejecutaban como si fueran del CRM. Va en
+ * un iframe con `sandbox` SIN `allow-scripts`, así que nada del correo se
+ * ejecuta ni toca el CRM; igual que en CRM-ISEIE. `allow-same-origin` solo
+ * sirve para medir su alto desde fuera; los enlaces se abren en otra pestaña.
+ * Sobre BLANCO aunque el CRM esté oscuro: así se vio en la bandeja de quien lo
+ * recibió, que es lo que se viene a mirar.
+ */
+function CuerpoDelCorreo({ html, onEscape }: { html: string; onEscape?: () => void }) {
+  const ref = useRef<HTMLIFrameElement>(null);
+  const [alto, setAlto] = useState(240);
+  const documento = useMemo(() => documentoDelCorreo(html), [html]);
+  const alEscape = useRef(onEscape);
+  alEscape.current = onEscape;
+  // El marco mide lo que su texto MÁS su propio borde (si no, sobraban 2 px y
+  // salía una barra dentro), y se vuelve a medir cuando cambia de ancho (girar
+  // el móvil, estrechar la ventana): el texto ocupa entonces más líneas.
+  const medir = () => {
+    try {
+      const marco = ref.current;
+      const doc = marco?.contentDocument;
+      if (!marco || !doc?.body) return;
+      const cuerpo = doc.body.getBoundingClientRect().height;
+      const estilo = doc.defaultView?.getComputedStyle(doc.body);
+      const margen = estilo ? parseFloat(estilo.marginTop) + parseFloat(estilo.marginBottom) : 0;
+      const bordes = marco.offsetHeight - marco.clientHeight;
+      const h = Math.ceil(cuerpo + margen + bordes);
+      if (h > bordes) setAlto(Math.min(Math.max(h, 120), 4000));
+    } catch { /* sin acceso, se queda el alto de serie */ }
+  };
+  const alCargar = () => {
+    medir();
+    try {
+      const doc = ref.current?.contentDocument;
+      // El texto es otro documento: Escape pulsado dentro no llega a la página.
+      doc?.addEventListener('keydown', (e) => { if (e.key === 'Escape') alEscape.current?.(); });
+      let ancho = doc?.documentElement.clientWidth;
+      ref.current?.contentWindow?.addEventListener('resize', () => {
+        const ahora = ref.current?.contentDocument?.documentElement.clientWidth;
+        if (ahora !== ancho) { ancho = ahora; medir(); }
+      });
+    } catch { /* sin acceso */ }
+  };
+  return (
+    <iframe
+      ref={ref}
+      title="Texto del correo"
+      sandbox="allow-same-origin allow-popups allow-popups-to-escape-sandbox"
+      srcDoc={documento}
+      onLoad={alCargar}
+      style={{ height: alto, colorScheme: 'light' }}
+      className="w-full border border-border rounded-md bg-white"
+    />
+  );
+}
+
 export default function CorreosPage() {
   const [filas, setFilas] = useState<CorreoEnLista[]>([]);
   const [total, setTotal] = useState(0);
@@ -73,6 +160,59 @@ export default function CorreosPage() {
   const [rango, setRango] = useState({ from: '', to: '' });
   const [abierto, setAbierto] = useState<CorreoCompleto | null>(null);
   const [abriendo, setAbriendo] = useState<number | null>(null);
+  // La ventana del correo se porta como las demás del CRM: al abrirse el foco
+  // entra en ella, Escape la cierra y el foco vuelve al correo que se abrió.
+  // Mientras está abierta, el foco no sale de ella hacia la página de detrás.
+  const cerrarRef = useRef<HTMLButtonElement>(null);
+  const ventanaRef = useRef<HTMLDivElement>(null);
+  const volverA = useRef<HTMLElement | null>(null);
+  useEffect(() => {
+    if (!abierto) return undefined;
+    cerrarRef.current?.focus();
+    const tecla = (e: KeyboardEvent) => { if (e.key === 'Escape') setAbierto(null); };
+    const foco = (e: FocusEvent) => {
+      if (ventanaRef.current && !ventanaRef.current.contains(e.target as Node)) cerrarRef.current?.focus();
+    };
+    document.addEventListener('keydown', tecla);
+    document.addEventListener('focusin', foco);
+    return () => {
+      document.removeEventListener('keydown', tecla);
+      document.removeEventListener('focusin', foco);
+      volverA.current?.focus();
+    };
+  }, [abierto]);
+  const [buzones, setBuzones] = useState<Buzon[]>([]);
+  // '' = todos los buzones; si no, el id del elegido.
+  const [buzon, setBuzon] = useState<string>('');
+  const [gestionando, setGestionando] = useState(false);
+  const { can } = usePermission();
+  const puedeConectar = can('correos.buzones');
+  // El aviso de un buzón que no se lee (CRM#1261) trae aquí con `?buzones=<id>`:
+  // se abre «Buzones» con ese buzón señalado, donde están «Probar» y «Cambiar».
+  const [params, setParams] = useSearchParams();
+  const pedido = params.get('buzones');
+  const senalado = Number(pedido) || null;
+  useEffect(() => { if (pedido !== null) setGestionando(true); }, [pedido]);
+  const cerrarBuzones = () => {
+    setGestionando(false);
+    if (pedido !== null) {
+      setParams((p) => { const n = new URLSearchParams(p); n.delete('buzones'); return n; }, { replace: true });
+    }
+  };
+  const fallando = buzones.filter((b) => b.ultimo_resultado === 'error').length;
+
+  const cargarBuzones = useCallback(async () => {
+    try {
+      const r = await correosApi.buzones();
+      if (r.success) {
+        setBuzones(r.data);
+        // Si el elegido ya no está (se quitó), vuelta a todos.
+        setBuzon((b) => (b && !r.data.some((x) => String(x.id) === b) ? '' : b));
+      }
+    } catch { /* sin buzones, la Bandeja funciona igual */ }
+  }, []);
+
+  useEffect(() => { cargarBuzones(); }, [cargarBuzones]);
 
   const cargar = useCallback(async () => {
     setCargando(true);
@@ -81,10 +221,11 @@ export default function CorreosPage() {
       const r = await correosApi.listar({
         ...filtro, busca: busca || null,
         desde: rango.from || null, hasta: rango.to || null,
+        buzon: buzon ? Number(buzon) : null,
       });
       if (r.success) { setFilas(r.data.filas); setTotal(r.data.total); }
     } finally { setCargando(false); }
-  }, [pestana, busca, rango.from, rango.to]);
+  }, [pestana, busca, rango.from, rango.to, buzon]);
 
   /**
    * Trae del buzón lo que haya llegado. El cron ya lo hace solo cada media
@@ -93,19 +234,32 @@ export default function CorreosPage() {
   async function traerDelBuzon() {
     setTrayendo(true);
     try {
-      const r = await correosApi.sincronizar();
+      // El elegido, o todos los que ve quien pulsa.
+      const r = await correosApi.sincronizar(buzon ? Number(buzon) : null);
+      const fallidos = (r.data.buzones || []).filter((b) => b.motivo === 'ERROR');
       if (r.success && r.data.motivo === 'SIN_BUZON') {
         toast({
-          title: 'No hay buzón configurado',
-          description: 'Faltan IMAP_USER e IMAP_PASSWORD en el servidor. Lo que sale se sigue viendo igual.',
+          title: 'No hay buzones conectados',
+          description: puedeConectar
+            ? 'Conéctalos en «Buzones». Lo que sale se sigue viendo igual.'
+            : 'Pide a una administradora que conecte el buzón. Lo que sale se sigue viendo igual.',
+        });
+      } else if (r.success && r.data.motivo === 'ERROR') {
+        toast({
+          title: 'No se pudo leer el buzón',
+          description: fallidos.map((b) => `${b.nombre}: ${b.detalle || 'sin conexión'}`).join(' · ') || r.data.detalle,
+          variant: 'destructive',
         });
       } else if (r.success) {
         toast({
           title: r.data.nuevos > 0 ? `${r.data.nuevos} correos nuevos` : 'Nada nuevo en el buzón',
-          description: `Leídos ${r.data.leidos}.`,
+          description: `Leídos ${r.data.leidos}.`
+            + (fallidos.length ? ` No se pudo leer: ${fallidos.map((b) => b.nombre).join(', ')}.` : ''),
         });
       }
-      await cargar();
+      await Promise.all([cargar(), cargarBuzones()]);
+    } catch (e) {
+      toast({ title: 'No se pudo leer el buzón', description: (e as Error).message, variant: 'destructive' });
     } finally { setTrayendo(false); }
   }
 
@@ -116,6 +270,7 @@ export default function CorreosPage() {
   }, [cargar, busca]);
 
   async function abrir(c: CorreoEnLista) {
+    volverA.current = document.activeElement as HTMLElement | null;
     setAbriendo(c.id);
     try {
       const r = await correosApi.uno(c.id);
@@ -124,15 +279,18 @@ export default function CorreosPage() {
   }
 
   return (
-    <div className="space-y-4">
+    // El margen de scroll de lo que señala el recorrido (#941): la barra fija de
+    // arriba no le tapa el principio.
+    <div className="space-y-4 [&_[data-recorrido]]:scroll-mt-40 max-sm:[&_[data-recorrido]]:scroll-mt-64">
       <PageHeader
         title="Correos"
         subtitle="Lo que manda el CRM y lo que llega al buzón, con su texto"
+        actions={<VerRecorrido id="correos" listo={!cargando} />}
       />
 
       {/* Filtros */}
       <div className="flex flex-wrap items-center gap-2">
-        <div className="flex items-center gap-1">
+        <div data-recorrido="correos-pestanas" className="flex flex-wrap items-center gap-1">
           {PESTANAS.map(({ clave, rotulo, icono: Icono }) => (
             <button
               key={clave}
@@ -150,7 +308,7 @@ export default function CorreosPage() {
           ))}
         </div>
 
-        <div className="flex items-center gap-2 h-8 px-2.5 rounded-md border border-border bg-card min-w-[15rem]">
+        <div data-recorrido="correos-buscar" className="flex items-center gap-2 h-8 px-2.5 rounded-md border border-border bg-card min-w-[15rem]">
           <MagnifyingGlass size={13} className="text-muted-foreground shrink-0" />
           <input
             value={busca}
@@ -168,7 +326,33 @@ export default function CorreosPage() {
 
         <RangoRapido valor={rango} alElegir={setRango} />
 
-        <div className="ml-auto flex items-center gap-2">
+        {/* El buzón (#1032): uno, o todos juntos con su etiqueta. Solo si hay
+            más de uno que elegir; con uno o ninguno, no hay nada que decidir. */}
+        {buzones.length > 1 && (
+          <select
+            value={buzon}
+            onChange={(e) => setBuzon(e.target.value)}
+            aria-label="Buzón"
+            className="h-8 px-2 rounded-md border border-border bg-card text-xs font-medium max-w-[14rem]"
+          >
+            <option value="">Todos los buzones</option>
+            {buzones.map((b) => <option key={b.id} value={b.id}>{b.nombre}</option>)}
+          </select>
+        )}
+
+        <div data-recorrido="correos-buzon" className="ml-auto flex flex-wrap items-center gap-2">
+          {puedeConectar && (
+            <Button variant="outline" size="sm" onClick={() => setGestionando(true)}>
+              <GearSix size={13} weight="bold" className="mr-1.5" />
+              Buzones{buzones.length ? ` (${buzones.length})` : ''}
+              {fallando > 0 && (
+                <span className="ml-1.5 inline-flex items-center gap-0.5 text-destructive font-semibold"
+                  title={fallando === 1 ? 'Un buzón no se puede leer' : `${fallando} buzones no se pueden leer`}>
+                  <Warning size={12} weight="fill" /> {fallando === 1 ? '1 falla' : `${fallando} fallan`}
+                </span>
+              )}
+            </Button>
+          )}
           <Button variant="outline" size="sm" onClick={traerDelBuzon} disabled={trayendo}>
             <TrayArrowDown size={13} weight="bold" className="mr-1.5" />
             {trayendo ? 'Leyendo el buzón…' : 'Traer del buzón'}
@@ -180,7 +364,7 @@ export default function CorreosPage() {
         </div>
       </div>
 
-      <div className="bg-card border border-border rounded-lg overflow-hidden">
+      <div data-recorrido="correos-lista" className="bg-card border border-border rounded-lg overflow-hidden">
         <div className="px-4 py-2.5 border-b border-border text-sm text-muted-foreground">
           {total} {total === 1 ? 'correo' : 'correos'}
         </div>
@@ -210,7 +394,7 @@ export default function CorreosPage() {
                 {/* En lo que ENTRA el destinatario somos siempre nosotros, así
                     que lo que hay que leer de un vistazo es QUIÉN escribe. En
                     lo que sale, a quién. */}
-                <span className="text-sm truncate min-w-0 flex-1">
+                <span className="text-sm truncate min-w-[12rem] flex-1">
                   {/* Con el NOMBRE de la persona del CRM delante de la dirección:
                       «admisiones@academiaia.ai» a secas no dice que es María
                       Eugenia (Diego, 09/10). */}
@@ -221,6 +405,13 @@ export default function CorreosPage() {
                   </span>
                   <span className="text-muted-foreground"> · {c.asunto}</span>
                 </span>
+                {/* El buzón por el que entró, cuando hay varios (#1032). */}
+                {c.buzon_nombre && (
+                  <span className="text-[11px] px-1.5 py-0.5 rounded bg-info-soft text-info-soft-foreground font-semibold shrink-0"
+                    title={c.buzon_direccion || undefined}>
+                    {c.buzon_nombre}
+                  </span>
+                )}
                 {c.campus && (
                   <span className="text-[11px] font-semibold text-muted-foreground shrink-0">{c.campus}</span>
                 )}
@@ -244,10 +435,18 @@ export default function CorreosPage() {
           primero. Con `fixed inset-0` ese margen la baja 16 px y deja una
           franja sin cubrir arriba del todo — la barra blanca que no se
           oscurecía. `ConfirmDialog` y `PromptDialog` ya lo llevan por esto. */}
+      {gestionando && (
+        <BuzonesDialog
+          onCerrar={cerrarBuzones}
+          senalado={senalado}
+          onCambio={() => { cargarBuzones(); cargar(); }}
+        />
+      )}
+
       {abierto && (
         <div className="fixed inset-0 !m-0 z-50 flex items-center justify-center p-4 bg-black/50"
           onClick={() => setAbierto(null)}>
-          <div onClick={(e) => e.stopPropagation()}
+          <div ref={ventanaRef} onClick={(e) => e.stopPropagation()} role="dialog" aria-modal="true" aria-label={abierto.asunto}
             className="bg-card border border-border rounded-lg shadow-2xl w-full max-w-2xl max-h-[85vh] overflow-y-auto">
             <div className="flex items-start justify-between gap-3 p-4 border-b border-border">
               <div className="min-w-0">
@@ -255,11 +454,12 @@ export default function CorreosPage() {
                 <p className="text-xs text-muted-foreground truncate">
                   {abierto.remitente ? `${conNombre(abierto.de_quien, abierto.remitente)} → ` : ''}
                   {conNombre(abierto.para_quien, abierto.destinatarios)}
+                  {abierto.buzon_nombre ? ` · ${abierto.buzon_nombre}` : ''}
                   {abierto.campus ? ` · ${abierto.campus}` : ''}
                   {' · '}{cuando(abierto.cuando)}
                 </p>
               </div>
-              <button type="button" onClick={() => setAbierto(null)}
+              <button ref={cerrarRef} type="button" onClick={() => setAbierto(null)} aria-label="Cerrar"
                 className="text-muted-foreground hover:text-foreground shrink-0">
                 <X size={16} weight="bold" />
               </button>
@@ -267,17 +467,11 @@ export default function CorreosPage() {
 
             <div className="p-4 space-y-3">
               {abierto.error && (
-                <p className="text-xs text-red-600 dark:text-red-400">{abierto.error}</p>
+                <p className="text-xs text-destructive">{abierto.error}</p>
               )}
 
               {abierto.cuerpo_html ? (
-                /* Sobre BLANCO aunque el CRM esté oscuro: así se vio en la
-                   bandeja de quien lo recibió, que es lo que se viene a mirar. */
-                <div
-                  className="border border-border rounded-md p-4 text-sm overflow-x-auto"
-                  style={{ background: '#ffffff', color: '#18181b', colorScheme: 'light' }}
-                  dangerouslySetInnerHTML={{ __html: abierto.cuerpo_html }}
-                />
+                <CuerpoDelCorreo html={abierto.cuerpo_html} onEscape={() => setAbierto(null)} />
               ) : (
                 <p className="text-sm text-muted-foreground italic">
                   De este correo no se guardó el texto: es anterior a que el CRM empezara a hacerlo.

@@ -20,11 +20,20 @@ import tutoresModule from './modules/tutores/index.js';
 import consultasModule from './modules/consultas/index.js';
 import notificationsModule from './modules/notifications/index.js';
 import metaAdsModule from './modules/meta-ads/index.js';
+import googleAnalyticsModule from './modules/google-analytics/index.js';
+import searchConsoleModule from './modules/search-console/index.js';
+import googleAdsModule from './modules/google-ads/index.js';
 import accountingModule from './modules/accounting/index.js';
 import expensesModule from './modules/expenses/index.js';
 import integrationsModule from './modules/integrations/index.js';
 import stripePaymentsModule from './modules/stripe-payments/index.js';
+// Impago: aviso del vencimiento, suspensión en Moodle y reactivación (CRM#1439).
+import impagosModule from './modules/impagos/index.js';
 import invoicesModule from './modules/invoices/index.js';
+// Auditoría de facturación cada 2 horas y pausa de la emisión (#765).
+import facturacionAuditoriaModule from './modules/facturacion-auditoria/index.js';
+// Finanzas › Conciliación: facturas sin cobro y cobros sin factura (CRM#905).
+import conciliacionModule from './modules/conciliacion/index.js';
 import widgetModule from './modules/widget/index.js';
 import fieldDefsModule from './modules/field-definitions/index.js';
 import credentialsModule from './modules/credentials/index.js';
@@ -35,6 +44,8 @@ import commissionsModule from './modules/commissions/index.js';
 import reportsModule from './modules/reports/index.js';
 import matriculasModule from './modules/matriculas/index.js';
 import feedbackModule from './modules/feedback/index.js';
+// Factura automática con formulario de datos fiscales (#764): apagada de serie.
+import facturaAutomaticaModule from './modules/factura-automatica/index.js';
 import novedadesModule from './modules/novedades/index.js';
 import emailSequencesModule from './modules/email-sequences/index.js';
 import formsModule from './modules/forms/index.js';
@@ -57,37 +68,57 @@ import connectorsModule from './modules/connectors/index.js';
 import webhooksSalientesModule from './modules/webhooks-salientes/index.js';
 import asignacionModule from './modules/asignacion/index.js';
 import { registrarActividad } from './shared/middleware/registrarActividad.js';
+import { senalDeLaPeticion } from './shared/services/moodle.limitador.js';
 import makeModule from './modules/make/index.js';
 import messagesModule from './modules/messages/index.js';
 import statusModule from './modules/status/index.js';
+import tareasProgramadasModule from './modules/tareas-programadas/index.js';
 import registroModule from './modules/registro/index.js';
 import wcWebhook from './modules/woocommerce/wc.webhook.js';
 import moodleAvisos from './modules/consultas/consultas.webhook.js';
+import githubWebhook from './modules/tasks/tasks.github.webhook.js';
+import { githubTableroActivo } from './modules/tasks/tasks.github.js';
 import actividadModule from './modules/actividad/index.js';
 import cursosPendientesModule from './modules/cursos-pendientes/index.js';
 import correosModule from './modules/correos/index.js';
 import certifexModule from './modules/certifex/index.js';
+import diplomaConfirmacionModule from './modules/diploma-confirmacion/index.js';
 import soporteModule from './modules/soporte/index.js';
+import incidenciasModule from './modules/incidencias/index.js';
+// Apostilla de La Haya (CRM#1130): el trámite de cada apostilla vendida.
+import apostillasModule from './modules/apostillas/index.js';
 import changeRequestsModule from './modules/change-requests/index.js';
 // Los errores del navegador (ErrorBoundary) llegan al registro del servidor, como en
 // CRM-ISEIE (paridad, 15/10). Público y con límite por IP.
 import clientErrorsModule from './modules/client-errors/index.js';
 import copiaDiariaModule from './modules/copia-diaria/index.js';
+import informeMensualModule from './modules/informe-mensual/index.js';
 import mcpModule from './modules/mcp/index.js';
 import moodleModule from './modules/moodle/index.js';
 import tasksModule from './modules/tasks/index.js';
 import facturasColaboradorModule from './modules/facturas-colaborador/index.js';
-// Links de pago (#680). Fase 1: solo lectura y el tope de descuento; no llama a Stripe.
+// Links de pago (#680): las vistas, las reglas del campus y, desde la fase 2, crear y anular links.
 import linksPagoModule from './modules/links-pago/index.js';
+// Registro automático de cobros: PayPal y extractos del banco (#766). Cada parte, con su interruptor.
+import cobrosExternosModule from './modules/cobros-externos/index.js';
+import monitaskModule from './modules/monitask/index.js';
 import { resolveActiveModules } from './bundles/manifest.js';
 import { query } from './shared/config/db.js';
 import { startEmailSequenceScheduler } from './jobs/emailSequenceScheduler.js';
 import { startWooCommerceSyncScheduler } from './jobs/wooCommerceSyncScheduler.js';
 import { startReminderScheduler } from './jobs/reminderScheduler.js';
 import { startStripePaymentsSyncScheduler } from './jobs/stripePaymentsSyncScheduler.js';
+import { startPaypalCobrosSyncScheduler } from './jobs/paypalCobrosSyncScheduler.js';
+import { startMonitaskSyncScheduler } from './jobs/monitaskSyncScheduler.js';
+import { startStripeDisputasScheduler } from './jobs/stripeDisputasScheduler.js';
+import { startImpagoScheduler } from './jobs/impagoScheduler.js';
 import { startDocumentOrphanScheduler } from './jobs/documentOrphanScheduler.js';
 import { startGoogleAdsTokenScheduler } from './jobs/googleAdsTokenScheduler.js';
 import { startMetaAdsSyncScheduler } from './jobs/metaAdsSyncScheduler.js';
+import { startGoogleAnalyticsSyncScheduler } from './jobs/googleAnalyticsSyncScheduler.js';
+import { startSearchConsoleSyncScheduler } from './jobs/searchConsoleSyncScheduler.js';
+import { startGoogleAdsSyncScheduler } from './jobs/googleAdsSyncScheduler.js';
+import { startMetaTokensScheduler } from './jobs/metaTokensScheduler.js';
 import { startTutorCommissionsScheduler } from './jobs/tutorCommissionsScheduler.js';
 import { startTutoresCampusScheduler } from './jobs/tutoresCampusScheduler.js';
 import { startConsultasCampusScheduler } from './jobs/consultasCampusScheduler.js';
@@ -96,17 +127,32 @@ import { startConsultasAlumnosScheduler } from './jobs/consultasAlumnosScheduler
 import { startConsultasResumenScheduler } from './jobs/consultasResumenScheduler.js';
 import { startConsultasPlazoScheduler } from './jobs/consultasPlazoScheduler.js';
 import { startConsultasCargaScheduler } from './jobs/consultasCargaScheduler.js';
+import { startCertifexReversionesScheduler } from './jobs/certifexReversionesScheduler.js';
 import { startVigilanteCatalogoScheduler } from './jobs/vigilanteCatalogoScheduler.js';
 import { startLeadSinTocarScheduler } from './jobs/leadSinTocarScheduler.js';
+import { startSuscripcionesPlazosScheduler } from './jobs/suscripcionesPlazosScheduler.js';
+import { startLinksPagoCaducidadScheduler } from './jobs/linksPagoCaducidadScheduler.js';
+import { startLinksPagoExternosScheduler } from './jobs/linksPagoExternosScheduler.js';
+import { startCobroAutomaticoScheduler } from './jobs/cobroAutomaticoScheduler.js';
+import { startLinksPagoSeguimientoScheduler } from './jobs/linksPagoSeguimientoScheduler.js';
 import { startCursosPendientesScheduler } from './jobs/cursosPendientesScheduler.js';
+import { startEntregasSinCorregirScheduler } from './jobs/entregasSinCorregirScheduler.js';
 import { startResumenDiarioScheduler } from './jobs/resumenDiarioScheduler.js';
 import { startReporteSemanalScheduler } from './jobs/reporteSemanalScheduler.js';
 import { startMcpRotacionScheduler } from './jobs/mcpRotacionScheduler.js';
 import { startMoodleAvisosScheduler } from './jobs/moodleAvisosScheduler.js';
 import { startMcpVigilanciaScheduler } from './jobs/mcpVigilanciaScheduler.js';
+import { refrescar as refrescarTareas, iniciarAjustes as iniciarAjustesTareas } from './jobs/tareas.ajustes.js';
+import { refrescarModulos, iniciarModulos } from './shared/config/modulosPantalla.js';
+import { soloConModulo } from './shared/middleware/soloConModulo.js';
+import { iniciarAjustes as iniciarAjustesMcp } from './modules/mcp/mcp.ajustes.js';
 import { startCorreoEntranteScheduler } from './jobs/correoEntranteScheduler.js';
 import { startPasoVencidoScheduler } from './jobs/pasoVencidoScheduler.js';
 import { startFeedbackDia7Scheduler } from './jobs/feedbackDia7Scheduler.js';
+import { comprobarBaseDeLaEncuesta } from './modules/feedback/feedback.service.js';
+import { startFacturaAutomaticaScheduler } from './jobs/facturaAutomaticaScheduler.js';
+import { startDiplomaConfirmacionScheduler } from './jobs/diplomaConfirmacionScheduler.js';
+import { startMatriculaMoodleScheduler } from './jobs/matriculaMoodleScheduler.js';
 import { startWebhooksSalientesScheduler } from './jobs/webhooksSalientesScheduler.js';
 import { startAsignacionScheduler } from './jobs/asignacionScheduler.js';
 import { startNovedadesScheduler } from './jobs/novedadesScheduler.js';
@@ -115,9 +161,15 @@ import { startTareasResumenScheduler } from './jobs/tareasResumenJob.js';
 import { startFacturasColaboradorScheduler } from './jobs/facturasColaboradorJob.js';
 import { startFacturasColaboradorAvisosScheduler } from './jobs/facturasColaboradorAvisosJob.js';
 import { startCopiaDiariaScheduler } from './jobs/copiaDiariaJob.js';
+import { startFacturacionAuditoriaScheduler } from './jobs/facturacionAuditoriaJob.js';
+import { startInformeMensualScheduler } from './jobs/informeMensualJob.js';
+import { startBrevoBloqueadosScheduler } from './jobs/brevoBloqueadosScheduler.js';
+import { startApostillasScheduler } from './jobs/apostillasScheduler.js';
 import { tareasActivas, facturasColaboradorActivas, linksPagoActivos, proyectosIAActivos, pluginMoodleActivo } from './shared/config/soloEnPruebas.js';
 import { porteroDelWebhook, topeDelEnvio, traducirTope } from './modules/webhook-tokens/portero.js';
 import { MAX_ENVIO_BYTES } from './modules/matriculas/admision.archivos.js';
+// La versión del CRM: la primera de Novedades, la misma que enseña el frontal (25/11).
+import { ACTUAL as VERSION_ACTUAL } from './modules/novedades/versiones.js';
 
 const app = express();
 const PORT = process.env.PORT || 3001;
@@ -159,8 +211,14 @@ app.use('/api/woocommerce/webhook', wcWebhook);
 // El aviso del plugin del CRM en cada Moodle (#679): cada mensaje privado del campus, firmado.
 // Solo en pruebas hasta aprobarlo (PLUGIN_MOODLE_EN_PRODUCCION): sin montar, responde 404 y
 // ningún campus puede conectarse ni avisar al CRM de producción.
-if (pluginMoodleActivo()) app.use('/api/moodle-avisos', moodleAvisos);
-else logger.info('Rutas SKIP (solo en pruebas): /api/moodle-avisos (plugin del CRM en Moodle)');
+// Siempre montado (CRM#1276): con el plugin apagado, 404 en cada petición.
+app.use('/api/moodle-avisos', soloConModulo(pluginMoodleActivo), moodleAvisos);
+
+// El aviso de GitHub (CRM#737): las issues del repositorio, al tablero. Firmado
+// (X-Hub-Signature-256), con su parser en bruto. Solo con el tablero montado y
+// GITHUB_TABLERO_ACTIVO encendido (apagado de serie): si no, 404.
+// Siempre montado (CRM#1276): se mira en cada petición, así se enciende sin reiniciar.
+app.use('/api/github/webhook', soloConModulo(() => tareasActivas() && githubTableroActivo()), githubWebhook);
 
 // El aviso de Stripe (#680), igual: en bruto y ANTES del express.json general. La firma
 // se calcula sobre el cuerpo tal cual llega; el express.json de abajo lo convertía en
@@ -168,10 +226,15 @@ else logger.info('Rutas SKIP (solo en pruebas): /api/moodle-avisos (plugin del C
 // comprobaba contra «[object Object]»: se rechazaban todos los avisos (los cobros solo
 // entraban por el sondeo de cada 5 minutos).
 app.use('/api/stripe-webhook', express.raw({ type: 'application/json', limit: '2mb' }));
+// Igual el de PayPal (#766): la firma se comprueba con el cuerpo tal cual llegó.
+app.use('/api/paypal-webhook', express.raw({ type: 'application/json', limit: '1mb' }));
 
 app.use(express.json({ limit: '5mb' }));
 app.use(express.urlencoded({ extended: true, limit: '5mb' }));  // Elementor envía form-encoded
 app.use(cookieParser());
+// Si el navegador cierra la petición, sus llamadas a Moodle que aún esperan turno en el
+// freno común salen de la cola (moodle.limitador.js). Después de express.json a propósito.
+app.use(senalDeLaPeticion);
 // Lo que hace una gestora y no guarda su autor, para «activa en los últimos 15 min» (CRM#513).
 app.use(registrarActividad);
 
@@ -181,7 +244,7 @@ app.get('/api', (_req, res) => {
     success: true,
     data: {
       name: 'CRM MultiProyecto API',
-      version: '1.0.0',
+      version: VERSION_ACTUAL.version,
       status: 'online',
       endpoints: {
         health: '/api/health',
@@ -197,7 +260,7 @@ app.get('/api', (_req, res) => {
 
 // Health check
 app.get('/api/health', (_req, res) => {
-  res.json({ success: true, data: { status: 'ok', timestamp: new Date().toISOString() } });
+  res.json({ success: true, data: { status: 'ok', version: VERSION_ACTUAL.version, timestamp: new Date().toISOString() } });
 });
 
 // Traído de CRM-ISEIE (paridad, 15/10).
@@ -289,13 +352,21 @@ const ALL_MODULES = [
   { name: 'consultas', mod: consultasModule },
   { name: 'notifications', mod: notificationsModule },
   { name: 'meta-ads', mod: metaAdsModule },
+  // Google Analytics 4 (CRM#55): lo que pasa antes del lead.
+  { name: 'google-analytics', mod: googleAnalyticsModule },
+  { name: 'search-console', mod: searchConsoleModule },
+  // Google Ads (CRM#54): campañas y gasto, con el coste por venta.
+  { name: 'google-ads', mod: googleAdsModule },
   { name: 'accounting', mod: accountingModule },
   // Egresos, su propio modulo e igual que en CRM-ISEIE (#227). Va DESPUES de
   // `accounting`: su alias /api/accounting/expenses cuelga de ese prefijo.
   { name: 'expenses', mod: expensesModule },
   { name: 'integrations', mod: integrationsModule },
   { name: 'stripe-payments', mod: stripePaymentsModule },
+  { name: 'impagos', mod: impagosModule },
   { name: 'invoices', mod: invoicesModule },
+  { name: 'facturacion-auditoria', mod: facturacionAuditoriaModule },
+  { name: 'conciliacion', mod: conciliacionModule },
   { name: 'widget', mod: widgetModule },
   { name: 'field-definitions', mod: fieldDefsModule },
   { name: 'credentials', mod: credentialsModule },
@@ -304,8 +375,13 @@ const ALL_MODULES = [
   { name: 'product-categories', mod: productCategoriesModule },
   { name: 'commissions', mod: commissionsModule },
   { name: 'reports', mod: reportsModule },
+  // El informe mensual por equipo y comercial y el ZIP de facturas para la gestoría (#772).
+  { name: 'informe-mensual', mod: informeMensualModule },
   { name: 'matriculas', mod: matriculasModule },
+  // Clientes › Apostillas (CRM#1130). Migración 333.
+  { name: 'apostillas', mod: apostillasModule },
   { name: 'feedback', mod: feedbackModule },
+  { name: 'factura-automatica', mod: facturaAutomaticaModule },
   { name: 'novedades', mod: novedadesModule },
   { name: 'email-sequences', mod: emailSequencesModule },
   { name: 'forms', mod: formsModule },
@@ -339,22 +415,33 @@ const ALL_MODULES = [
   { name: 'mcp', mod: mcpModule },
   { name: 'moodle', mod: moodleModule },
   { name: 'certifex', mod: certifexModule },
+  // El alumno confirma los datos de su diploma antes de emitirlo (#768). Apagado de serie.
+  { name: 'diploma-confirmacion', mod: diplomaConfirmacionModule },
   // El tablero aún no está aprobado para producción: solo en local y /testeo.
-  ...(tareasActivas() ? [{ name: 'tasks', mod: tasksModule }] : []),
+  { name: 'tasks', mod: tasksModule, encendido: tareasActivas },
   // Facturas de colaboradores (#202): la lista, el enlace del mes y «Mi factura».
   // Facturas de colaboradores (#202): solo en pruebas también en el servidor, como el tablero.
-  ...(facturasColaboradorActivas() ? [{ name: 'facturas-colaborador', mod: facturasColaboradorModule }] : []),
+  { name: 'facturas-colaborador', mod: facturasColaboradorModule, encendido: facturasColaboradorActivas },
   { name: 'soporte', mod: soporteModule },
+  // Incidencias (#253), al lado de Soporte: sobre todo las de capa 8. Migración 238.
+  { name: 'incidencias', mod: incidenciasModule },
   // Links de pago (#680): solo en pruebas también en el servidor, hasta que Diego lo apruebe.
-  ...(linksPagoActivos() ? [{ name: 'links-pago', mod: linksPagoModule }] : []),
+  // Mueve dinero: si el interruptor falla, apagado (CRM#1299).
+  { name: 'links-pago', mod: linksPagoModule, encendido: linksPagoActivos, siFalla: false },
+  // Siempre montado: cada ruta contesta 404 con su interruptor apagado (#766).
+  { name: 'cobros-externos', mod: cobrosExternosModule },
+  // Monitask (#236): siempre montado; cada ruta contesta 404 con MONITASK_ACTIVO apagado.
+  { name: 'monitask', mod: monitaskModule },
+  // Configuración › Módulos y tareas programadas (#1276): solo super admin.
+  { name: 'tareas-programadas', mod: tareasProgramadasModule },
 ];
-if (!linksPagoActivos()) logger.info('Modulo SKIP (solo en pruebas): /api/links-pago');
-if (!tareasActivas()) logger.info('Modulo SKIP (solo en pruebas): /api/tasks');
-if (!facturasColaboradorActivas()) logger.info('Modulo SKIP (solo en pruebas): /api/facturas-colaborador');
+// Los que aún no están aprobados (`encendido`) se montan siempre y contestan 404
+// mientras estén apagados: se encienden en Configuración › Módulos y tareas
+// programadas sin reiniciar (CRM#1276). Antes no se montaban al arrancar.
 // Lo del #44 de los proyectos IA no es un modulo aparte: el router de `ia-monitor`
-// deja sin montar sus rutas (ia.routes.js) e Integraciones no acepta el proveedor
+// contesta 404 en sus rutas (ia.routes.js) mientras esté apagado e Integraciones no acepta el proveedor
 // `supabase`. /api/ia/metrics y /api/ia/gasto, que ya estaban en produccion, siguen.
-if (!proyectosIAActivos()) logger.info('Rutas SKIP (solo en pruebas): /api/ia/cobros, /api/ia/supabase/* y la integracion supabase');
+logger.info({ encendido: proyectosIAActivos() }, 'Proyectos IA (cobros y Supabase): con interruptor PROYECTOS_IA_EN_PRODUCCION');
 
 // Módulos siempre activos (fuera del sistema de bundles)
 app.use(installationModule.prefix, installationModule.router);
@@ -382,13 +469,15 @@ async function loadActiveBundles() {
 const activeBundles = await loadActiveBundles();
 const allowedModuleNames = activeBundles ? resolveActiveModules(activeBundles) : null;
 
-for (const { name, mod } of ALL_MODULES) {
+for (const { name, mod, encendido, siFalla = true } of ALL_MODULES) {
   if (allowedModuleNames && !allowedModuleNames.has(name)) {
     logger.info(`Modulo SKIP (bundle inactivo): ${mod.prefix}`);
     continue;
   }
-  app.use(mod.prefix, mod.router);
-  logger.info(`Modulo registrado: ${mod.prefix}`);
+  // Un módulo con interruptor: el filtro va delante de todas sus rutas (también alias y públicas).
+  const puerta = encendido ? [soloConModulo(encendido, { siFalla })] : [];
+  app.use(mod.prefix, ...puerta, mod.router);
+  logger.info(`Modulo registrado: ${mod.prefix}${encendido ? ` (con interruptor; ahora ${encendido() ? 'encendido' : 'apagado'})` : ''}`);
   // Nombres viejos que se siguen atendiendo. Al pasar las rutas al castellano
   // hubo pantallas pidiendo a direcciones que ya no existian; el alias evita
   // que vuelva a pasar mientras quede algo apuntando al nombre anterior.
@@ -399,12 +488,12 @@ for (const { name, mod } of ALL_MODULES) {
   // modulo acababa montado en la raiz y se tragaba la API entera: el webhook de
   // Make paso a contestar 401 y los formularios dejaron de entrar. 04/09.
   for (const viejo of [].concat(mod.alias || [])) {
-    app.use(viejo, mod.router);
+    app.use(viejo, ...puerta, mod.router);
     logger.info(`Modulo registrado (alias): ${viejo} -> ${mod.prefix}`);
   }
   // Algunos módulos exponen además rutas públicas (sin JWT) — registrarlas aparte
   if (mod.publicMount) {
-    app.use(mod.publicMount.prefix, mod.publicMount.router);
+    app.use(mod.publicMount.prefix, ...puerta, mod.publicMount.router);
     logger.info(`Modulo registrado (public): ${mod.publicMount.prefix}`);
   }
 }
@@ -481,29 +570,68 @@ process.on('uncaughtException', (err) => {
 
 // Solo escuchar si no estamos en tests
 if (process.env.NODE_ENV !== 'test') {
-  app.listen(PORT, () => {
+  // En producción, sin la dirección de la encuesta de feedback no se arranca:
+  // los correos saldrían con enlaces a localhost (#1154). Mejor que PM2 lo
+  // enseñe al desplegar que enterarse por las encuestas que nadie contesta.
+  comprobarBaseDeLaEncuesta();
+  // #1277: la seguridad del MCP puesta en la pantalla, en memoria y al día cada
+  // minuto. Se ESPERA antes de escuchar (revisión de Diego en la #1286): si no,
+  // las primeras peticiones tras un reinicio iban con lo del `.env`.
+  await iniciarAjustesMcp();
+  app.listen(PORT, async () => {
     logger.info(`CRM API corriendo en puerto ${PORT}`);
+    // #1276: lo puesto en «Módulos y tareas programadas», antes de la primera vuelta de
+    // ninguna tarea (si no, una apagada en la pantalla daría una vuelta al arrancar).
+    await refrescarTareas();
+    iniciarAjustesTareas();
+    // Y el encendido de cada módulo (CRM#1276, segunda parte).
+    await refrescarModulos();
+    iniciarModulos();
     startEmailSequenceScheduler();
     startWooCommerceSyncScheduler();
     startReminderScheduler();
     startStripePaymentsSyncScheduler();
+    startPaypalCobrosSyncScheduler();
+    // Monitask (#236): cada noche, solo con MONITASK_ACTIVO=1.
+    startMonitaskSyncScheduler();
+    // Disputas de Stripe (#396): traerlas de cada cuenta y avisar a los admins. Solo con STRIPE_DISPUTAS_ACTIVO=1.
+    startStripeDisputasScheduler();
+    startImpagoScheduler();
     startDocumentOrphanScheduler();
     startGoogleAdsTokenScheduler();
     startMetaAdsSyncScheduler();
+    // Sincronización de Google Analytics 4 (CRM#55): solo los campus encendidos en su tarjeta (CRM#1210).
+    startGoogleAnalyticsSyncScheduler();
+    // Sincronización de Search Console (CRM#36): solo los campus encendidos en su tarjeta (CRM#1210).
+    startSearchConsoleSyncScheduler();
+    // Sincronización de Google Ads (CRM#54). Se enciende por campus en su tarjeta de Integraciones; GOOGLE_ADS_SYNC_ACTIVO es solo la reserva.
+    startGoogleAdsSyncScheduler();
+    // Renovación diaria de tokens de Meta e Instagram (#471). Se enciende en Meta Ads › Configuración › App de Meta (#1209).
+    startMetaTokensScheduler();
     startTutorCommissionsScheduler();
     startTutoresCampusScheduler();
     startConsultasCampusScheduler();
     // El repaso de los campus con el plugin: solo con el plugin aprobado (PLUGIN_MOODLE_EN_PRODUCCION).
-    if (pluginMoodleActivo()) startMoodleSincronizacionScheduler();
+    // Siempre programadas: cada una mira su módulo en cada vuelta (CRM#1276).
+    startMoodleSincronizacionScheduler();
     startConsultasAlumnosScheduler();
     startConsultasResumenScheduler();
     startConsultasPlazoScheduler();
     startConsultasCargaScheduler();
+    // Diplomas revertidos que el CRM no llegó a apuntar (#624).
+    startCertifexReversionesScheduler();
     startVigilanteCatalogoScheduler();
     startLeadSinTocarScheduler();
+    // Ventas a plazos: cerrar la suscripción de Stripe al completar el pago (#747).
+    startSuscripcionesPlazosScheduler();
     startCursosPendientesScheduler();
+    // Lee Moodle y escribe a las tutoras (#681): con el resto de la #689, apagado en producción hasta aprobarlo.
+    startEntregasSinCorregirScheduler();
     startPasoVencidoScheduler();
     startFeedbackDia7Scheduler();
+    startFacturaAutomaticaScheduler();
+    startDiplomaConfirmacionScheduler();
+    startMatriculaMoodleScheduler();
     startNovedadesScheduler();
     startResumenDiarioScheduler();
     startReporteSemanalScheduler();
@@ -513,14 +641,30 @@ if (process.env.NODE_ENV !== 'test') {
     startCorreoEntranteScheduler();
     startWebhooksSalientesScheduler();
     startAsignacionScheduler();
-    if (tareasActivas()) startTasksDailySummaryScheduler();
+    startTasksDailySummaryScheduler();
     // El resumen de la tarde y los correos de cambio de estado (26/10/2026).
-    if (tareasActivas()) startTareasResumenScheduler();
-    if (facturasColaboradorActivas()) startFacturasColaboradorScheduler();
+    startTareasResumenScheduler();
+    startFacturasColaboradorScheduler();
     // Los avisos a la empresa: «Han llegado N facturas» y «Faltan por pagar» (Diego, 04/11).
-    if (facturasColaboradorActivas()) startFacturasColaboradorAvisosScheduler();
+    startFacturasColaboradorAvisosScheduler();
+    // Links de pago (#680, fase 2): desactivar en Stripe los que caducan sin pagar.
+    startLinksPagoCaducidadScheduler();
+    // Los links creados directamente en Stripe (CRM#1019): recogerlos y, si su aviso no llegó, su cobro.
+    startLinksPagoExternosScheduler();
+    // Cobro automático de las cuotas (309): el reintento y el repaso del plan en Stripe.
+    startCobroAutomaticoScheduler();
+    // Seguimiento de los links sin pagar (CRM#984): aperturas, aviso a la gestora y recordatorios.
+    startLinksPagoSeguimientoScheduler();
     // La copia diaria de la base, cifrada y por correo (11/11). Apagada de serie: COPIA_DIARIA_ACTIVA.
     startCopiaDiariaScheduler();
+    // La auditoría de facturación cada 2 horas (#765). Apagada de serie: FACTURACION_AUDITORIA_ACTIVA.
+    startFacturacionAuditoriaScheduler();
+    // El informe del mes y las facturas a la gestoría (#772). Apagado de serie: INFORME_MENSUAL_ACTIVO.
+    startInformeMensualScheduler();
+    // Apagada de serie (BREVO_BLOQUEADOS_ACTIVO): apagada no arranca ni pregunta a Brevo.
+    startBrevoBloqueadosScheduler();
+    // Apostillas (CRM#1130): fichas nuevas cada 10 minutos y el aviso de atascadas (solo campana).
+    startApostillasScheduler();
     recuperarAdjuntosDeWhatsapp();
   });
 }

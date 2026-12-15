@@ -26,6 +26,10 @@ interface Props {
   projectId?: number | null;
   issuerId?: number | null;
   responsableId?: number | null;
+  /** País de entrada del prospecto de cada venta (#221): código ISO o sin_pais. */
+  paisEntrada?: string | null;
+  // Todas · Solo compartidas · Solo enteras (#186): 'solo', 'enteras' o nada.
+  compartidas?: 'solo' | 'enteras' | null;
   className?: string;
   title?: string;
   /** Rango que manda desde la pantalla. Si viene, la tarjeta no pinta su
@@ -87,7 +91,10 @@ function fmtNum(n: number) {
   return new Intl.NumberFormat('es-ES', { maximumFractionDigits: 1 }).format(n || 0);
 }
 
-export default function CursosVendidosCard({ projectId, issuerId = null, responsableId = null, className = '', title, from: fromProp = null, to: toProp = null, medida = 'ventas' }: Props) {
+/** Cuántos productos se ven antes de «Ver todos» (#534). */
+const TOP = 10;
+
+export default function CursosVendidosCard({ projectId, issuerId = null, responsableId = null, paisEntrada = null, compartidas = null, className = '', title, from: fromProp = null, to: toProp = null, medida = 'ventas' }: Props) {
   const mandaFuera = !!(fromProp && toProp);
   // Arranca en el mes: al entrar interesa como va el mes, no si se ha vendido
   // algo en las ultimas horas. Con 'hoy' la tarjeta salia en blanco casi
@@ -106,6 +113,9 @@ export default function CursosVendidosCard({ projectId, issuerId = null, respons
   // lo facturado y los abonos van en su fila. El total de arriba no cambia.
   const [rectificativas, setRectificativas] = useState<Rectificativas | null>(null);
   const [loading, setLoading] = useState(true);
+  // TOP 10 Y «VER TODOS» (#534, Manuel: «hoy son unas 60 filas»). El total de
+  // arriba sigue siendo el del servidor: solo se acorta la lista que se ve.
+  const [verTodos, setVerTodos] = useState(false);
 
   const propio = useMemo(() => rangeFor(period, customFrom, customTo), [period, customFrom, customTo]);
   const { from, to } = mandaFuera ? { from: fromProp as string, to: toProp as string } : propio;
@@ -121,6 +131,8 @@ export default function CursosVendidosCard({ projectId, issuerId = null, respons
     if (projectId) params.projectId = projectId;
     if (issuerId) params.issuerId = issuerId;
     if (responsableId) params.responsableId = responsableId;
+    if (paisEntrada) params.paisEntrada = paisEntrada;
+    if (compartidas) params.compartidas = compartidas;
     const peticion = esFacturado
       // LO FACTURADO (#224): la misma consulta que el bloque del equipo.
       ? client.get('/ventas/facturado', { params }).then((r: any) => {
@@ -148,7 +160,7 @@ export default function CursosVendidosCard({ projectId, issuerId = null, respons
       .catch(() => { if (!cancelled) limpiar(); })
       .finally(() => { if (!cancelled) setLoading(false); });
     return () => { cancelled = true; };
-  }, [projectId, issuerId, responsableId, from, to, customIncompleto, esFacturado]);
+  }, [projectId, issuerId, responsableId, paisEntrada, compartidas, from, to, customIncompleto, esFacturado]);
 
   // Como llama ESTE proyecto a lo que vende. El titulo por defecto sale de
   // aqui en vez de estar escrito: «Cursos vendidos» en una plataforma de IA no
@@ -243,7 +255,7 @@ export default function CursosVendidosCard({ projectId, issuerId = null, respons
         </p>
       ) : (
         <ul className="divide-y divide-border max-h-64 overflow-y-auto">
-          {rows.map((r, i) => (
+          {(verTodos ? rows : rows.slice(0, TOP)).map((r, i) => (
             <li key={`${r.product_id ?? 'np'}-${i}`} className="py-2 flex items-center gap-3">
               <div className="min-w-0 flex-1">
                 <p className="text-sm font-medium truncate" title={r.producto}>{r.producto}</p>
@@ -256,6 +268,14 @@ export default function CursosVendidosCard({ projectId, issuerId = null, respons
               </span>
             </li>
           ))}
+          {rows.length > TOP && (
+            <li className="py-1.5 text-center">
+              <button type="button" onClick={() => setVerTodos((v) => !v)}
+                className="text-[11px] font-semibold text-primary hover:underline">
+                {verTodos ? `Ver solo los ${TOP} primeros` : `Ver todos (${fmtNum(rows.length)})`}
+              </button>
+            </li>
+          )}
           {/* Dentro de la lista y del total: si no, la lista no suma lo que dice
               arriba. Es un agujero de registro y se dice como tal. */}
           {sinPrograma && (

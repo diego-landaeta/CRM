@@ -1,5 +1,6 @@
 import { comoLista } from '../../shared/utils/ambito.js';
 import { query } from '../../shared/config/db.js';
+import { recalcularCobrado } from '../conversions/cobrado.js';
 
 export async function upsertPayment(p) {
   const { rows } = await query(
@@ -49,9 +50,149 @@ export async function findLeadByEmail(projectId, email) {
   return rows[0] || null;
 }
 
+/**
+ * La ficha de la que ese correo es «otro pagador» (CRM#1438): un familiar o la
+ * empresa que paga por el alumno, apuntado en su ficha. Solo si es de UNA ficha
+ * del campus: si el mismo correo paga por dos alumnos, no se adivina (null).
+ * Sin la 361 (42P01), como antes: null.
+ */
+export async function findLeadByPagador(projectId, email) {
+  if (!email) return null;
+  try {
+    const { rows } = await query(
+      `SELECT DISTINCT l.id, l.status, l.nombre, l.responsable_id
+         FROM lead_pagadores lp
+         JOIN leads l ON l.id = lp.lead_id AND l.deleted_at IS NULL
+        WHERE l.project_id = $1 AND LOWER(lp.email) = LOWER(btrim($2))
+        LIMIT 2`,
+      [projectId, email]);
+    return rows.length === 1 ? rows[0] : null;
+  } catch (err) {
+    if (err?.code === '42P01') return null;
+    throw err;
+  }
+}
+
 export async function findConversionByLeadId(leadId) {
-  const { rows } = await query(`SELECT id, importe_total, importe_pagado FROM conversions WHERE lead_id=$1 ORDER BY id DESC LIMIT 1`, [leadId]);
+  // Con la formación: la puerta 6 (CRM#806) la necesita para no colgar la compra
+  // de un curso nuevo en la venta de otro.
+  const { rows } = await query(`SELECT id, importe_total, importe_pagado, producto_contratado_id FROM conversions WHERE lead_id=$1 ORDER BY id DESC LIMIT 1`, [leadId]);
   return rows[0] || null;
+}
+
+/**
+ * Las ventas del campus de TODAS las fichas vivas con ese correo, la más reciente
+ * primero (puerta 6, CRM#806).
+ *
+ * `findLeadByEmail` se queda con la ficha más nueva, y un duplicado se crea siempre
+ * como ficha nueva (`lead_duplicado_de`): si la alumna volvió a rellenar un
+ * formulario después de comprar, la ficha nueva no tiene venta y el cargo se
+ * quedaba «sin asociar» aunque la venta estuviera en la ficha de antes.
+ */
+export async function ventasPorCorreo(projectId, email, { pagador = false } = {}) {
+  if (!email) return [];
+  // `pagador` (CRM#1438): el correo es de «otro pagador» de la ficha, no el suyo.
+  const deQuien = pagador
+    ? 'EXISTS (SELECT 1 FROM lead_pagadores lp WHERE lp.lead_id = l.id AND LOWER(lp.email) = LOWER(btrim($2)))'
+    : 'LOWER(l.email) = LOWER($2)';
+  const { rows } = await query(
+    `SELECT c.id, c.lead_id, c.importe_total, c.importe_pagado, c.producto_contratado_id,
+            l.nombre AS lead_nombre, l.responsable_id
+       FROM conversions c
+       JOIN leads l ON l.id = c.lead_id
+      WHERE c.project_id = $1 AND l.project_id = $1
+        AND ${deQuien} AND l.deleted_at IS NULL
+      ORDER BY c.fecha_conversion DESC NULLS LAST, c.id DESC
+      LIMIT 50`,
+    [projectId, email]
+  );
+  return rows;
+}
+
+/**
+ * La venta de una suscripción de Stripe en este campus (puerta 6, CRM#806): la que
+ * la tiene apuntada (#747) o, si aún no, la de otro cargo de esa misma suscripción
+ * que ya esté asociado. Con dos ventas distintas no se adivina: null.
+ */
+export async function ventaDeLaSuscripcion(projectId, suscripcionId) {
+  if (!suscripcionId) return null;
+  const { rows } = await query(
+    `SELECT DISTINCT c.id, c.lead_id, c.importe_total, c.importe_pagado, c.producto_contratado_id,
+            l.nombre AS lead_nombre, l.responsable_id
+       FROM conversions c
+       LEFT JOIN leads l ON l.id = c.lead_id
+      WHERE c.project_id = $1
+        AND (c.stripe_subscription_id = $2
+             OR c.id IN (SELECT sp.conversion_id FROM stripe_payments sp
+                          WHERE sp.project_id = $1 AND sp.stripe_subscription_id = $2
+                            AND sp.conversion_id IS NOT NULL))
+      LIMIT 2`,
+    [projectId, suscripcionId]
+  );
+  return rows.length === 1 ? rows[0] : null;
+}
+
+/** Apunta en el cargo de qué suscripción viene (o que no viene de ninguna). */
+export async function guardarSuscripcionDelCargo(stripePaymentId, suscripcionId) {
+  await query(
+    `UPDATE stripe_payments SET stripe_subscription_id = $2, suscripcion_buscada = true WHERE id = $1`,
+    [stripePaymentId, suscripcionId || null]
+  );
+}
+
+/**
+ * ¿Hay ya en el campus un cobro apuntado por ese dinero (mismo importe, a tres
+ * días) que no esté atado a ningún cargo de Stripe? Es la regla del vigilante y de
+ * «sin equivalente»: casi siempre es la asesora, que registró la venta con otro
+ * correo. Antes de crear una venta por una compra directa se mira esto: si lo hay,
+ * no se crea nada y lo mira una persona.
+ */
+export async function hayCobroEquivalenteEnElCampus(projectId, importe, fecha) {
+  const { rows } = await query(
+    `SELECT 1
+       FROM conversion_payments cp
+       JOIN conversions c ON c.id = cp.conversion_id
+      WHERE c.project_id = $1
+        AND ABS(cp.importe::numeric - $2::numeric) < 0.01
+        AND ABS(cp.fecha - $3::date) <= 3
+        AND NOT EXISTS (SELECT 1 FROM stripe_payments sp WHERE sp.conversion_payment_id = cp.id)
+      LIMIT 1`,
+    [projectId, importe, fecha]
+  );
+  return rows.length > 0;
+}
+
+/**
+ * Los cargos de compras en la web (llevan el pedido de WooCommerce en `metadata`)
+ * que siguen sin venta pasado el tiempo de espera (puerta 6, CRM#806). Mismo suelo
+ * que `listPendientesDeAsociar`, y además solo los de los últimos `dias`: encender
+ * esto no crea de golpe las ventas de todo el histórico.
+ */
+export async function listComprasDirectasSinVenta(projectId, { esperaHoras = 24, dias = 30, limit = 25 } = {}) {
+  const { rows } = await query(
+    `SELECT id, project_id, stripe_id, status, amount, currency, customer_email, customer_name,
+            customer_stripe_id, metadata,
+            EXTRACT(EPOCH FROM stripe_created_at)::bigint AS stripe_created_at,
+            conversion_id, conversion_payment_id, lead_id
+       FROM stripe_payments
+      WHERE project_id = $1
+        AND status = 'succeeded'
+        AND COALESCE(refunded, false) = false
+        AND conversion_id IS NULL
+        AND conversion_payment_id IS NULL
+        AND UPPER(COALESCE(currency, 'EUR')) = 'EUR'
+        AND COALESCE(metadata, '{}'::jsonb) ? 'order_id'
+        AND stripe_created_at < NOW() - make_interval(hours => $2::int)
+        AND stripe_created_at > NOW() - make_interval(days => $3::int)
+        AND stripe_created_at::date > COALESCE(
+          (SELECT s.stripe_ok_hasta FROM invoicing_status s WHERE s.project_id = $1),
+          (SELECT pr.created_at::date FROM projects pr WHERE pr.id = $1),
+          DATE '1900-01-01')
+      ORDER BY stripe_created_at ASC
+      LIMIT $4`,
+    [projectId, esperaHoras, dias, limit]
+  );
+  return rows;
 }
 
 export async function linkPayment(stripePaymentId, { leadId, conversionId, conversionPaymentId, userId, method }) {
@@ -74,11 +215,18 @@ export async function findPagoDuplicado(conversionId, importe, fecha, stripeId =
   // cuadre. Sin esto, reorganizar una venta o perder el enlace hacia que el
   // reintento de "cargos sin asociar" registrara el cobro por segunda vez.
   if (stripeId) {
-    const { rows: porId } = await query(
+    // El id EXACTO, no un trozo: con LIKE '%id%', «ch_x_r1» coincidía con la nota
+    // de «ch_x_r10» y el cargo se daba por duplicado (la prueba de los 30 cargos
+    // de stripeCobroUnaVez680 fallaba a ratos por eso). Delante y detrás, nada que
+    // pueda ser parte de un id (letra, número o guion bajo).
+    // Los ids de Stripe solo llevan letras, números y guion bajo: así no hay nada que escapar.
+    const idStripe = String(stripeId);
+    const idExacto = /^[A-Za-z0-9_]+$/.test(idStripe) ? `(^|[^A-Za-z0-9_])${idStripe}([^A-Za-z0-9_]|$)` : null;
+    const { rows: porId } = idExacto === null ? { rows: [] } : await query(
       `SELECT cp.id FROM conversion_payments cp
-        WHERE cp.notas LIKE '%' || $1 || '%'
+        WHERE cp.notas ~ $1
         ORDER BY cp.id LIMIT 1`,
-      [stripeId]
+      [idExacto]
     );
     if (porId[0]) return porId[0];
   }
@@ -101,12 +249,17 @@ export async function findPagoDuplicado(conversionId, importe, fecha, stripeId =
   // poco para confundir dos cobros distintos, que en estas ventas se llevan
   // mensualidades enteras. Y si hubiera varios candidatos, gana el mas parecido,
   // no el de id mas bajo.
+  //
+  // Un cobro que entró por PayPal o por el banco (`origen`, #766) no es nunca el
+  // de un cargo de Stripe (CRM#906): con el mismo importe y fecha, el cargo se
+  // quedaba enganchado a él y el dinero de Stripe no se apuntaba.
   const { rows } = await query(
     `SELECT cp.id
        FROM conversion_payments cp
       WHERE cp.conversion_id = $1
         AND ABS(cp.importe::numeric - $2::numeric) <= 1.00
         AND ABS(cp.fecha - $3::date) <= 3
+        AND cp.origen IS NULL
         AND NOT EXISTS (SELECT 1 FROM stripe_payments sp WHERE sp.conversion_payment_id = cp.id)
       ORDER BY ABS(cp.importe::numeric - $2::numeric), cp.id
       LIMIT 1`,
@@ -123,11 +276,13 @@ export async function createConversionPayment(conversionId, amount, fecha, notas
   return rows[0].id;
 }
 
-export async function updateConversionPaid(conversionId, addAmount) {
-  await query(
-    `UPDATE conversions SET importe_pagado = LEAST(importe_total, importe_pagado + $1), updated_at=NOW() WHERE id=$2`,
-    [addAmount, conversionId]
-  );
+// El cobro ya está apuntado en `conversion_payments`: lo cobrado de la venta
+// pasa a ser la suma de sus pagos (#692). Antes se sumaba el cargo y se topaba
+// en el total (`LEAST`): si Stripe cobraba de más, la venta decía «pagada» con
+// menos de lo que sumaban sus pagos, y Análisis enseñaba más cobrado que
+// vendido. El importe se deja en la firma por compatibilidad.
+export async function updateConversionPaid(conversionId, _addAmount) {
+  await recalcularCobrado({ query }, conversionId);
 }
 
 // Las condiciones del listado, en un solo sitio: las usan tanto listPayments
@@ -245,10 +400,27 @@ export async function getById(id) {
   return rows[0] || null;
 }
 
+/** El campus de una venta, o null si no existe (#717: asociar solo dentro del campus del cargo). */
+export async function campusDeLaVenta(conversionId) {
+  const { rows } = await query('SELECT project_id FROM conversions WHERE id = $1', [conversionId]);
+  return rows[0] ? Number(rows[0].project_id) : null;
+}
+
+/** El campus de un prospecto, o null si no existe. */
+export async function campusDelLead(leadId) {
+  const { rows } = await query('SELECT project_id FROM leads WHERE id = $1', [leadId]);
+  return rows[0] ? Number(rows[0].project_id) : null;
+}
+
 export async function listProjectsWithStripe() {
+  // Un campus que usa la cuenta de otro (Stripe prestado, 322) no tiene vuelta
+  // propia: la de su dueño le trae sus cargos. Aunque guarde una clave, no se
+  // sincroniza aparte (sería la misma cuenta dos veces).
   const { rows } = await query(
-    `SELECT DISTINCT project_id FROM project_integrations
-     WHERE provider = 'stripe' AND active = true AND encrypted_value IS NOT NULL`
+    `SELECT DISTINCT i.project_id FROM project_integrations i
+       JOIN projects p ON p.id = i.project_id
+     WHERE i.provider = 'stripe' AND i.active = true AND i.encrypted_value IS NOT NULL
+       AND p.stripe_prestado_de IS NULL`
   );
   return rows.map(r => r.project_id);
 }
@@ -397,9 +569,10 @@ export async function listConVentaSinCobro(projectId, limit = 500) {
   return rows;
 }
 
-export async function listPendientesDeAsociar(projectId, limit = 500) {
+export async function listPendientesDeAsociar(projectId, limit = 500, { email = null } = {}) {
   const { rows } = await query(
     `SELECT id, project_id, stripe_id, status, amount, currency, customer_email, customer_name,
+            customer_stripe_id, metadata,
             EXTRACT(EPOCH FROM stripe_created_at)::bigint AS stripe_created_at,
             conversion_id, conversion_payment_id, lead_id
        FROM stripe_payments
@@ -420,9 +593,29 @@ export async function listPendientesDeAsociar(projectId, limit = 500) {
           (SELECT s.stripe_ok_hasta FROM invoicing_status s WHERE s.project_id = $1),
           (SELECT pr.created_at::date FROM projects pr WHERE pr.id = $1),
           DATE '1900-01-01')
+        -- CRM#1438: solo los de un correo (al apuntar un «otro pagador» en la ficha).
+        AND ($3::text IS NULL OR LOWER(btrim(customer_email)) = LOWER(btrim($3)))
       ORDER BY stripe_created_at DESC
       LIMIT $2`,
-    [projectId, limit]
+    [projectId, limit, email]
   );
   return rows;
+}
+
+/**
+ * Las columnas dispute_* del cargo, al dia con la disputa guardada (#396). Las
+ * lee la pantalla de Pagos Stripe; la de Disputas lee `stripe_disputes`.
+ * `d` es la fila de `stripe_disputes` (importes ya en unidades).
+ */
+export async function marcarDisputaEnElCargo(projectId, chargeId, d) {
+  if (!chargeId || !d) return;
+  await query(
+    `UPDATE stripe_payments SET
+       disputed = true,
+       dispute_id = $1, dispute_status = $2, dispute_reason = $3,
+       dispute_amount = $4, dispute_evidence_due_by = $5,
+       updated_at = NOW()
+     WHERE project_id = $6 AND stripe_id = $7`,
+    [d.dispute_id, d.status, d.reason, d.amount, d.evidence_due_by, projectId, chargeId]
+  );
 }

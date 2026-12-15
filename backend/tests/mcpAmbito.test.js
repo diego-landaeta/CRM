@@ -157,10 +157,13 @@ const ARGS = {
   resumen_prospectos: { desde: '2026-01-01' },
   listar_ventas: { texto: 'master', pendiente: true, desde: '2026-01-01', pagina: 1, limite: 25 },
   resumen_ventas: { hasta: '2026-09-01' },
+  listar_pagos_stripe: { desde: '2026-11-09', hasta: '2026-11-15', estado: 'reembolsado', sin_asociar: false, pagina: 1, limite: 25 },
   listar_facturas: { estado: 'pagada', tipo: 'normal', texto: 'F-1', pagina: 1, limite: 25 },
   resumen_facturas: {},
   cobros_pendientes: { limite: 50 },
   meta_ads: { vista: 'campanas', desde: '2026-01-01', hasta: '2026-09-01', limite: 30 },
+  meta_conjuntos: { desde: '2026-09-01', hasta: '2026-09-30', estado: 'todos', cuenta_id: 'act_1', texto: 'máster', creados_desde: '2026-09-01', pagina: 1, limite: 25 },
+  meta_anuncios: { desde: '2026-09-01', hasta: '2026-09-30', estado: 'pausados', conjunto_id: '1', pagina: 1, limite: 25 },
   clientes: { texto: 'ana', desde: '2026-01-01', hasta: '2026-09-01', pagina: 1, limite: 25 },
   equipo: { incluir_inactivos: true },
   informe: { tipo: 'resumen_mensual', desde: '2026-01-01', hasta: '2026-09-01' },
@@ -178,6 +181,9 @@ const ARGS = {
   resumen_publicidad: { desde: '2026-09-01', hasta: '2026-09-30' },
   campanas_publicitarias: { desde: '2026-09-01', hasta: '2026-09-30', limite: 50 },
   actividad_por_comercial: { desde: '2026-09-30', hasta: '2026-09-30' },
+  informe_seo: { desde: '2026-10-01', hasta: '2026-10-28', limite: 10 },
+  informe_ga4: { desde: '2026-10-01', hasta: '2026-10-28', limite: 10 },
+  google_ads_campanas: { desde: '2026-11-01', hasta: '2026-11-21', limite: 30 },
 };
 
 const ejecutarTodas = async (ambito, extra = {}, omitir = []) => {
@@ -191,7 +197,8 @@ const ejecutarTodas = async (ambito, extra = {}, omitir = []) => {
       // Y las de Moodle, con la base de mentira, no encuentran ninguna
       // credencial: contestan «sin Moodle configurado» (no hay Moodle de
       // verdad; lo suyo se prueba en mcpMoodle.test.js).
-      if (e.code !== 'MCP_NO_ENCONTRADO' && e.code !== 'MCP_SOLO_ADMIN' && e.code !== 'MOODLE_NO_DISPONIBLE'
+      // «informe_seo» pide «Ver Tráfico orgánico»; «informe_ga4», «Ver Google Analytics»; y «google_ads_campanas», «Ver Google Ads»: sin él, se niegan (MCP_SIN_PERMISO).
+      if (e.code !== 'MCP_NO_ENCONTRADO' && e.code !== 'MCP_SOLO_ADMIN' && e.code !== 'MOODLE_NO_DISPONIBLE' && e.code !== 'MCP_SIN_PERMISO'
         && !(h.nombre === 'ver_formacion' && e.code === 'MCP_FUERA_DE_AMBITO')) throw e;
     });
   }
@@ -263,7 +270,7 @@ describe('cada consulta va acotada a los campus de la persona', () => {
     expect(responsableImpuesto(lider)).toEqual([7, 8, 9]);
     // La publicidad (cuentas y campañas de Meta) es del campus, no de una
     // gestora: la ve por su permiso, como la pantalla de Meta Ads. No se mira aquí.
-    await ejecutarTodas(lider, {}, ['cuentas_publicitarias', 'resumen_publicidad', 'campanas_publicitarias', 'meta_ads']);
+    await ejecutarTodas(lider, {}, ['cuentas_publicitarias', 'resumen_publicidad', 'campanas_publicitarias', 'meta_ads', 'meta_conjuntos', 'meta_anuncios', 'informe_seo', 'informe_ga4', 'google_ads_campanas']);
     const deDatos = consultas.filter((c) =>
       /\b(leads l|conversions c|invoices i)\b/.test(c.sql) && !/lead_interactions|WHERE c\.lead_id/.test(c.sql));
     expect(deDatos.length).toBeGreaterThan(10);
@@ -296,6 +303,11 @@ describe('cada consulta va acotada a los campus de la persona', () => {
     // 19/10/2026; sigue siendo solo de admin. Si un
     // informe nuevo hace lo mismo, esta prueba lo caza antes de que Claude le
     // cuente a una gestora los totales de todo el campus.
+    //
+    // La excepción, a propósito: lo que la gestora ya ve ENTERO en su pantalla se le
+    // cuenta entero de SUS campus (nunca de otros). Diego, 17/11/2026: Solicitud de
+    // admisión (`matriculas`), «que todas las gestoras puedan ver la información».
+    const DEL_CAMPUS_PARA_LA_GESTORA = ['matriculas'];
     const informe = HERRAMIENTAS.find((h) => h.nombre === 'informe');
     for (const tipo of Object.keys(INFORMES)) {
       consultas.length = 0;
@@ -303,6 +315,12 @@ describe('cada consulta va acotada a los campus de la persona', () => {
       if (r instanceof Error) {
         expect(r.code).toBe('MCP_INFORME_SOLO_ADMIN');
         expect(consultas).toEqual([]);
+      } else if (DEL_CAMPUS_PARA_LA_GESTORA.includes(tipo)) {
+        expect(consultas.length).toBeGreaterThan(0);
+        for (const { params } of consultas) {
+          const lista = (params || []).find((p) => Array.isArray(p));
+          expect([...(lista || [])].sort(), `${tipo}: ${JSON.stringify(params)}`).toEqual(PROYECTOS.map((p) => p.id).sort());
+        }
       } else {
         expect(consultas.length).toBeGreaterThan(0);
         for (const { params } of consultas) expect(llevaSoloA7(params)).toBe(true);
@@ -326,6 +344,14 @@ describe('cada consulta va acotada a los campus de la persona', () => {
     await ejecutarTodas(ambitoDe('admin'));
     const conSiete = consultas.filter((c) => (c.params || []).includes(7));
     expect(conSiete).toEqual([]);
+  });
+
+  it('#1250: el informe «canales» de un campus ajeno da error, sin llegar a la base', async () => {
+    const soloIseih = ambitoDe('gestor', [PROYECTOS[0]]);
+    const informe = HERRAMIENTAS.find((h) => h.nombre === 'informe');
+    consultas.length = 0;
+    await expect(informe.ejecutar(soloIseih, { tipo: 'canales', proyecto_id: 20 })).rejects.toThrow(/campus 20/);
+    expect(consultas).toEqual([]);
   });
 
   it('un campus ajeno no llega a la base', async () => {
@@ -443,7 +469,8 @@ describe('el catálogo (#215: «¿cuánto cuesta el Máster X en Psiko?»)', () 
 });
 
 describe('la publicidad (#235: «¿cuánto hemos gastado en Meta y cuánto ha vendido?»)', () => {
-  const PUBLICIDAD = ['cuentas_publicitarias', 'resumen_publicidad', 'campanas_publicitarias'];
+  // Y los conjuntos y anuncios de Meta (#362).
+  const PUBLICIDAD = ['cuentas_publicitarias', 'resumen_publicidad', 'campanas_publicitarias', 'meta_conjuntos', 'meta_anuncios'];
 
   it('a una gestora se le niega sin llegar a la base', async () => {
     for (const n of PUBLICIDAD) {
@@ -484,5 +511,98 @@ describe('la publicidad (#235: «¿cuánto hemos gastado en Meta y cuánto ha ve
     for (const { sql } of consultas) {
       expect(sql).not.toMatch(/token|last_sync_error|created_by_user_id|\b[a-z]+\.\*/i);
     }
+  });
+});
+
+describe('informe_seo (Search Console, #36): por su permiso y solo de sus campus', () => {
+  const seo = () => HERRAMIENTAS.find((h) => h.nombre === 'informe_seo');
+
+  it('sin «Ver Tráfico orgánico» se niega sin llegar a la base', async () => {
+    conPermisos(persona('gestor', { usa_mcp: true }));
+    const r = await seo().ejecutar(ambitoDe('gestor'), ARGS.informe_seo).catch((e) => e);
+    expect(r?.code).toBe('MCP_SIN_PERMISO');
+    expect(r?.statusCode).toBe(403);
+    expect(consultas).toEqual([]);
+  });
+
+  it('con el permiso, cada consulta lleva solo el campus pedido y es de lectura', async () => {
+    conPermisos(persona('admin'));
+    const r = await seo().ejecutar(ambitoDe('admin'), { ...ARGS.informe_seo, proyecto_id: 11 });
+    expect(r.campus.map((c) => c.campus_id)).toEqual([11]);
+    expect(consultas.length).toBeGreaterThan(0);
+    for (const { sql, params } of consultas) {
+      expect(sql.trim()).toMatch(/^(SELECT|WITH)\b/i);
+      expect(params).toContain(11);
+      expect(params).not.toContain(10);
+      expect(params).not.toContain(20);
+    }
+  });
+
+  it('un campus ajeno se rechaza por ajeno, antes que por el permiso', async () => {
+    conPermisos(persona('gestor'));
+    const r = await seo().ejecutar(ambitoDe('gestor', [PROYECTOS[0]]), { proyecto_id: 20 }).catch((e) => e);
+    expect(r?.code).toBe('MCP_FUERA_DE_AMBITO');
+  });
+});
+
+describe('informe_ga4 (Google Analytics 4, #1247): por su permiso y solo de sus campus', () => {
+  const ga4 = () => HERRAMIENTAS.find((h) => h.nombre === 'informe_ga4');
+
+  it('sin «Ver Google Analytics» se niega sin llegar a la base', async () => {
+    conPermisos(persona('gestor', { usa_mcp: true }));
+    const r = await ga4().ejecutar(ambitoDe('gestor'), ARGS.informe_ga4).catch((e) => e);
+    expect(r?.code).toBe('MCP_SIN_PERMISO');
+    expect(r?.statusCode).toBe(403);
+    expect(consultas).toEqual([]);
+  });
+
+  it('con el permiso, cada consulta lleva solo el campus pedido y es de lectura', async () => {
+    conPermisos(persona('admin'));
+    const r = await ga4().ejecutar(ambitoDe('admin'), { ...ARGS.informe_ga4, proyecto_id: 11 });
+    expect(r.campus.map((c) => c.campus_id)).toEqual([11]);
+    expect(consultas.length).toBeGreaterThan(0);
+    for (const { sql, params } of consultas) {
+      expect(sql.trim()).toMatch(/^(SELECT|WITH)\b/i);
+      expect(params).toContain(11);
+      expect(params).not.toContain(10);
+      expect(params).not.toContain(20);
+    }
+  });
+
+  it('un campus ajeno se rechaza por ajeno, antes que por el permiso', async () => {
+    conPermisos(persona('gestor'));
+    const r = await ga4().ejecutar(ambitoDe('gestor', [PROYECTOS[0]]), { proyecto_id: 20 }).catch((e) => e);
+    expect(r?.code).toBe('MCP_FUERA_DE_AMBITO');
+  });
+});
+
+describe('google_ads_campanas (#1195): por su permiso y solo de sus campus', () => {
+  const gads = () => HERRAMIENTAS.find((h) => h.nombre === 'google_ads_campanas');
+
+  it('sin «Ver Google Ads» se niega sin llegar a la base', async () => {
+    conPermisos(persona('gestor', { usa_mcp: true }));
+    const r = await gads().ejecutar(ambitoDe('gestor'), ARGS.google_ads_campanas).catch((e) => e);
+    expect(r?.code).toBe('MCP_SIN_PERMISO');
+    expect(r?.statusCode).toBe(403);
+    expect(consultas).toEqual([]);
+  });
+
+  it('con el permiso, cada consulta lleva solo el campus pedido y es de lectura', async () => {
+    conPermisos(persona('admin'));
+    const r = await gads().ejecutar(ambitoDe('admin'), { ...ARGS.google_ads_campanas, proyecto_id: 11 });
+    expect(r.campus.map((c) => c.campus_id)).toEqual([11]);
+    expect(consultas.length).toBeGreaterThan(0);
+    for (const { sql, params } of consultas) {
+      expect(sql.trim()).toMatch(/^(SELECT|WITH)\b/i);
+      expect(params).toContain(11);
+      expect(params).not.toContain(10);
+      expect(params).not.toContain(20);
+    }
+  });
+
+  it('un campus ajeno se rechaza por ajeno, antes que por el permiso', async () => {
+    conPermisos(persona('gestor'));
+    const r = await gads().ejecutar(ambitoDe('gestor', [PROYECTOS[0]]), { proyecto_id: 20 }).catch((e) => e);
+    expect(r?.code).toBe('MCP_FUERA_DE_AMBITO');
   });
 });

@@ -8,19 +8,108 @@ import {
   listConversionsSchema,
   payInstallmentSchema,
   editPaidInstallmentSchema,
+  cuotasAMedidaSchema,
+  cuotasIgualesSchema,
+  mensajeDeCuotas,
 } from './conversion.validation.js';
 import { METODOS_QUE_DISPARAN } from '../webhooks-salientes/webhooks-salientes.validation.js';
 import { AppError } from '../../shared/utils/AppError.js';
+import { exigirNifEscrito } from '../../shared/utils/nifCliente.js';
+import { z } from 'zod';
+import { documentoAlCobrar, documentosDeLasCuotas } from './documento-del-cobro.js';
 import { proyectosDelAmbito } from '../../shared/utils/ambito.js';
-import { opcionDeCompartidas } from './compartidas.js';
+import { leerCompartidas } from './compartidas.js';
 import { alcanceComercial, acotarAlAlcance, enElAlcance } from '../../shared/utils/roles.js';
+import { campusParaRecortar } from '../../shared/utils/ambito.js';
+import { posiblesRepetidas as gruposRepetidos } from './venta-repetida.js';
+import { exigirFechaSiTieneCurso, exigirAlQuitarla, productosConCurso, ventasSinFecha } from './fecha-inicio.js';
 
 export async function create(req, res, next) {
   try {
     const parsed = createConversionSchema.safeParse(req.body);
     if (!parsed.success) throw new AppError(parsed.error.errors[0].message, 400, 'VALIDATION_ERROR');
+    // «Enviar factura automáticamente»: solo quien tiene `facturas.envio_auto` (25/11).
+    const { quitarSiNoPuede } = await import('../factura-automatica/factura-automatica.envio.js');
+    await quitarSiNoPuede(req, parsed.data);
+    // Con curso de Moodle, sin fecha de inicio no se cierra la venta (#767, #1036).
+    await exigirFechaSiTieneCurso(parsed.data);
+    // El NIF que escribe la gestora en «Datos de la persona» (CRM#1396).
+    exigirNifEscrito(parsed.data.datos_fiscales?.nif, undefined, parsed.data.datos_fiscales?.pais);
     const conversion = await conversionService.create(parsed.data, req.user.userId);
-    res.status(201).json({ success: true, data: conversion });
+    const cargo_inicial = await unirLaInicialDeStripe(req, parsed.data, conversion);
+    res.status(201).json({ success: true, data: cargo_inicial ? { ...conversion, cargo_inicial } : conversion });
+  } catch (err) { next(err); }
+}
+
+/*
+  «LINK DE PAGO USADO» (CRM#1107): la inicial ya se pagó con otro link o con
+  Stripe y la gestora pegó el link (buy.stripe.com/…, plink_, cs_, pi_ o ch_). El
+  cargo se busca en Stripe y se une a ESTE pago inicial, sin crear otro cobro. Si
+  no se puede, la referencia queda como estaba y se dice por qué. La venta ya está
+  creada: esto nunca la tumba.
+*/
+async function unirLaInicialDeStripe(req, data, conversion) {
+  if (!conversion?._initial_payment_id || !data.referencia_pago_inicial) return null;
+  const { leerReferencia, unirCargoDeLaReferencia } = await import('../links-pago/links-pago.referencia.js');
+  const ref = leerReferencia(data.referencia_pago_inicial);
+  // Una dirección que no es de Stripe solo se busca si la inicial se pagó con Stripe.
+  if (!ref || (ref.tipo === 'url' && !ref.deStripe && data.metodo_pago_inicial !== 'tarjeta_stripe')) return null;
+  const { tienePermiso } = await import('../../shared/middleware/permissions.js');
+  if (!(await tienePermiso(req, 'links_pago.crear'))) return null;
+  return unirCargoDeLaReferencia({
+    projectId: Number(conversion.project_id), referencia: data.referencia_pago_inicial,
+    importe: Number(conversion._initial_payment_importe), conversionId: Number(conversion.id),
+    conversionPaymentId: Number(conversion._initial_payment_id), userId: Number(req.user.userId),
+  });
+}
+
+// GET /api/conversions/productos-con-curso?projectId=
+//
+// Los productos del campus unidos a un curso de Moodle (ids). Los formularios
+// de venta lo piden para saber si la fecha de inicio es obligatoria (#1036).
+// Fuera de los campus de quien pide, lista vacía.
+export async function productosConCursoMoodle(req, res, next) {
+  try {
+    const pid = /^[1-9]\d{0,9}$/.test(String(req.query.projectId ?? '')) ? Number(req.query.projectId) : null;
+    if (!pid) throw new AppError('projectId requerido', 400, 'VALIDATION_ERROR');
+    const suyos = await campusParaRecortar(req);
+    const data = suyos && !suyos.includes(pid) ? [] : await productosConCurso(pid);
+    res.json({ success: true, data });
+  } catch (err) { next(err); }
+}
+
+// GET /api/conversions/sin-fecha-inicio?projectId=|issuerId=
+//
+// Las ventas ya hechas sin fecha de inicio cuyo producto tiene curso de Moodle,
+// para completarlas (#1036). Por campus o empresa, solo en los de quien pide;
+// una gestora (o quien lleva un equipo), solo las suyas.
+export async function sinFechaInicio(req, res, next) {
+  try {
+    const { projectId, projectIds } = await proyectosDelAmbito(req);
+    const campus = projectId ? [projectId] : projectIds;
+    const personas = await alcanceComercial(req.user);
+    const data = await ventasSinFecha({ projectIds: campus, personas });
+    res.json({ success: true, data });
+  } catch (err) { next(err); }
+}
+
+// GET /api/conversions/posibles-repetidas?projectId=
+//
+// Los grupos de ventas del mismo alumno y programa en el mismo campus
+// (CRM#898). Solo en los campus de quien pide; una gestora, los grupos donde
+// hay alguna venta suya. Sin `projectId`, todos sus campus.
+export async function posiblesRepetidas(req, res, next) {
+  try {
+    const pid = /^[1-9]\d{0,9}$/.test(String(req.query.projectId ?? '')) ? Number(req.query.projectId) : null;
+    if (req.query.projectId != null && req.query.projectId !== '' && !pid) {
+      throw new AppError('projectId no válido', 400, 'VALIDATION_ERROR');
+    }
+    const suyos = await campusParaRecortar(req);
+    let campus = suyos;
+    if (pid) campus = !suyos || suyos.includes(pid) ? [pid] : [-1];
+    const personas = await alcanceComercial(req.user);
+    const grupos = await gruposRepetidos({ campus, personas });
+    res.json({ success: true, data: grupos });
   } catch (err) { next(err); }
 }
 
@@ -63,8 +152,8 @@ export async function cuotas(req, res, next) {
 
     const data = await conversionModel.cuotasDelPeriodo({
       ...(await proyectosDelAmbito(req)), from, to, responsableId,
-      // #163: el mismo «Reparto» que la lista. Solo vale 'solo' o 'enteras'.
-      compartidas: opcionDeCompartidas(req.query.compartidas),
+      // #163: el mismo «Reparto» que la lista. Validado con Zod (#186).
+      compartidas: leerCompartidas(req.query.compartidas),
     });
     res.json({ success: true, data });
   } catch (err) { next(err); }
@@ -88,7 +177,7 @@ export async function filas(req, res, next) {
     const r = await conversionModel.filasDelPeriodo({
       ...(await proyectosDelAmbito(req)), from, to, responsableId,
       producto: req.query.producto ? String(req.query.producto) : null,
-      compartidas: req.query.compartidas || null, page, limit,
+      compartidas: leerCompartidas(req.query.compartidas), page, limit,
     });
     res.json({ success: true, data: r.filas,
       pagination: { total: r.total, page, limit, totalPages: Math.max(1, Math.ceil(r.total / limit)) } });
@@ -119,6 +208,8 @@ export async function update(req, res, next) {
     if (isNaN(id)) throw new AppError('ID invalido', 400, 'INVALID_ID');
     const parsed = updateConversionSchema.safeParse(req.body);
     if (!parsed.success) throw new AppError(parsed.error.errors[0].message, 400, 'VALIDATION_ERROR');
+    // Quitar la fecha de inicio de una venta con curso de Moodle, no (#1036).
+    if (parsed.data.fecha_inicio === null) await exigirAlQuitarla(id);
     const updated = await conversionService.update(id, parsed.data);
     res.json({ success: true, data: updated });
   } catch (err) { next(err); }
@@ -150,7 +241,7 @@ export async function removePayment(req, res, next) {
         throw new AppError('Solo puedes borrar pagos de tus propios clientes', 403, 'FORBIDDEN_PAYMENT');
       }
     }
-    const result = await conversionService.removePayment(paymentId);
+    const result = await conversionService.removePayment(paymentId, { userId: req.user?.userId ?? null, ip: req.ip || null });
     res.json({ success: true, data: result });
   } catch (err) { next(err); }
 }
@@ -188,6 +279,36 @@ export async function remove(req, res, next) {
 
 // ===== INSTALLMENTS (CRM-183) =====
 
+// ─── Qué documento sale y cuál tiene cada cuota (CRM#1338) ──────────────────
+const documentoAlCobrarSchema = z.object({
+  importe: z.coerce.number().positive('El importe tiene que ser mayor que 0').max(10000000),
+  fecha: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Fecha AAAA-MM-DD').optional(),
+});
+
+/** GET /:id/documento-al-cobrar?importe&fecha — qué saldrá al guardar un cobro. Solo lee. */
+export async function documentoAlCobrarVenta(req, res, next) {
+  try {
+    const p = documentoAlCobrarSchema.safeParse(req.query || {});
+    if (!p.success) throw new AppError(p.error.issues[0]?.message || 'Datos no válidos', 400, 'VALIDATION_ERROR');
+    const { tienePermiso } = await import('../../shared/middleware/permissions.js');
+    const puedeEmitir = await tienePermiso(req, 'facturas.cola');
+    const data = await documentoAlCobrar(parseInt(req.params.id), { ...p.data, puedeEmitir });
+    if (!data) throw new AppError('Venta no encontrada', 404, 'NOT_FOUND');
+    res.json({ success: true, data });
+  } catch (err) { next(err); }
+}
+
+/** GET /:id/documentos-cuotas — el documento de cada cuota, para la ficha de la venta. */
+export async function documentosCuotasVenta(req, res, next) {
+  try {
+    const { tienePermiso } = await import('../../shared/middleware/permissions.js');
+    const puedeEmitir = await tienePermiso(req, 'facturas.cola');
+    const data = await documentosDeLasCuotas(parseInt(req.params.id), { puedeEmitir });
+    if (!data) throw new AppError('Venta no encontrada', 404, 'NOT_FOUND');
+    res.json({ success: true, data });
+  } catch (err) { next(err); }
+}
+
 export async function listInstallments(req, res, next) {
   try {
     const id = parseInt(req.params.id);
@@ -199,17 +320,23 @@ export async function listInstallments(req, res, next) {
 export async function generateInstallments(req, res, next) {
   try {
     const id = parseInt(req.params.id);
-    const { num_cuotas, importe_total, fecha_inicio, installments, concepto } = req.body;
-    // Modo "cuotas custom": cliente manda array completo con importe + fecha por cuota
-    if (Array.isArray(installments) && installments.length > 0) {
+    const body = req.body || {};
+    // Se valida TODO antes de tocar la base (CRM#923): el modelo borra las cuotas
+    // no cobradas antes de crear las nuevas, y un cuerpo mal escrito daba 500 o,
+    // con `num_cuotas: "abc"`, dejaba la venta sin plan.
+    // Modo "cuotas a medida": el cliente manda cada cuota con su importe y su fecha.
+    if (Array.isArray(body.installments) && body.installments.length > 0) {
+      const parsed = cuotasAMedidaSchema.safeParse(body);
+      if (!parsed.success) throw new AppError(mensajeDeCuotas(parsed.error), 400, 'VALIDATION_ERROR');
+      const { installments, concepto } = parsed.data;
       const rows = await installmentsModel.generateInstallments(id, null, null, null, installments, concepto);
       return res.json({ success: true, data: rows });
     }
     // Modo "auto": N cuotas iguales mensuales desde fecha_inicio
-    if (!num_cuotas || num_cuotas < 1) throw new AppError('num_cuotas debe ser >= 1', 400, 'INVALID');
-    if (!importe_total) throw new AppError('importe_total requerido', 400, 'INVALID');
-    if (!fecha_inicio) throw new AppError('fecha_inicio requerida', 400, 'INVALID');
-    const rows = await installmentsModel.generateInstallments(id, Number(num_cuotas), Number(importe_total), fecha_inicio, null, concepto);
+    const parsed = cuotasIgualesSchema.safeParse(body);
+    if (!parsed.success) throw new AppError(mensajeDeCuotas(parsed.error), 400, 'VALIDATION_ERROR');
+    const { num_cuotas, importe_total, fecha_inicio, concepto } = parsed.data;
+    const rows = await installmentsModel.generateInstallments(id, num_cuotas, importe_total, fecha_inicio, null, concepto);
     res.json({ success: true, data: rows });
   } catch (err) { next(err); }
 }
@@ -228,9 +355,29 @@ export async function payInstallment(req, res, next) {
     const instId = parseInt(req.params.instId);
     const parsed = payInstallmentSchema.safeParse(req.body || {});
     if (!parsed.success) throw new AppError(parsed.error.errors[0].message, 400, 'VALIDATION_ERROR');
-    const { fecha_cobro, importe_cobrado, metodo, notas, referencia } = parsed.data;
-    const r = await installmentsModel.markPaid(instId, { fecha_cobro, importe_cobrado, metodo, notas, referencia });
+    const { fecha_cobro, importe_cobrado, metodo, notas, referencia, confirmar } = parsed.data;
+    const r = await installmentsModel.markPaid(instId, { fecha_cobro, importe_cobrado, metodo, notas, referencia },
+      { confirmar: !!confirmar });
     if (!r) throw new AppError('Cuota no encontrada', 404, 'NOT_FOUND');
+    // Ya estaba pagada, o hay que preguntar antes de apuntarla (CRM#888).
+    const euros = (n) => Number(n).toFixed(2);
+    if (r.ya_pagada) {
+      const cp = r.cobro;
+      throw new AppError(
+        `Esta cuota ya está pagada${cp ? `: la salda el cobro de ${euros(cp.importe)} EUR del ${cp.fecha}${cp.factura ? ` (factura ${cp.factura})` : ''}` : ''}. `
+        + 'No se ha apuntado nada.', 409, 'CUOTA_YA_PAGADA', { cuota: r.numero, cobro: cp });
+    }
+    if (r.aviso === 'CARGO_STRIPE_SUELTO') {
+      throw new AppError(
+        `Ese pago ya entró por Stripe: un cargo de ${euros(r.cargo.importe)} EUR el ${r.cargo.fecha} de este cliente, `
+        + 'sin enlazar. Enlázalo desde la ficha de la venta en vez de apuntarlo otra vez.',
+        409, 'DUPLICATE_PAYMENT', { cargo: r.cargo });
+    }
+    if (r.aviso === 'PAGO_DE_MAS') {
+      throw new AppError(
+        `La venta ya tiene cobrados ${euros(r.cobrado)} EUR de ${euros(r.total)}: con esta cuota se cobraría de más. `
+        + 'Puede que esta cuota ya esté pagada.', 409, 'DUPLICATE_PAYMENT', { total: r.total, cobrado: r.cobrado });
+    }
     // Auto-factura POR PAGO: cobrar una cuota genera su factura por el importe
     // de ESA cuota (no una general por el total).
     if (r.conversion_id && r.payment_id) {
@@ -283,7 +430,7 @@ export async function editPaidInstallment(req, res, next) {
 export async function unpayInstallment(req, res, next) {
   try {
     const instId = parseInt(req.params.instId);
-    const r = await installmentsModel.unpay(instId);
+    const r = await conversionService.unpayInstallment(instId, { userId: req.user?.userId ?? null, ip: req.ip || null });
     if (!r) throw new AppError('Cuota no encontrada', 404, 'NOT_FOUND');
     res.json({ success: true, data: r });
   } catch (err) {

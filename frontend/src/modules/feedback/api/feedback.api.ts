@@ -15,6 +15,8 @@ export type ResumenPregunta = {
   media?: number | null;
   /** Lo que escribieron: en «Otro», tras una nota de 3 o menos (con esa `nota`) o en «Deja tus comentarios». */
   escritos?: Array<{ texto: string; lead_id: number; lead_nombre: string | null; gestora: string | null; fecha: string; nota?: number }>;
+  /** Cuántos escribieron en total: `escritos` trae solo los 40 últimos. */
+  escritos_total?: number;
 };
 
 /** Lo que contestó una persona, por clave de pregunta. */
@@ -64,6 +66,15 @@ export async function traerPanel(params: URLSearchParams): Promise<PanelFeedback
 export async function traerLista(params: URLSearchParams): Promise<FilaFeedback[]> {
   const r = await client.get(`/feedback/lista?${params.toString()}`);
   return r?.success ? (r.data || []) : [];
+}
+
+/**
+ * Las respuestas filtradas, en CSV, montado en el servidor (#1157): fecha,
+ * campus, gestora, motivo, puntuación y comentario. Sin correo, teléfono ni
+ * token, y con el alcance de quien lo baja.
+ */
+export async function exportarRespuestas(params: URLSearchParams): Promise<Blob> {
+  return client.get(`/feedback/exportar?${params.toString()}`, { responseType: 'blob' }) as unknown as Promise<Blob>;
 }
 
 export async function envioDeUnLead(leadId: number): Promise<EnvioDeUnLead> {

@@ -1,13 +1,15 @@
 import { z } from 'zod';
 import { AppError } from '../../shared/utils/AppError.js';
 import { query } from '../../shared/config/db.js';
-import { proyectosDelAmbito } from '../../shared/utils/ambito.js';
+import { proyectosDelAmbito, veTodoElCrm, campusDeLaPersona } from '../../shared/utils/ambito.js';
 import { personaDelInforme, alcanceComercial } from '../../shared/utils/roles.js';
 import * as service from './feedback.service.js';
-import { CLAVES, DISPARADORES, MOTIVOS } from './motivos.js';
+import { CLAVES, DISPARADORES } from './motivos.js';
 import { preguntasPara } from './preguntas.js';
 
-const FECHA = /^\d{4}-\d{2}-\d{2}$/;
+// Vive en el servicio desde la #1154: el MCP también la necesita.
+const { fechaValida } = service;
+export { fechaValida };
 
 /**
  * El recorte del panel, según quién mira.
@@ -24,24 +26,55 @@ async function recorteDe(req) {
     .split(',').map((x) => Number(x.trim())).filter((n) => Number.isInteger(n) && n > 0);
   const projectIds = ambito.projectIds
     || (varios.length ? varios : (ambito.projectId ? [ambito.projectId] : null));
+  // «sin» = los envíos sin gestora (la fila «Sin gestora» del desglose, #593).
+  // Solo vale para quien ve a todas las gestoras (`personaDelInforme` da null);
+  // a una gestora o a quien lleva un equipo se le queda su recorte de siempre.
+  const sinGestora = req.query.gestoraId === 'sin';
+  const deQuien = await personaDelInforme(req.user, sinGestora ? null : (Number(req.query.gestoraId) || null),
+    { jefes: ['admin', 'superadmin', 'soporte'] });
   return {
     projectIds,
-    gestoraId: await personaDelInforme(req.user, Number(req.query.gestoraId) || null,
-      { jefes: ['admin', 'superadmin', 'soporte'] }),
+    // Los campus de pruebas solo cuentan si se pide ESE campus (#593, punto 9).
+    // Al elegir empresa, o en el «Todos» de un admin o de una gestora (sus
+    // campus), salían sumados como si fueran de verdad.
+    conPruebas: !ambito.projectIds && !varios.length && Boolean(ambito.projectId),
+    gestoraId: sinGestora && deQuien == null ? 'sin' : deQuien,
     deUsuario: rol === 'superadmin' || rol === 'soporte' ? null : req.user.userId,
-    desde: FECHA.test(req.query.desde || '') ? req.query.desde : null,
-    hasta: FECHA.test(req.query.hasta || '') ? req.query.hasta : null,
+    desde: fechaValida(req.query.desde),
+    hasta: fechaValida(req.query.hasta),
   };
 }
 
-/** Si la gestora no lleva ese prospecto, no puede tocar su correo. */
+/**
+ * Quién puede ver y decidir el correo de un prospecto, por su ALCANCE (#593):
+ *
+ *   · superadmin y soporte: cualquiera.
+ *   · quien tiene alcance comercial (`alcanceComercial`): la gestora y la
+ *     project manager, solo los que llevan («solo lo suyo», Diego 02/11/2026);
+ *     quien lleva un equipo comercial, los de su equipo (09/11/2026).
+ *   · un admin sin equipo: los de SUS campus. Antes pasaba sin más, y uno de
+ *     CEDIA podía leer las respuestas de un prospecto de ICTESS y enviarle o
+ *     cancelarle el correo.
+ *   · el resto: solo los que lleva, como hasta ahora.
+ *
+ * El permiso (`feedback.view` / `feedback.enviar`) ya lo pide la ruta; aquí
+ * solo se recorta a qué prospectos llega, como `proyectosDelAmbito` (#245).
+ */
 async function exigirQueSeaSuyo(req, leadId) {
-  // Quien lleva un equipo comercial (09/11/2026), los de su equipo.
+  if (!Number.isInteger(leadId) || leadId <= 0) throw new AppError('Prospecto no válido', 400, 'VALIDATION_ERROR');
+  const { rows } = await query('SELECT responsable_id, project_id FROM leads WHERE id = $1 AND deleted_at IS NULL', [leadId]);
+  if (!rows[0]) throw new AppError('Prospecto no encontrado', 404, 'NOT_FOUND');
+  if (veTodoElCrm(req.user)) return;
   const alcance = await alcanceComercial(req.user);
-  if (['admin', 'superadmin', 'soporte'].includes(req.user?.role) && !alcance) return;
-  const permitidos = alcance || [req.user.userId];
-  const { rows } = await query('SELECT responsable_id FROM leads WHERE id = $1', [leadId]);
-  if (!rows[0] || !permitidos.includes(rows[0].responsable_id)) {
+  if (!alcance && req.user?.role === 'admin') {
+    const suyos = await campusDeLaPersona(req.user?.userId);
+    if (!suyos.includes(Number(rows[0].project_id))) {
+      throw new AppError('Este prospecto es de un campus que no es tuyo', 403, 'FORBIDDEN');
+    }
+    return;
+  }
+  const permitidos = alcance || [req.user?.userId];
+  if (!permitidos.includes(Number(rows[0].responsable_id))) {
     throw new AppError('Este prospecto no es tuyo', 403, 'FORBIDDEN');
   }
 }
@@ -49,22 +82,9 @@ async function exigirQueSeaSuyo(req, leadId) {
 // GET /api/feedback/panel
 export async function panel(req, res, next) {
   try {
-    const { contestadas, ...datos } = await service.model.panel(await recorteDe(req));
-    const totales = datos.totales;
-    res.json({
-      success: true,
-      data: {
-        ...datos,
-        totales: {
-          ...totales,
-          tasa: totales.enviados ? Math.round((totales.respondidos * 1000) / totales.enviados) / 10 : 0,
-        },
-        motivos: MOTIVOS,
-        // Pregunta a pregunta: cuántos eligieron cada cosa y lo que escribieron.
-        preguntas: service.resumenDePreguntas(contestadas),
-        disparadores: DISPARADORES,
-      },
-    });
+    // Lo mismo que da el MCP (`informe` tipo «feedback»): una sola función
+    // para que las dos cifras no puedan separarse (#1154).
+    res.json({ success: true, data: await service.resumenDelPanel(await recorteDe(req)) });
   } catch (err) { next(err); }
 }
 
@@ -75,8 +95,24 @@ export async function lista(req, res, next) {
       que: req.query.que,
       motivo: CLAVES.includes(req.query.motivo) ? req.query.motivo : null,
       disparador: DISPARADORES[req.query.disparador] ? req.query.disparador : null,
+      limite: Number.isInteger(Number(req.query.limite)) && Number(req.query.limite) > 0 ? Number(req.query.limite) : 500,
     });
     res.json({ success: true, data: filas });
+  } catch (err) { next(err); }
+}
+
+// GET /api/feedback/exportar -> las respuestas en CSV, con el mismo recorte
+// que el panel (#1157): una gestora, lo suyo; un admin, sus campus.
+export async function exportar(req, res, next) {
+  try {
+    const filtros = await recorteDe(req);
+    const { csv, total, tope } = await service.exportarRespuestas(filtros);
+    const rango = filtros.desde || filtros.hasta ? `${filtros.desde || 'inicio'}_${filtros.hasta || 'hoy'}` : 'desde-siempre';
+    res.setHeader('Content-Type', 'text/csv; charset=utf-8');
+    res.setHeader('Content-Disposition', `attachment; filename="feedback-respuestas-${rango}.csv"`);
+    res.setHeader('X-Total-Descargados', String(total));
+    res.setHeader('X-Tope', String(tope));
+    res.send(csv);
   } catch (err) { next(err); }
 }
 

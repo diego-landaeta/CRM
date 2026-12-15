@@ -19,7 +19,7 @@ import { query, getClient } from '../../shared/config/db.js';
 import { AppError } from '../../shared/utils/AppError.js';
 import * as model from './permissions.model.js';
 import { explicarPermisos, olvidarPermisos } from './permissions.service.js';
-import { ACCIONES, CLAVES, POR_CLAVE, ROLES_FIJOS, valoresPorDefecto, vetada } from './catalogo.js';
+import { ACCIONES, CLAVES, POR_CLAVE, ROLES_FIJOS, explicarRoturas, roturasNuevas, valoresPorDefecto, vetada } from './catalogo.js';
 import { permisosDelRol, permisosDelRolAMedida, resolverPermisos } from './resolver.js';
 import { tieneRol } from '../../shared/utils/roles.js';
 
@@ -58,6 +58,23 @@ async function exigirQueElRolNoGaneLoQueNoTienes(quien, antes, despues, db) {
   if (deMas.length) {
     throw new AppError(`No puedes ponerle a un rol lo que tú no tienes: ${deMas.slice(0, 3).join(', ')}${deMas.length > 3 ? '…' : ''}`, 403, 'NO_LO_TIENES');
   }
+}
+
+/**
+ * «Requiere» también en el servidor (Diego, #752): lo que se guarda no puede
+ * dejar un permiso marcado sin lo que necesita (`dependencias` del catálogo).
+ * Se mira el resultado FINAL —el rol con sus ajustes, la persona con su rol,
+ * su rol a medida y sus excepciones—, no solo lo que se manda, y en los dos
+ * sentidos: marcar «Editar prospectos» sin «Ver prospectos», y quitar «Ver
+ * prospectos» dejando «Editar prospectos». Solo cuenta lo que rompe ESTE
+ * cambio: lo que ya venía roto se deja estar (`roturasNuevas`).
+ */
+export const FALTA_REQUISITO = 'FALTA_REQUISITO';
+function exigirDependencias(antes, despues) {
+  const roturas = roturasNuevas(antes, despues);
+  if (!roturas.length) return;
+  throw new AppError(explicarRoturas(roturas), 400, FALTA_REQUISITO,
+    { roturas: roturas.map((r) => ({ ...r, nombre: POR_CLAVE[r.clave].nombre, faltaNombre: POR_CLAVE[r.falta].nombre })) });
 }
 
 function soloClavesDelCatalogo(permisos) {
@@ -117,7 +134,9 @@ export async function guardarRolFijo(rol, permisos, quien) {
         await model.registrarCambio(db, { quienId: quien.userId, destino: 'rol', rol, clave: x.clave, antes: antes[x.clave], despues: v, origen: 'pantalla_roles' });
       }
     }
-    return permisosDelRol(rol, await model.ajustesDeRoles(db));
+    const final = permisosDelRol(rol, await model.ajustesDeRoles(db));
+    exigirDependencias(antes, final);
+    return final;
   });
 }
 
@@ -132,6 +151,8 @@ export async function crearRolAMedida({ nombre, descripcion = null, base = 'gest
     // Lo que trae de su rol base no es «darlo»: eso ya lo tiene el rol fijo.
     // Lo que se le marca de más, sí.
     await exigirQueElRolNoGaneLoQueNoTienes(quien, delBase, { ...delBase, ...diferencias }, db);
+    // Lo que trae roto su rol base no es cosa de este rol; lo que le rompen sus diferencias, sí.
+    exigirDependencias(delBase, permisosDelRolAMedida({ base_role: base, permissions: diferencias }, ajustes));
     const { rows: [cr] } = await db.query(
       `INSERT INTO custom_roles (label, description, base_role, permissions) VALUES ($1, $2, $3, $4)
        RETURNING id, label, description, base_role, permissions, active`,
@@ -169,6 +190,7 @@ export async function guardarRolAMedida(id, { nombre, descripcion, base, activo,
     if (activo !== undefined && activo !== cr.active) await reg('activo', cr.active, activo);
     if (nombre !== undefined && nombre !== cr.label) await reg('nombre', cr.label, nombre);
     const despues = permisosDelRolAMedida(nuevo, ajustes);
+    exigirDependencias(antes, despues);
     for (const x of ACCIONES) if (despues[x.clave] !== antes[x.clave]) await reg(x.clave, antes[x.clave], despues[x.clave]);
     return nuevo;
   });
@@ -287,7 +309,8 @@ export async function rolesAsignables(quien) {
  * Las altas que soporte hace aunque el rol nuevo traiga lo que soporte no tiene
  * (Diego, 26/10, punto 3). Exportada para la prueba.
  */
-export const ALTAS_DE_SOPORTE = ['admin', 'gestor', 'colaborador'];
+// La líder de equipo (CRM#1105) es una gestora con equipo: soporte la da de alta igual.
+export const ALTAS_DE_SOPORTE = ['admin', 'gestor', 'lider_equipo', 'colaborador'];
 export function puedeDarDeAltaComoSoporte(quien, { role, roles_extra = [] }) {
   if (!tieneRol(quien, 'soporte')) return false;
   const pedidos = [role, ...(roles_extra || [])].filter(Boolean);
@@ -303,11 +326,19 @@ export async function fichaDePermisos(userId, quien) {
   if (!propia && quien.role !== 'superadmin' && !(await model.compartenCampus(quien.userId, userId))) {
     throw new AppError('Usuario no encontrado', 404, 'NOT_FOUND');
   }
+  // #937: si no puede tocarla, la ficha dice por qué; y si puede, qué tiene él,
+  // para no ofrecerle dar lo que no tiene (el servidor lo vuelve a comprobar).
   let puedeEditar = false;
-  if (!propia) {
-    const mios = await explicarPermisos(quien.userId);
-    if (mios?.mapa['users.excepciones']) {
-      try { await exigirQuePuedaTocar(quien, e.persona); puedeEditar = true; } catch { puedeEditar = false; }
+  let motivo = null;
+  let mios = null;
+  if (propia) {
+    motivo = 'Tus propios permisos te los cambia otra persona.';
+  } else {
+    mios = quien.role === 'superadmin' ? null : ((await explicarPermisos(quien.userId))?.mapa || {});
+    if (mios && mios['users.excepciones'] !== true) {
+      motivo = 'Para cambiarlos hace falta «Permisos de cada persona».';
+    } else {
+      try { await exigirQuePuedaTocar(quien, e.persona); puedeEditar = true; } catch (err) { motivo = `${err.message}.`; }
     }
   }
   const roles = await model.findAllCustomRoles();
@@ -318,9 +349,36 @@ export async function fichaDePermisos(userId, quien) {
     excepciones: Object.fromEntries(Object.entries(e.excepciones).filter(([k]) => CLAVES.has(k))),
     rolAMedida: e.customRole ? { id: e.customRole.id, nombre: e.customRole.label, activo: e.customRole.active !== false } : null,
     rolesAMedida: roles.filter((r) => r.active !== false).map((r) => ({ id: r.id, nombre: r.label, base: r.base_role })),
-    registro: await model.leerRegistro({ usuarioId: userId, limite: 50 }),
+    registro: conNombres(await model.leerRegistro({ usuarioId: userId, limite: 50 })),
     puedeEditar,
+    motivo: puedeEditar ? null : motivo,
+    misPermisos: puedeEditar && mios ? Object.keys(mios).filter((k) => mios[k] === true) : null,
   };
+}
+
+/**
+ * #937 · Cada apunte del registro, con el nombre del permiso como se lee en la
+ * pantalla («Facturación · Cambiar fechas»), no su clave. Lo que no es un
+ * permiso (el rol a medida, el nombre de un rol…) lleva su propio nombre.
+ */
+const OTROS_APUNTES = {
+  rol_a_medida: 'Rol a medida', creado: 'Rol creado', borrado: 'Rol borrado',
+  base: 'Rol del que parte', activo: 'Activo', nombre: 'Nombre del rol',
+};
+// Los cambios de un rol (y su «Activo») se guardan como `true`/`false`; los de
+// una persona ya van en palabras («como su rol (no)»). En pantalla, siempre así.
+const EN_PALABRAS = { true: 'sí', false: 'no' };
+const enPalabras = (v) => (v in EN_PALABRAS ? EN_PALABRAS[v] : v);
+export function conNombres(apuntes) {
+  return apuntes.map((r) => {
+    const a = POR_CLAVE[r.clave];
+    return {
+      ...r,
+      antes: enPalabras(r.antes),
+      despues: enPalabras(r.despues),
+      nombre: a ? `${a.recursoNombre ? `${a.recursoNombre} · ` : ''}${a.nombre}` : (OTROS_APUNTES[r.clave] || r.clave),
+    };
+  });
 }
 
 /**
@@ -401,6 +459,12 @@ export async function exigirExcepcionesDeAlta(quien, { role, roles_extra = [], p
       throw new AppError(`No puedes dar «${x.nombre}»: tú no lo tienes`, 403, 'NO_LO_TIENES');
     }
   }
+  // Lo que tendría con su rol, y lo que tendrá con estas excepciones (null = como su rol).
+  const ajustesRol = await model.ajustesDeRoles();
+  const excepciones = Object.fromEntries(Object.entries(cambios).filter(([, v]) => v === true || v === false));
+  exigirDependencias(
+    resolverPermisos({ role, roles_extra, ajustesRol }).mapa,
+    resolverPermisos({ role, roles_extra, excepciones, ajustesRol }).mapa);
 }
 
 /**
@@ -436,6 +500,7 @@ export async function guardarExcepciones(userId, cambios, quien, { origen = 'fic
       }
     }
     const despues = (await explicarPermisos(userId, db)).mapa;
+    exigirDependencias(antes, despues);
     for (const clave of Object.keys(cambios)) {
       const exAntes = datos.excepciones[clave];
       const exDespues = cambios[clave];

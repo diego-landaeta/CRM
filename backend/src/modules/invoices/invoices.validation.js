@@ -1,5 +1,39 @@
 import { z } from 'zod';
 
+// Anular una factura (CRM#793): siempre con su motivo, que queda apuntado.
+export const anularSchema = z.object({
+  motivo: z.string({ required_error: 'Indica el motivo de la anulación', invalid_type_error: 'Indica el motivo de la anulación' })
+    .trim()
+    .min(3, 'Indica el motivo de la anulación')
+    .max(500, 'El motivo no puede pasar de 500 caracteres'),
+});
+
+// Eliminar una emitida por error (CRM#1034): también con su motivo.
+export const eliminarPorErrorSchema = z.object({
+  motivo: z.string({ required_error: 'Indica por qué se emitió por error', invalid_type_error: 'Indica por qué se emitió por error' })
+    .trim()
+    .min(3, 'Indica por qué se emitió por error')
+    .max(500, 'El motivo no puede pasar de 500 caracteres'),
+});
+
+// Devolver a la cola de facturación (CRM#1301): con su motivo, que queda en el Registro.
+export const devolverAColaSchema = z.object({
+  motivo: z.string({ required_error: 'Indica qué estaba mal en la factura', invalid_type_error: 'Indica qué estaba mal en la factura' })
+    .trim()
+    .min(3, 'Indica qué estaba mal en la factura')
+    .max(500, 'El motivo no puede pasar de 500 caracteres'),
+});
+
+// «Cambiar fecha» (PATCH /:id/fechas). `arrastrarAnteriores` (09/12/2026): si la
+// fecha nueva choca con facturas anteriores de la serie, moverlas también a esa
+// fecha, en la misma transacción.
+const fechaIso = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Fecha inválida (formato YYYY-MM-DD).').nullable().optional();
+export const fechasSchema = z.object({
+  fechaEmision: fechaIso,
+  fechaPago: fechaIso,
+  arrastrarAnteriores: z.boolean().optional().default(false),
+});
+
 const itemSchema = z.object({
   descripcion: z.string().min(1),
   cantidad: z.number().positive().default(1),
@@ -10,12 +44,15 @@ export const createInvoiceSchema = z.object({
   projectId: z.number().int().positive(),
   conversionId: z.number().int().positive().optional(),
   // El numero lo puede poner quien emite (Diego, 14/09). Si no llega, se coge
-  // el siguiente libre. `permitirParecida` es el «emitir igualmente» cuando el
-  // CRM avisa de que esa venta ya tiene una factura igual ese dia.
+  // el siguiente libre. `permitirParecida` es el nombre viejo de
+  // `confirmar_duplicada` (abajo): se sigue aceptando.
   numero: z.coerce.number().int().positive().optional().nullable(),
   permitirParecida: z.coerce.boolean().optional(),
   // Y este, cuando avisa de que la factura pasa de lo cobrado de la venta.
   permitirMasDeLoCobrado: z.coerce.boolean().optional(),
+  // «Emitir igualmente» cuando el CRM avisa de que ya hay una factura del mismo
+  // cliente por el mismo importe en la misma semana (POSIBLE_DUPLICADA, CRM#819).
+  confirmar_duplicada: z.boolean().optional(),
   leadId: z.number().int().positive().optional(),
   // 'proforma' = presupuesto no fiscal. 'normal' = factura. (rectificativa va por su ruta)
   tipo: z.enum(['normal', 'proforma']).optional(),
@@ -30,7 +67,9 @@ export const createInvoiceSchema = z.object({
   clienteDireccion: z.string().optional().nullable(),
   clienteCiudad: z.string().optional().nullable(),
   clienteCp: z.string().optional().nullable(),
-  clientePais: z.string().min(1, 'País requerido'),
+  // Sin pais por defecto (23/11/2026: se ponia 'España' a clientes de fuera).
+  // Como el NIF: opcional en borrador y proforma, obligatorio al emitir.
+  clientePais: z.string().optional().nullable(),
   // Email tolerante: si viene vacío, '—' o con formato inválido → null (no bloquea
   // la emisión de la factura/proforma; muchos clientes no tienen email cargado).
   clienteEmail: z.preprocess(
@@ -72,16 +111,10 @@ export const createInvoiceSchema = z.object({
   }
   if (d.tipo === 'proforma') return; // presupuesto: datos fiscales opcionales
   if (d.borrador === true) return;   // borrador: se completa antes de emitir
-  for (const [field, msg] of [
-    ['clienteNif', 'NIF/CIF requerido'],
-    ['clienteDireccion', 'Dirección requerida'],
-    ['clienteCiudad', 'Ciudad requerida'],
-    ['clienteCp', 'Código postal requerido'],
-  ]) {
-    if (!d[field] || !String(d[field]).trim()) {
-      ctx.addIssue({ code: z.ZodIssueCode.custom, path: [field], message: msg });
-    }
-  }
+  // Ni el NIF/DNI ni la dirección son obligatorios para emitir (Diego,
+  // 09/12/2026): las gestoras registran la venta sin la solicitud de admisión.
+  // Sin ellos la factura se emite, pero no se descarga ni se envía hasta
+  // completarlos (nif-para-salir.js y INVOICE_INCOMPLETE en el controlador).
 });
 
 export const issuerSchema = z.object({

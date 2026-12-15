@@ -4,8 +4,11 @@
 
 import { useState, useEffect, useCallback } from 'react';
 import client from '@/shared/api/client';
+import { formatDate } from '@/shared/lib/format';
 import { useProjectContext } from '@/contexts/ProjectContext';
 import PageHeader from '@/shared/components/ui/PageHeader';
+// El recorrido guiado de la pantalla (#941): señala, paso a paso, cada parte.
+import VerRecorrido from '@/shared/components/ui/VerRecorrido';
 import EmptyState from '@/shared/components/ui/EmptyState';
 import SkeletonTable from '@/shared/components/ui/SkeletonTable';
 import Portal from '@/shared/components/ui/portal';
@@ -13,6 +16,7 @@ import { toast } from '@/shared/hooks/useToast';
 import { Receipt, PencilSimple, X, FloppyDisk, ArrowSquareOut } from '@phosphor-icons/react';
 import { useNavigate } from 'react-router-dom';
 import { ponerAmbito } from '@/shared/lib/ambitoInforme';
+import { rutaApp } from '@/shared/lib/rutaApp';
 
 interface Conversion {
   id: number;
@@ -46,9 +50,12 @@ function fmt(n: number | string): string {
   }).format(Number(n || 0));
 }
 
+// Las fechas de venta llegan como DATE («2026-10-12»): `new Date()` las lee
+// en UTC y en Latinoamérica salían un día antes (#693). `formatDate` lee el día
+// tal cual y, si trae hora, la respeta.
 function fmtDate(d?: string | null): string {
   if (!d) return '—';
-  return new Date(d).toLocaleDateString('es-ES', { day: '2-digit', month: 'short', year: 'numeric' });
+  return formatDate(d);
 }
 
 const PER_PAGE = 50;
@@ -91,13 +98,16 @@ export default function PendienteFacturarPage() {
   const totalPages = Math.max(1, Math.ceil(total / PER_PAGE));
 
   return (
-    <div className="space-y-5 pb-8">
+    /* Margen de scroll en lo que señala el recorrido (#941): la barra fija de
+       arriba no tapa el principio al subir hasta ello. */
+    <div className="space-y-5 pb-8 [&_[data-recorrido]]:scroll-mt-40 max-sm:[&_[data-recorrido]]:scroll-mt-64">
       <PageHeader
         title="Pendientes de facturar"
         subtitle={`Ventas registradas sin importe — completar para que aparezcan en facturación${activeProject?.nombre ? ` (${activeProject.nombre})` : ''}`}
+        actions={<VerRecorrido id="pendientes-facturar" listo={!loading} />}
       />
 
-      <div className="bg-warning-soft border border-warning/30 rounded-lg p-3 text-sm">
+      <div data-recorrido="pendientes-aviso" className="bg-warning-soft border border-warning/30 rounded-lg p-3 text-sm">
         <p className="text-warning-soft-foreground">
           <strong>¿Por qué aparecen aquí?</strong> Estas ventas existen porque el lead se marcó como "convertido" sin
           que se registrara el importe. Edita cada una para añadir el precio real y se reflejará en el dashboard
@@ -117,10 +127,12 @@ export default function PendienteFacturarPage() {
         </div>
       ) : (
         <>
-          <p className="text-sm text-muted-foreground">
+          <p data-recorrido="pendientes-cuantas" className="text-sm text-muted-foreground">
             <strong className="text-foreground">{total}</strong> ventas sin importe en este proyecto.
           </p>
 
+          {/* La tabla (PC) y las tarjetas (móvil) juntas: lo que señala el recorrido (#941, como CRM-ISEIE#619). */}
+          <div data-recorrido="pendientes-lista">
           {/* Tabla escritorio */}
           <div className="hidden lg:block bg-card border border-border rounded-lg overflow-hidden">
             <table className="tabla-cifras w-full text-sm">
@@ -137,7 +149,7 @@ export default function PendienteFacturarPage() {
                 {items.map((c) => (
                   <tr key={c.id} className="border-b last:border-0 hover:bg-muted/30">
                     <td className="px-4 py-3">
-                      <button onClick={() => navigate(`/leads/${c.lead_id}`)} className="font-semibold text-primary hover:underline">
+                      <button onClick={() => navigate(`/prospectos/${c.lead_id}`)} className="font-semibold text-primary hover:underline">
                         {c.lead_nombre || `Lead #${c.lead_id}`}
                       </button>
                       {c.lead_email && <p className="text-xs text-muted-foreground">{c.lead_email}</p>}
@@ -166,7 +178,7 @@ export default function PendienteFacturarPage() {
             {items.map((c) => (
               <div key={c.id} className="bg-card border border-border rounded-lg p-3 space-y-2">
                 <div>
-                  <button onClick={() => navigate(`/leads/${c.lead_id}`)} className="font-semibold text-primary hover:underline">
+                  <button onClick={() => navigate(`/prospectos/${c.lead_id}`)} className="font-semibold text-primary hover:underline">
                     {c.lead_nombre || `Lead #${c.lead_id}`}
                   </button>
                   {c.lead_email && <p className="text-xs text-muted-foreground">{c.lead_email}</p>}
@@ -182,8 +194,10 @@ export default function PendienteFacturarPage() {
             ))}
           </div>
 
+          </div>
+
           {totalPages > 1 && (
-            <div className="flex items-center justify-between gap-3 pt-1 text-sm">
+            <div data-recorrido="pendientes-paginas" className="flex items-center justify-between gap-3 pt-1 text-sm">
               <span className="text-muted-foreground">
                 {(page - 1) * PER_PAGE + 1}–{Math.min(page * PER_PAGE, total)} de {total}
               </span>
@@ -298,7 +312,7 @@ function EditDialog({ conversion, onClose, onSaved }: { conversion: Conversion; 
               </select>
             </div>
             <a
-              href={`/leads/${conversion.lead_id}`}
+              href={rutaApp(`/prospectos/${conversion.lead_id}`)}
               className="inline-flex items-center gap-1 text-xs text-primary hover:underline"
             >
               <ArrowSquareOut size={11} weight="bold" /> Ver perfil del cliente

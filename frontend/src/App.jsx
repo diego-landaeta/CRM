@@ -1,5 +1,8 @@
 import { Routes, Route, Navigate, useLocation } from 'react-router-dom';
-import { Suspense, lazy, useEffect } from 'react';
+import RedirigirAWebhooks from './modules/webhooks/components/RedirigirAWebhooks';
+import { Suspense, useEffect } from 'react';
+// `lazy` que recarga UNA vez si la pieza ya no existe tras un despliegue (23/11).
+import { lazyConRecarga as lazy } from '@/shared/lib/piezaNueva';
 import { useProjectContext } from './contexts/ProjectContext';
 import { tituloDeRuta } from './shared/lib/rutasTitulos';
 
@@ -7,6 +10,7 @@ import { tituloDeRuta } from './shared/lib/rutasTitulos';
 import { SOLO_EN_PRUEBAS } from './shared/lib/soloEnPruebas';
 import { PANTALLAS_IA } from './shared/lib/pantallasIA';
 import ConPermiso from './shared/components/layout/ConPermiso';
+import RedirigeA from './shared/components/RedirigeA';
 import { MARCA } from '@/shared/config/marca';
 const APP_BASE_URL = import.meta.env.BASE_URL || '';
 const IS_TESTEO_PREVIEW_BASE = APP_BASE_URL.startsWith('/testeo/');
@@ -79,6 +83,9 @@ const CoursesPendingPage = lazy(() => import('./modules/products/pages/CoursesPe
 const IADashboardPage = lazy(() => import('./modules/ia-dashboard/pages/IADashboardPage'));
 const RevenuePage = lazy(() => import('./modules/revenue/pages/RevenuePage'));
 const SoportePage = lazy(() => import('./modules/soporte/pages/SoportePage'));
+// La ficha de un ticket (CRM#1307): adonde lleva el aviso de «han respondido a tu ticket».
+const TicketPage = lazy(() => import('./modules/soporte/pages/TicketPage'));
+const IncidenciasPage = lazy(() => import('./modules/incidencias/pages/IncidenciasPage'));
 const StatusPage = lazy(() => import('./modules/status/pages/StatusPage'));
 const RegistroPage = lazy(() => import('./modules/registro/pages/RegistroPage'));
 const NovedadesPage = lazy(() => import('./modules/novedades/pages/NovedadesPage'));
@@ -91,6 +98,12 @@ const ReportsIAPage = lazy(() => import('./modules/reports-ia/pages/ReportsIAPag
 const PreguntarPage = lazy(() => import('./modules/ia-analisis/pages/PreguntarPage'));
 // El feedback de «¿por que has desistido?» (#169, #170): la encuesta es PUBLICA.
 const FeedbackEncuestaPage = lazy(() => import('./modules/feedback/pages/FeedbackEncuestaPage'));
+// El formulario de datos fiscales de la factura automática (#764): sin sesión, desde el correo.
+const DatosFiscalesPage = lazy(() => import('./modules/factura-automatica/pages/DatosFiscalesPage'));
+// Facturas › Facturación automática (#764, 24/11): formularios, facturas solas y la auditoría.
+const FacturacionAutomaticaPage = lazy(() => import('./modules/factura-automatica/pages/FacturacionAutomaticaPage'));
+// La confirmación de los datos del diploma (#768): sin sesión, desde el correo.
+const ConfirmarDiplomaPage = lazy(() => import('./modules/diploma-confirmacion/pages/ConfirmarDiplomaPage'));
 const FeedbackPanelPage = lazy(() => import('./modules/feedback/pages/FeedbackPanelPage'));
 const AIChatPage = lazy(() => import('./modules/ai-chat/pages/AIChatPage'));
 const SettingsPage = lazy(() => import('./modules/settings/pages/SettingsPage'));
@@ -101,6 +114,19 @@ const IncomePage = lazy(() => import('./modules/accounting/pages/IncomePage'));
 const IntegrationsPage = lazy(() => import('./modules/accounting/pages/IntegrationsPage'));
 const PendienteFacturarPage = lazy(() => import('./modules/accounting/pages/PendienteFacturarPage'));
 const StripePaymentsPage = lazy(() => import('./modules/accounting/pages/StripePaymentsPage'));
+// Cobros de PayPal y extractos del banco (#766).
+const CobrosExternosPage = lazy(() => import('./modules/accounting/pages/CobrosExternosPage'));
+// Impagos y suspensiones (CRM#1439): aviso del vencimiento, suspensión en Moodle y reactivación.
+const ImpagosPage = lazy(() => import('./modules/impagos/pages/ImpagosPage'));
+// Equipo › Actividad (#236): lo que registra Monitask y el cotejo con las facturas.
+const MonitaskActividadPage = lazy(() => import('./modules/monitask/pages/MonitaskActividadPage'));
+const DisputasStripePage = lazy(() => import('./modules/accounting/pages/DisputasStripePage'));
+// Finanzas › Conciliación (#905): el contenedor con sus pestañas y «Facturas y cobros».
+const ConciliacionLayout = lazy(() => import('./modules/accounting/pages/ConciliacionLayout'));
+const ConciliacionInicio = lazy(() => import('./modules/accounting/pages/ConciliacionLayout').then((m) => ({ default: m.ConciliacionInicio })));
+const ConciliacionFacturasPage = lazy(() => import('./modules/accounting/pages/ConciliacionFacturasPage'));
+// Conciliación › Cargos de Stripe (#906): los cobrados en Stripe sin cobro en el CRM.
+const ConciliacionCargosStripePage = lazy(() => import('./modules/accounting/pages/conciliacion/CargosStripePestana'));
 const WhatsappWidgetPage = lazy(() => import('./modules/widget/pages/WhatsappWidgetPage'));
 // Todo WhatsApp pasa por aqui: el chat, con quien enlaza su numero y sus
 // plantillas. La pantalla del equipo y «Mi WhatsApp» eran del metodo viejo —el
@@ -138,11 +164,20 @@ const ClientsPage = lazy(() => import('./modules/clients/pages/ClientsPage'));
 const ClientDetailPage = lazy(() => import('./modules/clients/pages/ClientDetailPage'));
 const CommissionsPage = lazy(() => import('./modules/commissions/pages/CommissionsPage'));
 const MatriculasPage = lazy(() => import('./modules/matriculas/pages/MatriculasPage'));
+// Clientes › Apostillas de La Haya (CRM#1130).
+const ApostillasPage = lazy(() => import('./modules/apostillas/pages/ApostillasPage'));
 const SalesAnalysisPage = lazy(() => import('./modules/sales/pages/SalesAnalysisPage'));
 const VentasSinFormacionPage = lazy(() => import('./modules/sales/pages/VentasSinFormacionPage'));
 const SaleDetailPage = lazy(() => import('./modules/sales/pages/SaleDetailPage'));
 const SalesPage = lazy(() => import('./modules/sales/pages/SalesPage'));
+// Comercial › Links de pago (#680; Diego, 19/11).
+const LinksDePagoPage = lazy(() => import('./modules/links-pago/pages/LinksDePagoPage'));
 const MetaAdsPage = lazy(() => import('./modules/meta-ads/pages/MetaAdsPage'));
+// Google Analytics 4 (CRM#55): lo que pasa antes del lead.
+const GoogleAnalyticsPage = lazy(() => import('./modules/google-analytics/pages/GoogleAnalyticsPage'));
+const SeoPage = lazy(() => import('./modules/seo/pages/SeoPage'));
+// Google Ads (CRM#54): campañas y gasto, con el coste por venta.
+const GoogleAdsPage = lazy(() => import('./modules/google-ads/pages/GoogleAdsPage'));
 const ChangeRequestsPage = lazy(() => import('./modules/change-requests/pages/ChangeRequestsPage'));
 const ChangeRequestDetailPage = lazy(() => import('./modules/change-requests/pages/ChangeRequestDetailPage'));
 const DupReviewQueuePage = lazy(() => import('./modules/leads/pages/DupReviewQueuePage'));
@@ -158,11 +193,22 @@ const WebhooksPage = lazy(() => import('./modules/webhooks/pages/WebhooksPage'))
 const WebhookDetailPage = lazy(() => import('./modules/webhooks/pages/WebhookDetailPage'));
 const MakeWebhooksPage = lazy(() => import('./modules/make-webhooks/pages/MakeWebhooksPage'));
 const MakeWebhookDetailPage = lazy(() => import('./modules/make-webhooks/pages/MakeWebhookDetailPage'));
+// Conexión → Webhooks (#690): todos juntos, señalados por su función.
+const WebhooksLayout = lazy(() => import('./modules/webhooks/pages/WebhooksLayout'));
+const WebhooksResumenPage = lazy(() => import('./modules/webhooks/pages/WebhooksResumenPage'));
 const FieldDefinitionsPage = lazy(() => import('./modules/field-definitions/pages/FieldDefinitionsPage'));
 const ClavesPage = lazy(() => import('./modules/settings/pages/ClavesPage'));
+const TareasProgramadasPage = lazy(() => import('./modules/tareas-programadas/pages/TareasProgramadasPage'));
 const McpPage = lazy(() => import('./modules/mcp/pages/McpPage'));
 const MoodlePage = lazy(() => import('./modules/moodle/pages/MoodlePage'));
 const MoodleCampusPage = lazy(() => import('./modules/moodle/pages/MoodleCampusPage'));
+// CRM#957: qué curso de Moodle es cada producto (lo lee la matrícula automática).
+const CursosDeProductosPage = lazy(() => import('./modules/moodle/pages/CursosDeProductosPage'));
+// Subir al campus (tutoras redactoras; Diego, 11/12): archivos, vídeos, tareas… a cada módulo.
+const SubirContenidoPage = lazy(() => import('./modules/moodle/pages/SubirContenidoPage'));
+// CRM#1113: crear y editar una formación con sus módulos (Productos › Formaciones).
+const FormacionesPage = lazy(() => import('./modules/products/pages/FormacionesPage'));
+const FormacionEditorPage = lazy(() => import('./modules/products/pages/FormacionEditorPage'));
 const RolesPage = lazy(() => import('./modules/permissions/pages/RolesPage'));
 const CategoriesTreePage = lazy(() => import('./modules/product-categories/pages/CategoriesTreePage'));
 const ChannelsConfigPage = lazy(() => import('./modules/settings/pages/ChannelsConfigPage'));
@@ -227,6 +273,10 @@ function App() {
         <Route path="/embed/form/:embedId" element={<EmbedFormPage />} />
         {/* Sin sesion: la abre desde el correo quien no compro. */}
         <Route path="/feedback/:token" element={<FeedbackEncuestaPage />} />
+        {/* Sin sesion: el alumno da sus datos para la factura (#764). El enlace es la llave. */}
+        <Route path="/datos-fiscales/:token" element={<DatosFiscalesPage />} />
+        {/* Sin sesion: el alumno confirma o corrige los datos de su diploma (#768). El enlace es la llave. */}
+        <Route path="/confirmar-diploma/:token" element={<ConfirmarDiplomaPage />} />
         <Route path="/login" element={<LoginPage />} />
         <Route path="/set-password" element={<SetPasswordPage />} />
         {/* El enlace personal del colaborador (#202): sin usuario, el enlace es la llave. */}
@@ -254,6 +304,7 @@ function App() {
           <Route path="/prospectos/proceso" element={<ProcesoPage />} />
           <Route path="/prospectos/convocatorias" element={<ConvocatoriasPage />} />
           <Route path="/prospectos/:id" element={<LeadDetailPage />} />
+          <Route path="/links-pago" element={<LinksDePagoPage />} />
 
           {/* Clientes — tabs */}
           <Route path="/clientes" element={<ClientesLayout />}>
@@ -263,9 +314,15 @@ function App() {
             <Route path="matriculas/certificaciones" element={<MatriculasPage />} />
             {/* Diplomas (#272): las solicitudes desde Moodle y los diplomas emitidos. */}
             <Route path="matriculas/diplomas" element={<MatriculasPage />} />
+            {/* Apostillas de La Haya (CRM#1130): el trámite de cada apostilla vendida. */}
+            <Route path="apostillas" element={<ConPermiso permiso="apostillas.view" a="/clientes"><ApostillasPage /></ConPermiso>} />
           </Route>
           <Route path="/ventas" element={<SalesPage />} />
           <Route path="/meta-ads" element={<MetaAdsPage />} />
+          <Route path="/google-analytics" element={<GoogleAnalyticsPage />} />
+          {/* CRM#36: Search Console de cada campus. */}
+          <Route path="/trafico-organico" element={<SeoPage />} />
+          <Route path="/google-ads" element={<GoogleAdsPage />} />
           <Route path="/prospectos/revision-duplicados" element={<DupReviewQueuePage />} />
           <Route path="/prospectos/duplicados" element={<DuplicatesPage />} />
           <Route path="/clientes/:id" element={<ClientDetailPage />} />
@@ -296,12 +353,13 @@ function App() {
           {/* Captación — tabs */}
           <Route path="/captacion" element={<CaptacionLayout />}>
             <Route index element={<FormsPage />} />
-            <Route path="webhooks" element={<WebhooksPage />} />
-            <Route path="webhooks/:id" element={<WebhookDetailPage />} />
-            <Route path="make" element={<MakeWebhooksPage />} />
-            <Route path="make/:id" element={<MakeWebhookDetailPage />} />
             <Route path="whatsapp" element={<WhatsappWidgetPage />} />
           </Route>
+          {/* Webhooks y Make vivían aquí; desde la #690 están en Conexión › Webhooks. */}
+          <Route path="/captacion/webhooks" element={<RedirigirAWebhooks a="/conexion/webhooks/prospectos" />} />
+          <Route path="/captacion/webhooks/:id" element={<RedirigirAWebhooks a="/conexion/webhooks/prospectos" />} />
+          <Route path="/captacion/make" element={<RedirigirAWebhooks a="/conexion/webhooks/make" />} />
+          <Route path="/captacion/make/:id" element={<RedirigirAWebhooks a="/conexion/webhooks/make" />} />
 
           {/* Campañas — tabs */}
           {/* #216: Campañas y Tráfico orgánico enseñaban datos de ejemplo. Hasta
@@ -309,8 +367,8 @@ function App() {
           <Route path="/campanas" element={<CampanasLayout />}>
             <Route index element={<AunNoConectadoPage titulo="Campañas" />} />
             <Route path="meta" element={<Navigate to="/meta-ads" replace />} />
-            <Route path="google" element={<AunNoConectadoPage titulo="Google Ads" />} />
-            <Route path="seo" element={<AunNoConectadoPage titulo="Tráfico orgánico" />} />
+            <Route path="google" element={<Navigate to="/google-ads" replace />} />
+            <Route path="seo" element={<Navigate to="/trafico-organico" replace />} />
           </Route>
 
           {/* Productos — tabs */}
@@ -325,6 +383,9 @@ function App() {
             <Route path="categorias" element={<CategoriesTreePage />} />
             <Route path="pendientes" element={<CoursesPendingPage />} />
             <Route path="woocommerce" element={<WooCommercePage />} />
+            <Route path="cursos-moodle" element={<CursosDeProductosPage />} />
+            <Route path="formaciones" element={<FormacionesPage />} />
+            <Route path="formaciones/:id" element={<FormacionEditorPage />} />
           </Route>
           <Route path="/productos/:id" element={<ProductDetailPage />} />
 
@@ -339,14 +400,27 @@ function App() {
             <Route path="conversiones" element={<RevenuePage />} />
             <Route path="egresos" element={<ExpensesPage />} />
             <Route path="por-cobrar" element={<ReceivablePage />} />
+            <Route path="impagos" element={<ImpagosPage />} />
             <Route path="por-pagar" element={<AccountsPayablePage />} />
             <Route path="comisiones" element={<CommissionsPage />} />
             <Route path="nominas" element={<PayrollPage />} />
             <Route path="integraciones" element={<IntegrationsPage />} />
             <Route path="pendiente-facturar" element={<PendienteFacturarPage />} />
             <Route path="pagos-stripe" element={<StripePaymentsPage />} />
+            <Route path="cobros-externos" element={<CobrosExternosPage />} />
+            {/* Disputas de Stripe (#396): solo lectura, por empresa y por campus. */}
+            <Route path="disputas" element={<DisputasStripePage />} />
+            {/* Conciliación (#905): lo cobrado y facturado sin enlazar, una pestaña por
+                pantalla (Facturas y cobros; los cargos de Stripe, #906). Sus pestañas,
+                en modules/accounting/lib/pestanasConciliacion.ts. */}
+            <Route path="conciliacion" element={<ConciliacionLayout />}>
+              <Route index element={<ConciliacionInicio />} />
+              <Route path="facturas" element={<ConciliacionFacturasPage />} />
+              <Route path="cargos-stripe" element={<ConciliacionCargosStripePage />} />
+            </Route>
             <Route path="facturas" element={<InvoicesPage />} />
             <Route path="facturas/nueva" element={<InvoiceCreatePage />} />
+            <Route path="facturas/automatica" element={<FacturacionAutomaticaPage />} />
             <Route path="facturas/configuracion" element={<InvoicingConfigPage />} />
             <Route path="facturas/plantillas" element={<InvoiceTemplateEditorPage />} />
             {/* #202: en evaluación, solo en /testeo y en local, como el tablero (#210). */}
@@ -359,16 +433,31 @@ function App() {
           {/* Claves y variables (#80). El recorte de rol lo hace el servidor con
               `soloRoles`; aqui solo se sirve la pantalla. */}
           <Route path="/configuracion/claves" element={<ClavesPage />} />
+          {/* Módulos y tareas programadas (#1276): solo super admin; lo corta el servidor. */}
+          <Route path="/configuracion/tareas-programadas" element={<TareasProgramadasPage />} />
           {/* Conexión → MCP. Quién puede usarlo lo decide el servidor; la página lo dice. */}
           <Route path="/conexion/mcp" element={<McpPage />} />
           {/* Conexión → Moodle (#335): cursos, alumnos y recursos de cada campus. Solo super admin y admin: lo corta el servidor. */}
           <Route path="/conexion/moodle" element={<MoodlePage />} />
           <Route path="/conexion/moodle/:campusId" element={<MoodleCampusPage />} />
+          {/* Moodle › Conexión del campus (apartado Moodle, Diego 25/11): la tarjeta Moodle de Integraciones. */}
+          <Route path="/moodle/conexion" element={<Navigate to="/finanzas/integraciones?seccion=moodle" replace />} />
+          {/* Subir al campus (plugin local_crm 1.19.0): quien tiene «Subir contenido a los módulos». */}
+          <Route path="/moodle/subir" element={<ConPermiso permiso="moodle.subir_contenido"><SubirContenidoPage /></ConPermiso>} />
           {/* Conexión → Conectores (WordPress, tiendas, APIs). Estaba en Captación
               hasta el 29/09; la dirección vieja lleva a la nueva. */}
           <Route path="/conexion/conectores" element={<ConnectorsPage />} />
-          {/* Conexión → Webhook de transferencias. Solo super admin y admin: lo corta el servidor. */}
-          <Route path="/conexion/webhook-transferencias" element={<WebhookTransferenciasPage />} />
+          {/* Conexión → Webhooks (#690): el resumen por función y, en pestañas, las
+              pantallas que estaban sueltas. Cada una la corta el servidor por su permiso. */}
+          <Route path="/conexion/webhooks" element={<WebhooksLayout />}>
+            <Route index element={<WebhooksResumenPage />} />
+            <Route path="prospectos" element={<WebhooksPage />} />
+            <Route path="prospectos/:id" element={<WebhookDetailPage />} />
+            <Route path="make" element={<MakeWebhooksPage />} />
+            <Route path="make/:id" element={<MakeWebhookDetailPage />} />
+            <Route path="transferencias" element={<WebhookTransferenciasPage />} />
+          </Route>
+          <Route path="/conexion/webhook-transferencias" element={<RedirigirAWebhooks a="/conexion/webhooks/transferencias" />} />
           {/* Conexión → Asignación de leads por actividad (CRM#513). Solo super admin y admin: lo corta el servidor. */}
           <Route path="/conexion/asignacion-leads" element={<AsignacionLeadsPage />} />
           <Route path="/configuracion/roles" element={<RolesPage />} />
@@ -387,6 +476,9 @@ function App() {
           <Route path="/informes/feedback" element={<FeedbackPanelPage />} />
           <Route path="/chat-ia" element={PANTALLAS_IA ? <AIChatPage /> : <Navigate to="/" replace />} />
           <Route path="/soporte" element={<SoportePage />} />
+          <Route path="/soporte/:id" element={<TicketPage />} />
+          {/* Incidencias (#253), al lado de Soporte. */}
+          <Route path="/incidencias" element={<IncidenciasPage />} />
           {/* Las direcciones de antes (avisos ya enviados, marcadores): a Certificaciones. */}
           <Route path="/certifex/consultas" element={<Navigate to="/clientes/matriculas/certificaciones?vista=consultas" replace />} />
           <Route path="/certifex/emisiones" element={<Navigate to="/clientes/matriculas/certificaciones" replace />} />
@@ -408,6 +500,8 @@ function App() {
           <Route path="/tareas/revisar" element={<Navigate to="/tareas/historial" replace />} />
           <Route path="/tareas/configurar" element={<TaskBoardConfigPage />} />
           <Route path="/mi-factura" element={<MiFacturaPage />} />
+          {/* Monitask (#236): la pantalla dice si el servidor lo tiene apagado (MONITASK_ACTIVO). */}
+          <Route path="/equipo/actividad" element={<ConPermiso permiso="monitask.view"><MonitaskActividadPage /></ConPermiso>} />
           <Route path="/external/:panelId" element={<ExternalPanelPage />} />
           <Route path="/configuracion" element={<SettingsPage />} />
           <Route path="/perfil" element={<ProfilePage />} />
@@ -441,6 +535,16 @@ function App() {
           <Route path="/email-sequences" element={<Navigate to="/secuencias-email" replace />} />
           <Route path="/ai-chat" element={<Navigate to={PANTALLAS_IA ? '/chat-ia' : '/'} replace />} />
           <Route path="/configuracion/email-templates" element={<Navigate to="/configuracion/plantillas-email" replace />} />
+          {/* Prospectos, productos, formularios y webhooks con su dirección de
+              antes (CRM#633). Siguen guardadas en los atajos de cada proyecto
+              (la base copia la ruta al guardarlos), en avisos ya creados y en
+              el Registro; con `RedirigeA` no se pierden ni el id ni el `?new=1`. */}
+          <Route path="/leads" element={<RedirigeA a="/prospectos" />} />
+          <Route path="/leads/:id" element={<RedirigeA a="/prospectos/:id" />} />
+          <Route path="/products" element={<RedirigeA a="/productos" />} />
+          <Route path="/products/:id" element={<RedirigeA a="/productos/:id" />} />
+          <Route path="/formularios" element={<RedirigeA a="/captacion" />} />
+          <Route path="/webhooks" element={<RedirigeA a="/captacion/webhooks" />} />
           {/* Finanzas sin su prefijo (CRM#633). Eran las direcciones de antes de
               agrupar Finanzas bajo /finanzas: alguien las tiene guardadas y la
               auditoría del 03/11 las encontró dando «página no encontrada». */}

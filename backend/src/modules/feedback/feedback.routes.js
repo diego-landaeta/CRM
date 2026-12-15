@@ -10,6 +10,8 @@ const router = Router();
 router.use(verifyToken);
 router.get('/panel', puede('feedback.view'), ctrl.panel);
 router.get('/lista', puede('feedback.view'), ctrl.lista);
+// #1157: lo filtrado, en CSV, sin datos de contacto.
+router.get('/exportar', puede('feedback.exportar'), ctrl.exportar);
 router.get('/lead/:leadId', puede('feedback.view'), ctrl.deUnLead);
 router.post('/lead/:leadId/enviar', puede('feedback.enviar'), ctrl.enviarLoRevisado);
 router.post('/lead/:leadId/no-enviar', puede('feedback.enviar'), ctrl.noEnviar);
@@ -27,7 +29,12 @@ publicRouter.get('/cabecera/:projectId', servirCabecera);
 publicRouter.get('/cabecera/:projectId.png', servirCabecera);
 // El logo de cada empresa en los resúmenes al equipo, dibujado igual.
 publicRouter.get('/insignia/:projectId', servirInsignia);
-publicRouter.use(rateLimit({ windowMs: 60 * 1000, max: 30, standardHeaders: true, legacyHeaders: false }));
+publicRouter.use(rateLimit({
+  windowMs: 60 * 1000, max: 30, standardHeaders: true, legacyHeaders: false,
+  // En JSON, como el resto de la API: la encuesta lo lee con .json() y con el
+  // texto plano de siempre enseñaba un error técnico en inglés (#593).
+  message: { success: false, error: 'Has hecho demasiados intentos seguidos. Espera un minuto y vuelve a probar.', code: 'RATE_LIMIT' },
+}));
 publicRouter.get('/:token', ctrl.encuesta);
 publicRouter.post('/:token', ctrl.responder);
 

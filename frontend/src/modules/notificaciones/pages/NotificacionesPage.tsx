@@ -11,6 +11,8 @@ import {
   CheckCircle, WarningCircle, MoonStars, Lightning, ShieldCheck,
 } from '@phosphor-icons/react';
 import { useNotifications } from '../hooks/useNotifications';
+import { useAuth } from '@/contexts/AuthContext';
+import { soloEsTutor, soloEsTutorRedactor, soloEsColaborador } from '@/shared/lib/roles';
 import { KIND_META, type NotificationKind, type NotificationChannel } from '../lib/preferences';
 
 const CHANNEL_META: Record<NotificationChannel, { label: string; Icon: typeof Bell; help: string }> = {
@@ -19,7 +21,18 @@ const CHANNEL_META: Record<NotificationChannel, { label: string; Icon: typeof Be
   email: { label: 'Email', Icon: EnvelopeSimple, help: 'Vía Brevo (pendiente backend)' },
 };
 
+/**
+ * De qué te avisa el navegador, con ejemplos que le pasan a quien lee (#1420).
+ * A una tutora nunca le asignan un prospecto ni le llega un pago.
+ */
+export function ejemplosDeAvisos(user: Parameters<typeof soloEsTutor>[0]): string {
+  if (soloEsTutor(user) || soloEsTutorRedactor(user)) return 'te asignan un curso o una consulta de alumno se acerca a su plazo';
+  if (soloEsColaborador(user)) return 'te asignan una tarea o te la devuelven con lo que falta';
+  return 'te asignan un prospecto, vence un recordatorio o llega un pago';
+}
+
 export default function NotificacionesPage() {
+  const { user } = useAuth();
   const {
     permission, isSupported, isPushSupported, isSubscribed,
     prefs, requestPermission, subscribe, unsubscribe, showLocal, updatePrefs,
@@ -94,7 +107,7 @@ export default function NotificacionesPage() {
     <div className="space-y-6 pb-8">
       <PageHeader
         title="Centro de notificaciones"
-        subtitle="Configura cómo quieres recibir alertas del CRM"
+        subtitle="Tus avisos, y cuáles quieres recibir."
         actions={
           <button
             type="button"
@@ -117,17 +130,17 @@ export default function NotificacionesPage() {
       <section
         className={`border rounded-2xl p-5 flex items-start gap-4 ${
           permission === 'granted'
-            ? 'bg-emerald-50/40 dark:bg-emerald-950/20 border-emerald-200 dark:border-emerald-900'
+          ? 'bg-success-soft border-success/30'
             : permission === 'denied'
-              ? 'bg-red-50/40 dark:bg-red-950/20 border-red-200 dark:border-red-900'
+              ? 'bg-destructive-soft border-destructive/30'
               : 'bg-card border-border'
         }`}
       >
         <div className={`w-12 h-12 rounded-xl flex items-center justify-center flex-shrink-0 ${
           permission === 'granted'
-            ? 'bg-emerald-100 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300'
+          ? 'bg-success-soft text-success-soft-foreground'
             : permission === 'denied'
-              ? 'bg-red-100 dark:bg-red-950/40 text-red-700 dark:text-red-300'
+              ? 'bg-destructive-soft text-destructive-soft-foreground'
               : 'bg-primary/15 text-primary'
         }`}>
           {permission === 'granted' && isSubscribed
@@ -179,8 +192,8 @@ export default function NotificacionesPage() {
             <>
               <h2 className="font-semibold text-base">Activa las notificaciones</h2>
               <p className="text-sm text-muted-foreground mt-0.5">
-                Recibe alertas en tiempo real cuando se asigne un lead, venza un recordatorio, o llegue un pago.
-                Solo se envían los tipos que actives en las preferencias de abajo.
+                El navegador te avisa cuando {ejemplosDeAvisos(user)},
+                aunque tengas el CRM en otra pestaña. Solo de los tipos que tengas encendidos abajo.
               </p>
               <div className="flex flex-wrap gap-2 mt-3">
                 <button
@@ -209,24 +222,25 @@ export default function NotificacionesPage() {
         <div className="flex items-start gap-3">
           <ShieldCheck size={18} weight="regular" className="text-muted-foreground flex-shrink-0 mt-0.5" />
           <div className="text-sm text-muted-foreground space-y-2">
-            <p className="font-semibold text-foreground">Estado de la integración</p>
+            <p className="font-semibold text-foreground">Por dónde te llegan los avisos</p>
             <ul className="text-xs space-y-1 list-disc ml-4">
               <li>
-                <strong>In-app:</strong> activo. Lo repetido va en una sola fila con su
+                <strong>En el CRM:</strong> funcionan. Lo repetido va en una sola fila con su
                 «×N», y lo que pide hacer algo va separado de lo que solo hay que saber.
-                La campana del header (
-                <Bell size={11} weight="bold" className="inline mx-0.5" />) muestra recordatorios vencidos,
-                cobros atrasados y leads recientes desde los datos del CRM.
+                La campana de arriba (
+                <Bell size={11} weight="bold" className="inline mx-0.5" />) enseña además los recordatorios
+                vencidos, los cobros atrasados y los prospectos recientes.
               </li>
               <li>
-                <strong>Push del navegador:</strong> {permission === 'granted'
-                  ? 'el browser está listo. Falta el endpoint /api/push-subscriptions del backend para enviar push reales desde el servidor.'
-                  : 'pendiente de tu permiso. Cuando lo actives, el navegador recibirá alertas aunque la pestaña esté cerrada.'}
+                <strong>En el navegador:</strong> {permission === 'granted'
+                  ? 'tienes el permiso dado. Todavía no llegan con el CRM cerrado: esa parte está por hacer.'
+                  : 'falta tu permiso. Lo das arriba, en «Activa las notificaciones».'}
               </li>
               <li>
-                <strong>Email:</strong> pendiente. El backend tiene Brevo configurado (
-                <Link to="/secuencias-email" className="text-primary font-medium hover:underline">secuencias</Link>) pero
-                aún no hay templates para notificaciones por evento.
+                <strong>Por correo:</strong> todavía no hay un correo por cada aviso. Los correos de
+                seguimiento a prospectos (
+                <Link to="/secuencias-email" className="text-primary font-medium hover:underline">secuencias</Link>) sí
+                funcionan.
               </li>
             </ul>
             {/* Decia «se guardan en este navegador. Cuando exista

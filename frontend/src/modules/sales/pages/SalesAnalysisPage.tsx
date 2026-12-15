@@ -7,10 +7,15 @@ import client from '@/shared/api/client';
 import { useProjectContext } from '@/contexts/ProjectContext';
 import { ambitoComoObjeto } from '@/shared/lib/ambitoInforme';
 import PageHeader from '@/shared/components/ui/PageHeader';
+// El recorrido guiado de la pantalla (#941): señala, paso a paso, cada parte.
+import VerRecorrido from '@/shared/components/ui/VerRecorrido';
 import KpiCard from '@/shared/components/ui/KpiCard';
 import EmptyState from '@/shared/components/ui/EmptyState';
 import SkeletonTable, { SkeletonCard } from '@/shared/components/ui/SkeletonTable';
 import { toast } from '@/shared/hooks/useToast';
+import useUrlFilters from '@/shared/hooks/useUrlFilters';
+import useAmbitoEnUrl from '@/shared/hooks/useAmbitoEnUrl';
+import { enteroDeUrl, fechaDeUrl, repartoDeUrl } from '../lib/filtrosEnUrl';
 import {
   CurrencyEur, CheckCircle, Wallet, Receipt, UsersThree, User,
   MagnifyingGlass, WarningCircle, Calendar,
@@ -30,6 +35,9 @@ type Resumen = {
   ventas: number; clientes: number; asesoras: number;
   importe: number; cobrado: number; pendiente: number;
   liquidadas: number; con_saldo: number; ticket_medio: number;
+  // Lo cobrado por encima del importe de la venta (#692). Opcional: un
+  // servidor anterior no lo manda.
+  cobrado_de_mas?: { ventas: number; importe: number };
   cuotas: {
     ventas_con_plan: number; total: number; cobradas: number; pendientes: number;
     vencidas: number; importe_pendiente: number; importe_vencido: number;
@@ -53,6 +61,14 @@ const TABS = [
   { k: 'asesora', label: 'Por asesora', icon: UsersThree },
   { k: 'cliente', label: 'Por cliente', icon: User },
 ] as const;
+type Vista = typeof TABS[number]['k'];
+
+// Los filtros, la vista y la página, en la dirección (#1194): recargar, volver
+// atrás desde un cliente o pasar el enlace los conserva. Lo que vale lo de
+// siempre no se escribe. Fuera del componente: `useUrlFilters` pide un objeto estable.
+const FILTROS = { desde: '', hasta: '', q: '', reparto: 'todas', vista: 'resumen', pagina: '' };
+// Lo que deja de tener sentido al cambiar de campus: la página.
+const AL_CAMBIAR_DE_CAMPUS = ['pagina'] as const;
 
 export default function SalesAnalysisPage() {
   const navigate = useNavigate();
@@ -61,19 +77,30 @@ export default function SalesAnalysisPage() {
     activeIssuerId: number | null;
     activeIssuer: { nombre?: string; campus?: Array<unknown> } | null;
   };
-  const [tab, setTab] = useState<'resumen' | 'asesora' | 'cliente'>('resumen');
-  const [rango, setRango] = useState({ from: '', to: '' });
-  const [search, setSearch] = useState('');
-  const [buscado, setBuscado] = useState('');
+  // Un valor de la dirección que no se entiende se ignora (`filtrosEnUrl`).
+  const [filtros, setFiltros] = useUrlFilters(FILTROS);
+  useAmbitoEnUrl(AL_CAMBIAR_DE_CAMPUS);
+  const tab: Vista = TABS.some((t) => t.k === filtros.vista) ? (filtros.vista as Vista) : 'resumen';
+  const rango = { from: fechaDeUrl(filtros.desde), to: fechaDeUrl(filtros.hasta) };
+  const buscado = filtros.q.trim();
   // Todas · Solo compartidas · Solo enteras (#163), junto a los filtros que ya
   // había. Con una gestora, la compartida le sigue contando la mitad.
-  const [compartidas, setCompartidas] = useState<'todas' | 'solo' | 'enteras'>('todas');
+  const compartidas = repartoDeUrl(filtros.reparto);
+  const page = enteroDeUrl(filtros.pagina) ?? 1;
+  // Lo que se escribe en la caja; se busca al pulsar «Buscar».
+  const [search, setSearch] = useState(buscado);
+  // Atrás/adelante cambia la búsqueda de la dirección: la caja la sigue.
+  useEffect(() => { setSearch(buscado); }, [buscado]);
   const [loading, setLoading] = useState(true);
+  const [fallo, setFallo] = useState(false);
+  const [intento, setIntento] = useState(0);
   const [resumen, setResumen] = useState<Resumen | null>(null);
   const [asesoras, setAsesoras] = useState<Asesora[]>([]);
   const [clientes, setClientes] = useState<Cliente[]>([]);
-  const [page, setPage] = useState(1);
   const [totalClientes, setTotalClientes] = useState(0);
+  // Cambiar un filtro o la vista vuelve a la primera página, en la misma escritura.
+  const filtrar = (cambios: Partial<typeof FILTROS>) => setFiltros({ ...cambios, pagina: '' });
+  const setPage = (n: number) => setFiltros({ pagina: n > 1 ? String(n) : '' });
 
   // EL AMBITO SALE DEL HELPER COMPARTIDO, no se arma aqui (#136): con una
   // sociedad elegida se manda `issuerId` y el servidor lo traduce a sus campus
@@ -93,12 +120,11 @@ export default function SalesAnalysisPage() {
   if (compartidas !== 'todas') params.compartidas = compartidas;
   const key = JSON.stringify(params);
 
-  useEffect(() => { setPage(1); }, [key, tab]);
-
   useEffect(() => {
     let vivo = true;
     (async () => {
       setLoading(true);
+      setFallo(false);
       try {
         if (tab === 'resumen') {
           const r = await client.get<Resumen>('/ventas/resumen', { params });
@@ -114,8 +140,9 @@ export default function SalesAnalysisPage() {
           }
         }
       } catch (err) {
+        if (vivo) setFallo(true);
         toast({
-          title: 'Error cargando ventas',
+          title: 'No se han podido cargar las ventas',
           description: (err as { message?: string })?.message || '',
           variant: 'destructive',
         });
@@ -123,12 +150,14 @@ export default function SalesAnalysisPage() {
     })();
     return () => { vivo = false; };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [key, tab, page]);
+  }, [key, tab, page, intento]);
 
   const totalPages = Math.max(1, Math.ceil(totalClientes / PER_PAGE));
 
   return (
-    <div className="space-y-5 pb-8">
+    /* Margen de scroll en lo que señala el recorrido (#941): la barra fija de
+       arriba no tapa el principio al subir hasta ello. */
+    <div className="space-y-5 pb-8 [&_[data-recorrido]]:scroll-mt-40 max-sm:[&_[data-recorrido]]:scroll-mt-64">
       <PageHeader
         title="Análisis de ventas"
         // CON UNA SOCIEDAD, EL NOMBRE ES EL DE LA SOCIEDAD (#136). Decia el
@@ -136,37 +165,48 @@ export default function SalesAnalysisPage() {
         // el nombre de otra, que se leen como buenas y es peor que no
         // enseñarlas. Mismo texto que Reportes, para que se reconozca.
         subtitle={ambito}
+        actions={<VerRecorrido id="analisis-ventas" listo={!loading} />}
       />
 
       {/* Filtros comunes a las tres vistas */}
-      <div className="bg-card border border-border rounded-lg p-3 flex items-center gap-2 flex-wrap">
+      <div data-recorrido="analisis-filtros" className="bg-card border border-border rounded-lg p-3 flex items-center gap-2 flex-wrap">
         {/* Los mismos atajos que en Facturacion: un solo componente para que no
             acaben comportandose distinto en cada pantalla. */}
-        <RangoRapido valor={rango} alElegir={(r) => setRango(r)} />
-        <label className="text-xs font-semibold text-muted-foreground">Desde</label>
-        <input type="date" value={rango.from} onChange={(e) => setRango((v) => ({ ...v, from: e.target.value }))}
-          className="h-9 px-2 rounded-md border border-border bg-card text-sm" />
-        <label className="text-xs font-semibold text-muted-foreground">Hasta</label>
-        <input type="date" value={rango.to} onChange={(e) => setRango((v) => ({ ...v, to: e.target.value }))}
-          className="h-9 px-2 rounded-md border border-border bg-card text-sm" />
-        <label className="text-xs font-semibold text-muted-foreground" htmlFor="analisis-compartidas">Reparto</label>
-        <select
-          id="analisis-compartidas"
-          value={compartidas}
-          onChange={(e) => setCompartidas(e.target.value as 'todas' | 'solo' | 'enteras')}
-          className="h-9 px-3 rounded-md border border-border bg-card text-sm font-medium"
-        >
-          <option value="todas">Todas</option>
-          <option value="solo">Solo compartidas</option>
-          <option value="enteras">Solo enteras</option>
-        </select>
+        <RangoRapido valor={rango} alElegir={(r) => filtrar({ desde: r.from, hasta: r.to })} />
+        {/* Cada etiqueta con su control (#1390, como Ingresos en el #886):
+            sueltos, al partirse la fila «Reparto» se quedaba al final de una y
+            su desplegable saltaba a la siguiente. */}
+        <span className="inline-flex items-center gap-2">
+          <label className="text-xs font-semibold text-muted-foreground" htmlFor="analisis-desde">Desde</label>
+          <input id="analisis-desde" type="date" value={rango.from} onChange={(e) => filtrar({ desde: e.target.value })}
+            className="h-9 px-2 rounded-md border border-border bg-card text-sm" />
+        </span>
+        <span className="inline-flex items-center gap-2">
+          <label className="text-xs font-semibold text-muted-foreground" htmlFor="analisis-hasta">Hasta</label>
+          <input id="analisis-hasta" type="date" value={rango.to} onChange={(e) => filtrar({ hasta: e.target.value })}
+            className="h-9 px-2 rounded-md border border-border bg-card text-sm" />
+        </span>
+        <span className="inline-flex items-center gap-2">
+          <label className="text-xs font-semibold text-muted-foreground" htmlFor="analisis-compartidas">Reparto</label>
+          <select
+            id="analisis-compartidas"
+            value={compartidas}
+            onChange={(e) => filtrar({ reparto: e.target.value })}
+            className="h-9 px-3 rounded-md border border-border bg-card text-sm font-medium"
+          >
+            <option value="todas">Todas</option>
+            <option value="solo">Solo compartidas</option>
+            <option value="enteras">Solo de una gestora</option>
+          </select>
+        </span>
         <form
-          onSubmit={(e) => { e.preventDefault(); setBuscado(search.trim()); }}
+          onSubmit={(e) => { e.preventDefault(); filtrar({ q: search.trim() }); }}
           className="flex items-center gap-2 flex-1 min-w-[220px]"
         >
           <div className="relative flex-1">
             <MagnifyingGlass size={14} className="absolute left-2.5 top-1/2 -translate-y-1/2 text-muted-foreground" />
             <input
+              aria-label="Buscar por cliente, email o programa"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               placeholder="Cliente, email o programa…"
@@ -180,7 +220,8 @@ export default function SalesAnalysisPage() {
         {(rango.from || rango.to || buscado || compartidas !== 'todas') && (
           <button
             type="button"
-            onClick={() => { setRango({ from: '', to: '' }); setSearch(''); setBuscado(''); setCompartidas('todas'); }}
+            // Limpia también la dirección. La vista se queda: no es un filtro.
+            onClick={() => { setSearch(''); setFiltros({ desde: '', hasta: '', q: '', reparto: 'todas', pagina: '' }); }}
             className="text-[11px] text-primary hover:underline whitespace-nowrap"
           >
             Quitar filtros
@@ -188,12 +229,12 @@ export default function SalesAnalysisPage() {
         )}
       </div>
 
-      <div className="flex items-center gap-2 overflow-x-auto">
+      <div data-recorrido="analisis-vistas" className="flex items-center gap-2 overflow-x-auto">
         {TABS.map((t) => (
           <button
             key={t.k}
             type="button"
-            onClick={() => setTab(t.k)}
+            onClick={() => filtrar({ vista: t.k })}
             className={`inline-flex items-center gap-1.5 h-9 px-3 rounded-md text-sm font-semibold whitespace-nowrap transition-colors ${
               tab === t.k ? 'bg-primary text-primary-foreground' : 'bg-muted hover:bg-muted/80'
             }`}
@@ -207,10 +248,18 @@ export default function SalesAnalysisPage() {
         tab === 'resumen'
           ? <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">{[1, 2, 3, 4].map((i) => <SkeletonCard key={i} />)}</div>
           : <SkeletonTable rows={6} columns={6} />
+      ) : fallo ? (
+        // QA #1413: con la carga caída decía «Sin datos», como si no hubiera ventas.
+        <EmptyState
+          icon={WarningCircle}
+          title="No se han podido cargar las ventas"
+          description="No es que no haya: el servidor no ha respondido. Vuelve a intentarlo."
+          action={<button type="button" onClick={() => setIntento((n) => n + 1)} className="inline-flex items-center h-9 px-4 rounded-md border border-border bg-card text-sm font-semibold hover:bg-muted">Reintentar</button>}
+        />
       ) : tab === 'resumen' ? (
         !resumen ? <EmptyState icon={Receipt} title="Sin datos" description="No hay ventas en este filtro." /> : (
           <>
-            <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+            <div data-recorrido="analisis-tarjetas" className="grid grid-cols-2 lg:grid-cols-4 gap-3">
               <KpiCard icon={Receipt} iconBg="bg-info-soft text-info-soft-foreground"
                 label="Ventas" value={String(resumen.ventas)}
                 badge={`${resumen.clientes} clientes`} badgeColor="bg-info-soft text-info-soft-foreground" />
@@ -226,7 +275,19 @@ export default function SalesAnalysisPage() {
                 trend="down" />
             </div>
 
-            <div className="bg-card border border-border rounded-lg p-4">
+            {/* #692: «Pendiente» ya no baja de 0. Si hay ventas cobradas por
+                encima de su importe, se dice aquí, con cuántas y cuánto, en vez
+                de restarlo de lo que deben las demás. */}
+            {(resumen.cobrado_de_mas?.ventas ?? 0) > 0 && (
+              <p role="note" data-recorrido="analisis-cobrado-de-mas" className="text-xs rounded-md border border-warning/40 bg-warning-soft text-warning-soft-foreground px-3 py-2">
+                <strong>{resumen.cobrado_de_mas!.ventas}</strong>{' '}
+                {resumen.cobrado_de_mas!.ventas === 1 ? 'venta tiene' : 'ventas tienen'} cobrado más que su importe:{' '}
+                <strong>{fmt(resumen.cobrado_de_mas!.importe)}</strong> de más. Va dentro de «Cobrado», no resta del pendiente.
+                Suele ser un cobro repetido o un importe de venta mal puesto: hay que mirarlas una a una.
+              </p>
+            )}
+
+            <div data-recorrido="analisis-fraccionado" className="bg-card border border-border rounded-lg p-4">
               <h3 className="font-semibold mb-3 flex items-center gap-2"><Calendar size={16} weight="bold" /> Cobro fraccionado</h3>
               {resumen.cuotas.total === 0 ? (
                 <EmptyState icon={Calendar} title="Sin ventas fraccionadas" description="Ninguna venta de este filtro tiene plan de cuotas." />
@@ -237,7 +298,7 @@ export default function SalesAnalysisPage() {
                     { l: 'Cuotas cobradas', v: `${resumen.cuotas.cobradas} / ${resumen.cuotas.total}`, c: 'text-success' },
                     { l: 'Cuotas pendientes', v: String(resumen.cuotas.pendientes), c: 'text-warning' },
                     { l: 'Importe por cobrar', v: fmt(resumen.cuotas.importe_pendiente), c: 'text-warning' },
-                    { l: 'Vencido', v: `${fmt(resumen.cuotas.importe_vencido)} · ${resumen.cuotas.vencidas} cuotas`, c: 'text-destructive' },
+                    { l: 'Vencido', v: `${fmt(resumen.cuotas.importe_vencido)} · ${resumen.cuotas.vencidas} ${resumen.cuotas.vencidas === 1 ? 'cuota' : 'cuotas'}`, c: 'text-destructive' },
                   ].map((x) => (
                     <div key={x.l} className="bg-muted/40 rounded-md p-3">
                       <p className="text-[11px] text-muted-foreground">{x.l}</p>
@@ -251,7 +312,7 @@ export default function SalesAnalysisPage() {
         )
       ) : tab === 'asesora' ? (
         asesoras.length === 0 ? <EmptyState icon={UsersThree} title="Sin ventas" description="No hay ventas en este filtro." /> : (
-          <div className="bg-card border border-border rounded-lg overflow-hidden">
+          <div data-recorrido="analisis-tabla" className="bg-card border border-border rounded-lg overflow-hidden">
             <div className="overflow-x-auto">
               <table className="tabla-cifras w-full text-sm">
                 <thead className="bg-muted/50 text-[11px] text-muted-foreground">
@@ -273,7 +334,7 @@ export default function SalesAnalysisPage() {
                         {a.nombre}
                         {a.role && <span className="ml-2 text-[10px] text-muted-foreground font-normal">{a.role}</span>}
                       </td>
-                      <td className="px-4 py-3 text-right tabular-nums">{a.ventas}</td>
+                      <td className="px-4 py-3 text-right tabular-nums">{a.ventas.toLocaleString('es-ES')}</td>
                       <td className="px-4 py-3 text-right tabular-nums">{a.clientes}</td>
                       <td className="px-4 py-3 text-right tabular-nums font-semibold">{fmt(a.importe)}</td>
                       <td className="px-4 py-3 text-right tabular-nums text-success">{fmt(a.cobrado)}</td>
@@ -289,7 +350,7 @@ export default function SalesAnalysisPage() {
         )
       ) : (
         clientes.length === 0 ? <EmptyState icon={User} title="Sin clientes" description="No hay ventas en este filtro." /> : (
-          <div className="bg-card border border-border rounded-lg overflow-hidden">
+          <div data-recorrido="analisis-tabla" className="bg-card border border-border rounded-lg overflow-hidden">
             <div className="overflow-x-auto">
               <table className="tabla-cifras w-full text-sm">
                 <thead className="bg-muted/50 text-[11px] text-muted-foreground">
@@ -345,10 +406,10 @@ export default function SalesAnalysisPage() {
                   {(page - 1) * PER_PAGE + 1}–{Math.min(page * PER_PAGE, totalClientes)} de {totalClientes}
                 </span>
                 <div className="flex items-center gap-2">
-                  <button type="button" disabled={page <= 1} onClick={() => setPage((v) => Math.max(1, v - 1))}
+                  <button type="button" disabled={page <= 1} onClick={() => setPage(Math.max(1, page - 1))}
                     className="h-8 px-3 rounded-md border border-border disabled:opacity-40 hover:bg-muted">Anterior</button>
                   <span className="text-muted-foreground tabular-nums">{page} / {totalPages}</span>
-                  <button type="button" disabled={page >= totalPages} onClick={() => setPage((v) => Math.min(totalPages, v + 1))}
+                  <button type="button" disabled={page >= totalPages} onClick={() => setPage(Math.min(totalPages, page + 1))}
                     className="h-8 px-3 rounded-md border border-border disabled:opacity-40 hover:bg-muted">Siguiente</button>
                 </div>
               </div>

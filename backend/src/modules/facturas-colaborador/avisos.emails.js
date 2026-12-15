@@ -20,6 +20,14 @@ import {
 // La lista de Facturas de colaboradores en el CRM (en CRM-ISEIE vive en /accounting).
 const RUTA_LISTA = 'finanzas/facturas-colaboradores';
 export const urlDeLaLista = (vista) => enlace(`${RUTA_LISTA}?vista=${vista}`);
+/**
+ * Esa factura en la lista (CRM#613: «Ver en el CRM» lleva a la factura, no a la lista
+ * entera): el Historial filtrado por su colaborador y su mes, igual que el buscador (Ctrl K).
+ * Sin colaborador, la lista de las enviadas.
+ */
+export const urlDeLaFactura = (f) => (f?.colaborador_id
+  ? enlace(`${RUTA_LISTA}?vista=historial&colaborador=${Number(f.colaborador_id)}${f.periodo ? `&periodo=${String(f.periodo).slice(0, 7)}` : ''}`)
+  : urlDeLaLista('enviadas'));
 
 const MESES = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio',
   'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
@@ -94,7 +102,7 @@ export function armarLlegadas({ empresa, facturas, marca = null, adjuntas = 0 })
         ]),
       ),
       nota(`Total: <strong>${esc(total)}</strong>${adjuntas ? `<br>Van adjuntas ${adjuntas === n ? (n === 1 ? 'la copia' : 'las copias') : `${adjuntas} de las ${n} copias (las demás, en el CRM)`}.` : ''}`),
-      boton({ texto: n === 1 ? 'Ver la factura en el CRM' : 'Ver las facturas en el CRM', url: urlDeLaLista('enviadas') }),
+      boton({ texto: n === 1 ? 'Ver la factura en el CRM' : 'Ver las facturas en el CRM', url: n === 1 ? urlDeLaFactura(una) : urlDeLaLista('enviadas') }),
     ],
   });
   return { asunto, htmlContent, textContent, fromName: `${corta} · Facturación` };
@@ -141,7 +149,8 @@ export function armarPorPagar({ empresa, facturas, marca = null }) {
       tabla(
         [['Colaborador'], ['Mes'], ['Importe', 'right'], ['Esperando', 'right']],
         facturas.map((f) => [
-          [`<strong>${esc(f.colaborador_nombre)}</strong>${f.numero_recepcion ? pequeno(esc(f.numero_recepcion)) : ''}`],
+          // Sin validar todavía (CRM#710): primero se revisa, después se paga.
+          [`<strong>${esc(f.colaborador_nombre)}</strong>${f.numero_recepcion ? pequeno(esc(f.numero_recepcion)) : ''}${f.validada === false ? pequeno('Por validar') : ''}`],
           [esc(mesDe(f.periodo))],
           [`<span style="white-space:nowrap">${esc(importeDe(f))}</span>`, 'right'],
           [`<span style="white-space:nowrap">${esc(dias(Number(f.dias) || 0))}</span>`, 'right'],
@@ -209,5 +218,60 @@ export async function enviarNoRecibido({ empresa, f, comentario = null, marca = 
     fromName: c.fromName,
     tags: ['facturas-colaborador', 'pago-no-recibido'],
     clave: `facturas-colaborador-no-recibido-${f.id}-${vez}`,
+  });
+}
+
+/**
+ * «Has recibido 3 facturas de colaboradores» (Diego, 01/12): cada día a las
+ * 08:00 de Madrid, al correo de facturación de la empresa, las que llegaron en
+ * las 24 horas anteriores. Va además del aviso de cada llegada, que sigue.
+ */
+export function armarRecibidas({ empresa, facturas, marca = null, dia }) {
+  const n = facturas.length;
+  const corta = empresaCorta(empresa.razon_social);
+  const total = totalDe(facturas);
+  const [a, m, d] = String(dia).split('-');
+  const ayer = new Date(Date.UTC(Number(a), Number(m) - 1, Number(d) - 1));
+  const desde = `${String(ayer.getUTCDate()).padStart(2, '0')}/${String(ayer.getUTCMonth() + 1).padStart(2, '0')}`;
+  const hasta = `${d}/${m}`;
+  const asunto = n === 1
+    ? `Has recibido 1 factura de colaborador · ${corta}`
+    : `Has recibido ${n} facturas de colaboradores · ${corta}`;
+
+  const { htmlContent, textContent } = correo({
+    proyecto: marca || {},
+    titulo: n === 1 ? 'Has recibido 1 factura' : `Has recibido ${n} facturas`,
+    resumen: `${n} ${plural(n, 'factura', 'facturas')} de colaboradores para ${corta} desde ayer · ${total}`,
+    bloques: [
+      parrafo(`Las facturas de colaboradores que han llegado para <strong>${esc(empresa.razon_social)}</strong> desde las 8:00 del ${esc(desde)} hasta las 8:00 del ${esc(hasta)}.`),
+      tarjetas([
+        { etiqueta: 'Recibidas', valor: String(n) },
+        { etiqueta: 'Total', valor: total },
+      ]),
+      tabla(
+        [['Colaborador'], ['Mes'], ['Importe', 'right'], ['Recibida']],
+        facturas.map((f) => [
+          [`<strong>${esc(f.colaborador_nombre)}</strong>${f.numero_factura ? pequeno(`Factura ${esc(f.numero_factura)}`) : ''}`],
+          [esc(mesDe(f.periodo))],
+          [`<span style="white-space:nowrap">${esc(importeDe(f))}</span>`, 'right'],
+          [`${esc(f.numero_recepcion || '')}${f.subida_at ? pequeno(esc(diaYHora(f.subida_at))) : ''}`],
+        ]),
+      ),
+      boton({ texto: 'Ver las facturas en el CRM', url: urlDeLaLista('enviadas') }),
+      parrafo(`<span class="tenue" style="color:${T.tenue};font-size:12px">Este resumen sale cada mañana a las 8:00 si ha llegado alguna factura.</span>`),
+    ],
+  });
+  return { asunto, htmlContent, textContent, fromName: `${corta} · Facturación` };
+}
+
+/** Manda el resumen de las 8:00. La clave lleva el día: uno por empresa y día. */
+export async function enviarRecibidas({ empresa, facturas, marca = null, para, dia }) {
+  const c = armarRecibidas({ empresa, facturas, marca, dia });
+  return despachar({
+    projectId: marca?.id ?? null,
+    to: para, subject: c.asunto, htmlContent: c.htmlContent, textContent: c.textContent,
+    fromName: c.fromName,
+    tags: ['facturas-colaborador', 'recibidas'],
+    clave: `facturas-colaborador-recibidas-${empresa.id}-${dia}`,
   });
 }

@@ -49,6 +49,11 @@ async function syncProject(creds) {
   let runId = null;
   try {
     const startRes = await wcModel.startRun(creds.project_id, null);
+    // (#1507) Si alguien pulsó «Importar ahora» y aún corre, esta vuelta se la salta.
+    if (!startRes) {
+      logger.info({ projectId: creds.project_id }, 'WC auto-sync: ya hay una importación en marcha, se salta');
+      return;
+    }
     runId = startRes.id;
     // Reutiliza el mismo flujo que importNow: categorías + productos + scraper
     // + field_mapping + CPT + menú. Antes el auto-sync sólo metía nombre/precio
@@ -82,10 +87,6 @@ async function tick() {
 }
 
 export function startWooCommerceSyncScheduler() {
-  if (process.env.WC_SYNC_DISABLED === '1') {
-    logger.warn('WooCommerce sync scheduler deshabilitado por WC_SYNC_DISABLED=1');
-    return;
-  }
-  vigilar('woocommerce', 'Sincronización de WooCommerce', tick, TICK_MS);
+  vigilar('woocommerce', 'Sincronización de WooCommerce', tick, TICK_MS, { apagadaCon: 'WC_SYNC_DISABLED', cadaCon: 'WC_SYNC_TICK_MS' });
   logger.info({ tickMs: TICK_MS }, 'WooCommerce sync scheduler iniciado');
 }

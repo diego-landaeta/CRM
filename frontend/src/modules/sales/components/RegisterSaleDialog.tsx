@@ -1,19 +1,32 @@
 import { useEffect, useState } from 'react';
+import { hoyEnMadrid, sumarMeses } from '@/shared/lib/fechas';
 import { Receipt, X, MagnifyingGlass, UserCheck, UserPlus, UserMinus } from '@phosphor-icons/react';
 import usePermission from '@/shared/hooks/usePermission';
 import { lazy, Suspense, useRef } from 'react';
 import { invoicesApi } from '@/modules/invoices/api/invoices.api';
+import EmitirFacturaCobro, { QueEsCadaUna } from '@/modules/invoices/components/EmitirFacturaCobro';
 const FiscalDataDialog = lazy(() => import('@/modules/invoices/components/FiscalDataDialog'));
 import { useProyectosDelAmbito } from '@/shared/hooks/useAmbito';
+import { useAuth } from '@/contexts/AuthContext';
 import client from '@/shared/api/client';
 import { toast } from '@/shared/hooks/useToast';
 import { avisoDeLoQueFalta, type Falta } from '@/shared/lib/loQueFalta';
+import FechaInicioCurso, { faltaFechaInicio } from '@/modules/conversions/components/FechaInicioCurso';
+import { useProductosConCurso, algunoConCurso } from '@/modules/conversions/hooks/useProductosConCurso';
 import Portal from '@/shared/components/ui/portal';
+import NombreGestora from '@/modules/users/components/NombreGestora';
 
 import FilaCampos from '@/shared/components/ui/FilaCampos';
 import Field from '@/shared/components/ui/Field';
 import Select from '@/shared/components/ui/Select';
 import { inputClass } from '@/shared/lib/ui';
+import VentaYaExisteAviso, { ventaYaExistente, type VentaExistente } from '@/modules/conversions/components/VentaYaExisteAviso';
+// «Enviar factura automáticamente: Sí / No» y «Enviar a este correo» (#764, 24/11).
+import EnvioFacturaCampos from '@/modules/factura-automatica/components/EnvioFacturaCampos';
+import { useEnvioFacturaAlta } from '@/modules/factura-automatica/hooks/useEnvioFacturaAlta';
+import DatosFiscalesVenta, { DATOS_FISCALES_VACIOS, aDatosFiscales, deLaFicha as fiscalesDeLaFicha, errorDelNif, type DatosFiscalesEnVenta } from '@/modules/factura-automatica/components/DatosFiscalesVenta';
+import { useModoPorEnviar } from '@/modules/factura-automatica/hooks/useFacturaAutomatica';
+import { NUMERO_LO_DA_EL_CRM } from '@/modules/invoices/lib/numeroLoDaElCrm';
 
 // Las notas y la dirección: la clase común, con la altura que pidan sus filas.
 const textareaClass = `${inputClass} h-auto py-2 resize-none`;
@@ -24,6 +37,8 @@ interface LeadLite {
   id: number; nombre?: string; email?: string; telefono?: string; status?: string;
   /** Quien lleva el prospecto: es de quien sera la venta en «de otra gestora». */
   responsable_id?: number | null; responsable_nombre?: string | null;
+  /** Si esa gestora sigue activa (CRM#1337): decide si el aviso es ámbar o rojo. */
+  responsable_activo?: boolean | null;
 }
 interface Props {
   open: boolean;
@@ -65,7 +80,10 @@ function sinTildes(s: string) {
 }
 
 export default function RegisterSaleDialog({ open, onClose, project, onSaved, modoInicial }: Props) {
-  const today = new Date().toISOString().slice(0, 10);
+  // Hoy en Madrid (#693): con el día UTC, de 00:00 a 02:00 en España el tope
+  // del calendario era «ayer» y no dejaba poner la venta de hoy.
+  const today = hoyEnMadrid();
+  const { user } = useAuth();
   const { can } = usePermission();
   // Quien puede registrar una venta que no es de nadie. De serie admin y
   // superadmin; a las contables de CEDIA e ICTESS se les da por persona desde
@@ -105,6 +123,9 @@ export default function RegisterSaleDialog({ open, onClose, project, onSaved, mo
   // La venta recien creada, mientras se decide si se le pone documento.
   const [creada, setCreada] = useState<{ sale_id: number; lead_id: number } | null>(null);
   const [emitir, setEmitir] = useState<'factura' | 'proforma' | null>(null);
+  // Venta registrada con algo cobrado y sin número puesto: se dice qué pasa con
+  // la factura de ese cobro y, con «Emitir desde la cola», se emite ya (CRM#1043).
+  const [ventaConCobro, setVentaConCobro] = useState<number | null>(null);
 
   const [mode, setMode] = useState<Mode>(modoInicial || 'existing');
 
@@ -118,10 +139,24 @@ export default function RegisterSaleDialog({ open, onClose, project, onSaved, mo
   const [clientResults, setClientResults] = useState<LeadLite[]>([]);
   const [searching, setSearching] = useState(false);
   const [selectedClient, setSelectedClient] = useState<LeadLite | null>(null);
+  // El correo de la ficha (o el escrito para un cliente nuevo), para «Enviar a este correo».
+  const emailDeLaFicha = ((mode === 'existing' || mode === 'otra_gestora') ? selectedClient?.email : email)?.trim() || null;
+  const envioFactura = useEnvioFacturaAlta(emailDeLaFicha, { sinCorreoVale: true });
 
   // Documento fiscal para factura (NIF/CIF/NIE/cédula/RFC) — opcional
-  const [identificacionFiscal, setIdentificacionFiscal] = useState('');
-  const [direccionFiscal, setDireccionFiscal] = useState('');
+  // Los datos de la persona para la factura (25/11): de la ficha si es un
+  // cliente que ya existe, o los carga la gestora.
+  const [fiscales, setFiscales] = useState<DatosFiscalesEnVenta>(DATOS_FISCALES_VACIOS);
+  const porEnviar = useModoPorEnviar();
+  useEffect(() => {
+    const id = (mode === 'existing' || mode === 'otra_gestora') ? selectedClient?.id : null;
+    if (!id) { setFiscales(DATOS_FISCALES_VACIOS); return; }
+    let vivo = true;
+    client.get<Record<string, unknown>>(`/leads/${id}`)
+      .then((r) => { if (vivo) setFiscales(fiscalesDeLaFicha(r?.data)); })
+      .catch(() => { /* se cargan a mano */ });
+    return () => { vivo = false; };
+  }, [mode, selectedClient?.id]);
 
   // Venta
   const [productoId, setProductoId] = useState<number | ''>('');
@@ -132,6 +167,13 @@ export default function RegisterSaleDialog({ open, onClose, project, onSaved, mo
   const [metodo, setMetodo] = useState('transferencia');
   const [fecha, setFecha] = useState(today);
   const [notas, setNotas] = useState('');
+  // Inicio del curso pactado con el alumno (#767): con ella se programa la matrícula en Moodle.
+  const [fechaInicio, setFechaInicio] = useState('');
+  // Se ha pulsado «Registrar venta»: desde entonces, lo que falta se marca en su campo.
+  const [intentado, setIntentado] = useState(false);
+  // Obligatoria solo si el producto elegido tiene curso de Moodle (#1036).
+  const conCurso = useProductosConCurso(pid);
+  const exigeFechaInicio = algunoConCurso(conCurso, [productoId || null]);
 
   // Pagos fraccionados (cuotas). Se activan al seleccionar metodo='fraccionado'.
   // Por defecto generamos N cuotas mensuales desde la fecha de pago, distribuyendo
@@ -142,17 +184,21 @@ export default function RegisterSaleDialog({ open, onClose, project, onSaved, mo
   const [installments, setInstallments] = useState<Array<{ importe_previsto: string; fecha_vencimiento: string }>>([]);
   const [installmentsDirty, setInstallmentsDirty] = useState(false);
   const [saving, setSaving] = useState(false);
+  // El alumno ya tiene una venta de este programa (CRM#898): la que existe y
+  // lo que se iba a mandar, por si se crea igualmente.
+  const [ventaExistente, setVentaExistente] = useState<{ venta: VentaExistente; body: Record<string, unknown> } | null>(null);
+  useEffect(() => { if (!open) { setVentaExistente(null); setVentaConCobro(null); } }, [open]);
 
   useEffect(() => {
     if (!open) return;
     setMode(modoInicial || 'existing');
     setNombre(''); setEmail(''); setTelefono('');
     setClientSearch(''); setClientResults([]); setSelectedClient(null);
-    setIdentificacionFiscal('');
-    setDireccionFiscal('');
+    setFiscales(DATOS_FISCALES_VACIOS);
     setProductoId(''); setProductSearch('');
     setImporteTotal(''); setImportePagado(''); setMetodo('transferencia');
     setFecha(today); setNotas('');
+    setFechaInicio(''); setIntentado(false);
   }, [open, today]);
 
   // Si esta empresa numera al registrar, y cual seria el siguiente libre. Se
@@ -234,9 +280,7 @@ export default function RegisterSaleDialog({ open, onClose, project, onSaved, mo
 
   // Helpers para pagos fraccionados (cuotas)
   function addMonths(isoDate: string, months: number): string {
-    const d = new Date(isoDate);
-    d.setMonth(d.getMonth() + months);
-    return d.toISOString().slice(0, 10);
+    return sumarMeses(isoDate, months);
   }
   function distributeInstallments(total: number, n: number, fechaInicio: string): Array<{ importe_previsto: string; fecha_vencimiento: string }> {
     if (!isFinite(total) || total <= 0 || n < 2) return [];
@@ -279,6 +323,13 @@ export default function RegisterSaleDialog({ open, onClose, project, onSaved, mo
     ? products.filter((p) => sinTildes(p.nombre).includes(sinTildes(productSearch)))
     : products;
   const isRetroactiva = fecha < today;
+  // CRM#1337: el prospecto elegido en «cliente existente» es de otra
+  // gestora (o de una que ya no está). `activo` decide si el aviso es ámbar
+  // (puede guardarse igual) o rojo (lo recomendado es tomarlo).
+  const conflictoGestora = mode === 'existing' && selectedClient?.responsable_id
+    && selectedClient.responsable_id !== user?.id
+    ? { nombre: selectedClient.responsable_nombre || 'otra gestora', activo: selectedClient.responsable_activo !== false }
+    : null;
 
   function selectClient(c: LeadLite) {
     setSelectedClient(c);
@@ -293,7 +344,7 @@ export default function RegisterSaleDialog({ open, onClose, project, onSaved, mo
     setNombre(''); setEmail(''); setTelefono('');
   }
 
-  async function handleSave() {
+  function validarYConstruirBody(): Record<string, unknown> | null {
     // Cada aviso dice qué falta y dónde ponerlo, no solo «requerido»; y si
     // faltan varias cosas, todas de una vez (#106).
     const faltan: Falta[] = [];
@@ -306,6 +357,9 @@ export default function RegisterSaleDialog({ open, onClose, project, onSaved, mo
     if ((mode === 'new' || mode === 'sin_gestora') && !nombre.trim()) {
       faltan.push({ title: 'Falta el nombre del cliente', description: 'Escríbelo en «Nombre del cliente».', que: 'el nombre en «Nombre del cliente»' });
     }
+    // Un NIF de relleno o con la letra mal no se guarda (CRM#1396).
+    const nifMal = errorDelNif(fiscales);
+    if (nifMal) faltan.push({ title: 'Revisa el documento de la persona', description: nifMal, que: 'un documento válido en «Documento (NIF / DNI / pasaporte)»' });
     if (mode === 'new' && !email.trim() && !telefono.trim()) {
       faltan.push({ title: 'Falta una forma de contacto', description: 'Pon el email o el teléfono del cliente: al menos uno de los dos.', que: 'el email o el teléfono' });
     }
@@ -316,97 +370,143 @@ export default function RegisterSaleDialog({ open, onClose, project, onSaved, mo
     if (!totalNum || totalNum <= 0) {
       faltan.push({ title: 'Falta el importe total', description: 'Escribe en «Importe total» una cantidad mayor que 0.', que: 'el importe en «Importe total»' });
     }
+    const sinFechaInicio = faltaFechaInicio(fechaInicio, exigeFechaInicio);
+    if (sinFechaInicio) faltan.push(sinFechaInicio);
+    setIntentado(true);
     const falta = avisoDeLoQueFalta(faltan);
-    if (falta) { toast(falta); return; }
+    if (falta) { toast(falta); return null; }
+    const faltaEnvio = envioFactura.falta();
+    if (faltaEnvio) { toast({ ...faltaEnvio, variant: 'destructive' }); return null; }
     const pagadoNum = importePagado === '' ? totalNum : parseFloat(importePagado);
+    // «Por enviar» (ISEIE): con cobro, la factura sale con estos datos y administración la verifica.
     if (pagadoNum < 0 || pagadoNum > totalNum) {
-      toast({ title: 'El importe pagado no cuadra', description: `Tiene que estar entre 0 y el importe total (${totalNum.toFixed(2)}). Si lo dejas vacío, se toma el total.`, variant: 'destructive' }); return;
+      toast({ title: 'El importe pagado no cuadra', description: `Tiene que estar entre 0 y el importe total (${totalNum.toFixed(2)}). Si lo dejas vacío, se toma el total.`, variant: 'destructive' }); return null;
     }
     // Validación específica de cuotas
     if (metodo === 'fraccionado') {
       if (installments.length < 2) {
         toast({ title: 'Cuotas requeridas', description: 'Configura al menos 2 cuotas o cambia el método.', variant: 'destructive' });
-        return;
+        return null;
       }
       if (installmentsMismatch) {
         toast({ title: 'Las cuotas no suman el total', description: `Suma actual: ${installmentsSum.toFixed(2)} · Total: ${totalNum.toFixed(2)}`, variant: 'destructive' });
-        return;
+        return null;
       }
       for (const [i, it] of installments.entries()) {
         const imp = parseFloat(it.importe_previsto);
         if (!isFinite(imp) || imp <= 0) {
           toast({ title: `A la cuota ${i + 1} le falta el importe`, description: 'Cada cuota necesita un importe mayor que 0. Corrígelo en el plan de cuotas.', variant: 'destructive' });
-          return;
+          return null;
         }
         if (!it.fecha_vencimiento) {
           toast({ title: `A la cuota ${i + 1} le falta la fecha`, description: 'Elige su vencimiento en el plan de cuotas.', variant: 'destructive' });
-          return;
+          return null;
         }
       }
     }
 
+    const body: Record<string, unknown> = {
+      project_id: pid,
+      producto_interes_id: productoId,
+      importe_total: totalNum,
+      importe_pagado: pagadoNum,
+      metodo_pago: metodo,
+      fecha_pago: fecha,
+      fecha_inicio: fechaInicio || null,
+      notas: notas.trim() || null,
+      // Sin la factura automática encendida, no va (undefined).
+      envio_factura: envioFactura.cuerpo(),
+    };
+    if (metodo === 'fraccionado' && installments.length >= 2) {
+      body.installments = installments.map(it => ({
+        importe_previsto: parseFloat(it.importe_previsto),
+        fecha_vencimiento: it.fecha_vencimiento,
+      }));
+    }
+    if (mode === 'sin_gestora') body.sin_gestora = true;
+    // De otra gestora: el prospecto elegido y, fijada en la venta, la
+    // persona que lo lleva. Fijarla importa: si manana reasignan el
+    // prospecto, la venta tiene que seguir siendo de quien la hizo.
+    if (mode === 'otra_gestora' && selectedClient) {
+      body.lead_id = selectedClient.id;
+      if (selectedClient.responsable_id) body.vendedora_id = selectedClient.responsable_id;
+    }
+    if (mode === 'existing' && selectedClient) {
+      body.lead_id = selectedClient.id;
+    } else {
+      body.nombre = nombre.trim();
+      body.email = email.trim() || null;
+      body.telefono = telefono.trim() || null;
+    }
+    if (fiscales.nif.trim()) body.identificacion_fiscal = fiscales.nif.trim();
+    if (fiscales.direccion.trim()) body.direccion_fiscal = fiscales.direccion.trim();
+    const datosFiscales = aDatosFiscales(fiscales);
+    if (datosFiscales) body.datos_fiscales = datosFiscales;
+    return body;
+  }
+
+  /**
+   * `tomar`: «Asignármela y registrar la venta» (CRM#1337) — el prospecto es
+   * de otra gestora (o de una que ya no está) y quien registra se lo queda,
+   * en el mismo paso que la venta.
+   */
+  async function handleSave(opciones: { tomar?: boolean } = {}) {
+    const body = validarYConstruirBody();
+    if (!body) return;
+    if (opciones.tomar) {
+      body.tomar_prospecto = true;
+      if (user?.id) body.vendedora_id = user.id;
+    }
     setSaving(true);
     try {
-      const body: Record<string, unknown> = {
-        project_id: pid,
-        producto_interes_id: productoId,
-        importe_total: totalNum,
-        importe_pagado: pagadoNum,
-        metodo_pago: metodo,
-        fecha_pago: fecha,
-        notas: notas.trim() || null,
-      };
-      if (metodo === 'fraccionado' && installments.length >= 2) {
-        body.installments = installments.map(it => ({
-          importe_previsto: parseFloat(it.importe_previsto),
-          fecha_vencimiento: it.fecha_vencimiento,
-        }));
-      }
-      if (mode === 'sin_gestora') body.sin_gestora = true;
-      // De otra gestora: el prospecto elegido y, fijada en la venta, la
-      // persona que lo lleva. Fijarla importa: si manana reasignan el
-      // prospecto, la venta tiene que seguir siendo de quien la hizo.
-      if (mode === 'otra_gestora' && selectedClient) {
-        body.lead_id = selectedClient.id;
-        if (selectedClient.responsable_id) body.vendedora_id = selectedClient.responsable_id;
-      }
-      if (mode === 'existing' && selectedClient) {
-        body.lead_id = selectedClient.id;
-      } else {
-        body.nombre = nombre.trim();
-        body.email = email.trim() || null;
-        body.telefono = telefono.trim() || null;
-      }
-      if (identificacionFiscal.trim()) {
-        body.identificacion_fiscal = identificacionFiscal.trim();
-      }
-      if (direccionFiscal.trim()) {
-        body.direccion_fiscal = direccionFiscal.trim();
-      }
-      const res = await client.post<{ sale_id: number; lead_id: number; retroactiva: boolean; duplicado: boolean }>('/ventas', body);
-      const data = res.data;
-      const desc = mode === 'existing'
-        ? `Venta añadida al cliente existente${data.retroactiva ? ' (histórica)' : ''}`
-        : (data.retroactiva ? `Venta histórica registrada (${fecha})${data.duplicado ? ' — sobre cliente existente' : ''}` : `Venta registrada${data.duplicado ? ' — sobre cliente existente' : ''}`);
-      toast({ title: 'Venta creada', description: desc });
-      onSaved?.(data);
-      // Con numeracion al registrar, la venta no se cierra todavia: se ofrece
-      // ponerle el numero y emitir. Sin ella, como siempre — el cobro se queda
-      // en la cola de facturacion, que es el freno del 14/09.
-      // Con numero escrito se emite ya, sin preguntar otra vez: el numero se
-      // puso arriba a proposito. Vacio = se deja en la cola de facturacion.
-      if (numero.trim()) {
-        const sinCobro = Number(pagadoNum) <= 0;
-        setCreada({ sale_id: data.sale_id, lead_id: data.lead_id });
-        setEmitir(sinCobro ? 'proforma' : 'factura');
-      } else {
-        onClose();
-      }
+      await registrar(body);
     } catch (err: unknown) {
+      // Ya tiene una venta de este programa: se pregunta, no se crea a ciegas.
+      const ya = ventaYaExistente(err);
+      if (ya) {
+        setVentaExistente({ venta: ya, body });
+        return;
+      }
       const e = err as { data?: { error?: string }; message?: string };
       toast({ title: 'No se pudo registrar la venta', description: e?.data?.error || e?.message, variant: 'destructive' });
     } finally {
       setSaving(false);
+    }
+  }
+
+  async function registrar(body: Record<string, unknown>) {
+    const res = await client.post<{ sale_id: number; lead_id: number; retroactiva: boolean; duplicado: boolean }>('/ventas', body);
+    const data = res.data;
+    const desc = mode === 'existing'
+      ? `Venta añadida al cliente existente${data.retroactiva ? ' (histórica)' : ''}`
+      : (data.retroactiva ? `Venta histórica registrada (${fecha})${data.duplicado ? ' — sobre cliente existente' : ''}` : `Venta registrada${data.duplicado ? ' — sobre cliente existente' : ''}`);
+    toast({ title: 'Venta creada', description: desc });
+    onSaved?.(data);
+    // Con numeracion al registrar, la venta no se cierra todavia: se ofrece
+    // ponerle el numero y emitir. Sin ella, como siempre — el cobro se queda
+    // en la cola de facturacion, que es el freno del 14/09.
+    // Con numero escrito se emite ya, sin preguntar otra vez: el numero se
+    // puso arriba a proposito. Vacio = se deja en la cola de facturacion.
+    if (numero.trim()) {
+      const sinCobro = Number(body.importe_pagado) <= 0;
+      setCreada({ sale_id: data.sale_id, lead_id: data.lead_id });
+      setEmitir(sinCobro ? 'proforma' : 'factura');
+    } else if (Number(body.importe_pagado) > 0 && data?.sale_id) {
+      setVentaConCobro(data.sale_id);
+    } else {
+      onClose();
+    }
+  }
+
+  // «Crear otra venta igualmente»: lo mismo, con `forzar`. El servidor apunta quién.
+  async function crearIgualmente() {
+    if (!ventaExistente) return;
+    try {
+      await registrar({ ...ventaExistente.body, forzar: true });
+      setVentaExistente(null);
+    } catch (err: unknown) {
+      const e = err as { data?: { error?: string }; message?: string };
+      toast({ title: 'No se pudo registrar la venta', description: e?.data?.error || e?.message, variant: 'destructive' });
     }
   }
 
@@ -433,6 +533,27 @@ export default function RegisterSaleDialog({ open, onClose, project, onSaved, mo
           }}
         />
       </Suspense>
+    );
+  }
+
+  if (ventaConCobro) {
+    return (
+      <Portal>
+        <div className="fixed inset-0 z-[80] flex items-center justify-center p-4">
+          <div className="fixed inset-0 bg-black/60 backdrop-blur-sm" onClick={onClose} />
+          <div role="dialog" aria-modal="true" className="relative bg-card rounded-lg border border-border w-full max-w-md p-5 space-y-3">
+            <div className="flex items-center justify-between">
+              <h3 className="font-semibold text-base">Venta registrada</h3>
+              <button onClick={onClose} aria-label="Cerrar" className="p-1 rounded hover:bg-muted text-muted-foreground"><X size={18} /></button>
+            </div>
+            <EmitirFacturaCobro conversionId={ventaConCobro} />
+            <QueEsCadaUna />
+            <div className="flex justify-end">
+              <button type="button" onClick={onClose} className="h-9 px-4 rounded-md border border-border bg-card text-sm font-semibold hover:bg-muted">Cerrar</button>
+            </div>
+          </div>
+        </div>
+      </Portal>
     );
   }
 
@@ -539,12 +660,33 @@ export default function RegisterSaleDialog({ open, onClose, project, onSaved, mo
                     )}
                   </div>
                 ) : (
-                  <div className="bg-success-soft border border-success/30 rounded-md p-3 flex items-start gap-3">
-                    <UserCheck size={20} weight="duotone" className="text-success flex-shrink-0 mt-0.5" />
+                  <div className={`rounded-md border p-3 flex items-start gap-3 ${
+                    conflictoGestora
+                      ? (conflictoGestora.activo ? 'bg-warning-soft border-warning/30' : 'bg-destructive-soft border-destructive/30')
+                      : 'bg-success-soft border-success/30'
+                  }`}>
+                    <UserCheck size={20} weight="duotone" className={`flex-shrink-0 mt-0.5 ${
+                      conflictoGestora ? (conflictoGestora.activo ? 'text-warning' : 'text-destructive') : 'text-success'
+                    }`} />
                     <div className="min-w-0 flex-1">
                       <p className="text-sm font-semibold truncate">{selectedClient.nombre || 'Sin nombre'}</p>
                       <p className="text-secundario text-muted-foreground truncate">{selectedClient.email || '—'} {selectedClient.telefono ? `· ${selectedClient.telefono}` : ''}</p>
-                      <p className="text-secundario text-success-soft-foreground mt-0.5">Cliente seleccionado — se le añadirá una nueva venta.</p>
+                      {conflictoGestora ? (
+                        <>
+                          <p className={`text-secundario mt-0.5 ${conflictoGestora.activo ? 'text-warning-soft-foreground' : 'text-destructive-soft-foreground'}`}>
+                            Esta alumna es de <strong>{conflictoGestora.nombre}</strong>
+                            {conflictoGestora.activo
+                              ? ': la venta saldrá a su nombre.'
+                              : ', que ya no está activa: la venta saldría a su nombre si no la tomas.'}
+                          </p>
+                          <button type="button" onClick={() => handleSave({ tomar: true })} disabled={saving}
+                            className="mt-1.5 h-8 px-3 rounded-md bg-primary text-primary-foreground text-xs font-semibold hover:bg-primary/90 disabled:opacity-50">
+                            Asignármela y registrar la venta
+                          </button>
+                        </>
+                      ) : (
+                        <p className="text-secundario text-success-soft-foreground mt-0.5">Cliente seleccionado — se le añadirá una nueva venta.</p>
+                      )}
                     </div>
                     <button type="button" onClick={clearSelectedClient} className="text-secundario text-muted-foreground hover:text-foreground underline flex-shrink-0">
                       Cambiar
@@ -593,7 +735,7 @@ export default function RegisterSaleDialog({ open, onClose, project, onSaved, mo
                             <p className="font-medium truncate">{c.nombre || 'Sin nombre'}</p>
                             <p className="text-[11px] text-muted-foreground truncate">
                               {c.email || '—'} {c.telefono ? `· ${c.telefono}` : ''}
-                              {' · '}{c.responsable_nombre || 'sin gestora'}
+                              {' · '}{c.responsable_id ? <NombreGestora id={c.responsable_id} nombre={c.responsable_nombre || 'sin gestora'} /> : 'sin gestora'}
                             </p>
                           </button>
                         ))}
@@ -608,7 +750,7 @@ export default function RegisterSaleDialog({ open, onClose, project, onSaved, mo
                       <p className="text-secundario text-muted-foreground truncate">{selectedClient.email || '—'} {selectedClient.telefono ? `· ${selectedClient.telefono}` : ''}</p>
                       {selectedClient.responsable_nombre ? (
                         <p className="text-secundario text-info-soft-foreground mt-0.5">
-                          Esta venta será de <strong>{selectedClient.responsable_nombre}</strong>, que es quien lleva el prospecto.
+                          Esta venta será de <strong>{selectedClient.responsable_id ? <NombreGestora id={selectedClient.responsable_id} nombre={selectedClient.responsable_nombre} /> : selectedClient.responsable_nombre}</strong>, que es quien lleva el prospecto.
                         </p>
                       ) : (
                         <p className="text-secundario text-warning-soft-foreground mt-0.5">
@@ -670,28 +812,8 @@ export default function RegisterSaleDialog({ open, onClose, project, onSaved, mo
 
             {/* Datos fiscales (opcionales, común a ambos modos) */}
             <div className="space-y-2">
-              <Field label="Identificación fiscal (opcional)" htmlFor="venta-identificacion">
-                <input autoComplete="off"
-                  id="venta-identificacion"
-                  value={identificacionFiscal}
-                  onChange={(e) => setIdentificacionFiscal(e.target.value)}
-                  placeholder="NIF / CIF / NIE / Cédula / RFC…"
-                  maxLength={50}
-                  className={inputClass}
-                />
-              </Field>
-              <Field label="Dirección fiscal (opcional)" htmlFor="venta-direccion"
-                hint="Los dos datos fiscales son para emitir factura. Si no los tienes, déjalos vacíos.">
-                <textarea autoComplete="off"
-                  id="venta-direccion"
-                  value={direccionFiscal}
-                  onChange={(e) => setDireccionFiscal(e.target.value)}
-                  placeholder="Calle, número, piso · Código postal · Ciudad · Provincia · País"
-                  maxLength={500}
-                  rows={2}
-                  className={textareaClass}
-                />
-              </Field>
+              <DatosFiscalesVenta value={fiscales} onChange={setFiscales} idBase="venta-fiscales"
+                obligatorios={porEnviar === true && (importePagado === '' || parseFloat(importePagado) > 0)} />
 
               {/* EL NUMERO DE FACTURA, AQUI.
                   Diego, 25/09: «no veo donde poner la factura aqui la
@@ -717,7 +839,7 @@ export default function RegisterSaleDialog({ open, onClose, project, onSaved, mo
                     />
                   </Field>
                   <p className="mt-1.5 px-1 text-secundario text-warning-soft-foreground">
-                    Comprueba la numeración en el Excel de facturación antes de emitir.
+                    ⚠ {NUMERO_LO_DA_EL_CRM}
                   </p>
                 </div>
               )}
@@ -760,9 +882,13 @@ export default function RegisterSaleDialog({ open, onClose, project, onSaved, mo
                         ? <span className="text-warning-soft-foreground">No hay ninguna formación con ese texto. Prueba con menos palabras.</span>
                         : productoId
                           ? 'Formación elegida.'
-                          : `${productosFiltrados.length} formación${productosFiltrados.length === 1 ? '' : 'es'} — elige una en la lista de arriba.`}
+                          : `${productosFiltrados.length} ${productosFiltrados.length === 1 ? 'formación' : 'formaciones'} — elige una en la lista de arriba.`}
                 </p>
               </div>
+
+              <FechaInicioCurso id="venta-fecha-inicio" value={fechaInicio}
+                onChange={setFechaInicio} intentado={intentado}
+                required={exigeFechaInicio} sinProducto={!productoId} />
 
               <FilaCampos>
                 <Field label="Importe total" required htmlFor="venta-importe-total">
@@ -856,6 +982,10 @@ export default function RegisterSaleDialog({ open, onClose, project, onSaved, mo
                 </div>
               )}
 
+              {envioFactura.visible && (
+                <EnvioFacturaCampos value={envioFactura.envio} onChange={envioFactura.setEnvio}
+                  emailFicha={emailDeLaFicha} idBase="registrar-envio-factura" sinCorreoVale />
+              )}
               <Field label="Notas (opcional)" htmlFor="venta-notas">
                 <textarea autoComplete="off" id="venta-notas" value={notas} onChange={(e) => setNotas(e.target.value)} rows={2}
                   placeholder="Comentarios sobre la venta…"
@@ -869,13 +999,19 @@ export default function RegisterSaleDialog({ open, onClose, project, onSaved, mo
               className="h-9 px-4 rounded-md border border-border bg-card text-sm font-medium hover:bg-muted disabled:opacity-50">
               Cancelar
             </button>
-            <button onClick={handleSave} disabled={saving}
+            <button onClick={() => handleSave()} disabled={saving}
               className="h-9 px-4 rounded-md bg-primary text-primary-foreground text-sm font-semibold hover:bg-primary/90 disabled:opacity-50">
               {saving ? 'Guardando…' : 'Registrar venta'}
             </button>
           </div>
         </div>
       </div>
+      <VentaYaExisteAviso
+        venta={ventaExistente?.venta ?? null}
+        onCancelar={() => setVentaExistente(null)}
+        onCrearIgualmente={crearIgualmente}
+        onCobroApuntado={() => { setVentaExistente(null); onClose(); }}
+      />
     </Portal>
   );
 }

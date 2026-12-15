@@ -1,13 +1,12 @@
 import * as userService from './user.service.js';
 import * as userModel from './user.model.js';
-import { createUserSchema, updateUserSchema, listUsersSchema, adminSetPasswordSchema, buscarUsersSchema, confirmarCorreoSchema } from './user.validation.js';
-import { pedirCodigo, confirmarCodigo } from './cambio-de-correo.js';
+import { createUserSchema, updateUserSchema, listUsersSchema, adminSetPasswordSchema, buscarUsersSchema } from './user.validation.js';
 import { veTodoElCrm, campusDeLaPersona, campusParaRecortar } from '../../shared/utils/ambito.js';
 import { AppError } from '../../shared/utils/AppError.js';
 import { saveLocal, getLocal, deleteLocal } from '../../shared/services/localStorage.service.js';
 import crypto from 'crypto';
 import { tienePermiso } from '../../shared/middleware/permissions.js';
-import { alcanceDeLider } from '../../shared/utils/roles.js';
+import { alcanceDeLider, tieneRol, ROLES_DE_TUTOR } from '../../shared/utils/roles.js';
 
 /**
  * A quién ve en Usuarios quien pregunta (Diego, 04/11: «el project manager ve
@@ -35,7 +34,12 @@ export async function list(req, res, next) {
       throw new AppError(parsed.error.errors[0].message, 400, 'VALIDATION_ERROR');
     }
     const { alcance, ...filtros } = parsed.data;
-    const soloIds = alcance === 'comercial' ? await alcanceDeLider(req.user) : null;
+    let soloIds = alcance === 'comercial' ? await alcanceDeLider(req.user) : null;
+    // Sin «Ver usuarios», solo por «Ver a su equipo» (CRM#1105): ella y su equipo,
+    // pida lo que pida. Nunca la lista entera de sus campus.
+    if (!(await tienePermiso(req, 'users.view'))) {
+      soloIds = (await alcanceDeLider(req.user)) || [Number(req.user.userId)];
+    }
     const result = await userService.list({ ...filtros, campus: await campusDeLaLista(req), soloIds });
     res.json({
       success: true,
@@ -120,24 +124,6 @@ export async function create(req, res, next) {
   } catch (err) { next(err); }
 }
 
-/**
- * POST /api/users/:id/email/confirmar — el código que le llegó a la persona a
- * su dirección nueva (#211). El mismo permiso que cambiarle el correo (#248).
- */
-export async function confirmarCorreo(req, res, next) {
-  try {
-    const id = parseInt(req.params.id);
-    if (isNaN(id)) throw new AppError('ID invalido', 400, 'INVALID_ID');
-    if (!(await tienePermiso(req, 'users.empresas'))) {
-      throw new AppError('Solo un superadmin puede cambiar el correo de otro usuario', 403, 'FORBIDDEN');
-    }
-    const parsed = confirmarCorreoSchema.safeParse(req.body);
-    if (!parsed.success) throw new AppError(parsed.error.errors[0].message, 400, 'VALIDATION_ERROR');
-    const r = await confirmarCodigo({ userId: id, codigo: parsed.data.codigo, porUserId: req.user.userId, ip: req.ip });
-    res.json({ success: true, data: r });
-  } catch (err) { next(err); }
-}
-
 export async function update(req, res, next) {
   try {
     const id = parseInt(req.params.id);
@@ -148,7 +134,7 @@ export async function update(req, res, next) {
     }
     // El correo de otro, solo el super admin (#248). Un admin que lo mande se
     // lleva un 403 aunque la pantalla no se lo ofrezca: no basta con ocultarlo.
-    const { email, reenviarEnlace, conCodigo, ...resto } = parsed.data;
+    const { email, reenviarEnlace, ...resto } = parsed.data;
     if (email !== undefined && !(await tienePermiso(req, 'users.empresas'))) {
       throw new AppError('Solo un superadmin puede cambiar el correo de otro usuario', 403, 'FORBIDDEN');
     }
@@ -178,21 +164,28 @@ export async function update(req, res, next) {
       // Y nada de lo que gane puede faltarle a quien lo cambia (QA, punto 7).
       await exigirQueNoDeMasDeLoQueTiene(req.user, id, { role: resto.role, roles_extra: resto.roles_extra });
     }
-    // El correo va primero: si choca con el de otro (409), no se guarda nada a medias.
-    // Con `conCodigo` (#211) todavía no cambia: le llega un código a la dirección
-    // nueva, y entra cuando alguien lo mete en POST /users/:id/email/confirmar.
-    const correo = email !== undefined && conCodigo === true
-      ? { pendiente: true, ...(await pedirCodigo({ userId: id, emailNuevo: email, porUserId: req.user.userId, ip: req.ip })) }
-      : email !== undefined
-      ? await userService.cambiarCorreo(id, email, {
-        reenviarEnlace: reenviarEnlace === true, porUserId: req.user.userId, ip: req.ip,
-        // El rol con el que se va a guardar, para el freno de tutores (#262).
-        rolFinal: resto.role ?? null,
-      })
-      : null;
-    const user = Object.keys(resto).length
+    // El correo se COMPRUEBA primero y se CAMBIA al final (#262). Si choca con el
+    // de otro (409), no se guarda nada; y si lo que falla es el resto, el correo
+    // tampoco ha cambiado. Antes iba primero entero: con un fallo después, la
+    // pantalla decía «error» y la persona ya entraba con otro correo, sin sus
+    // refresh tokens y con el aviso mandado a la dirección vieja.
+    if (email !== undefined) {
+      await userService.comprobarCambioDeCorreo(id, email, { porUserId: req.user.userId });
+    }
+    let user = Object.keys(resto).length
       ? await userService.update(id, resto, { porUserId: req.user?.userId ?? null })
       : await userService.getById(id);
+    // Al momento y sin código (Diego, 06/11, #688): el código es solo para quien
+    // cambia el suyo desde «Mi perfil».
+    const correo = email !== undefined
+      ? await userService.cambiarCorreo(id, email, {
+        reenviarEnlace: reenviarEnlace === true, porUserId: req.user.userId, ip: req.ip,
+        // El freno de tutores mira el rol de antes y el de después (#262): aquí
+        // el rol nuevo ya está guardado.
+        rolFinal: resto.role ?? null, rolAntes: antes?.role ?? null,
+      })
+      : null;
+    if (correo?.cambiado) user = { ...user, email: correo.email };
 
     // Si el cambio de rol le quita WhatsApp, se le desvincula el numero — pero
     // sus conversaciones se quedan. El numero es suyo y no puede seguir
@@ -251,7 +244,12 @@ export async function setPassword(req, res, next) {
     // superadmin, a cualquiera; el resto, solo a tutores de sus campus.
     if (req.user?.role !== 'superadmin') {
       const destino = await userModel.findById(id);
-      if (!destino || destino.role !== 'tutor') {
+      // Cualquier tutor: también la redactora y quien lo es por un rol extra (Diego,
+      // 09/12: «los admin no pueden cambiar la contraseña»). Nunca a quien además dirige.
+      const suyos = destino ? [destino.role, ...(destino.roles_extra || [])] : [];
+      const esTutor = suyos.some((r) => ROLES_DE_TUTOR.includes(r));
+      const dirige = suyos.some((r) => ['superadmin', 'admin', 'soporte'].includes(r));
+      if (!esTutor || dirige) {
         throw new AppError('Un admin solo puede cambiar la contraseña de un tutor', 403, 'FORBIDDEN');
       }
       const { campusDeLaPersona } = await import('../../shared/utils/ambito.js');
@@ -395,6 +393,12 @@ const AVISOS = [
     detalle: 'Cuando cambia de estado una tarea que llevas, supervisas o creaste (si se mueve varias veces seguidas, un solo correo).' },
   { aviso: 'tareas_resumen', titulo: 'Tu resumen de tareas',
     detalle: 'De lunes a viernes por la tarde: lo que hiciste hoy en el tablero y lo que te falta.' },
+  // Consultas de alumnos (#769), en consultas.plazos.js. Solo administración.
+  { aviso: 'consulta_fuera_de_plazo', titulo: 'Consulta fuera de plazo',
+    detalle: 'Cuando la consulta de un alumno de tus campus pasa el plazo sin respuesta del tutor. Solo administración.' },
+  // Entregas sin corregir (#769), en tutores/tutor.entregasAdministracion.js. Solo administración.
+  { aviso: 'entregas_fuera_de_plazo', titulo: 'Entregas sin corregir fuera de plazo',
+    detalle: 'Cuando una entrega de un alumno de tus campus sigue sin corregir pasado el plazo, o es de un curso sin tutora en el CRM. Solo administración.' },
 ];
 
 export async function misAvisos(req, res, next) {
@@ -427,5 +431,80 @@ export async function cambiarMiAviso(req, res, next) {
         [req.user.userId, aviso]);
     }
     res.json({ success: true, data: { aviso, encendido: Boolean(encendido) } });
+  } catch (err) { next(err); }
+}
+
+/**
+ * GET /api/users/brevo-bloqueos — quién del equipo tiene el correo bloqueado en
+ * Brevo (migración 290), para la marca de la lista y de la ficha. Con el mismo
+ * recorte que la lista. `activo` dice si la vigilancia está encendida: apagada,
+ * el botón de desbloquear no tiene sentido.
+ */
+export async function brevoBloqueos(req, res, next) {
+  try {
+    const { abiertos } = await import('./brevo-bloqueos.js');
+    const { bloqueadosActivo } = await import('../../shared/services/brevo-bloqueados.service.js');
+    const activo = bloqueadosActivo();
+    const bloqueos = activo ? await abiertos({ campus: await campusDeLaLista(req) }) : [];
+    res.json({ success: true, data: { activo, bloqueos } });
+  } catch (err) { next(err); }
+}
+
+/** DELETE /api/users/:id/brevo-bloqueo — «Desbloquear en Brevo» (permiso users.brevo_desbloquear). */
+export async function desbloquearBrevo(req, res, next) {
+  try {
+    const id = parseInt(req.params.id);
+    if (isNaN(id)) throw new AppError('ID invalido', 400, 'INVALID_ID');
+    await exigirPersonaDeSusCampus(req, id);
+    const { desbloquear } = await import('./brevo-bloqueos.js');
+    res.json({ success: true, data: await desbloquear({ userId: id, porQuien: req.user?.userId }) });
+  } catch (err) { next(err); }
+}
+
+// ===== CAMBIO DE CORREO EN LA FICHA (#1199) =====
+
+/**
+ * La persona tiene que ser de alguno de los campus de quien mira (o ser él
+ * mismo). Superadmin y soporte, cualquiera. A diferencia de la ficha, aquí no
+ * se abre a quien tenga «Editar usuarios»: el permiso es de soporte y un admin
+ * que lo reciba como excepción actúa en lo suyo (`exigirCampusSuyo`). Fuera de
+ * sus campus, o si no existe, 404: no se confirma que haya alguien con ese id.
+ * La de un superadmin, solo otro superadmin (o él mismo).
+ */
+async function exigirPersonaSuyaParaCorreo(req, id) {
+  const user = await userModel.findById(id);
+  if (!user) throw new AppError('Usuario no encontrado', 404, 'USER_NOT_FOUND');
+  if (Number(id) === Number(req.user?.userId)) return;
+  // La cuenta de un superadmin (también como rol añadido) solo la mira otro
+  // superadmin: ni soporte, que ve el CRM entero, ni un admin con la
+  // excepción. Para los demás, no existe.
+  if (tieneRol(user, 'superadmin') && !tieneRol(req.user, 'superadmin')) {
+    throw new AppError('Usuario no encontrado', 404, 'USER_NOT_FOUND');
+  }
+  const campus = await campusParaRecortar(req);
+  if (!campus) return;
+  const suyos = await campusDeLaPersona(id);
+  if (!suyos.some((c) => campus.includes(c))) throw new AppError('Usuario no encontrado', 404, 'USER_NOT_FOUND');
+}
+
+/** GET /api/users/:id/cambios-de-correo — el pendiente y el historial (permiso users.cambios_correo). */
+export async function cambiosDeCorreo(req, res, next) {
+  try {
+    const id = parseInt(req.params.id);
+    if (isNaN(id)) throw new AppError('ID invalido', 400, 'INVALID_ID');
+    await exigirPersonaSuyaParaCorreo(req, id);
+    const { cambiosDeLaPersona } = await import('./cambio-de-correo.js');
+    res.json({ success: true, data: await cambiosDeLaPersona(id) });
+  } catch (err) { next(err); }
+}
+
+/** POST /api/users/:id/cambios-de-correo/anular — deja sin efecto el pendiente. */
+export async function anularCambioDeCorreo(req, res, next) {
+  try {
+    const id = parseInt(req.params.id);
+    if (isNaN(id)) throw new AppError('ID invalido', 400, 'INVALID_ID');
+    await exigirPersonaSuyaParaCorreo(req, id);
+    const { anularPendiente } = await import('./cambio-de-correo.js');
+    res.json({ success: true, data: await anularPendiente({ userId: id, porUserId: req.user?.userId, ip: req.ip }) });
   } catch (err) { next(err); }
 }

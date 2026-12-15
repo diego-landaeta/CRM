@@ -3,6 +3,7 @@ import { useParams, Link } from 'react-router-dom';
 import DOMPurify from 'dompurify';
 import { useProject } from '@/shared/hooks/useProject';
 import { getProduct } from '../api/products.api';
+import { precioDe } from '../lib/precio';
 import DossierPanel from '../components/DossierPanel';
 import { Button } from '@/shared/components/ui/button';
 import {
@@ -64,10 +65,10 @@ const SECTION_LABELS: Array<{ key: keyof Product; label: string }> = [
 function MetaPill({ icon: Icon, label, value }: { icon: any; label: string; value: any }) {
   if (value == null || value === '') return null;
   return (
-    <div className="flex items-center gap-2 px-3 py-1.5 rounded-md bg-muted/50 border border-border text-xs">
+    <div className="flex max-w-full min-w-0 items-center gap-2 px-3 py-1.5 rounded-md bg-muted/50 border border-border text-xs">
       <Icon size={13} weight="bold" className="text-muted-foreground" />
       <span className="text-muted-foreground">{label}:</span>
-      <span className="font-semibold">{String(value)}</span>
+      <span className="min-w-0 font-semibold [overflow-wrap:anywhere]">{String(value)}</span>
     </div>
   );
 }
@@ -95,7 +96,7 @@ function ConvocatoriaCard({ product }: { product: Product }) {
   const tono = alerta
     ? 'bg-destructive/10 border-destructive/40'
     : aviso
-      ? 'bg-amber-50 dark:bg-amber-950/20 border-amber-300 dark:border-amber-900'
+    ? 'bg-warning-soft border-warning/30'
       : 'bg-card border-border';
 
   return (
@@ -105,14 +106,14 @@ function ConvocatoriaCard({ product }: { product: Product }) {
         <span className="font-semibold uppercase tracking-wide text-[11px] text-muted-foreground">
           Convocatoria
         </span>
-        {(alerta || aviso) && <Warning size={14} weight="fill" className={alerta ? 'text-destructive' : 'text-amber-600'} />}
+        {(alerta || aviso) && <Warning size={14} weight="fill" className={alerta ? 'text-destructive' : 'text-warning'} />}  
       </div>
 
       {llevaPlazas && (
         <div>
           <span className="font-semibold text-sm">{Math.max(libres, 0)}</span>{' '}
           {libres === 1 ? 'plaza libre' : 'plazas libres'} de {product.plazas_totales}
-          <span className="text-muted-foreground"> · {product.plazas_ocupadas} ocupadas</span>
+          <span className="text-muted-foreground"> · {product.plazas_ocupadas} {Number(product.plazas_ocupadas) === 1 ? 'ocupada' : 'ocupadas'}</span>
           {/* Sobrevendida: se dice, no se esconde. Enseñar un 0 tranquilo cuando
               hay más matrículas que plazas es como se descubre tarde. */}
           {libres < 0 && (
@@ -173,18 +174,39 @@ export default function ProductDetailPage() {
   const projectId = activeProject?.id;
   const [product, setProduct] = useState<Product | null>(null);
   const [loading, setLoading] = useState(true);
+  // Un 500 no es un producto que no existe (QA de la #1411): se dice y se reintenta.
+  const [fallo, setFallo] = useState<string | null>(null);
+  const [intento, setIntento] = useState(0);
+  // Solo un entero positivo es un producto (gemela de CRM-ISEIE#653): con otra
+  // palabra en la dirección se pedía `GET /api/products/NaN`.
+  const idValido = /^[1-9]\d*$/.test(String(id || ''));
 
   useEffect(() => {
     if (!projectId || !id) return;
+    if (!idValido) { setProduct(null); setLoading(false); return; }
     setLoading(true);
+    setFallo(null);
     getProduct(Number(id), projectId)
       .then((p: any) => setProduct(p))
+      .catch((e: any) => { setProduct(null); if (e?.status !== 404) setFallo(e?.message || 'Error del servidor'); })
       .finally(() => setLoading(false));
-  }, [id, projectId]);
+  }, [id, idValido, projectId, intento]);
 
   if (!projectId) return <div className="p-8 text-center text-muted-foreground">Selecciona un proyecto.</div>;
   if (loading) return <div className="p-8 text-muted-foreground">Cargando producto...</div>;
-  if (!product) return <div className="p-8 text-destructive">Producto no encontrado.</div>;
+  if (fallo) return (
+    <div role="alert" className="p-8">
+      <p className="font-semibold">No se ha podido cargar el producto</p>
+      <p className="mt-1 text-sm text-muted-foreground">El servidor ha respondido con un error ({fallo}).</p>
+      <button type="button" onClick={() => setIntento((n) => n + 1)} className="mt-3 inline-flex h-9 items-center rounded-md border border-border bg-card px-4 text-sm font-semibold hover:bg-muted">Reintentar</button>
+    </div>
+  );
+  if (!product) return (
+    <div className="p-8">
+      <p className="text-destructive">Producto no encontrado.</p>
+      <Link to="/productos" className="mt-2 inline-block text-sm text-primary hover:underline">Volver al Catálogo</Link>
+    </div>
+  );
 
   const hasMeta = !!(product.duracion || product.horas || product.num_modulos || product.modalidad || product.fecha_inicio_texto);
   const sectionsWithContent = SECTION_LABELS.filter((s) => product[s.key]);
@@ -202,10 +224,10 @@ export default function ProductDetailPage() {
           <div className="flex items-center gap-2 flex-wrap text-xs text-muted-foreground mb-1">
             {product.categoria_nombre && <span className="px-2 py-0.5 bg-muted rounded">{product.categoria_nombre}</span>}
             {product.subcategoria_nombre && <span className="px-2 py-0.5 bg-muted rounded">{product.subcategoria_nombre}</span>}
-            {product.source_type && <span className="px-2 py-0.5 bg-blue-100 dark:bg-blue-950/30 text-blue-700 dark:text-blue-300 rounded">{product.source_type}</span>}
-            {product.sku && <span className="font-mono">SKU: {product.sku}</span>}
+            {product.source_type && <span className="px-2 py-0.5 bg-info-soft text-info-soft-foreground rounded">{product.source_type}</span>}    
+            {product.sku && <span className="font-mono [overflow-wrap:anywhere]">SKU: {product.sku}</span>}
           </div>
-          <h2 className="text-xl sm:text-2xl font-semibold">{product.nombre}</h2>
+          <h2 className="text-xl sm:text-2xl font-semibold [overflow-wrap:anywhere]">{product.nombre}</h2>
           {product.descripcion && (
             <p
               className="text-muted-foreground text-sm mt-2 whitespace-pre-wrap leading-relaxed"
@@ -222,7 +244,7 @@ export default function ProductDetailPage() {
       {hasMeta && (
         <div className="flex flex-wrap gap-2">
           {product.precio != null && (
-            <MetaPill icon={Hash} label="Precio" value={`${product.precio} ${product.moneda || ''}`} />
+            <MetaPill icon={Hash} label="Precio" value={precioDe(product)} />
           )}
           <MetaPill icon={Clock} label="Duración" value={product.duracion} />
           <MetaPill icon={Clock} label="Horas" value={product.horas} />
@@ -252,11 +274,11 @@ export default function ProductDetailPage() {
 
       {/* SECCIONES extraídas por scraper / ACF */}
       {sectionsWithContent.length === 0 && otrasSecciones.length === 0 ? (
-        <div className="bg-amber-50 dark:bg-amber-950/20 border border-amber-200 dark:border-amber-900 rounded-lg p-4 text-sm">
-          <p className="text-amber-800 dark:text-amber-300">
+        <div className="bg-warning-soft border border-warning/30 rounded-lg p-4 text-sm">
+          <p className="text-warning-soft-foreground">
             Este producto no tiene secciones extraídas (Módulos, FAQs, Profesores, etc.).
           </p>
-          <p className="text-xs text-amber-700 dark:text-amber-400 mt-1">
+          <p className="text-xs text-warning-soft-foreground mt-1">
             Configura el scraper y el mapeo en <Link to="/productos/woocommerce" className="underline font-semibold">WooCommerce → Mapeo</Link> y vuelve a importar.
           </p>
         </div>

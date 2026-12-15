@@ -24,12 +24,16 @@ router.use(verifyToken);
 router.get('/facturacion-al-dia',     puede('facturas.view'), projectAccess, ctrl.facturacionAlDia);
 router.put('/facturacion-al-dia',     puede('facturas.cola'), projectAccess, ctrl.setFacturacionAlDia);
 router.post('/cola/generar',          puede('facturas.cola'), campusDelCuerpo, ctrl.generarDeCola);
+// Los cobros de UNA venta que esperan en la cola: «Emitir ya la factura de este
+// cobro» al registrar la venta o el cobro (CRM#1043). La emisión es la de arriba.
+router.get('/cola/venta/:conversionId', puede('facturas.view'), ventaDelParametro, ctrl.cobrosDeVentaEnCola);
 router.post('/cola/emitir-hasta',     puede('facturas.cola'), campusDelCuerpo, ctrl.emitirColaHasta);
 router.get('/',                       puede('facturas.view'), ctrl.list);
 router.get('/stats',                  puede('facturas.view'), ctrl.stats);
 // Que numero tocaria ahora. Va ANTES de '/:id' para que «siguiente-numero» no
 // se lea como el id de una factura.
-router.get('/siguiente-numero',       puede('facturas.view'), ctrl.siguienteNumero);
+// Solo de un campus de quien pide: dice las anuladas con su motivo (CRM#793).
+router.get('/siguiente-numero',       puede('facturas.view'), projectAccess, ctrl.siguienteNumero);
 router.get('/ventas-sin-factura',     puede('facturas.view'), ctrl.ventasSinFactura);
 router.get('/regimenes',              puede('facturas.view'), ctrl.listRegimenes);
 router.get('/resolve-regimen',        puede('facturas.view'), ctrl.resolveRegimen);
@@ -55,6 +59,8 @@ router.get('/lead-fiscal/:leadId',    puede('facturas.view'), prospectoDelParame
 router.get('/by-conversion/:conversionId', puede('facturas.view'), ventaDelParametro, ctrl.byConversion);
 router.get('/:id',                    puede('facturas.view'), facturaDeSuCampus, ctrl.getOne);
 router.post('/',                      puede('facturas.create'), campusDelCuerpo, ctrl.create);
+// Una factura EMITIDA no se borra ni se cambia (CRM#793): editar, corregir,
+// cambiar fechas y borrar responden 409 FACTURA_EMITIDA. Se anula con su motivo.
 // Editar una factura en borrador: SOLO admin/superadmin.
 router.patch('/:id',                  puede('facturas.edit'), facturaDeSuCampus, ctrl.update);
 // Corregir una factura YA emitida/pagada (IVA, datos, concepto): admin/superadmin
@@ -70,14 +76,27 @@ router.patch('/:id/entregada',        puede('facturas.completar'), facturaDeSuCa
 router.patch('/:id/asociar',          puede('facturas.gestionar'), facturaDeSuCampus, ctrl.asociarVenta);
 router.get('/:id/pdf',                puede('facturas.view'), facturaDeSuCampus, ctrl.pdf);
 router.post('/:id/send',              puede('facturas.enviar'), facturaDeSuCampus, ctrl.send);
+// «Por enviar» › «Enviar por WhatsApp» (25/11): solo la marca de enviada.
+router.post('/:id/enviada-whatsapp',  puede('facturas.envio_auto'), facturaDeSuCampus, ctrl.enviadaPorWhatsapp);
 router.post('/:id/mark-paid',         puede('facturas.cobrar'), facturaDeSuCampus, ctrl.markPaid);
 // «Cobrada» en una proforma: apunta el cobro y la pasa a factura. El servicio
 // deja solo a quien lleva la facturacion, y a una gestora, con las suyas.
 router.post('/:id/cobrar-proforma',   puede('facturas.cola'), facturaDeSuCampus, ctrl.cobrarProforma);
+// Cancelar lo que NO está emitido (borrador, proforma), con su motivo.
 router.post('/:id/cancel',            puede('facturas.anular'), facturaDeSuCampus, ctrl.cancel);
-// Eliminar factura + liberar número: admin/superadmin o gestora factura_manager
-// (el controller valida que la factura sea suya).
+// ANULAR una emitida (CRM#793): con su motivo; queda quién y por qué, y sale su
+// rectificativa. Como abonar: admin, o gestora con el permiso y solo las suyas.
+router.post('/:id/anular',            puede('facturas.gestionar'), facturaDeSuCampus, ctrl.anular);
+// Eliminar un borrador o una proforma (una emitida da 409: se anula).
+// El controller valida que la factura sea suya.
 router.delete('/:id',                 puede('facturas.gestionar'), facturaDeSuCampus, ctrl.destroy);
+// Eliminar una EMITIDA por error (CRM#1034): con su motivo, sin enviar, sin
+// cobro y la última de su serie. Queda en el Registro.
+router.post('/:id/eliminar-por-error', puede('facturas.eliminar_por_error'), facturaDeSuCampus, ctrl.eliminarPorError);
+// «Devolver a la cola de facturación» (CRM#1301): una mal emitida y SIN ENVIAR,
+// la última de su serie, se borra con su motivo y su cobro vuelve a la cola. La
+// gestora, solo las de sus ventas (lo mira el controlador).
+router.post('/:id/devolver-a-cola',   puede('facturas.devolver_a_cola'), facturaDeSuCampus, ctrl.devolverACola);
 // Emitir factura de abono (rectificativa): admin/superadmin o gestora factura_manager
 // (el controller valida que la base sea suya).
 router.post('/:id/rectificar',        puede('facturas.gestionar'), facturaDeSuCampus, ctrl.rectificar);

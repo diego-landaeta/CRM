@@ -1,5 +1,5 @@
 import { query, getClient } from '../../shared/config/db.js';
-import { existeEquipos, existeTipos, sqlConTablero } from './tasks.equipos.model.js';
+import { existeEquipos, existeTipos, sqlConTablero, sqlVeLaDelEquipo, sqlDeTipoDeEquipo } from './tasks.equipos.model.js';
 
 // Quien tiene tablero de tareas: el equipo de desarrollo (Diego, 09/10: «las
 // tareas son del equipo de desarrollo, las gestoras no tienen tareas»). Ni
@@ -183,11 +183,13 @@ const joins = (hay, eq = false) => `
   —arrastrándola, aprobándola o, desde la CRM#707, quien la lleva—, del
   historial (`task_events`). Si nació ya hecha, quien la creó.
 */
-const COLUMNAS_CIERRE = `CASE WHEN t.status = 'hecha' THEN COALESCE(cierre.user_id, t.created_by) END AS completed_by,
-       CASE WHEN t.status = 'hecha' THEN COALESCE(u_cierre.nombre, u_create.nombre) END AS completed_by_name`;
+// Si la cerró GitHub (CRM#737: el webhook o la importación, `action: 'github'`),
+// no hay persona: «La cerró» dice «GitHub».
+const COLUMNAS_CIERRE = `CASE WHEN t.status = 'hecha' AND cierre.action IS DISTINCT FROM 'github' THEN COALESCE(cierre.user_id, t.created_by) END AS completed_by,
+       CASE WHEN t.status = 'hecha' THEN CASE WHEN cierre.action = 'github' THEN 'GitHub' ELSE COALESCE(u_cierre.nombre, u_create.nombre) END END AS completed_by_name`;
 const JOIN_CIERRE = `
      LEFT JOIN LATERAL (
-       SELECT te.user_id FROM task_events te
+       SELECT te.user_id, te.details->>'action' AS action FROM task_events te
         WHERE te.task_id = t.id AND te.event_type = 'status_changed' AND te.details->>'new_status' = 'hecha'
         ORDER BY te.created_at DESC, te.id DESC LIMIT 1) cierre ON t.status = 'hecha'
      LEFT JOIN users u_cierre ON u_cierre.id = cierre.user_id`;
@@ -195,10 +197,11 @@ const JOIN_CIERRE = `
 export async function findTasks({
   assigned_to, project_id, external_project_id, area_id, status, priority, search, tag, vencidas, desde, hasta,
   periodo_desde, periodo_hasta, incluir_archivadas = false, orden = 'tablero', ambito = null, yo = null, supervisor_id = null, tambien_supervisa = null,
-  team_id, visibles_para = null, mias_de = null, de_la_cabecera = null,
+  team_id, team_tipo = null, visibles_para = null, mias_de = null, de_la_cabecera = null,
   cerradas_desde = null, cerradas_hasta = null, con_cierre = false, por_persona = false,
 }) {
   const { sup: hay, eq } = await extras();
+  const tipos = eq && await existeTipos();
   const conditions = [];
   const params = [];
   const add = (sql, value) => {
@@ -237,8 +240,9 @@ export async function findTasks({
   if (visibles_para) {
     params.push(visibles_para);
     const yoN = `$${params.length}`;
+    // En un equipo de redactoras, cada una lo suyo (23/11/2026): `sqlVeLaDelEquipo`.
     conditions.push(`(t.assigned_to = ${yoN} OR t.created_by = ${yoN}${hay ? ` OR t.supervisor_id = ${yoN}` : ''}${eq
-      ? ` OR EXISTS (SELECT 1 FROM task_team_members m_v WHERE m_v.team_id = t.team_id AND m_v.user_id = ${yoN})` : ''})`);
+      ? ` OR ${sqlVeLaDelEquipo('t', yoN, tipos)}` : ''})`);
   }
   // «Mi tablero» (Diego, 26/10/2026): lo que lleva, lo que supervisa y lo que creó.
   if (mias_de) {
@@ -250,6 +254,13 @@ export async function findTasks({
   if (team_id != null && eq) {
     if (Number(team_id) === 0) conditions.push('t.team_id IS NULL');
     else add('t.team_id = $?', team_id);
+  }
+  // El tipo de equipo (23/11/2026, CRM#1015): «que el admin pueda filtrar por los
+  // dos equipos», desarrollo o tutoras redactoras, de todas sus empresas a la vez.
+  if (team_tipo) {
+    if (tipos) add(sqlDeTipoDeEquipo('t', '$?'), team_tipo);
+    else if (team_tipo !== 'colaboradores') conditions.push('FALSE');
+    else if (eq) conditions.push('t.team_id IS NOT NULL');
   }
   if (project_id != null) add('t.project_id = $?', project_id);
   if (external_project_id != null) add('t.external_project_id = $?', external_project_id);
@@ -677,7 +688,8 @@ export async function createTaskEvent({ task_id, user_id, event_type, details = 
 
 export async function findTaskEvents(task_id) {
   const { rows } = await query(
-    `SELECT te.id, te.task_id, te.user_id, u.nombre AS user_name,
+    `SELECT te.id, te.task_id, te.user_id,
+            COALESCE(u.nombre, CASE WHEN te.details->>'action' = 'github' THEN 'GitHub' END) AS user_name,
             te.event_type, te.details, te.created_at
        FROM task_events te
        LEFT JOIN users u ON u.id = te.user_id

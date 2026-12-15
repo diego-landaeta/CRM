@@ -87,7 +87,8 @@ export interface ConsultaDetalle extends ConsultaFila {
   puedes: 'tutor' | 'admin';
 }
 
-export interface ListaConsultas { consultas: ConsultaFila[]; plazoHoras: number }
+/** `total`: cuántas encajan con el filtro aunque la lista venga recortada por su tope. */
+export interface ListaConsultas { consultas: ConsultaFila[]; total?: number; plazoHoras: number }
 
 export interface FiltrosConsultas {
   estado?: 'pendientes' | EstadoConsulta;
@@ -167,6 +168,12 @@ export interface Metricas {
 
 export interface Ambito { projectId?: number | null; issuerId?: number | null }
 
+/**
+ * El token del tutor en cada campus (#188). Con `por_plugin` (#850), la respuesta desde el
+ * CRM sale por el plugin del campus en su nombre y su token no hace falta.
+ */
+export interface TokenDelTutor { project_id: number; campus: string; estado: string | null; tiene_token: boolean; por_plugin?: boolean }
+
 const qs = (o: Record<string, string | number | boolean | null | undefined>) => {
   const p = new URLSearchParams();
   for (const [k, v] of Object.entries(o)) if (v !== undefined && v !== null && v !== '' && v !== false) p.set(k, String(v));
@@ -214,7 +221,7 @@ export const consultasApi = {
       issuerId: ambito.issuerId || undefined,
     })}`, {}) as Promise<ApiResponse<Array<{ projectId: number; nuevos?: number; errores?: string[] }>>>,
   tokensDelTutor: (tutorId: number) =>
-    client.get(`/consultas/tutores/${tutorId}/tokens`) as Promise<ApiResponse<Array<{ project_id: number; campus: string; estado: string | null; tiene_token: boolean }>>>,
+    client.get(`/consultas/tutores/${tutorId}/tokens`) as Promise<ApiResponse<Array<TokenDelTutor>>>,
   guardarToken: (tutorId: number, projectId: number, token: string | null) =>
     client.put(`/consultas/tutores/${tutorId}/token`, { projectId, token }) as Promise<ApiResponse<{ project_id: number; tiene_token: boolean }>>,
 
@@ -222,7 +229,7 @@ export const consultasApi = {
   alumnosSinMensajes: (ambito?: Ambito) =>
     client.get(`/consultas/alumnos-sin-mensajes${qs(ambito ? {
       todas: 1, projectId: ambito.projectId && ambito.projectId > 0 ? ambito.projectId : undefined, issuerId: ambito.issuerId || undefined,
-    } : {})}`) as Promise<ApiResponse<{ alumnos: AlumnoSinMensajes[]; diasAmbar: number; diasRojo: number }>>,
+    } : {})}`) as Promise<ApiResponse<{ alumnos: AlumnoSinMensajes[]; total?: number; diasAmbar: number; diasRojo: number }>>,
   escribirAlAlumno: (id: number, texto: string) =>
     client.post(`/consultas/alumnos/${id}/escribir`, { texto }) as Promise<ApiResponse<{ consultaId: number; enviado: boolean; error: string | null }>>,
   miCarga: () => client.get('/consultas/carga') as Promise<ApiResponse<MiCarga>>,

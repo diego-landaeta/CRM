@@ -85,6 +85,29 @@ jobs:
       - run: npm run build
         working-directory: frontend
 
+  # Las pruebas del frontal (vitest) no se pasaban en el CI: solo lint, tipos y
+  # build. Por eso entraron en staging pruebas rotas sin que nadie lo viera
+  # (CRM#1061 / CRM-ISEIE#721). Van en un trabajo aparte para que un fallo aqui
+  # no tape lo que digan el lint o el build.
+  frontend-pruebas:
+    name: Frontend · pruebas
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      - run: npm ci
+        working-directory: frontend
+
+      # `dot` deja el registro corto: un punto por prueba y, al final, solo
+      # las que fallan con su error.
+      - run: npm test -- --reporter=dot
+        working-directory: frontend
+
   paridad:
     name: Paridad entre los dos CRMs
     runs-on: ubuntu-latest
@@ -104,3 +127,30 @@ jobs:
             echo "::warning::Este PR toca migraciones o modulos del backend."
             echo "::warning::Recuerda: el mismo cambio va en el OTRO CRM. Ver docs/PARIDAD-ENTRE-CRMS.md"
           fi
+
+          
+  capturas-ux:
+    name: UX · capturas si toca una pantalla (CRM-ISEIE#949 / CRM#1335)
+    runs-on: ubuntu-latest
+    if: github.event_name == 'pull_request'
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 0 }
+
+      # Norma del 01/12 (Diego): toda pantalla se prueba en local y se enseña
+      # con capturas. No bloquea, solo recuerda, igual que el job de paridad.
+      - name: Avisar si toca una pantalla y la descripcion no trae capturas
+        env:
+          BODY: ${{ github.event.pull_request.body }}
+        run: |
+          base="origin/${{ github.base_ref }}"
+          git fetch origin "${{ github.base_ref }}" --depth=1 || true
+          tocados=$(git diff --name-only "$base"...HEAD -- frontend/src/ | grep -E '/(pages|components)/' || true)
+          if [ -n "$tocados" ]; then
+            if ! printf '%s' "$BODY" | grep -qE '!\[.*\]\(.*\)|user-images\.githubusercontent\.com|github\.com/.*/assets/'; then
+              echo "::warning::Esta PR toca una pantalla (pages/ o components/) y la descripcion no trae ninguna imagen."
+              echo "::warning::Norma del 01/12 (CRM-ISEIE#949 / CRM#1335): antes/despues a 1280 y 375 px, claro y oscuro."
+            fi
+          fi
+
+          

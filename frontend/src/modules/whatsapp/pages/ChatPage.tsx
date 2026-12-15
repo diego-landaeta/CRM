@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { Link, useSearchParams } from 'react-router-dom';
+import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import {
   MainContainer, ChatContainer, MessageList, Message, MessageInput,
   ConversationList, Conversation, Avatar, Sidebar, Search, ConversationHeader,
@@ -8,13 +8,16 @@ import {
 import '@chatscope/chat-ui-kit-styles/dist/default/styles.min.css';
 import { Info, Prohibit, PencilSimpleLine, X, MagnifyingGlass, Microphone, Stop, UsersThree, PlugsConnected, WarningCircle, ArrowBendUpLeft, ArrowsOut, ArrowsIn, CaretLeft, Question, PhoneX, PhoneCall, VideoCamera, Trash, PaperPlaneRight, FileText, ShareFat, Tag, DotsThreeVertical } from '@phosphor-icons/react';
 import { useProjectContext } from '@/contexts/ProjectContext';
+import usePermission from '@/shared/hooks/usePermission';
+import { useAuth } from '@/contexts/AuthContext';
 import { toast } from '@/shared/hooks/useToast';
 import {
   chatApi, urlMedia, etiquetasWhatsapp,
   type ChatWhatsapp, type MensajeWhatsapp, type ConexionWhatsapp, type EtiquetaWhatsapp,
 } from '../api/whatsapp.api';
 import SelectorDeSesion, { type SesionElegida } from '../components/SelectorDeSesion';
-import Tour, { tourPendiente, hayQueSeñalar } from '../components/Tour';
+import Tour from '../components/Tour';
+import { useRegistrarRecorrido } from '@/shared/lib/lanzadorRecorridos';
 import { getEstado as estadoDeZadarma } from '@/modules/zadarma/api/zadarma.api';
 import client from '@/shared/api/client';
 import NotaDeVoz from '../components/NotaDeVoz';
@@ -23,6 +26,7 @@ import ElegirChat from '../components/ElegirChat';
 import FichaProspecto from '../components/FichaProspecto';
 import AvisoAlSalir from '../components/AvisoAlSalir';
 import SelectorPlantillas from '../components/SelectorPlantillas';
+import BotonLinkEnChat from '@/modules/links-pago/components/BotonLinkEnChat';
 import Llamar from '../components/Llamar';
 import EtiquetasDelChat from '../components/EtiquetasDelChat';
 import type { DatosParaRellenar } from '../lib/plantilla';
@@ -374,7 +378,37 @@ const ETIQUETAS = ['por_contactar', 'en_seguimiento', 'convertido', 'no_interesa
 /** «Grupos» no es un estado de prospecto, así que su nombre no sale de STATUS_LABELS. */
 const ETIQUETA_GRUPOS = 'grupos';
 
+/**
+ * El chat no se monta hasta saber si se puede usar (revisión de producción del
+ * 03/12). Al entrar escribiendo la dirección, la guarda de AppLayout deja pasar
+ * la página MIENTRAS llega el mapa de permisos («no se decide nada hasta que
+ * llegue»), y en ese rato cada efecto de abajo pedía `/conexion`, `/chats`,
+ * `/etiquetas` y `/sincronizacion`: cuatro 403 a quien no tiene WhatsApp (un
+ * superadmin al que se le ha quitado por persona). Luego la guarda decía «No
+ * tienes acceso», pero los 403 ya estaban en la consola.
+ *
+ * Así que: sin mapa todavía, nada; con mapa y sin WhatsApp, el aviso (la guarda
+ * suele ganar antes, pero si la ruta cambia de permiso esto no se queda abierto).
+ */
 export default function ChatPage() {
+  const { can } = usePermission();
+  const { permissions } = useAuth();
+  if (!permissions) return null;
+  // Solo con «usar», como la guarda de sus dos rutas (CRM#1377 / ISEIE#989).
+  if (!can('whatsapp.usar')) {
+    return (
+      <div className="bg-card border border-border rounded-lg p-8 text-center" data-testid="chat-sin-whatsapp">
+        <p className="font-semibold mb-1">No tienes activado el WhatsApp del CRM</p>
+        <p className="text-sm text-muted-foreground max-w-md mx-auto">
+          Lo enciende quien administra, en tu ficha de usuario.
+        </p>
+      </div>
+    );
+  }
+  return <ChatPageConWhatsapp />;
+}
+
+function ChatPageConWhatsapp() {
   const { activeProject, activeIssuer, activeIssuerId } = useProjectContext() as {
     activeProject: { id: number; nombre?: string } | null;
     activeIssuer: { nombre?: string; campus: Array<{ id: number }> } | null;
@@ -476,8 +510,7 @@ export default function ChatPage() {
   const [textoEditado, setTextoEditado] = useState('');
   // El mensaje al que se esta respondiendo, si hay alguno.
   const [citando, setCitando] = useState<MensajeWhatsapp | null>(null);
-  // El tour, solo la primera vez y solo cuando ya hay algo que enseñar: sobre
-  // una pantalla vacia no señala nada y no se entiende.
+  // El tour, solo cuando se pide (CRM#1012): con «Tutorial» o desde la cabecera.
   const [tour, setTour] = useState(false);
   // Solo el chat, sin el resto del CRM alrededor. Para cuando se pasa la
   // mañana aqui: el menu, la cabecera y el selector de proyecto no pintan nada.
@@ -691,22 +724,20 @@ export default function ChatPage() {
     };
   }, [masAbierto]);
 
-  // El recorrido, AL ENTRAR.
-  //
-  // Antes esperaba a `chats.length && conv`: a que hubiera conversaciones Y una
-  // abierta. Quien acababa de enlazar no tenia ninguna, asi que el recorrido
-  // saltaba cuando ya llevaba un rato trabajando — «medio ano despues me sale
-  // el tutorial», textual. Justo cuando ya no hace falta.
-  //
-  // Ahora basta con que haya algo que señalar. Los pasos que apunten a cosas
-  // que aun no existen se saltan solos.
+  // El recorrido NUNCA se abre solo (CRM#1012, Diego 23/11): con «Tutorial»
+  // aquí o con «Recorrido» en la cabecera.
+  useRegistrarRecorrido({ id: 'whatsapp-chat', titulo: 'El chat de WhatsApp', abrir: () => setTour(true) });
+  // Desde la guía, «Ver el recorrido por el chat» lo pide al navegar (botón pulsado).
+  // El aviso se borra al usarlo: si no, al recargar la página el recorrido saldría solo.
+  const lugar = useLocation();
+  const irA = useNavigate();
+  const pedidoDesdeLaGuia = !!(lugar.state as { abrirTour?: boolean } | null)?.abrirTour;
   useEffect(() => {
-    if (!tourPendiente() || cargando) return undefined;
-    // Un respiro para que la pantalla acabe de pintarse: medir antes de que
-    // exista la lista daria «no hay nada que señalar» siempre.
-    const t = setTimeout(() => { if (hayQueSeñalar()) setTour(true); }, 700);
-    return () => clearTimeout(t);
-  }, [cargando]);
+    if (!pedidoDesdeLaGuia) return;
+    setTour(true);
+    irA(`${lugar.pathname}${lugar.search}`, { replace: true, state: null });
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [pedidoDesdeLaGuia]);
   useEffect(() => { if (abierto) cargarHilo(abierto); }, [abierto, cargarHilo]);
 
   // El alto se MIDE, no se adivina.
@@ -2303,6 +2334,11 @@ export default function ChatPage() {
                     <span>Plantillas</span>
                   </button>
                 )}
+                {/* CRM#983: crear un link de pago y mandarlo aquí, con su mensaje. */}
+                {!bloqueo && (
+                  <BotonLinkEnChat leadId={conv?.lead_id} conversacionId={abierto} usuarioId={deQuien}
+                    onEnviado={() => { if (abierto) cargarHilo(abierto); cargarLista(); }} />
+                )}
               </InputToolbox>
 
               {plantillasAbiertas && hayAmbito && (
@@ -2490,7 +2526,9 @@ export default function ChatPage() {
         </div>
       )}
 
-      {/* «No volver a escribir». Igual: era otro prompt del navegador. */}
+      {/* «No volver a escribir». Igual: era otro prompt del navegador.
+          No hay ruta ni botón para quitarlo (solo POST /chats/:id/no-escribir):
+          el texto no puede prometer que «se puede quitar después». */}
       {pidiendoMotivo && (
         <div className="wa-velo" onClick={() => setPidiendoMotivo(false)}>
           <form className="wa-panel" onClick={(e) => e.stopPropagation()}
@@ -2504,7 +2542,7 @@ export default function ChatPage() {
             <div className="wa-panel-cuerpo">
               <p className="wa-panel-nota">
                 El CRM no le enviará nada más a <strong>{conv ? nombreDe(conv) : ''}</strong>,
-                ni con plantilla ni «solo una última vez». Se puede quitar después.
+                ni con plantilla ni «solo una última vez». Desde el CRM no se puede deshacer.
               </p>
               <input autoFocus value={motivoNuevo} onChange={(e) => setMotivoNuevo(e.target.value)}
                 placeholder="Motivo (opcional): pidió que no le escribieran…" className="wa-campo" />

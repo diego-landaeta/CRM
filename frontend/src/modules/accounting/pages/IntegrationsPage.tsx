@@ -1,28 +1,45 @@
-import { useEffect, useState, useCallback } from 'react';
+import { Fragment, useEffect, useState, useCallback, useRef } from 'react';
 import client from '@/shared/api/client';
 import { useProjectContext } from '@/contexts/ProjectContext';
 import PageHeader from '@/shared/components/ui/PageHeader';
 import CorteDeFacturacion from '../components/CorteDeFacturacion';
 import ProyectosIAConectados from '../components/ProyectosIAConectados';
-import EstadoDeLasIntegraciones from '../components/EstadoDeLasIntegraciones';
-import { TODOS_LOS_PROYECTOS } from '@/shared/lib/ambitoInforme';
+import PanelDeConexiones, { type Seccion } from '../components/PanelDeConexiones';
+import { agruparPorEmpresa, type ProyectoConEmpresa } from '@/shared/lib/campusPorEmpresa';
+import SaludDeLasConexiones from '../components/SaludDeLasConexiones';
+import { TODOS_LOS_PROYECTOS, ambitoComoObjeto } from '@/shared/lib/ambitoInforme';
 import EstadoDeLaSincronizacion from '../components/EstadoDeLaSincronizacion';
 import SupabaseCard from '../components/SupabaseCard';
+import CategoriasFormacionesMoodle from '../components/CategoriasFormacionesMoodle';
+import RolesDeTutoraMoodle from '../components/RolesDeTutoraMoodle';
+import MonitaskCard from '@/modules/monitask/components/MonitaskCard';
+import GoogleCredencialCard from '../components/GoogleCredencialCard';
+import GoogleAdsCard from '../components/GoogleAdsCard';
 import ZadarmaCard from '@/modules/zadarma/components/ZadarmaCard';
 import { toast } from '@/shared/hooks/useToast';
 import usePermission from '@/shared/hooks/usePermission';
 import { SOLO_EN_PRUEBAS } from '@/shared/lib/soloEnPruebas';
+import PasoAPaso, { EnlaceFuera, Ruta } from '@/shared/components/ui/PasoAPaso';
+import { useLinksPagoEncendidos } from '@/shared/lib/linksPago';
+import { ReglasDeLosLinks, WebhookDeLaCuentaBloque } from '@/modules/links-pago/components/ConfigLinksPago';
+import CodigosPromocionales from '@/modules/links-pago/components/CodigosPromocionales';
 import { esProyectoIA, PROYECTOS_IA } from '@/shared/lib/proyectosIA';
-import { PLUGIN_MOODLE } from '@/shared/lib/pluginMoodle';
+import { usePluginMoodle } from '@/shared/lib/pluginMoodle';
 import { EtiquetaEnPruebas } from '@/shared/components/ui/EnPruebas';
+import { apiPublicUrl } from '@/shared/lib/direccionesPublicas';
+import VerRecorrido from '@/shared/components/ui/VerRecorrido';
+import { GRUPOS_DE_FUNCIONES_MOODLE, faltasDeFunciones, type FuncionesProbadas } from '../lib/funcionesMoodle';
+
+/** Cuántas funciones pide el CRM al servicio del Moodle (CRM#925): 12. */
+const TOTAL_FUNCIONES_MOODLE = GRUPOS_DE_FUNCIONES_MOODLE.reduce((n, g) => n + g.funciones.length, 0);
 import {
   CreditCard, EnvelopeSimple, CheckCircle, WarningCircle, Eye, EyeSlash,
   ArrowSquareOut, FloppyDisk, PlugsConnected, Trash, Question, GraduationCap,
-  LinkSimple, Percent, MinusCircle,
+  LinkSimple, MinusCircle, Copy,
 } from '@phosphor-icons/react';
 
 // ─── Tipos ────────────────────────────────────────────────────────────────
-type Provider = 'stripe' | 'brevo' | 'supabase' | 'moodle' | 'stripe_links';
+type Provider = 'stripe' | 'brevo' | 'supabase' | 'moodle' | 'stripe_links' | 'paypal';
 interface Integration {
   id?: number;
   project_id?: number;
@@ -58,13 +75,27 @@ const EVENTOS_DEL_WEBHOOK = [
   'charge.succeeded', 'charge.updated', 'charge.refunded', 'charge.failed',
   'charge.dispute.created', 'charge.dispute.updated', 'charge.dispute.closed',
   'payment_intent.succeeded', 'payment_intent.payment_failed',
+  // Los links de pago (#680, fase 3): el pago del link y sus intentos. Un checkout
+  // sin la marca del CRM solo se mira si es de un link creado en Stripe (CRM#1019).
+  'checkout.session.completed', 'checkout.session.async_payment_succeeded',
+  'checkout.session.async_payment_failed', 'checkout.session.expired',
+  // El cobro automático de las cuotas (309): Stripe cobra cada cuota con una factura
+  // de su calendario; pagada, salda su cuota; fallida, se avisa y se manda su link.
+  'invoice.paid', 'invoice.payment_failed',
+  // CRM#1103: Stripe deja de cobrar una cuota (suscripción cancelada o impagada,
+  // calendario cancelado, factura anulada o incobrable): sigue pendiente, marcada y con aviso.
+  'customer.subscription.deleted', 'customer.subscription.updated',
+  'subscription_schedule.canceled', 'subscription_schedule.aborted',
+  'invoice.voided', 'invoice.marked_uncollectible',
+  // Los links creados directamente en Stripe (CRM#1019): salen en Links de pago
+  // como «Creado en Stripe» y su cobro se busca por el correo o el móvil.
+  'payment_link.created', 'payment_link.updated',
 ] as const;
 
+// Con la base de la compilación: sin ella salía https://360crm.tech/api/...,
+// sin el /crm, y Stripe recibía un 404 (ver shared/lib/direccionesPublicas).
 function urlWebhook(projectId: number | null | undefined): string {
-  const base = (import.meta.env.VITE_API_URL as string | undefined)
-    || `${window.location.origin}/api`;
-  const raiz = base.replace(/\/+$/, '');
-  return `${raiz}/stripe-webhook/${projectId ?? ''}`;
+  return apiPublicUrl(`/stripe-webhook/${projectId ?? ''}`);
 }
 
 const EMPTY = (provider: Provider): Integration => ({
@@ -78,17 +109,78 @@ function fmt(d: string | null): string {
 }
 
 export default function IntegrationsPage() {
-  const { activeProject, isAllProjects, activeIssuerId } = useProjectContext() as {
+  const { activeProject, isAllProjects, activeIssuerId, projects, switchProject } = useProjectContext() as {
     activeProject: { id?: number | null; nombre?: string; type?: string };
     isAllProjects?: boolean;
     activeIssuerId?: number | null;
+    projects?: Array<{ id: number }>;
+    switchProject?: (id: number) => void;
   };
   // Con «Todos» o una empresa arriba no hay UN campus que configurar: la
   // pantalla enseña el estado de cada uno, solo para ver (#218, Diego 04/11).
   const vistaGeneral = !!isAllProjects || !!activeIssuerId || activeProject?.id === TODOS_LOS_PROYECTOS;
   const pid = vistaGeneral ? null : activeProject?.id;
+
+  /*
+    ABRIR EN UN CAMPUS Y EN SU CLAVE DE LINKS (CRM#992): el aviso «Conectar Stripe
+    para cobros automáticos» trae aquí con `?campus=N&seccion=links-pago`. Se
+    elige ese campus (si es de los de la persona; si no, se queda el que había)
+    y se baja hasta la tarjeta de links de pago, marcada.
+  */
+  // De la dirección al abrir (sin el router: la página también se pinta suelta).
+  const [params] = useState(() => new URLSearchParams(typeof window === 'undefined' ? '' : window.location.search));
+  const campusPedido = Number(params.get('campus')) || null;
+  const irALinks = params.get('seccion') === 'links-pago' && !!pid && pid === campusPedido;
+  const campusElegido = useRef(false);
+  useEffect(() => {
+    if (!campusPedido || campusElegido.current) return;
+    if (!vistaGeneral && activeProject?.id === campusPedido) { campusElegido.current = true; return; }
+    if ((projects || []).some((p) => Number(p.id) === campusPedido) && switchProject) {
+      campusElegido.current = true;
+      switchProject(campusPedido);
+    }
+  }, [campusPedido, projects, activeProject?.id, vistaGeneral, switchProject]);
+  useEffect(() => {
+    if (!irALinks) return undefined;
+    const t = setTimeout(() => document.getElementById('integracion-links-pago')?.scrollIntoView?.({ behavior: 'smooth', block: 'start' }), 80);
+    return () => clearTimeout(t);
+  }, [irALinks]);
+  // «Moodle › Conexión del campus» (apartado Moodle, Diego 25/11) trae aquí con
+  // `?seccion=moodle`: con un campus elegido, baja hasta su tarjeta Moodle, marcada.
+  const irAMoodle = params.get('seccion') === 'moodle' && !!pid && (!campusPedido || pid === campusPedido);
+  useEffect(() => {
+    if (!irAMoodle) return undefined;
+    const t = setTimeout(() => document.getElementById('integracion-moodle')?.scrollIntoView?.({ behavior: 'smooth', block: 'start' }), 80);
+    return () => clearTimeout(t);
+  }, [irAMoodle]);
+  /*
+    PANEL DE CONEXIONES (Diego, 04/12): «Conectar» lleva a la tarjeta de esa
+    conexión, en ese campus. Con varios campus a la vista, primero se elige el
+    campus; al pintarse sus tarjetas, se baja hasta la pedida y se marca.
+  */
+  const [marcada, setMarcada] = useState<Seccion | null>(null);
+  const irA = (campusId: number | null, seccion: Seccion) => {
+    setMarcada(seccion);
+    if (campusId && campusId !== pid && switchProject) switchProject(campusId);
+  };
+  useEffect(() => {
+    if (!marcada || (marcada !== 'monitask' && !pid)) return undefined;
+    const t = setTimeout(() => document.getElementById(`integracion-${marcada}`)?.scrollIntoView?.({ behavior: 'smooth', block: 'start' }), 150);
+    return () => clearTimeout(t);
+  }, [marcada, pid]);
+  const anillo = (s: Seccion, tambien = false) => `scroll-mt-4 rounded-lg ${marcada === s || tambien ? 'ring-2 ring-primary' : ''}`;
+  const paramsDelPanel = ambitoComoObjeto({ activeIssuerId, activeProject: { id: vistaGeneral ? (activeProject?.id ?? null) : (pid ?? null) } });
+  const agrupar = <T extends { id: number }>(campus: T[]) => agruparPorEmpresa(campus, projects as ProyectoConEmpresa[] | undefined, (c) => c.id);
   // Lo del #44, solo en pruebas (`shared/lib/proyectosIA`).
   const esIA = esProyectoIA(activeProject);
+  // La salud de las conexiones (CRM#533): superadmin y admin, de «Todos», de una
+  // empresa o de un campus.
+  const { can } = usePermission();
+  const verSalud = can('integrations.salud');
+  // Links de pago (#680): si el servidor los tiene encendidos (`/auth/me`) y
+  // quien mira puede poner la clave o las reglas.
+  const linksPago = useLinksPagoEncendidos()
+    && (can('links_pago.configurar') || can('integrations.edit'));
 
   return (
     <div className="space-y-5 pb-8">
@@ -100,60 +192,83 @@ export default function IntegrationsPage() {
           </span>
         ) as unknown as string}
         subtitle={vistaGeneral
-          ? 'El estado de las conexiones (Stripe, Brevo, el campus Moodle) de cada campus.'
-          : `Configura conexiones externas (Stripe, Brevo, el campus Moodle${esIA ? ', Supabase' : ''}) para ${activeProject?.nombre || 'el proyecto activo'}.`}
+          ? 'Conecta el CRM con las herramientas que ya usáis y mira de un vistazo qué falta en cada campus.'
+          : `Las conexiones de ${activeProject?.nombre || 'este campus'}: qué funciona, qué falta y cómo conectarlo.`}
+        /* El recorrido de Stripe y los links (18/11): con un campus elegido, que es
+           cuando salen sus tarjetas. */
+        actions={pid ? <VerRecorrido id="integraciones-stripe" /> : null}
       />
 
-      <div className="bg-info-soft border border-info/30 rounded-lg p-4 text-sm space-y-2">
-        <p className="font-semibold text-info-soft-foreground flex items-center gap-1.5">
-          <Question size={14} weight="bold" /> Cómo funciona esta página
-        </p>
-        <div className="text-info text-xs space-y-1.5">
-          <p><strong>1) Guardar credenciales</strong> — pegas la API key y se cifra en DB con AES-256. No se descarga ningún dato.</p>
-          <p><strong>2) Probar conexión</strong> — el CRM hace 1 request a la API del proveedor para validar la key. Si responde 200, queda <em>Conectado</em>.</p>
-          <p><strong>3) Uso real:</strong></p>
+      {/* Lo primero, el panel de conexiones (04/12): qué funciona y qué falta. */}
+      <PanelDeConexiones params={paramsDelPanel} alElegir={irA} agrupar={vistaGeneral ? agrupar : undefined} />
+
+      {/* Lo técnico, plegado (04/12): primero el panel, que es lo que se usa. */}
+      <details className="bg-card border border-border rounded-lg p-4 text-sm group">
+        <summary className="cursor-pointer font-semibold flex items-center gap-1.5 text-muted-foreground">
+          <Question size={14} weight="bold" /> Cómo funciona esto
+        </summary>
+        <div className="text-xs text-muted-foreground space-y-1.5 mt-3">
+          <p><strong>Guardar:</strong> pegas la clave que te da cada herramienta. Se guarda cifrada y nadie la vuelve a ver entera.</p>
+          <p><strong>Probar:</strong> el CRM hace una llamada de prueba. Si contesta bien, la conexión queda «Conectado».</p>
           <ul className="list-disc list-inside pl-2 space-y-0.5">
-            <li><strong>Stripe:</strong> con el access token guardado, el CRM sondea los cobros cada cinco minutos y los deja en <em>Pagos Stripe</em> para asociarlos a una venta. En proyectos IA, además, el dashboard lee MRR, suscripciones y cobros fallidos en vivo. El webhook es <em>opcional</em>: sirve para no esperar esos cinco minutos, y sin su secreto de firma se rechaza.</li>
-            <li><strong>Campus (Moodle):</strong> las consultas de alumnos. Con el token del campus, el CRM comprueba que cada tutor es usuario del campus de su proyecto.</li>
-            <li><strong>Brevo:</strong> envía emails transaccionales (lead asignado, recordatorios, confirmación de pago) usando el From email validado. La automatización de resúmenes diarios / SLA 30min está en desarrollo.</li>
-            {esIA && (
-              <li><strong>Supabase:</strong> la base de la propia app IA. De ahí salen sus usuarios y
-                suscripciones, con más detalle del que da Stripe — quién compró, qué plan y desde qué
-                país. Se trae a mano, con «Traer al CRM», y no duplica lo que ya esté.</li>
-            )}
+            <li><strong>Stripe:</strong> cada cinco minutos trae los cobros con tarjeta y los deja listos para unir a su venta.</li>
+            <li><strong>Campus (Moodle):</strong> las consultas de los alumnos, «Mi campus» y las notas. Necesita {TOTAL_FUNCIONES_MOODLE} funciones del servicio: «Probar conexión» dice cuáles faltan.</li>
+            <li><strong>Google Analytics y Search Console:</strong> con la cuenta de servicio de Google (su archivo) y la propiedad de la web, trae las visitas y las búsquedas. Cada tarjeta lo explica paso a paso.</li>
+            <li><strong>Correo de avisos (Brevo):</strong> los correos que manda el CRM, desde la dirección validada.</li>
+            {esIA && <li><strong>Supabase:</strong> los usuarios y suscripciones de la app de IA, con «Traer al CRM».</li>}
           </ul>
-          <p className="text-warning-soft-foreground pt-1">
-            <strong>⚠ Importante:</strong> cada proyecto tiene sus propias credenciales. Cambiá el proyecto en el sidebar antes de configurar para no mezclar cuentas.
-          </p>
+          <p>Cada campus tiene sus propias conexiones: comprueba arriba qué campus está elegido antes de pegar una clave.</p>
         </div>
-      </div>
+      </details>
 
       {/* La lista de proyectos IA va FUERA del `pid`: sirve precisamente
           cuando todavia no se ha elegido ninguno, para saber por cual empezar.
           Se pinta sola solo si hay proyectos IA. Solo en pruebas (#44). */}
       {PROYECTOS_IA && <ProyectosIAConectados />}
 
-      {vistaGeneral ? (
-        <EstadoDeLasIntegraciones />
-      ) : !pid ? (
+      {verSalud && (vistaGeneral || pid) && <SaludDeLasConexiones />}
+      {/* Monitask (#236): de todo el CRM, no de un campus. Sale sola si el servidor
+          lo tiene encendido (MONITASK_ACTIVO) y quien mira puede configurarlo. */}
+      <div id="integracion-monitask" className={anillo('monitask')}>
+        <MonitaskCard />
+      </div>
+
+      {vistaGeneral ? null : !pid ? (
         <div className="bg-card border border-border rounded-lg p-8 text-center text-muted-foreground">
           Selecciona un proyecto en el sidebar —o pulsa «Configurar» arriba— para configurar sus integraciones.
         </div>
       ) : (
         <div className="space-y-5">
-          <StripeCard projectId={pid} />
-          {/* Links de pago (#680, fase 1): la clave de escritura, aparte de la
-              de lectura de arriba. Solo en /testeo y local hasta que Diego lo apruebe. */}
+          <div id="integracion-stripe" className={anillo('stripe')}><StripeCard projectId={pid} /></div>
+          {/* Links de pago (#680): la clave de escritura, aparte de la de
+              lectura de arriba. Sale si el servidor los tiene encendidos: en
+              producción, con LINKS_PAGO_EN_PRODUCCION=1. */}
           {/* `key`: al cambiar de campus la tarjeta empieza de cero; si no,
               enseñaba un momento el descuento del campus anterior. */}
-          {SOLO_EN_PRUEBAS && <StripeLinksCard key={pid} projectId={pid} />}
+          {linksPago && (
+            <div id="integracion-links-pago" data-testid="integracion-links-pago"
+              className={anillo('links-pago', irALinks)}>
+              <StripeLinksCard key={pid} projectId={pid} />
+            </div>
+          )}
           {/* Supabase solo en los proyectos IA: es donde vive su app. En un
               proyecto CRM la tarjeta no diría nada. */}
-          {esIA && <SupabaseCard projectId={pid} />}
-          <BrevoCard projectId={pid} />
-          <MoodleCard projectId={pid} />
+          {esIA && <div id="integracion-supabase" className={anillo('supabase')}><SupabaseCard projectId={pid} /></div>}
+          {/* PayPal (#766): solo si el servidor tiene encendido PAYPAL_COBROS_ACTIVO. */}
+          <div id="integracion-paypal" className={anillo('paypal')}><PaypalSiEstaEncendido key={`paypal-${pid}`} projectId={pid} /></div>
+          <div id="integracion-brevo" className={anillo('brevo')}><BrevoCard projectId={pid} /></div>
+          <div id="integracion-moodle" data-testid="integracion-moodle" className={anillo('moodle', irAMoodle)}>
+            <MoodleCard projectId={pid} />
+          </div>
+          {/* Google Analytics 4 y Search Console del campus (CRM#1099): la cuenta de
+              servicio y la propiedad, donde las leen sus módulos. */}
+          <div id="integracion-ga4" className={anillo('ga4')}><GoogleCredencialCard key={`ga4-${pid}`} projectId={pid} servicio="ga4" /></div>
+          <div id="integracion-gsc" className={anillo('gsc')}><GoogleCredencialCard key={`gsc-${pid}`} projectId={pid} servicio="gsc" /></div>
+          {/* Google Ads del campus (PR #1145): ID de cliente, MCC y «Conectar con Google»;
+              debajo, la app de Google del CRM (#1273), a quien tiene `google_ads.app`. */}
+          <div id="integracion-google-ads" className={anillo('google-ads')}><GoogleAdsCard key={`gads-${pid}`} projectId={pid} /></div>
           {/* La centralita (#137): llamar desde el CRM y el registro de llamadas. */}
-          <ZadarmaCard projectId={pid} />
+          <div id="integracion-zadarma" className={anillo('zadarma')}><ZadarmaCard key={`zadarma-${pid}`} projectId={pid} /></div>
         </div>
       )}
     </div>
@@ -161,6 +276,15 @@ export default function IntegrationsPage() {
 }
 
 // ─── Stripe ───────────────────────────────────────────────────────────────
+async function copiarDireccion(url: string) {
+  try {
+    await navigator.clipboard.writeText(url);
+    toast({ title: 'Dirección copiada', description: 'Pégala en Stripe tal cual.' });
+  } catch {
+    toast({ title: 'No se ha podido copiar', description: url, variant: 'destructive' });
+  }
+}
+
 function StripeCard({ projectId }: { projectId: number }) {
   const [data, setData] = useState<Integration | null>(null);
   const [loading, setLoading] = useState(true);
@@ -337,7 +461,7 @@ function StripeCard({ projectId }: { projectId: number }) {
             pegarla, no despues. */}
         <CorteDeFacturacion projectId={projectId} />
 
-        <div>
+        <div data-recorrido="stripe-clave">
           <label className="text-[11px] font-semibold text-muted-foreground mb-1 block">
             Access token {data?.has_secret && <span className="font-normal text-muted-foreground/80 ml-1">(actualmente: <code className="bg-muted px-1 rounded text-[10px]">{data.secret_preview}</code> — deja vacío para no cambiar)</span>}
           </label>
@@ -378,7 +502,7 @@ function StripeCard({ projectId }: { projectId: number }) {
             secretos de firma--. Presentarlo como obligatorio dejaba el alta a
             medias en apariencia, y empujaba a publicar un endpoint que sin
             secreto se rechaza igual. Va plegado. */}
-        <details className="rounded-md border border-border bg-muted/20 p-3">
+        <details className="rounded-md border border-border bg-muted/20 p-3" data-recorrido="stripe-webhook">
           <summary className="text-[11px] font-semibold cursor-pointer select-none">
             Webhook <span className="font-normal text-muted-foreground">— opcional, solo para no esperar los cinco minutos</span>
           </summary>
@@ -401,9 +525,17 @@ function StripeCard({ projectId }: { projectId: number }) {
           <label className="text-[11px] font-semibold text-muted-foreground mt-3 mb-1 block">
             Direccion que hay que pegar en Stripe
           </label>
-          <code className="block w-full px-3 py-2 rounded-md border border-border bg-muted/40 text-xs font-mono break-all">
-            {urlWebhook(projectId)}
-          </code>
+          <div className="flex items-stretch gap-2">
+            <code className="block flex-1 min-w-0 px-3 py-2 rounded-md border border-border bg-muted/40 text-xs font-mono break-all">
+              {urlWebhook(projectId)}
+            </code>
+            {/* Copiarla tal cual (18/11): a mano se perdía un trozo. */}
+            <button type="button" onClick={() => copiarDireccion(urlWebhook(projectId))}
+              aria-label="Copiar la dirección del webhook"
+              className="inline-flex items-center gap-1 px-3 rounded-md border border-border bg-card text-xs font-semibold hover:bg-muted">
+              <Copy size={13} weight="bold" aria-hidden="true" /> Copiar
+            </button>
+          </div>
           </div>
         </details>
 
@@ -446,6 +578,9 @@ const PERMISOS_DE_LA_CLAVE: ReadonlyArray<{ clave: string; nombre: string; nivel
   { clave: 'products', nombre: 'Products', nivel: 'Escritura' },
   { clave: 'prices', nombre: 'Prices', nivel: 'Escritura' },
   { clave: 'checkout_sessions', nombre: 'Checkout Sessions', nivel: 'Lectura' },
+  // Fase 2: para ver y cambiar el webhook de la cuenta desde aquí. No se prueba
+  // con «Probar conexión»: si falta, lo dice el bloque del webhook.
+  { clave: 'webhook_endpoints', nombre: 'Webhook Endpoints', nivel: 'Escritura' },
 ];
 
 type Permisos = Record<string, boolean | null>;
@@ -461,10 +596,6 @@ function StripeLinksCard({ projectId }: { projectId: number }) {
   const [saving, setSaving] = useState(false);
   const [testing, setTesting] = useState(false);
   const [permisos, setPermisos] = useState<Permisos | null>(null);
-  // El tope de descuento vive en el campus, no en la clave (migración 250).
-  const [descuento, setDescuento] = useState('');
-  const [descuentoGuardado, setDescuentoGuardado] = useState<number | null>(null);
-  const [guardandoDescuento, setGuardandoDescuento] = useState(false);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -474,23 +605,6 @@ function StripeLinksCard({ projectId }: { projectId: number }) {
     } catch {/* ignore */} finally { setLoading(false); }
   }, [projectId]);
   useEffect(() => { load(); setPermisos(null); }, [load]);
-
-  useEffect(() => {
-    setDescuento('');
-    setDescuentoGuardado(null);
-    if (!puedeConfigurar) return undefined;
-    // Una respuesta que llega tarde, de otro campus, no pisa la de este.
-    let vigente = true;
-    client.get<{ descuento_max_pct: number }>(`/links-pago/config?projectId=${projectId}`)
-      .then((res) => {
-        if (vigente && res.success) {
-          setDescuentoGuardado(res.data.descuento_max_pct);
-          setDescuento(String(res.data.descuento_max_pct));
-        }
-      })
-      .catch(() => { /* la tarjeta sigue sirviendo para la clave */ });
-    return () => { vigente = false; };
-  }, [projectId, puedeConfigurar]);
 
   async function save() {
     if (!apiKey.trim()) {
@@ -540,32 +654,11 @@ function StripeLinksCard({ projectId }: { projectId: number }) {
     }
   }
 
-  async function guardarDescuento() {
-    const n = Number(descuento.replace(',', '.'));
-    if (!Number.isFinite(n) || n < 0 || n > 100) {
-      toast({ title: 'Descuento no válido', description: 'Un número de 0 a 100.', variant: 'destructive' });
-      return;
-    }
-    setGuardandoDescuento(true);
-    try {
-      const res = await client.put<{ descuento_max_pct: number }>('/links-pago/config', { projectId, descuento_max_pct: n });
-      if (res.success) {
-        setDescuentoGuardado(res.data.descuento_max_pct);
-        setDescuento(String(res.data.descuento_max_pct));
-        toast({ title: 'Descuento máximo guardado', description: `${res.data.descuento_max_pct} % sobre el precio del catálogo.` });
-      }
-    } catch (e: unknown) {
-      const err = e as { data?: { error?: string }; message?: string };
-      toast({ title: 'No se ha podido guardar', description: err?.data?.error || err?.message, variant: 'destructive' });
-    } finally { setGuardandoDescuento(false); }
-  }
-
   const modo = data?.config_public?.modo;
   const restringida = String(data?.config_public?.restringida) === 'true';
   // Lo de la última prueba: el servidor lo guarda, así se ve también al volver.
   const vistos: Permisos | null = permisos
     ?? ((data?.config_public as unknown as { permisos?: Permisos | null } | undefined)?.permisos || null);
-  const descuentoCambiado = descuento.trim() !== '' && Number(descuento.replace(',', '.')) !== descuentoGuardado;
 
   return (
     <div className="bg-card border border-border rounded-lg overflow-hidden">
@@ -576,17 +669,20 @@ function StripeLinksCard({ projectId }: { projectId: number }) {
         <div className="flex-1 min-w-0">
           <h3 className="font-semibold text-base flex flex-wrap items-center gap-2">
             Links de pago
-            <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-warning-soft text-warning-soft-foreground">PRUEBAS</span>
+            {SOLO_EN_PRUEBAS && (
+              <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-warning-soft text-warning-soft-foreground">PRUEBAS</span>
+            )}
           </h3>
           <p className="text-xs text-muted-foreground">
             La clave con la que el CRM <strong>creará</strong> links de pago en la cuenta de Stripe de este campus.
-            Va aparte de la de lectura de arriba, que no se toca. Todavía no se crea ningún link: esto deja la clave lista.
+            Va aparte de la de lectura de arriba, que no se toca. Con ella se crean los links desde la ficha del prospecto y de la venta.
           </p>
         </div>
         <StatusPill data={data} />
       </div>
 
       <div className="p-5 space-y-4">
+        <GuiaLinksDePago configurada={!!data?.has_secret} />
         <div className="rounded-md border border-border bg-muted/30 p-3 text-xs space-y-2">
           <p className="font-semibold">Qué permisos tiene que llevar la clave restringida</p>
           <p className="text-muted-foreground">
@@ -615,7 +711,7 @@ function StripeLinksCard({ projectId }: { projectId: number }) {
           </p>
         </div>
 
-        <div>
+        <div data-recorrido="links-clave">
           <label htmlFor={`stripe-links-key-${projectId}`} className="text-[11px] font-semibold text-muted-foreground mb-1 block">
             Clave restringida de escritura
             {data?.has_secret && (
@@ -649,28 +745,11 @@ function StripeLinksCard({ projectId }: { projectId: number }) {
           )}
         </div>
 
-        {puedeConfigurar && (
-          <div className="rounded-md border border-border p-3 space-y-2">
-            <label htmlFor={`links-descuento-${projectId}`} className="text-sm font-semibold flex items-center gap-1.5">
-              <Percent size={14} weight="bold" aria-hidden="true" /> Descuento máximo en este campus
-            </label>
-            <p className="text-xs text-muted-foreground">
-              Lo que una gestora puede rebajar sobre el precio del catálogo al crear un link. Con 0, solo el admin descuenta.
-            </p>
-            <div className="flex flex-wrap items-center gap-2">
-              <div className="relative w-28">
-                <input id={`links-descuento-${projectId}`} type="number" inputMode="decimal" min={0} max={100} step={0.5}
-                  value={descuento} onChange={(e) => setDescuento(e.target.value)}
-                  className="w-full h-10 pl-3 pr-7 rounded-md border border-border bg-card text-sm tabular-nums [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none" />
-                <span className="absolute right-2.5 top-1/2 -translate-y-1/2 text-sm text-muted-foreground" aria-hidden="true">%</span>
-              </div>
-              <button onClick={guardarDescuento} disabled={guardandoDescuento || !descuentoCambiado}
-                className="inline-flex items-center gap-1.5 h-10 px-3 rounded-md border border-border bg-card text-sm font-semibold hover:bg-muted disabled:opacity-50">
-                <FloppyDisk size={14} weight="bold" /> {guardandoDescuento ? 'Guardando…' : 'Guardar descuento'}
-              </button>
-            </div>
-          </div>
-        )}
+        {/* Las reglas del campus y el webhook de la cuenta (#680, fase 2): solo quien configura. */}
+        {puedeConfigurar && <ReglasDeLosLinks key={`reglas-${projectId}`} projectId={projectId} />}
+        {puedeConfigurar && data?.has_secret && <WebhookDeLaCuentaBloque key={`webhook-${projectId}`} projectId={projectId} />}
+        {/* Códigos promocionales de campaña (CRM#986): se crean en Stripe con la clave de arriba. */}
+        {puedeConfigurar && data?.has_secret && <CodigosPromocionales key={`codigos-${projectId}`} projectId={projectId} />}
 
         <TestStatus data={data} />
 
@@ -695,6 +774,30 @@ function StripeLinksCard({ projectId }: { projectId: number }) {
       </div>
       {loading && <div className="px-5 py-3 text-xs text-muted-foreground border-t border-border">Cargando…</div>}
     </div>
+  );
+}
+
+/** El paso a paso de los links de pago, y cómo se encienden (#1279). */
+function GuiaLinksDePago({ configurada }: { configurada: boolean }) {
+  return (
+    <PasoAPaso
+      id="links-de-pago"
+      abiertoAlEmpezar={!configurada}
+      que={<>Con esta clave el CRM crea, en la cuenta de Stripe de este campus, los links de pago que la gestora manda al alumno desde la ficha del prospecto o de la venta. Es aparte de la clave de lectura de la tarjeta «Stripe», que no se toca.</>}
+      pasos={[
+        <>En Stripe, entra en la cuenta de este campus y pon arriba a la derecha <Ruta>Modo de prueba</Ruta>: primero se prueba ahí.</>,
+        <>Ve a <EnlaceFuera href="https://dashboard.stripe.com/apikeys">Desarrolladores › Claves de API</EnlaceFuera> › <Ruta>Crear clave restringida</Ruta>. Ponle de nombre «CRM links».</>,
+        <>Dale los permisos de la lista de abajo (Payment Links, Products y Prices en escritura; Checkout Sessions en lectura; Webhook Endpoints en escritura) y deja todo lo demás en «Ninguno». Si vas a cobrar en cuotas, también Subscriptions y Subscription Schedules en escritura.</>,
+        <>Pulsa <Ruta>Crear clave</Ruta>, copia la clave (empieza por <code>rk_test_</code>) y pégala aquí en <Ruta>Clave restringida de escritura</Ruta>. Pulsa <Ruta>Guardar</Ruta>.</>,
+        <>Rellena las <Ruta>Reglas de los links en este campus</Ruta> (descuento máximo, caducidad, cuotas y monedas) y guárdalas. Luego, en <Ruta>Webhook de la cuenta de Stripe</Ruta> (sale con la clave guardada), pulsa <Ruta>Añadir los eventos de los links</Ruta> y <Ruta>Activar</Ruta>: así los cobros entran al momento y no cada 5 minutos. Usa el webhook de la tarjeta «Stripe»; si dice que no hay ninguno, ponlo primero allí.</>,
+        <>Cuando un link de prueba se pague bien, repite los pasos 2 a 4 en <Ruta>modo real</Ruta> (la clave empieza por <code>rk_live_</code>).</>,
+      ]}
+      alGuardar={<>La clave se guarda cifrada y se enseña tapada. Desde ese momento, en la ficha del prospecto y de la venta sale «Crear link de pago» a quien tiene el permiso «Crear links de pago» (de serie, el equipo comercial).</>}
+      comprobar={<>
+        Pulsa <Ruta>Probar conexión</Ruta>: solo lee, no crea nada, y marca en verde cada permiso que la clave puede leer. La escritura se confirma creando un link de prueba desde la ficha de un prospecto y pagándolo con la tarjeta de prueba <code>4242 4242 4242 4242</code>.
+        {' '}<strong>Cómo se encienden en producción:</strong> esta tarjeta y los links solo salen en producción cuando Diego los aprueba con <code>LINKS_PAGO_EN_PRODUCCION=1</code> en el servidor; en /testeo están siempre.
+      </>}
+    />
   );
 }
 
@@ -873,11 +976,208 @@ function BrevoCard({ projectId }: { projectId: number }) {
   );
 }
 
+// ─── PayPal (#766) ─────────────────────────────────────────────────────────
+// Los cobros de la cuenta PayPal Business del campus: el CRM los lee (sondeo
+// cada 30 minutos y, si se da de alta, el webhook) y los registra en su venta.
+// Solo lectura: con estas credenciales el CRM no cobra ni devuelve nada.
+const EVENTOS_PAYPAL = [
+  'PAYMENT.CAPTURE.COMPLETED', 'PAYMENT.CAPTURE.PENDING', 'PAYMENT.CAPTURE.DENIED',
+  'PAYMENT.CAPTURE.REVERSED', 'PAYMENT.CAPTURE.REFUNDED', 'PAYMENT.SALE.COMPLETED',
+] as const;
+
+function urlWebhookPaypal(projectId: number): string {
+  return apiPublicUrl(`/paypal-webhook/${projectId}`);
+}
+
+function PaypalSiEstaEncendido({ projectId }: { projectId: number }) {
+  const [encendido, setEncendido] = useState(false);
+  useEffect(() => {
+    let vivo = true;
+    client.get<{ paypal: boolean }>('/cobros-externos/estado')
+      .then((r) => { if (vivo) setEncendido(!!r.data?.paypal); })
+      .catch(() => { /* sin permiso o sin módulo: no se enseña */ });
+    return () => { vivo = false; };
+  }, []);
+  return encendido ? <PaypalCard projectId={projectId} /> : null;
+}
+
+function PaypalCard({ projectId }: { projectId: number }) {
+  const [data, setData] = useState<Integration | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [showHelp, setShowHelp] = useState(false);
+  const [clientId, setClientId] = useState('');
+  const [secret, setSecret] = useState('');
+  const [showKey, setShowKey] = useState(false);
+  const [modo, setModo] = useState<'live' | 'sandbox'>('live');
+  const [webhookId, setWebhookId] = useState('');
+  const [saving, setSaving] = useState(false);
+  const [testing, setTesting] = useState(false);
+
+  const load = useCallback(async () => {
+    setLoading(true);
+    try {
+      const res = await client.get<Integration>(`/integrations/paypal?projectId=${projectId}`);
+      if (res.success) {
+        const d = res.data || EMPTY('paypal');
+        setData(d);
+        setClientId((d.config_public?.client_id as string) || '');
+        setModo(d.config_public?.modo === 'sandbox' ? 'sandbox' : 'live');
+        setWebhookId((d.config_public?.webhook_id as string) || '');
+      }
+    } catch {/* ignore */} finally { setLoading(false); }
+  }, [projectId]);
+  useEffect(() => { load(); }, [load]);
+
+  async function save() {
+    setSaving(true);
+    try {
+      const body: Record<string, unknown> = {
+        projectId, provider: 'paypal', active: true,
+        config_public: { client_id: clientId.trim(), modo, webhook_id: webhookId.trim() || null },
+      };
+      if (secret.trim()) body.api_key = secret.trim();
+      const res = await client.put<Integration>('/integrations', body);
+      if (res.success) {
+        setData(res.data || null);
+        setSecret('');
+        toast({ title: 'PayPal guardado', description: 'El secreto queda cifrado en la base.' });
+      }
+    } catch (e: unknown) {
+      const err = e as { data?: { error?: string }; message?: string };
+      toast({ title: 'Error', description: err?.data?.error || err?.message, variant: 'destructive' });
+    } finally { setSaving(false); }
+  }
+
+  async function test() {
+    setTesting(true);
+    try {
+      const res = await client.post<{ ok: boolean; message: string }>(`/integrations/paypal/test?projectId=${projectId}`);
+      if (res.success) toast({ title: '✓ Conexión OK', description: res.data?.message });
+      else toast({ title: 'Test falló', description: res.data?.message || 'Error desconocido', variant: 'destructive' });
+      await load();
+    } catch (e: unknown) {
+      const err = e as { data?: { error?: string } };
+      toast({ title: 'Test falló', description: err?.data?.error || 'Error de red', variant: 'destructive' });
+    } finally { setTesting(false); }
+  }
+
+  async function clear() {
+    if (!confirm('¿Borrar las credenciales de PayPal de este campus? Los cobros ya registrados se quedan.')) return;
+    try {
+      await client.delete(`/integrations/paypal?projectId=${projectId}`);
+      toast({ title: 'PayPal eliminado' });
+      setData(EMPTY('paypal')); setSecret(''); setClientId(''); setWebhookId('');
+    } catch (e: unknown) {
+      const err = e as { message?: string };
+      toast({ title: 'Error', description: err?.message, variant: 'destructive' });
+    }
+  }
+
+  return (
+    <div className="bg-card border border-border rounded-lg overflow-hidden">
+      <div className="px-5 py-4 border-b border-border flex items-start gap-3">
+        <div className="w-10 h-10 rounded-lg bg-info-soft text-info-soft-foreground flex items-center justify-center flex-shrink-0">
+          <CreditCard size={22} weight="duotone" />
+        </div>
+        <div className="flex-1">
+          <h3 className="font-semibold text-base flex items-center gap-2">PayPal <EtiquetaEnPruebas /></h3>
+          <p className="text-xs text-muted-foreground">Los cobros de la cuenta PayPal Business de este campus entran solos en su venta (por el correo del cliente o la referencia «venta-N»).</p>
+        </div>
+        <StatusPill data={data} />
+      </div>
+
+      <div className="p-5 space-y-4">
+        <button onClick={() => setShowHelp((v) => !v)}
+          className="inline-flex items-center gap-1.5 text-xs text-primary hover:underline">
+          <Question size={12} weight="bold" /> {showHelp ? 'Ocultar tutorial' : 'Cómo sacar las credenciales de PayPal'}
+        </button>
+        {showHelp && (
+          <div className="rounded-md border border-border bg-muted/30 p-3 text-xs space-y-2">
+            <ol className="list-decimal list-inside space-y-1 pl-1 text-muted-foreground">
+              <li>Entra con la cuenta <strong>Business</strong> del campus en <a href="https://developer.paypal.com/dashboard/applications/live" target="_blank" rel="noopener noreferrer" className="text-primary inline-flex items-center gap-0.5 hover:underline">developer.paypal.com <ArrowSquareOut size={10} weight="bold" /></a> → <strong>Apps &amp; Credentials</strong>, en modo <strong>Live</strong>.</li>
+              <li>Crea una aplicación REST (por ejemplo «CRM»). Copia su <strong>Client ID</strong> y su <strong>Secret</strong>.</li>
+              <li>En la aplicación, activa <strong>Transaction search</strong> (la lectura de movimientos). Sin eso, el sondeo no ve nada.</li>
+              <li>Opcional, para no esperar al sondeo: en la misma aplicación, <strong>Add webhook</strong> con la dirección de abajo y los eventos de la lista. Copia el <strong>Webhook ID</strong> que te da y pégalo aquí.</li>
+              <li>Guarda y pulsa <strong>Probar conexión</strong>.</li>
+            </ol>
+            <div>
+              <p className="font-semibold">Dirección del webhook</p>
+              <code className="block mt-1 px-2 py-1 rounded bg-card break-all">{urlWebhookPaypal(projectId)}</code>
+            </div>
+            <div>
+              <p className="font-semibold">Eventos</p>
+              <p className="text-muted-foreground">{EVENTOS_PAYPAL.join(', ')}</p>
+            </div>
+          </div>
+        )}
+
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label className="text-[11px] font-semibold text-muted-foreground mb-1 block">Client ID *</label>
+            <input value={clientId} onChange={(e) => setClientId(e.target.value)}
+              className="w-full h-10 px-3 rounded-md border border-border bg-card text-sm font-mono" />
+          </div>
+          <div>
+            <label className="text-[11px] font-semibold text-muted-foreground mb-1 block">Modo</label>
+            <select value={modo} onChange={(e) => setModo(e.target.value === 'sandbox' ? 'sandbox' : 'live')}
+              className="w-full h-10 px-3 rounded-md border border-border bg-card text-sm">
+              <option value="live">Live (cobros de verdad)</option>
+              <option value="sandbox">Sandbox (pruebas de PayPal)</option>
+            </select>
+          </div>
+        </div>
+        <div>
+          <label className="text-[11px] font-semibold text-muted-foreground mb-1 block">
+            Secret {data?.has_secret && <span className="font-normal text-muted-foreground/80 ml-1">(actualmente: <code className="bg-muted px-1 rounded text-[10px]">{data.secret_preview}</code> — deja vacío para no cambiar)</span>}
+          </label>
+          <div className="relative">
+            <input type={showKey ? 'text' : 'password'} value={secret} onChange={(e) => setSecret(e.target.value)}
+              placeholder={data?.has_secret ? 'Sin cambios' : 'El Secret de la aplicación REST'}
+              className="w-full h-10 pl-3 pr-10 rounded-md border border-border bg-card text-sm font-mono" />
+            <button type="button" onClick={() => setShowKey((v) => !v)}
+              className="absolute right-2 top-1/2 -translate-y-1/2 p-1 text-muted-foreground hover:text-foreground">
+              {showKey ? <EyeSlash size={14} /> : <Eye size={14} />}
+            </button>
+          </div>
+        </div>
+        <div>
+          <label className="text-[11px] font-semibold text-muted-foreground mb-1 block">Webhook ID (opcional)</label>
+          <input value={webhookId} onChange={(e) => setWebhookId(e.target.value)} placeholder="Sin webhook: solo el sondeo"
+            className="w-full h-10 px-3 rounded-md border border-border bg-card text-sm font-mono" />
+        </div>
+
+        <TestStatus data={data} />
+
+        <div className="flex flex-wrap gap-2 pt-2 border-t border-border">
+          <button onClick={save} disabled={saving || !clientId.trim() || (!data?.has_secret && !secret.trim())}
+            className="inline-flex items-center gap-1.5 h-9 px-3 rounded-md bg-primary text-primary-foreground text-sm font-semibold hover:bg-primary/90 disabled:opacity-50">
+            <FloppyDisk size={14} weight="bold" /> {saving ? 'Guardando…' : 'Guardar'}
+          </button>
+          <button onClick={test} disabled={testing || !data?.has_secret}
+            title={!data?.has_secret ? 'Guarda primero las credenciales' : 'Probar conexión con PayPal'}
+            className="inline-flex items-center gap-1.5 h-9 px-3 rounded-md border border-border bg-card text-sm font-semibold hover:bg-muted disabled:opacity-50">
+            <PlugsConnected size={14} weight="bold" /> {testing ? 'Probando…' : 'Probar conexión'}
+          </button>
+          {data?.has_secret && (
+            <button onClick={clear}
+              className="inline-flex items-center gap-1.5 h-9 px-3 rounded-md border border-destructive/30 bg-card text-sm font-semibold text-destructive hover:bg-destructive-soft ml-auto">
+              <Trash size={14} weight="bold" /> Eliminar
+            </button>
+          )}
+        </div>
+      </div>
+      {loading && <div className="px-5 py-3 text-xs text-muted-foreground border-t border-border">Cargando…</div>}
+    </div>
+  );
+}
+
 // ─── Campus (Moodle) ───────────────────────────────────────────────────────
 // Consultas de alumnos (#187): el campus del proyecto. La dirección va en
 // config_public.url y el token, cifrado, como las demás claves. Con él, el CRM
 // comprueba que el correo de cada tutor es usuario del campus.
 function MoodleCard({ projectId }: { projectId: number }) {
+  // El plugin del CRM: en /testeo y en local, o si el servidor lo tiene aprobado (#850).
+  const pluginMoodle = usePluginMoodle();
   const [data, setData] = useState<Integration | null>(null);
   const [loading, setLoading] = useState(true);
   const [showHelp, setShowHelp] = useState(false);
@@ -888,6 +1188,12 @@ function MoodleCard({ projectId }: { projectId: number }) {
   const [consultas, setConsultas] = useState(false);
   const [saving, setSaving] = useState(false);
   const [testing, setTesting] = useState(false);
+  // CRM#925: lo que dijo la última prueba de las 12 funciones (lo guarda el servidor).
+  const funcionesProbadas = data?.config_public?.funciones as unknown as FuncionesProbadas | null | undefined;
+  const consultasGuardadas = String(data?.config_public?.consultas) === 'true';
+  const faltas = data?.last_test_status === 'success' ? faltasDeFunciones(funcionesProbadas, consultasGuardadas) : [];
+  // CRM#1253: el campus rechaza el token (lo apunta el servidor tras dos fallos seguidos).
+  const rechazo = tokenRechazadoDe(data);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -935,8 +1241,11 @@ function MoodleCard({ projectId }: { projectId: number }) {
   async function test() {
     setTesting(true);
     try {
-      const res = await client.post<{ ok: boolean; message: string }>(`/integrations/moodle/test?projectId=${projectId}`);
-      if (res.success) {
+      const res = await client.post<{ ok: boolean; message: string; aviso?: boolean }>(`/integrations/moodle/test?projectId=${projectId}`);
+      if (res.success && res.data?.aviso) {
+        // CRM#925: el token vale, pero al servicio le faltan funciones (la lista, en la tarjeta).
+        toast({ title: 'Conecta, pero faltan funciones', description: res.data?.message });
+      } else if (res.success) {
         toast({ title: '✓ Conexión OK', description: res.data?.message });
       } else {
         toast({ title: 'La prueba ha fallado', description: res.data?.message || (res as { error?: string }).error || 'El campus no ha contestado.', variant: 'destructive' });
@@ -970,13 +1279,14 @@ function MoodleCard({ projectId }: { projectId: number }) {
           <h3 className="font-semibold text-base">Campus (Moodle)</h3>
           <p className="text-xs text-muted-foreground">Consultas de alumnos: comprobar que cada tutor es usuario del campus de este proyecto.</p>
         </div>
-        <StatusPill data={data} />
+        <StatusPill data={data} aviso={faltas.length > 0} sinConexion={!!rechazo} />
       </div>
 
       <div className="p-5 space-y-4">
-        {/* Lo fácil primero: con el plugin, instalar y pegar un código (#679). Solo en
-            pruebas hasta aprobarlo (`shared/lib/pluginMoodle`): en /crm, como siempre. */}
-        {PLUGIN_MOODLE && (
+        {rechazo && <TokenRechazado rechazo={rechazo} conPlugin={pluginMoodle} verTutorial={() => setShowHelp(true)} />}
+        {/* Lo fácil primero: con el plugin, instalar y pegar un código (#679). En /crm,
+            solo con PLUGIN_MOODLE_EN_PRODUCCION=1 en el servidor (`shared/lib/pluginMoodle`). */}
+        {pluginMoodle && (
           <>
             <PluginDelCrm projectId={projectId} alConectar={load} />
             <p className="text-xs font-semibold text-muted-foreground">O, sin el plugin, a mano:</p>
@@ -992,7 +1302,20 @@ function MoodleCard({ projectId }: { projectId: number }) {
             <ol className="list-decimal list-inside space-y-1 pl-1 text-muted-foreground">
               <li><strong>Administración del sitio → Servidor → Servicios web</strong>: que estén habilitados los servicios web y el protocolo <strong>REST</strong>.</li>
               <li><strong>Servicios externos → Agregar</strong>: un servicio para el CRM, habilitado.</li>
-              <li>En ese servicio, <strong>Funciones → Agregar</strong>: <code className="px-1 rounded bg-card">core_webservice_get_site_info</code> y <code className="px-1 rounded bg-card">core_user_get_users_by_field</code>. Solo leen.</li>
+              <li>
+                En ese servicio, <strong>Funciones → Agregar</strong> estas {TOTAL_FUNCIONES_MOODLE}. Todas solo leen:
+                <ul className="mt-1 mb-1 space-y-1.5 pl-4" data-testid="moodle-funciones-tutorial">
+                  {GRUPOS_DE_FUNCIONES_MOODLE.map((g) => (
+                    <li key={g.clave}>
+                      <span className="font-semibold text-foreground">{g.titulo}</span> — {g.para}:
+                      <span className="flex flex-wrap gap-1 mt-0.5">
+                        {g.funciones.map((f) => <code key={f} className="px-1 rounded bg-card break-all">{f}</code>)}
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              </li>
+              <li>En el mismo servicio, <strong>Editar → Mostrar más…</strong> y marca <strong>«Puede descargar archivos»</strong>: sin ella, las entregas de los alumnos no se abren en «Mi campus».</li>
               <li><strong>Administrar tokens → Crear token</strong> para ese servicio y cópialo.</li>
               <li>Pega abajo la dirección del campus y el token, guarda y pulsa <strong>«Probar conexión»</strong>.</li>
             </ol>
@@ -1037,14 +1360,22 @@ function MoodleCard({ projectId }: { projectId: number }) {
             Solo lo escrito desde que se marca (no el historial). El token tiene que poder leer los mensajes de todos
             (usuario administrador) y su servicio, tener <code>core_message_get_conversations</code> y <code>core_message_get_conversation_messages</code>,
             y para «Alumnos sin mensajes», <code>core_enrol_get_users_courses</code> y <code>core_enrol_get_enrolled_users</code>.
-            «Probar conexión» dice si falta alguna.
+            «Probar conexión» dice cuáles faltan, de estas y de las demás.
           </p>
           {consultas && data?.config_public?.consultas_desde && (
             <p className="text-xs text-muted-foreground">Leyendo desde el {fmt(String(data.config_public.consultas_desde))}.</p>
           )}
         </div>
 
-        <TestStatus data={data} />
+        {/* CRM#1113, fase 2: la categoría de cada tipo para «Crear en Moodle» en Formaciones. */}
+        {data?.has_secret && <CategoriasFormacionesMoodle projectId={projectId} />}
+        {/* CRM#1393: qué roles del curso cuentan como tutora en este campus (manda sobre el .env). */}
+        {data?.has_secret && <RolesDeTutoraMoodle projectId={projectId} />}
+
+        <TestStatus data={data} aviso={faltas.length > 0} />
+        {funcionesProbadas?.grupos && (
+          <FuncionesDelServicio funciones={funcionesProbadas} consultas={consultasGuardadas} />
+        )}
 
         <div className="flex flex-wrap gap-2 pt-2 border-t border-border">
           <button onClick={save} disabled={saving}
@@ -1080,6 +1411,14 @@ interface EstadoPlugin {
   sincronizado_at?: string | null;
   sincronizacion_error?: string | null;
   version_plugin?: string | null;
+  /** El Moodle se ha quedado con una actualización pendiente (Campus-Moodle#24, plugin 1.12.0). */
+  actualizacion_pendiente?: {
+    version_disco?: string;
+    version_bd?: string;
+    pendientes?: string;
+    desde?: string;
+    explicacion?: string;
+  } | null;
 }
 
 /**
@@ -1137,6 +1476,7 @@ function PluginDelCrm({ projectId, alConectar }: { projectId: number; alConectar
 
   if (!estado) return null;
   const conectado = estado.activo;
+  const pendiente = estado.actualizacion_pendiente || null;
   return (
     <div className="space-y-3 rounded-lg border border-border p-4" data-testid="plugin-del-crm">
       <div className="flex flex-wrap items-start justify-between gap-2">
@@ -1155,13 +1495,28 @@ function PluginDelCrm({ projectId, alConectar }: { projectId: number; alConectar
           <span className="rounded-full bg-muted px-2 py-1 text-[11px] font-bold text-muted-foreground">Sin conectar</span>
         )}
       </div>
+      {conectado && pendiente && (
+        // Campus-Moodle#24: el Moodle espera a que un administrador complete una actualización.
+        <div role="alert" data-testid="actualizacion-pendiente"
+          className="flex items-start gap-2 rounded-md border border-destructive/30 bg-destructive-soft p-3 text-destructive-soft-foreground">
+          <WarningCircle size={16} weight="fill" className="mt-0.5 shrink-0 text-destructive" aria-hidden />
+          <div className="min-w-0 text-xs">
+            <p className="font-semibold">
+              Actualización pendiente en el Moodle{pendiente.desde ? ` · desde ${fmt(pendiente.desde)}` : ''}
+            </p>
+            <p className="mt-1 break-words">{pendiente.explicacion}</p>
+          </div>
+        </div>
+      )}
       {conectado && (estado.sincronizado_at || estado.sincronizacion_error) && (
         <p className={`mt-2 text-xs ${estado.sincronizacion_error ? 'text-destructive' : 'text-muted-foreground'}`}>
           {estado.sincronizacion_error
             ? <>{estado.sincronizacion_error}{estado.sincronizado_at ? ` · último repaso bueno ${fmt(estado.sincronizado_at)}` : ''}</>
-            : <>Al día · repasado {fmt(estado.sincronizado_at!)}{estado.version_plugin ? ` · plugin ${estado.version_plugin}` : ''}</>}
+            : <>{pendiente ? 'Repasado' : 'Al día · repasado'} {fmt(estado.sincronizado_at!)}{estado.version_plugin ? ` · plugin ${estado.version_plugin}` : ''}</>}
         </p>
       )}
+
+      <GuiaPluginDelCrm conectado={conectado} />
 
       {codigo ? (
         <div className="space-y-2 rounded-md bg-muted/60 p-3">
@@ -1200,11 +1555,117 @@ function PluginDelCrm({ projectId, alConectar }: { projectId: number; alConectar
   );
 }
 
+// ─── El campus rechaza el token (CRM#1253) ────────────────────────────────
+/** Lo que apunta el servidor en `config_public.token_rechazado`. Nunca lleva el token. */
+interface RechazoDelToken {
+  desde?: string;
+  fallos?: number;
+  ultimo_at?: string;
+  proximo_at?: string | null;
+  codigo?: string;
+}
+
+/** Con dos fallos seguidos el servidor lo da por cierto (y avisa en la campana). Uno solo, no. */
+const FALLOS_PARA_DARLO_POR_CIERTO = 2;
+
+function tokenRechazadoDe(data: Integration | null): RechazoDelToken | null {
+  const r = data?.config_public?.token_rechazado as unknown as RechazoDelToken | undefined;
+  return r && typeof r === 'object' && (r.fallos ?? 0) >= FALLOS_PARA_DARLO_POR_CIERTO ? r : null;
+}
+
+/** Lo que contestó Moodle, en cristiano (nada de claves internas). */
+function queDijoMoodle(codigo?: string): string {
+  if (codigo === 'tokenexpired') return 'El token ha caducado.';
+  if (codigo === 'invalidlogin') return 'Moodle rechazó el acceso del servicio del CRM.';
+  return 'El token no es válido: se ha revocado, ha caducado o se cambió en el campus.';
+}
+
+/**
+ * «Sin conexión: el token no vale». Desde cuándo, el último error, cuándo vuelve a probar y cómo renovarlo: lo mismo que
+ * hace falta para conectar un campus (el plugin con su código, o el token a mano), no otro flujo.
+ * El aviso de la campana lleva aquí (`?campus=N&seccion=moodle`) y se retira solo al volver a valer.
+ */
+function TokenRechazado({ rechazo, conPlugin, verTutorial }: { rechazo: RechazoDelToken; conPlugin: boolean; verTutorial: () => void }) {
+  const datos: Array<[string, string]> = [
+    ['Desde', rechazo.desde ? fmt(rechazo.desde) : 'hace un tiempo'],
+    ['Último error', queDijoMoodle(rechazo.codigo)],
+    ['Último intento', rechazo.ultimo_at ? fmt(rechazo.ultimo_at) : '—'],
+    ['Próximo intento', rechazo.proximo_at ? `no antes de ${fmt(rechazo.proximo_at)}` : 'cuando se renueve el token'],
+  ];
+  return (
+    <div role="alert" data-testid="token-rechazado"
+      className="rounded-md border border-destructive/30 bg-destructive-soft p-3 text-destructive-soft-foreground">
+      <div className="flex items-start gap-2">
+        <WarningCircle size={16} weight="fill" className="mt-0.5 shrink-0 text-destructive" aria-hidden />
+        <div className="min-w-0 text-xs space-y-2">
+          <p className="font-semibold">Sin conexión: el token no vale</p>
+          <p className="break-words">
+            El CRM no puede entrar al Moodle de este campus, así que <strong>no lee sus consultas ni su campus</strong>. Ha dejado de insistir para no llenar el registro de Moodle.
+          </p>
+          <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-0.5">
+            {datos.map(([k, v]) => (
+              <Fragment key={k}>
+                <dt className="font-semibold">{k}</dt>
+                <dd className="min-w-0 break-words">{v}</dd>
+              </Fragment>
+            ))}
+          </dl>
+          <p className="font-semibold">Qué hacer: renovar el token</p>
+          <ol className="list-decimal pl-4 space-y-1">
+            {conPlugin && (
+              <li>Con el plugin del CRM: pulsa <strong>«Volver a conectar»</strong> en «Plugin del CRM» (más abajo) y pega el código en el Moodle (Extensiones › Extensiones locales › Conectar con el CRM).</li>
+            )}
+            <li>
+              {conPlugin ? 'O a mano: en' : 'En'} el Moodle, <strong>Administración del sitio › Servidor › Servicios web › Administrar tokens</strong>, crea un token para el servicio del CRM{' '}
+              (<button type="button" onClick={verTutorial} className="underline">ver el tutorial</button>).
+            </li>
+            <li>Pégalo en <strong>«Token del campus»</strong>, pulsa <strong>«Guardar»</strong> y después <strong>«Probar conexión»</strong>.</li>
+          </ol>
+          <p>Cuando el token vuelva a valer, este aviso y el de la campana se retiran solos.</p>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/** El paso a paso del plugin del CRM en Moodle: dónde se pega el código (#1279). */
+function GuiaPluginDelCrm({ conectado }: { conectado: boolean }) {
+  return (
+    <PasoAPaso
+      id="plugin-del-crm"
+      abiertoAlEmpezar={!conectado}
+      que={<>Un plugin (<code>local_crm</code>) que se instala en el Moodle del campus. Con él, los mensajes de los alumnos llegan al CRM al momento y las tutoras los contestan desde aquí. Se conecta con un código de un solo uso; no hay que copiar tokens.</>}
+      pasos={[
+        <>Pide el ZIP del plugin <code>local_crm</code> al equipo del CRM (sale del repositorio Campus-Moodle). Hace falta una cuenta de administrador del Moodle.</>,
+        <>En el Moodle: <Ruta>Administración del sitio › Extensiones › Instalar complementos</Ruta>, sube el ZIP y pulsa <Ruta>Instalar complemento desde archivo ZIP</Ruta>. Acepta la actualización de la base de datos que propone Moodle hasta el final.</>,
+        <>Aquí, pulsa <Ruta>Conectar campus</Ruta>: sale un código. Pulsa <Ruta>Copiar</Ruta>.</>,
+        <>En el Moodle: <Ruta>Administración del sitio › Extensiones › Extensiones locales › Conectar con el CRM</Ruta>. <strong>Ahí se pega el código</strong>, y se pulsa <Ruta>Conectar</Ruta>.</>,
+        <>Vuelve a esta pantalla sin cerrarla: avisa sola en unos segundos («Campus conectado»).</>,
+      ]}
+      alGuardar={<>El plugin crea su propio token en el Moodle, se presenta al CRM y el CRM le da su clave. El código vale una sola vez y caduca: si caduca, pulsa otra vez «Conectar campus».</>}
+      comprobar={<>Arriba sale «Conectado» con la hora del último aviso y, cada 15 minutos, «Al día · repasado» con la versión del plugin. Para probarlo de verdad, escribe un mensaje a una tutora desde el campus con un alumno de prueba: debe aparecer en Consultas del CRM.</>}
+    />
+  );
+}
+
 // ─── UI helpers ───────────────────────────────────────────────────────────
-function StatusPill({ data }: { data: Integration | null }) {
+// `aviso` (CRM#925, solo Moodle): la prueba fue bien, pero al servicio del token le
+// faltan funciones. No es verde: «Mi campus» o las notas saldrían vacías.
+function StatusPill({ data, aviso = false, sinConexion = false }: { data: Integration | null; aviso?: boolean; sinConexion?: boolean }) {
   if (!data?.has_secret) return (
     <span className="text-[10px] font-bold px-2 py-1 rounded-full bg-muted text-muted-foreground">
       Sin configurar
+    </span>
+  );
+  // CRM#1253: lo último que sabemos es que el campus no acepta el token, pase lo que pase con la última prueba.
+  if (sinConexion) return (
+    <span className="inline-flex items-center gap-1 text-[10px] font-bold px-2 py-1 rounded-full bg-destructive-soft text-destructive-soft-foreground whitespace-nowrap">
+      <WarningCircle size={10} weight="fill" /> Sin conexión: el token no vale
+    </span>
+  );
+  if (data.last_test_status === 'success' && aviso) return (
+    <span className="inline-flex items-center gap-1 text-[10px] font-bold px-2 py-1 rounded-full bg-warning-soft text-warning-soft-foreground whitespace-nowrap">
+      <WarningCircle size={10} weight="fill" /> Faltan funciones
     </span>
   );
   if (data.last_test_status === 'success') return (
@@ -1224,16 +1685,71 @@ function StatusPill({ data }: { data: Integration | null }) {
   );
 }
 
-function TestStatus({ data }: { data: Integration | null }) {
+function TestStatus({ data, aviso = false }: { data: Integration | null; aviso?: boolean }) {
   if (!data?.last_test_at) return null;
   const ok = data.last_test_status === 'success';
+  const color = ok && aviso ? 'bg-warning-soft text-warning-soft-foreground'
+    : ok ? 'bg-success-soft text-success-soft-foreground' : 'bg-destructive-soft text-destructive-soft-foreground';
   return (
-    <div className={`text-xs p-2 rounded-md ${ok ? 'bg-success-soft text-success-soft-foreground' : 'bg-destructive-soft text-destructive-soft-foreground'}`}>
+    <div className={`text-xs p-2 rounded-md ${color}`}>
       <div className="flex items-center gap-1.5">
-        {ok ? <CheckCircle size={12} weight="fill" /> : <WarningCircle size={12} weight="fill" />}
+        {ok && !aviso ? <CheckCircle size={12} weight="fill" /> : <WarningCircle size={12} weight="fill" />}
         <strong>Último test:</strong> <span>{fmt(data.last_test_at)}</span>
       </div>
       <p className="mt-0.5 ml-5 break-words">{data.last_test_message || '(sin mensaje)'}</p>
+    </div>
+  );
+}
+
+/**
+ * Las 12 funciones del servicio del token, por grupo, como las encontró la última
+ * prueba (CRM#925). Lo que falta, con su nombre: es lo que hay que añadir en el Moodle.
+ */
+function FuncionesDelServicio({ funciones, consultas }: { funciones: FuncionesProbadas; consultas: boolean }) {
+  const grupos = funciones.grupos || [];
+  return (
+    <div className="rounded-md border border-border p-3 space-y-2 text-xs" data-testid="moodle-funciones">
+      <p className="font-semibold">Funciones del servicio del token</p>
+      <ul className="space-y-1.5">
+        {grupos.map((g) => {
+          const noCuenta = g.clave === 'consultas' && !consultas;
+          const completo = g.faltan.length === 0;
+          return (
+            <li key={g.clave} className="flex items-start gap-1.5" data-grupo={g.clave}>
+              {completo
+                ? <CheckCircle size={14} weight="fill" className="text-success flex-shrink-0 mt-px" />
+                : noCuenta
+                  ? <MinusCircle size={14} weight="fill" className="text-muted-foreground flex-shrink-0 mt-px" />
+                  : <WarningCircle size={14} weight="fill" className="text-warning flex-shrink-0 mt-px" />}
+              <div className="min-w-0">
+                <span className="font-semibold">{g.titulo}</span>{' '}
+                <span className="text-muted-foreground">
+                  {completo ? `${g.total} de ${g.total}` : `faltan ${g.faltan.length} de ${g.total}`}
+                  {!completo && noCuenta && ' (no hacen falta con «Leer las consultas» apagado)'}
+                </span>
+                {!completo && (
+                  <span className="flex flex-wrap gap-1 mt-0.5">
+                    {g.faltan.map((f) => <code key={f} className="px-1 rounded bg-muted break-all">{f}</code>)}
+                  </span>
+                )}
+              </div>
+            </li>
+          );
+        })}
+        {funciones.descargas !== null && funciones.descargas !== undefined && (
+          <li className="flex items-start gap-1.5" data-grupo="descargas">
+            {funciones.descargas
+              ? <CheckCircle size={14} weight="fill" className="text-success flex-shrink-0 mt-px" />
+              : <WarningCircle size={14} weight="fill" className="text-warning flex-shrink-0 mt-px" />}
+            <span>
+              <span className="font-semibold">Puede descargar archivos</span>{' '}
+              <span className="text-muted-foreground">
+                {funciones.descargas ? 'marcado' : 'sin marcar: las entregas no se abren en «Mi campus»'}
+              </span>
+            </span>
+          </li>
+        )}
+      </ul>
     </div>
   );
 }

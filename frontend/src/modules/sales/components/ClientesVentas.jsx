@@ -22,7 +22,7 @@ const VISTAS = [
   { clave: 'debe', etiqueta: 'Quién debe' },
 ];
 
-export default function ClientesVentas({ projectId = null, issuerId = null, from = null, to = null, responsableId = null, tope = 10 }) {
+export default function ClientesVentas({ projectId = null, issuerId = null, from = null, to = null, responsableId = null, paisEntrada = null, compartidas = null, tope = 10 }) {
   const [filas, setFilas] = useState([]);
   const [total, setTotal] = useState(0);
   const [cargando, setCargando] = useState(true);
@@ -38,6 +38,8 @@ export default function ClientesVentas({ projectId = null, issuerId = null, from
     if (issuerId) params.issuerId = issuerId;
     if (from && to) { params.from = from; params.to = to; }
     if (responsableId) params.responsableId = responsableId;
+    if (paisEntrada) params.paisEntrada = paisEntrada;
+    if (compartidas) params.compartidas = compartidas;
     client.get('/ventas/por-cliente', { params })
       .then((r) => {
         if (!vivo) return;
@@ -47,7 +49,7 @@ export default function ClientesVentas({ projectId = null, issuerId = null, from
       .catch((e) => { if (vivo) setError(e?.message || 'No se pudieron cargar los clientes'); })
       .finally(() => { if (vivo) setCargando(false); });
     return () => { vivo = false; };
-  }, [projectId, issuerId, from, to, responsableId]);
+  }, [projectId, issuerId, from, to, responsableId, paisEntrada, compartidas]);
 
   const { lista, deudaTotal, cuantosDeben } = useMemo(() => {
     const limpias = filas.map((f) => ({
@@ -172,7 +174,7 @@ export default function ClientesVentas({ projectId = null, issuerId = null, from
                         </span>
                       )}
                     </div>
-                    {f.asesoras && <div className="text-[10px] text-muted-foreground/70 truncate">{f.asesoras}</div>}
+                    {f.asesoras && <div className="text-[10px] text-muted-foreground truncate">{f.asesoras}</div>}
                   </td>
                   <td className="py-1.5 px-2 text-right tabular-nums text-muted-foreground">{num(f.ventas)}</td>
                   <td className="py-1.5 px-2 text-right tabular-nums font-semibold">{eur(f.importe)}</td>
@@ -187,7 +189,7 @@ export default function ClientesVentas({ projectId = null, issuerId = null, from
             </tbody>
           </table>
           {lista.length > tope && (
-            <p className="text-[11px] text-muted-foreground/70 mt-2">
+            <p className="text-[11px] text-muted-foreground mt-2">
               Se ven los {tope} primeros de {num(lista.length)}
               {conDeuda ? ' con saldo' : ''}. El listado completo está en Clientes.
             </p>

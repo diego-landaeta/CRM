@@ -26,8 +26,8 @@ import { huella, enlaceDeLaSemilla } from '../src/modules/facturas-colaborador/f
 import {
   avisarLlegadas, resumenPorPagar, tokenDeConfirmacion, diaEnMadrid,
 } from '../src/modules/facturas-colaborador/avisos.service.js';
-import { armarLlegadas, armarPorPagar, destinatariosDe } from '../src/modules/facturas-colaborador/avisos.emails.js';
-import { runPorPagar, startFacturasColaboradorAvisosScheduler } from '../src/jobs/facturasColaboradorAvisosJob.js';
+import { armarLlegadas, armarPorPagar, armarRecibidas, destinatariosDe } from '../src/modules/facturas-colaborador/avisos.emails.js';
+import { runPorPagar, runRecibidas, startFacturasColaboradorAvisosScheduler } from '../src/jobs/facturasColaboradorAvisosJob.js';
 import * as facturas from '../src/modules/facturas-colaborador/facturas.model.js';
 import { armarAvisoDePago } from '../src/modules/facturas-colaborador/facturas.emails.js';
 import { base } from '../src/shared/services/email-plantilla.service.js';
@@ -90,8 +90,9 @@ async function colaborador(clave, empresa) {
 async function recibida(clave, colab, empresa, { periodo = MARZO, importe = 600, moneda = 'EUR', hace = 10 } = {}) {
   F[clave] = (await one(
     `INSERT INTO facturas_colaborador
-       (colaborador_id, issuer_id, periodo, subida_at, numero_recepcion, importe, moneda, numero_factura, archivo_key, tamano)
-     VALUES ($1, $2, $3, NOW() - make_interval(mins => $4::int), $5, $6, $7, $8, $9, 30) RETURNING id`,
+       (colaborador_id, issuer_id, periodo, subida_at, numero_recepcion, importe, moneda, numero_factura, archivo_key, tamano, validada_at)
+     -- Recibida y ya validada por la empresa (CRM#710): lo que aquí se prueba es el aviso y el pago.
+     VALUES ($1, $2, $3, NOW() - make_interval(mins => $4::int), $5, $6, $7, $8, $9, 30, NOW()) RETURNING id`,
     [colab.id, empresa.id, periodo, hace, `REC-AV-${clave}-${MARCA}`, importe, moneda, `F-${clave}`,
       `facturas-colaborador/2026-03/${clave}/2026-03_${MARCA}_${clave}.pdf`])).id;
   return F[clave];
@@ -322,12 +323,15 @@ describe('resumen diario «Faltan facturas por pagar» (Diego 04/11)', () => {
   it('sin pendientes no manda nada', async () => {
     encender();
     // Todas las de A, pagadas.
-    await q("UPDATE facturas_colaborador SET pagada_at = '2026-11-01' WHERE issuer_id = $1 AND subida_at IS NOT NULL", [E.A.id]);
+    // Solo se paga una validada (chk_fc_pagada_validada): se validan a la vez.
+    await q("UPDATE facturas_colaborador SET validada_at = COALESCE(validada_at, subida_at), pagada_at = '2026-11-01' WHERE issuer_id = $1 AND subida_at IS NOT NULL", [E.A.id]);
     sendEmail.mockClear();
     await resumenPorPagar({ ahora: new Date('2026-11-07T09:00:00Z') });
     expect(correosA(CORREO_A)).toHaveLength(0);
     expect(await resumenesDeA('2026-11-07')).toHaveLength(0);
+    // Y se deja como estaba: sin pagar, y sin validar las que se validaron solo para esto.
     await q('UPDATE facturas_colaborador SET pagada_at = NULL WHERE issuer_id = $1', [E.A.id]);
+    await q('UPDATE facturas_colaborador SET validada_at = NULL WHERE issuer_id = $1 AND validada_at = subida_at', [E.A.id]);
   });
 
   it('el día se cuenta en Madrid', () => {
@@ -343,19 +347,42 @@ describe('resumen diario «Faltan facturas por pagar» (Diego 04/11)', () => {
     expect(htmlContent).toContain('1 día');
   });
 
+  // #1276: los dos se programan siempre; su *_DISABLED es el interruptor de
+  // vigilar(), que también se toca desde «Módulos y tareas programadas».
   it('cada trabajo se apaga con su interruptor *_DISABLED', () => {
     vigilar.mockClear();
-    process.env.FACTURAS_COLABORADOR_LLEGADAS_DISABLED = '1';
-    process.env.FACTURAS_COLABORADOR_POR_PAGAR_DISABLED = '1';
     startFacturasColaboradorAvisosScheduler();
-    expect(vigilar).not.toHaveBeenCalled();
-    delete process.env.FACTURAS_COLABORADOR_POR_PAGAR_DISABLED;
-    startFacturasColaboradorAvisosScheduler();
-    expect(vigilar.mock.calls.map((c) => c[0])).toEqual(['facturas_colaborador_por_pagar']);
-    delete process.env.FACTURAS_COLABORADOR_LLEGADAS_DISABLED;
-    vigilar.mockClear();
-    startFacturasColaboradorAvisosScheduler();
-    expect(vigilar.mock.calls.map((c) => c[0])).toEqual(['facturas_colaborador_llegadas', 'facturas_colaborador_por_pagar']);
+    expect(vigilar.mock.calls.map((c) => [c[0], c[4]?.apagadaCon])).toEqual([
+      ['facturas_colaborador_llegadas', 'FACTURAS_COLABORADOR_LLEGADAS_DISABLED'],
+      ['facturas_colaborador_por_pagar', 'FACTURAS_COLABORADOR_POR_PAGAR_DISABLED'],
+      ['facturas_colaborador_recibidas', 'FACTURAS_COLABORADOR_RECIBIDAS_DISABLED'],
+    ]);
+  });
+
+  // Diego, 01/12: «a las 8am hora España debe llegar a los correos de facturación "has recibido X facturas"».
+  it('«Has recibido N facturas»: asunto, cuántas, el total y desde cuándo', () => {
+    const { asunto, htmlContent } = armarRecibidas({
+      empresa: { id: 1, razon_social: 'CEDIA Formación, S.L.' },
+      dia: '2026-12-01',
+      facturas: [
+        { id: 1, periodo: MARZO, importe: 600, moneda: 'EUR', colaborador_nombre: 'Laura', numero_recepcion: 'REC-1', subida_at: '2026-11-30T20:17:00Z' },
+        { id: 2, periodo: MARZO, importe: 193.14, moneda: 'USD', colaborador_nombre: 'Diego', numero_recepcion: 'REC-2', subida_at: '2026-11-30T22:32:00Z' },
+      ],
+    });
+    expect(asunto).toBe('Has recibido 2 facturas de colaboradores · CEDIA');
+    expect(htmlContent).toContain('desde las 8:00 del 30/11 hasta las 8:00 del 01/12');
+    expect(htmlContent).toContain('Laura');
+    expect(htmlContent).toContain('REC-2');
+    const una = armarRecibidas({
+      empresa: { id: 1, razon_social: 'CEDIA Formación, S.L.' }, dia: '2026-12-01',
+      facturas: [{ id: 1, periodo: MARZO, importe: 600, moneda: 'EUR', colaborador_nombre: 'Laura' }],
+    });
+    expect(una.asunto).toBe('Has recibido 1 factura de colaborador · CEDIA');
+  });
+
+  it('«Has recibido N facturas» no sale antes de las 8:00 de Madrid', async () => {
+    // 06:59 UTC del 1 de diciembre = 07:59 en Madrid.
+    expect(await runRecibidas({ ahora: new Date('2026-12-01T06:59:00Z') })).toEqual({ omitido: 'fuera de hora' });
   });
 });
 
@@ -370,6 +397,8 @@ describe('«He recibido el pago y lo confirmo» y su opinión (Diego 04/11)', ()
   it('el correo de «Factura pagada» lleva el botón, con su enlace firmado', async () => {
     encender();
     sendEmail.mockClear();
+    // La subió por su enlace: primero la empresa la valida, después se paga (validar antes de pagar).
+    expect((await request.post(`${API}/facturas/${F.laura}/validar`).set('Authorization', `Bearer ${tokenAdmin}`)).status).toBe(200);
     const res = await pagar([F.laura]);
     expect(res.status, JSON.stringify(res.body)).toBe(200);
     await vi.waitFor(() => expect(correosA(C.laura.email)).toHaveLength(1));

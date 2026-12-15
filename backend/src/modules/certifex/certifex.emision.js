@@ -1,10 +1,11 @@
 import { AppError } from '../../shared/utils/AppError.js';
 import { logger } from '../../shared/utils/logger.js';
 import * as model from './certifex.model.js';
-import { certifex, recorrer } from './certifex.cliente.js';
+import { certifex, certifexPuede, recorrer } from './certifex.cliente.js';
 import { programasPara, datosDeCandidato, tieneEdicion } from './certifex.programa.js';
 import { alcanceDe, exigirMatriculas } from './certifex.alcance.js';
 import { firmasParaEmitir } from './certifex.firma.js';
+import { bloqueosDeConfirmacion, anotarEmisiones } from '../diploma-confirmacion/diploma-confirmacion.puerta.js';
 
 /**
  * EMITIR CON EL PROGRAMA DEL CRM, desde cualquier pestaña (#272).
@@ -30,6 +31,21 @@ import { firmasParaEmitir } from './certifex.firma.js';
  * volver a ponerla, true (y lo mismo en el panel: components/piezas.tsx).
  */
 export const FIRMA_EN_DIPLOMA = false;
+
+/**
+ * ¿El Certifex conectado imprime el título que le manda el CRM (#1504)? Lo dice él mismo en
+ * `GET /yo` (`capacidades`, Certifex#153), como `revertir`: hasta que lo tenga desplegado, en
+ * «Revisar datos antes de aprobar» no sale el campo ni se manda nada, y el diploma lleva el
+ * nombre del curso. Uno que no lo conoce lo ignoraría sin avisar. Sin .env: se enciende solo
+ * al desplegar Certifex (norma del 27/11). Si no se puede preguntar, no.
+ */
+export async function tituloAlEmitir() {
+  try { return await certifexPuede('titulacion'); } catch { return false; }
+}
+
+/** Lo que dice la que lleva el título cambiado si el Certifex conectado no lo imprime (#1504). */
+export const TITULO_NO_DISPONIBLE = 'TITULO_NO_DISPONIBLE';
+export const MOTIVO_TITULO_NO_DISPONIBLE = 'No se ha emitido: tiene el título del diploma cambiado a mano y el Certifex conectado no confirma que lo imprima. Vuelve a intentarlo en un momento o, para emitir con el nombre del curso, quita el título en «Revisar datos».';
 
 /** Lo que dice cada matricula que no se emite por el DNI (y su `codigo`, para el panel). */
 export const FALTA_DNI = 'FALTA_DNI';
@@ -87,7 +103,8 @@ export async function datosPara(ids, { conDni = false } = {}) {
       const edicion = tieneEdicion(guardada)
         ? { emailCrm: guardada.emailCrm, productoId: guardada.productoId, programaEditado: guardada.programaEditado }
         : c.edicion;
-      datos.set(c.matriculaId, { ...datosDeCandidato({ ...c, edicion }), ...dni });
+      // El título cambiado a mano (#1504) es del CRM: se queda aunque lo demás venga de Certifex.
+      datos.set(c.matriculaId, { ...datosDeCandidato({ ...c, edicion }), tituloEditado: guardada?.tituloEditado ?? null, ...dni });
     }
     // Lo que ni el CRM ni Certifex saben de que campus es, no se usa: «no encontrada».
     for (const id of buscar) if (!datos.get(id)?.centro) datos.delete(id);
@@ -121,6 +138,20 @@ export async function prepararEmision(ids) {
       bloqueadas.set(id, `No se ha emitido: tiene datos revisados a mano y con ellos no sale el programa (${p?.motivo || 'sin motivo'}). Revísalo con «Editar».`);
     }
   }
+  // Los datos confirmados por el alumno (#768). Solo con DIPLOMA_CONFIRMACION_ACTIVA y en
+  // los campus donde esté encendido; apagado, ni una consulta. Como el programa: si la base
+  // no contesta, no se emite nada (saldría sin saber si el alumno confirmó).
+  try {
+    const sinConfirmar = await bloqueosDeConfirmacion(ids, (id) => datos.get(id)?.centro);
+    for (const [id, b] of sinConfirmar) {
+      if (bloqueadas.has(id)) continue;
+      bloqueadas.set(id, b.motivo);
+      codigos.set(id, b.codigo);
+    }
+  } catch (e) {
+    logger.warn({ err: e.message }, 'Certifex: no se pudo mirar la confirmación de datos del alumno');
+    throw new AppError('No se pudo comprobar en el CRM si el alumno confirmó sus datos: no se ha aprobado ni emitido nada. Prueba de nuevo en un momento.', 503, 'CRM_NO_CONTESTA');
+  }
   // La firma del alumno (CRM #349), como el programa: si la base no contesta, no se emite
   // nada (un diploma no se borra, y saldría sin la firma que sí tenía). Con la firma fuera
   // del diploma (FIRMA_EN_DIPLOMA), ni se mira.
@@ -151,8 +182,17 @@ export function resultadoBloqueado(matriculaId, { bloqueadas, codigos = new Map(
  * Devuelve los resultados por matricula y, si la llamada entera fallo, el error tal cual
  * (con su codigo HTTP) para quien quiera relanzarlo.
  */
-export async function emitirConPrograma(emitidaPor, ids, { programas, bloqueadas, codigos = new Map(), firmas = new Map() }) {
+export async function emitirConPrograma(emitidaPor, ids, { datos = null, programas, bloqueadas, codigos = new Map(), firmas = new Map() }) {
   const porId = new Map();
+  // Un título cambiado a mano que el Certifex conectado no confirma que imprima (#1504): no se
+  // emite sin él, porque el diploma saldría con el nombre del curso y el CRM enseñaría otro.
+  // Solo se pregunta a `/yo` si alguna lo lleva: una emisión normal no depende de eso.
+  const conTituloIds = ids.filter((id) => !bloqueadas.has(id) && datos?.get(id)?.tituloEditado);
+  if (conTituloIds.length && !(await tituloAlEmitir())) {
+    bloqueadas = new Map(bloqueadas);
+    codigos = new Map(codigos);
+    for (const id of conTituloIds) { bloqueadas.set(id, MOTIVO_TITULO_NO_DISPONIBLE); codigos.set(id, TITULO_NO_DISPONIBLE); }
+  }
   for (const id of ids) {
     if (bloqueadas.has(id)) porId.set(id, resultadoBloqueado(id, { bloqueadas, codigos }));
   }
@@ -162,17 +202,24 @@ export async function emitirConPrograma(emitidaPor, ids, { programas, bloqueadas
   // aún no la conoce la ignora, y el diploma sale con el nombre impreso, como antes. Con
   // FIRMA_EN_DIPLOMA apagado no se manda nunca, aunque quien llame traiga `firmas`.
   const firmaDe = (matriculaId) => (FIRMA_EN_DIPLOMA ? firmas.get(matriculaId) ?? null : null);
+  // El título cambiado a mano (#1504) va en el programa (`titulacion`, Certifex#153); sin
+  // programa del catálogo, va solo. Las que llevan título y no se pueden emitir con él ya
+  // están bloqueadas arriba.
+  const tituloDe = (matriculaId) => datos?.get(matriculaId)?.tituloEditado ?? null;
   const items = aEmitir.map((matriculaId) => {
     const p = programas.get(matriculaId)?.programa;
+    const titulo = tituloDe(matriculaId);
+    const programa = titulo ? { ...(p ?? { modulos: [] }), titulacion: titulo } : p;
     const firma = firmaDe(matriculaId);
-    return { matriculaId, ...(p ? { programa: p } : {}), ...(firma ? { firmaAlumno: firma } : {}) };
+    return { matriculaId, ...(programa ? { programa } : {}), ...(firma ? { firmaAlumno: firma } : {}) };
   });
   // Solo se dice que programa se mando si se emitio de verdad: con `yaExistia` (un doble
   // clic, o ya estaba emitido) el diploma es el de antes, no el de ahora.
   const marca = (r) => {
     if (!r.ok || r.yaExistia) return {};
     const p = programas.get(r.matriculaId);
-    const firma = { firmaAlumno: !!firmaDe(r.matriculaId) };
+    const titulo = tituloDe(r.matriculaId);
+    const firma = { firmaAlumno: !!firmaDe(r.matriculaId), ...(titulo ? { titulo } : {}) };
     return p?.programa
       ? { ...firma, programa: { horas: p.programa.horas ?? null, modulos: p.programa.modulos.length, formacion: p.formacion?.nombre ?? null, ...(p.editado ? { editado: true } : {}) } }
       : { ...firma, sinPrograma: p?.motivo ?? 'No se encontró la matrícula para buscar su venta.' };
@@ -180,6 +227,23 @@ export async function emitirConPrograma(emitidaPor, ids, { programas, bloqueadas
   try {
     const em = await certifex('POST', '/emitir', { items, emitidaPor }, { timeoutMs: 180_000 });
     for (const r of em?.resultados ?? []) porId.set(r.matriculaId, { ...r, ...marca(r) });
+    // Con qué datos salió cada diploma (#768): solo se apunta en las matrículas con
+    // confirmación del alumno, y nunca para la emisión.
+    await anotarEmisiones((em?.resultados ?? []).filter((r) => r.ok && !r.yaExistia && r.nexpediente).map((r) => {
+      const p = programas.get(r.matriculaId);
+      return {
+        matriculaId: r.matriculaId,
+        nexpediente: r.nexpediente,
+        datos: {
+          documento: datos?.get(r.matriculaId)?.dni ?? null,
+          horas: p?.programa?.horas ?? null,
+          formacion: p?.formacion?.nombre ?? null,
+          modulos: p?.programa?.modulos?.length ?? null,
+          ...(tituloDe(r.matriculaId) ? { titulo: tituloDe(r.matriculaId) } : {}),
+          emitidaPor,
+        },
+      };
+    }));
     return { porId, error: null };
   } catch (e) {
     return { porId, error: e };

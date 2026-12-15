@@ -6,6 +6,7 @@ import { tituloDeRuta } from '@/shared/lib/rutasTitulos';
 import { cn } from '@/shared/lib/utils';
 import { useCabecera } from './CabeceraContext';
 import SelectorProyecto from './SelectorProyecto';
+import BotonRecorrido from './BotonRecorrido';
 
 const NotificationsBell = lazy(() => import('./NotificationsBell'));
 
@@ -51,7 +52,7 @@ export default function Topbar({ onAbrirMenu, className }) {
         <button
           type="button"
           onClick={onAbrirMenu}
-          aria-label="Abrir menu"
+          aria-label="Abrir menú"
           className="lg:hidden -ml-1 flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-md border border-border hover:bg-muted"
         >
           <List size={18} weight="regular" />
@@ -86,7 +87,10 @@ export default function Topbar({ onAbrirMenu, className }) {
 
         {/* La campana estaba al fondo del menu lateral, junto al usuario. Aqui
             arriba es donde se busca, y se ve sin desplegar nada. */}
-        <div className="flex flex-shrink-0 items-center">
+        <div className="flex flex-shrink-0 items-center gap-1.5">
+          {/* «Recorrido» (CRM#1012): el de esta pantalla y el general según el
+              rol. Siempre aquí, en todas las pantallas; ninguno se abre solo. */}
+          <BotonRecorrido />
           <Suspense fallback={null}>
             <NotificationsBell />
           </Suspense>

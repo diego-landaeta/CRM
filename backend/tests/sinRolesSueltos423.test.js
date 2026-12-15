@@ -23,14 +23,17 @@ const COMPARA_ROL = /role\b\s*(===|!==)|\.includes\([a-zA-Z_.?]*\.role\)|tieneRo
 
 /** Lo que queda, y por qué no es un permiso. */
 const DECLARADAS = {
+  // CRM#1105: el resumen del día de la gestora (lead.model.js) y a quién se asigna la venta
+  // (sales.service.js) ya no comparan el rol: preguntan `esRolDeGestora` (cuenta a la líder de equipo).
   'auth/auth.model.js': [1, 'alcance: los campus que ve el superadmin'],
   'auth/auth.service.js': [1, 'comportamiento: la clave de webhook solo se enseña a admin'],
   'claude-chat/chat.controller.js': [1, 'no es un rol de persona: el de cada mensaje del chat'],
   // Cursos pendientes (#336) todavia no tiene claves en el catalogo de #423: quien crea, modifica, publica
   // y supervisa se decide POR ROL dentro del servicio, no con `puede(...)`. Es deuda declarada, no alcance:
-  // el dia que haya `cursos_pendientes.*` en el catalogo, estas ocho comparaciones se quitan.
-  'cursos-pendientes/cursos-pendientes.controller.js': [1, 'permiso por rol, sin clave en el catalogo todavia: la tutora ve solo lo suyo'],
-  'cursos-pendientes/cursos-pendientes.service.js': [7, 'permiso por rol, sin clave en el catalogo todavia: quien crea, modifica, publica y supervisa'],
+  // el dia que haya `cursos_pendientes.*` en el catalogo, estas seis comparaciones se quitan.
+  // (#770: «es tutora» pasa por `esRolDeTutor`, que cuenta también al tutor redactor; por eso
+  // el controlador ya no compara y el servicio tiene una menos.)
+  'cursos-pendientes/cursos-pendientes.service.js': [6, 'permiso por rol, sin clave en el catalogo todavia: quien crea, modifica, publica y supervisa'],
   'reports/report.controller.js': [2, 'comportamiento: el baremo general de la tasa de cierre solo lo cambia un super admin'],
   'connectors/connectors.controller.js': [4, 'alcance: el superadmin ve los conectores de todos los campus'],
   'consultas/consultas.controller.js': [2, 'alcance: lo suyo de Consultas (su carga, sus alumnos, sus métricas) solo existe para un tutor'],
@@ -39,7 +42,6 @@ const DECLARADAS = {
   'invoices/invoices.controller.js': [1, 'alcance: la gestora, sus facturas; filtrar por empresa'],
   'invoices/invoices.model.js': [1, 'alcance: admin y superadmin, todas las facturas'],
   'leads/lead.controller.js': [1, 'alcance: la gestora, sus prospectos'],
-  'leads/lead.model.js': [1, 'alcance: el resumen del día de la gestora'],
   'leads/lead.service.js': [2, 'alcance y comportamiento: interacciones propias; el reparto no da a tutores'],
   'mcp/mcp.acceso.js': [2, 'alcance: soloLoSuyo, lo que ve por el MCP quien no es admin; el equipo comercial no recorta a un super admin'],
   'mcp/mcp.actividad.js': [1, 'alcance: el superadmin ve la actividad de todos'],
@@ -48,7 +50,6 @@ const DECLARADAS = {
   'notifications/notifications.service.js': [1, 'alcance: qué avisos ve cada uno'],
   'proceso/proceso.ambito.js': [1, 'alcance: qué campus entran en la cola'],
   'sales/sales.goals.js': [1, 'alcance: la gestora, su meta; el superadmin, la de cualquier campus'],
-  'sales/sales.service.js': [1, 'comportamiento: a quién se asigna la venta'],
   'soporte/soporte.controller.js': [1, 'alcance: quien administra (admin, soporte, superadmin) responde y ve los tickets de su alcance; el resto, los suyos'],
   // Diego, 26/10/2026: sobre CADA tarea, mover, comentar, aprobar y devolver son del superadmin, del supervisor y de
   // quien la lleva; el superadmin edita y borra comentarios de cualquiera. Es quién actúa sobre una tarea concreta,
@@ -59,7 +60,7 @@ const DECLARADAS = {
   'tasks/tasks.service.js': [7, 'alcance: superadmin y soporte ven todas las empresas; por tarea, lo que el superadmin mueve y borra'],
   'tutores/tutor.controller.js': [6, 'alcance: el tutor, lo suyo; fichas de sus campus'],
   'users/user.empresas.js': [1, 'comportamiento: la empresa entera solo le da campus a un admin (al colaborador, no)'],
-  'users/user.controller.js': [5, 'alcance: contraseña solo de tutores de su campus; su foto y su vista'],
+  'users/user.controller.js': [5, 'alcance: contraseña solo de tutores de su campus; su foto y su vista; la ficha de cambios de correo de un superadmin solo la ve otro superadmin'],
   'users/user.model.js': [1, 'comportamiento: la lista sin tutores'],
   'users/user.service.js': [7, 'protección: al superadmin no se le edita y su contraseña solo se la pone otro superadmin; freno de correos a tutores'],
   'users/user.validation.js': [3, 'comportamiento: qué campus pide cada rol al darlo de alta'],

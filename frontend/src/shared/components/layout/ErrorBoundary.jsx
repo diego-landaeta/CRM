@@ -1,6 +1,7 @@
 import { Component } from 'react';
 import { WarningCircle, ArrowClockwise } from '@phosphor-icons/react';
 import { API_BASE_URL } from '@/shared/api/client';
+import { recargarUnaVez } from '@/shared/lib/piezaNueva';
 
 /**
  * ErrorBoundary global. Captura errores no manejados en cualquier descendiente
@@ -10,6 +11,13 @@ import { API_BASE_URL } from '@/shared/api/client';
  *   <ErrorBoundary>
  *     <App />
  *   </ErrorBoundary>
+ *
+ * Con `dentro`, para la pantalla que va dentro del marco (AppLayout): el aviso
+ * ocupa solo el hueco de la pantalla y el menú sigue ahí (CRM#625). Novedades
+ * rota tapaba el CRM entero, sin menú, y al navegar el aviso se quedaba puesto
+ * hasta recargar, porque el único ErrorBoundary estaba por encima del Router.
+ * AppLayout lo monta dentro del `key={pathname}`: cambiar de pantalla lo
+ * vuelve a montar limpio.
  */
 export default class ErrorBoundary extends Component {
   constructor(props) {
@@ -22,6 +30,9 @@ export default class ErrorBoundary extends Component {
   }
 
   componentDidCatch(error, info) {
+    // Una pieza del frontal que ya no existe tras un despliegue (23/11): se recarga
+    // una vez y no se avisa al servidor, que no es un fallo de la pantalla.
+    if (recargarUnaVez(error)) { this.setState({ recargando: true }); return; }
     console.error('[ErrorBoundary]', error, info?.componentStack);
     // Y al servidor, que es donde alguien lo puede ver: sin esto una pantalla rota
     // solo deja rastro en el navegador de quien la sufre (como en CRM-ISEIE).
@@ -52,9 +63,15 @@ export default class ErrorBoundary extends Component {
 
   render() {
     if (!this.state.error) return this.props.children;
+    if (this.state.recargando) return null;
 
     return (
-      <div className="min-h-screen bg-background flex items-center justify-center p-6">
+      <div
+        role="alert"
+        className={this.props.dentro
+          ? 'flex items-center justify-center py-16 px-2'
+          : 'min-h-screen bg-background flex items-center justify-center p-6'}
+      >
         <div className="bg-card border border-border rounded-xl shadow-popover max-w-md w-full p-6 text-center">
           <div className="w-12 h-12 rounded-full bg-destructive-soft flex items-center justify-center mx-auto mb-4">
             <WarningCircle size={24} weight="regular" className="text-destructive" />

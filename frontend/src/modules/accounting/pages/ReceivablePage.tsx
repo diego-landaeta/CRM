@@ -5,10 +5,14 @@ import { ambitoComoObjeto } from '@/shared/lib/ambitoInforme';
 import { useProjectContext } from '@/contexts/ProjectContext';
 import { useAuth } from '@/contexts/AuthContext';
 import PageHeader from '@/shared/components/ui/PageHeader';
+import NombreGestora from '@/modules/users/components/NombreGestora';
+// El recorrido guiado de la pantalla (#941): señala, paso a paso, cada parte.
+import VerRecorrido from '@/shared/components/ui/VerRecorrido';
 import KpiCard from '@/shared/components/ui/KpiCard';
 import EmptyState from '@/shared/components/ui/EmptyState';
 import { useProyectosDelAmbito } from '@/shared/hooks/useAmbito';
 import SkeletonTable from '@/shared/components/ui/SkeletonTable';
+import { esRolDeGestora } from '@/shared/lib/roles';
 import {
   CurrencyEur, WarningCircle, Wallet, Receipt, CaretLeft, CaretRight,
   ListBullets, CalendarBlank, Coins,
@@ -31,6 +35,19 @@ interface Row {
   project_id: number; proyecto_nombre: string;
   responsable_id: number | null; gestora_nombre: string | null;
   cuota_numero: number | null; importe: number; vence: string | null; vencido: boolean;
+  /** CRM#1103: Stripe ya no la cobrará sola (sigue pendiente). Opcionales: un servidor anterior no los manda. */
+  cobro_auto_cancelado_el?: string | null; cobro_auto_cancelado_motivo?: string | null;
+}
+
+/** «Cobro auto. cancelado»: la cuota ya no la cobra Stripe sola (CRM#1103). */
+function MarcaCancelada({ r }: { r: Row }) {
+  if (!r.cobro_auto_cancelado_el) return null;
+  return (
+    <span title={r.cobro_auto_cancelado_motivo || 'Stripe canceló su cobro automático'}
+      className="ml-1.5 text-[10px] font-bold px-1.5 py-0.5 rounded-full bg-destructive/10 text-destructive whitespace-nowrap">
+      Cobro auto. cancelado
+    </span>
+  );
 }
 
 export default function ReceivablePage() {
@@ -39,7 +56,7 @@ export default function ReceivablePage() {
   // El filtro «Proyecto»: los campus de la empresa de arriba, o los suyos sin los de pruebas (#346).
   const campusDelAmbito = useProyectosDelAmbito<{ id: number; nombre?: string }>();
   const { user } = useAuth() as { user: { role?: string } | null };
-  const isGestor = user?.role === 'gestor';
+  const isGestor = esRolDeGestora(user?.role);
 
   const [items, setItems] = useState<Row[]>([]);
   const [gestoras, setGestoras] = useState<{ id: number; nombre: string }[]>([]);
@@ -118,12 +135,15 @@ export default function ReceivablePage() {
   const totalPend = resumen?.total_pendiente ?? visibles.reduce((s, r) => s + r.importe, 0);
 
   return (
-    <div className="space-y-5 pb-8">
+    /* Margen de scroll en lo que señala el recorrido (#941): la barra fija de
+       arriba no tapa el principio al subir hasta ello. */
+    <div className="space-y-5 pb-8 [&_[data-recorrido]]:scroll-mt-40 max-sm:[&_[data-recorrido]]:scroll-mt-64">
       <PageHeader
         title="Cuentas por cobrar"
         subtitle={isGestor ? 'Tus cobros pendientes y sus vencimientos' : 'Cobros pendientes por gestora, proyecto y periodo'}
-        actions={
-          <div className="inline-flex rounded-md border border-border overflow-hidden">
+        actions={<>
+          <VerRecorrido id="por-cobrar" listo={!loading} />
+          <div data-recorrido="cobrar-vista" className="inline-flex rounded-md border border-border overflow-hidden">
             <button onClick={() => setView('lista')} className={`inline-flex items-center gap-1.5 h-9 px-3 text-sm font-medium ${view === 'lista' ? 'bg-primary text-primary-foreground' : 'bg-card hover:bg-muted'}`}>
               <ListBullets size={14} weight="bold" /> Lista
             </button>
@@ -131,11 +151,11 @@ export default function ReceivablePage() {
               <CalendarBlank size={14} weight="bold" /> Calendario
             </button>
           </div>
-        }
+        </>}
       />
 
       {/* KPIs */}
-      <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
+      <div data-recorrido="cobrar-tarjetas" className="grid grid-cols-2 md:grid-cols-4 gap-3">
         <KpiCard icon={Receipt} iconBg="bg-info-soft text-info-soft-foreground" label="Cobros pendientes" numericValue={resumen?.count ?? visibles.length} />
         <KpiCard icon={Wallet} iconBg="bg-warning-soft text-warning-soft-foreground" label="Total pendiente" numericValue={totalPend} format={fmt} />
         <KpiCard icon={WarningCircle} iconBg={(resumen?.count_vencidas || 0) > 0 ? 'bg-destructive-soft text-destructive-soft-foreground' : 'bg-muted text-muted-foreground'} label="Vencidas" numericValue={resumen?.count_vencidas ?? 0} />
@@ -143,7 +163,7 @@ export default function ReceivablePage() {
       </div>
 
       {/* Filtros */}
-      <div className="bg-card border border-border rounded-lg p-3 flex flex-wrap items-end gap-3">
+      <div data-recorrido="cobrar-filtros" className="bg-card border border-border rounded-lg p-3 flex flex-wrap items-end gap-3">
         <div className="flex flex-col gap-1">
           <label className="text-[11px] font-medium text-muted-foreground">Proyecto</label>
           <select value={projectId} onChange={e => setProjectId(e.target.value)} className="h-9 px-2 rounded-md border border-border bg-card text-sm min-w-[160px]">
@@ -192,7 +212,7 @@ export default function ReceivablePage() {
       {loading ? (
         <SkeletonTable rows={5} columns={6} />
       ) : view === 'calendario' ? (
-        <div className="bg-card border border-border rounded-lg p-3">
+        <div data-recorrido="cobrar-calendario" className="bg-card border border-border rounded-lg p-3">
           {/* Nav mes */}
           <div className="flex items-center justify-between mb-3">
             <button onClick={() => irMes(-1)} className="p-1.5 rounded-md hover:bg-muted"><CaretLeft size={16} weight="bold" /></button>
@@ -233,7 +253,7 @@ export default function ReceivablePage() {
                       <button onClick={() => navigate(`/prospectos/${r.lead_id}`)} className="w-full text-left flex items-center justify-between gap-2 rounded-md border border-border px-3 py-2 hover:bg-muted/40">
                         <div className="min-w-0">
                           <div className="text-sm font-semibold truncate">{r.cliente} {r.cuota_numero ? <span className="text-[10px] font-bold text-primary">· Cuota {r.cuota_numero}</span> : ''}</div>
-                          <div className="text-[11px] text-muted-foreground truncate">{r.producto} · {r.proyecto_nombre}{r.gestora_nombre ? ` · ${r.gestora_nombre}` : ''}</div>
+                          <div className="text-[11px] text-muted-foreground truncate">{r.producto} · {r.proyecto_nombre}{r.gestora_nombre ? <> · <NombreGestora id={r.responsable_id} nombre={r.gestora_nombre} /></> : ''}</div>
                         </div>
                         <span className={`tabular-nums font-bold text-sm ${r.vencido ? 'text-destructive' : 'text-warning'}`}>{fmt(r.importe)}</span>
                       </button>
@@ -249,7 +269,7 @@ export default function ReceivablePage() {
           <EmptyState icon={CurrencyEur} title="Nada por cobrar" description="No hay cobros pendientes con estos filtros." />
         </div>
       ) : (
-        <div className="bg-card border border-border rounded-lg overflow-hidden">
+        <div data-recorrido="cobrar-lista" className="bg-card border border-border rounded-lg overflow-hidden">
           <div className="hidden md:block overflow-x-auto">
             <table className="tabla-cifras w-full text-sm">
               <thead className="bg-muted/50 text-[11px] text-muted-foreground">
@@ -272,9 +292,10 @@ export default function ReceivablePage() {
                     <td className="px-4 py-3">
                       {r.producto}
                       {r.cuota_numero ? <span className="ml-1.5 text-[10px] font-bold px-1.5 py-0.5 rounded-full bg-primary/10 text-primary">Cuota {r.cuota_numero}</span> : null}
+                      <MarcaCancelada r={r} />
                     </td>
                     <td className="px-4 py-3 text-muted-foreground">{r.proyecto_nombre}</td>
-                    <td className="px-4 py-3 text-muted-foreground">{r.gestora_nombre || '—'}</td>
+                    <td className="px-4 py-3 text-muted-foreground">{r.responsable_id ? <NombreGestora id={r.responsable_id} nombre={r.gestora_nombre || '—'} /> : (r.gestora_nombre || '—')}</td>
                     <td className="px-4 py-3 text-right tabular-nums font-bold text-warning">{fmt(r.importe)}</td>
                     <td className="px-4 py-3">
                       {r.vence ? (
@@ -296,13 +317,13 @@ export default function ReceivablePage() {
               <button key={`${r.tipo}-${r.ref_id}`} type="button" onClick={() => navigate(`/prospectos/${r.lead_id}`)} className="w-full text-left p-4 space-y-1.5 hover:bg-muted/30">
                 <div className="flex items-start justify-between gap-3">
                   <div className="min-w-0">
-                    <div className="font-semibold truncate">{r.cliente} {r.cuota_numero ? <span className="text-[10px] font-bold text-primary">· Cuota {r.cuota_numero}</span> : ''}</div>
+                    <div className="font-semibold truncate">{r.cliente} {r.cuota_numero ? <span className="text-[10px] font-bold text-primary">· Cuota {r.cuota_numero}</span> : ''}<MarcaCancelada r={r} /></div>
                     <div className="text-xs text-muted-foreground truncate">{r.producto} · {r.proyecto_nombre}</div>
                   </div>
                   <span className="tabular-nums font-bold text-warning flex-shrink-0">{fmt(r.importe)}</span>
                 </div>
                 <div className="flex items-center justify-between text-xs">
-                  <span className="text-muted-foreground">{r.gestora_nombre || '—'}</span>
+                  <span className="text-muted-foreground">{r.responsable_id ? <NombreGestora id={r.responsable_id} nombre={r.gestora_nombre || '—'} /> : (r.gestora_nombre || '—')}</span>
                   {r.vence ? (
                     <span className={r.vencido ? 'text-destructive font-semibold' : 'text-muted-foreground'}>
                       {r.vencido && <WarningCircle size={11} weight="fill" className="inline mr-0.5" />}Vence {formatDate(r.vence)}

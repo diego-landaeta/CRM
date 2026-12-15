@@ -22,6 +22,18 @@ export interface Tutor {
   es_de_este_proyecto: boolean;
 }
 
+/** Un «Avisar al tutor» ya enviado de ese mes: quién y cuándo (CRM#165 / CRM-ISEIE#188). */
+export interface AvisoEnviado {
+  id: number;
+  enviadoAt: string;
+  enviadoPor: string | null;
+  email: string | null;
+  total: number | null;
+}
+
+/** La cuenta que tiene que facturar: comisión + IVA − retención, por línea. */
+export interface CuentaAFacturar { base: number; iva: number; retencion: number; total: number }
+
 /** Lo que se le va a mandar al tutor, antes de mandarlo. */
 export interface AvisoAlTutor {
   tutorId: number;
@@ -30,12 +42,26 @@ export interface AvisoAlTutor {
   tieneIban: boolean;
   periodo: string;
   mes: string;
+  /** Lo que se le debe del mes (lo no pagado ni revertido). */
   pendiente: number;
   formaciones: string[];
-  cuenta: { base: number; iva: number; retencion: number; total: number };
+  /** Una factura por empresa: a nombre de quién y por cuánto. */
+  grupos: {
+    empresa: { id: number; nombre: string; razon_social: string; nif: string | null } | null;
+    campus: string[];
+    formaciones: string[];
+    cuenta: CuentaAFacturar;
+  }[];
+  cuenta: CuentaAFacturar;
+  marca: { id: number | null; nombre: string | null } | null;
+  /** Los que ya se le mandaron de ese mes, el último primero. Vacío = nunca. */
+  avisos: AvisoEnviado[];
   asunto: string;
   html: string;
 }
+
+/** El recorte de la pantalla, para que el correo diga la misma cifra que la fila. */
+export interface AmbitoDelAviso { projectId?: number | null; issuerId?: number | null }
 
 export interface Colaboracion {
   id: number;
@@ -138,9 +164,11 @@ export interface ResumenComision {
   /** Para poder pagarle sin ir a buscar su ficha. */
   tutor_email: string | null;
   tutor_iban: string | null;
-  /** Cuando se le mando el correo de «Avisar tutor». No es un estado del
-   *  dinero: una comision avisada sigue contando en `pendiente`. */
-  avisado_at: string | null;
+  /** El último «Avisar al tutor» de ese mes, quién lo mandó y cuántos van. No es
+   *  un estado del dinero: una comisión avisada sigue contando en `pendiente`. */
+  avisado_at?: string | null;
+  avisado_por_nombre?: string | null;
+  avisos_enviados?: number;
 }
 
 export interface FormacionSinTutor {
@@ -222,23 +250,56 @@ export interface CursoFicha {
 }
 
 // «Mi campus» de la tutora (#681): lo que tiene que hacer hoy en Moodle.
-export interface MiCampusAlumno { id: number; nombre: string | null; email: string | null; ultimoAcceso: string | null; mensajeUrl: string }
+export interface MiCampusAlumno {
+  id: number; nombre: string | null; email: string | null; ultimoAcceso: string | null; mensajeUrl: string;
+  /** % del curso hecho según Moodle (#532); null = sin seguimiento o sin dato: «—», no 0 %. */
+  progreso?: number | null;
+}
 export interface MiCampusDuda { consultaId: number; alumnoId: number | null; alumno: string | null; desde: string | null }
+/**
+ * Un mensaje privado de Moodle que espera su respuesta (el último es del alumno), de
+ * cualquier fecha: también los de antes de conectar el campus. Se contesta en Moodle.
+ */
+export interface MiCampusMensaje {
+  conversacionId: number; alumnoId: number; alumno: string | null; desde: string | null; responderUrl: string;
+}
 export interface MiCampusTarea {
   id: number; nombre: string | null; entrega: string | null; corregirUrl: string;
-  sinCorregir: Array<{ alumnoId: number; alumno: string | null; entregadaAt: string | null }>;
+  sinCorregir: Array<{ alumnoId: number; alumno: string | null; entregadaAt: string | null; corregirUrl?: string }>;
   notaMax?: number;
 }
 export interface MiCampusCurso {
   id: number; nombre: string | null; url: string; error: string | null;
+  /** Con muchos cursos en el campus, llega sin leer: solo nombre y enlace; se abre en su ficha. */
+  sinDetalle?: boolean;
+  /** ¿Tiene activado el seguimiento de finalización en Moodle? Sin él, el % de todos es «—». */
+  seguimiento?: boolean;
+  /** Por qué no se ha leído el % de sus alumnos (demasiados, o Moodle no contesta). */
+  avisoProgreso?: string | null;
   alumnos: MiCampusAlumno[]; dudas: MiCampusDuda[]; tareas: MiCampusTarea[];
+  /** Sus mensajes de Moodle sin responder de alumnos de este curso. */
+  sinResponder?: MiCampusMensaje[];
 }
 export interface MiCampusCampus {
   projectId: number; campus: string; url: string | null; error: string | null;
   cursos: MiCampusCurso[]; dudasSinCurso: MiCampusDuda[];
+  /** Cuántos cursos llegan sin leer (más de 40 en el campus): la lista, y cada uno en su ficha. */
+  cursosSinDetalle?: number;
+  /** Lo que dijo la última comprobación de su cuenta (p. ej. que el correo apunta a otra). */
+  aviso?: string | null;
+  /** Mensajes sin responder de alguien que no está en sus cursos. */
+  sinResponderSinCurso?: MiCampusMensaje[];
+  /** Por qué no se han podido leer sus mensajes de Moodle. */
+  avisoMensajes?: string | null;
+  /**
+   * Su cuenta de este campus es la de administración del sitio (excepción, 24/11): se lee
+   * todo, pero responde y corrige desde Moodle (el plugin no lo hace como el administrador).
+   */
+  soloDesdeMoodle?: boolean;
 }
 export interface MiCampusPendiente {
   id: number; nombre: string; tipo: string; estado: string; campus: string; fechaComprometida: string | null;
+  projectId?: number | null;
   avance: { foto: boolean; video: boolean; modulos: number };
 }
 // Corregir desde el CRM (#681).
@@ -257,6 +318,8 @@ export interface TareaParaCorregir {
     id: number; nombre: string | null; notaMax: number; entrega: string | null; enunciado: string; moodleUrl: string; comentarios: boolean;
     /** Con escala o sin nota, o en grupo: se corrige en Moodle, no aquí. */
     calificable: boolean; enGrupo: boolean;
+    /** Con la cuenta de administración del sitio (excepción): la nota se pone en Moodle. */
+    soloDesdeMoodle?: boolean;
   };
   entregas: EntregaDeTarea[];
 }
@@ -273,7 +336,60 @@ export interface CursoCompleto { curso: { id: number; nombre: string | null; url
 
 /** Un campus que tiene asignado y en el que su cuenta de Moodle no está conectada. */
 export interface MiCampusSinConectar { projectId: number; campus: string; estado: string | null; motivo: string }
-export interface MiCampus { leidoAt: string; campus: MiCampusCampus[]; pendientes: MiCampusPendiente[]; sinConectar?: MiCampusSinConectar[] }
+export interface MiCampus {
+  leidoAt: string; campus: MiCampusCampus[]; pendientes: MiCampusPendiente[]; sinConectar?: MiCampusSinConectar[];
+  /** Todos sus campus conectados, también los que no se han elegido (el selector de Mi campus). */
+  todosLosCampus?: Array<{ projectId: number; campus: string }>;
+  /** Los campus que se han leído si se pidieron unos en concreto; null = todos. */
+  elegidos?: number[] | null;
+}
+
+/** «Mi campus» de administración (25/11): todo el Moodle de un campus, leído con el token del campus. */
+export interface AdminProfesora { id: number; nombre: string | null }
+export interface AdminEntrega {
+  cursoId: number; curso: string | null; tareaId: number; tarea: string | null;
+  alumnoId: number; alumno: string | null; entregadaAt: string | null;
+  corregirUrl: string; tareaUrl: string; profesoras: AdminProfesora[];
+  /** Es profesora de ese curso con su cuenta enlazada: corrige desde el CRM, como en «Mis cursos». */
+  puedoCorregir: boolean;
+}
+export interface AdminConsulta {
+  consultaId: number; alumnoId: number | null; alumno: string | null; cursoId: number | null; curso: string | null;
+  desde: string | null; tutoraId: number | null; tutora: string | null; moodleUrl: string | null;
+}
+export interface AdminMensaje {
+  conversacionId: number; alumnoId: number; alumno: string | null; desde: string | null;
+  tutoraId: number; tutora: string | null; responderUrl: string;
+}
+export interface AdminCurso {
+  id: number; nombre: string | null; visible: boolean; url: string; porCorregir: number;
+  profesoras: AdminProfesora[] | null; error: string | null; soyProfesora: boolean;
+}
+export interface AdminCampus {
+  projectId: number; campus: string; url: string | null; error: string | null; avisos: string[];
+  cursos: AdminCurso[]; entregas: AdminEntrega[]; consultas: AdminConsulta[]; mensajes: AdminMensaje[];
+  tareasEnGrupo: number;
+}
+export interface MiCampusAdministracion {
+  todosLosCampus: Array<{ projectId: number; campus: string }>;
+  elegido: number | null;
+  /** La lectura sigue en marcha: la pantalla vuelve a preguntar (con la copia anterior, si la hay). */
+  leyendo: boolean;
+  leidoAt: string | null;
+  campus: AdminCampus | null;
+  tengoCuentaEnlazada: boolean;
+}
+export interface AdminCursoDetalle {
+  projectId: number; id: number; nombre: string | null; visible: boolean; url: string;
+  seguimiento: boolean | null; avisoProgreso: string | null; error: string | null; leidoAt: string;
+  profesoras: AdminProfesora[]; soyProfesora: boolean;
+  alumnos: MiCampusAlumno[];
+  tareas: Array<{
+    id: number; nombre: string | null; entrega: string | null; enGrupo: boolean; tareaUrl: string; corregirUrl: string;
+    sinCorregir: Array<{ alumnoId: number; alumno: string | null; entregadaAt: string | null; corregirUrl: string }>;
+  }>;
+  consultas: AdminConsulta[];
+}
 
 export const tutoresApi = {
   verCurso: (projectId: number, cursoId: number) =>
@@ -317,8 +433,25 @@ export const tutoresApi = {
       setTimeout(() => URL.revokeObjectURL(url), 60_000);
     } catch (err) { ventana?.close(); throw err; }
   },
-  miCampus: (refrescar = false) =>
-    client.get(`/tutores/mi-campus${refrescar ? '?refrescar=1' : ''}`) as Promise<ApiResponse<MiCampus>>,
+  /** «Mi campus» de administración: un campus cada vez (el primero si no se dice). Solo lee. */
+  miCampusAdministracion: (campus: number | null = null, refrescar = false) => {
+    const q = new URLSearchParams();
+    if (campus) q.set('campus', String(campus));
+    if (refrescar) q.set('refrescar', '1');
+    const s = q.toString();
+    return client.get(`/tutores/mi-campus/administracion${s ? `?${s}` : ''}`) as Promise<ApiResponse<MiCampusAdministracion>>;
+  },
+  /** Un curso del campus al abrirlo: profesoras, alumnos con su % hecho y sus tareas. */
+  cursoAdministracion: (projectId: number, cursoId: number, refrescar = false) =>
+    client.get(`/tutores/mi-campus/administracion/cursos/${projectId}/${cursoId}${refrescar ? '?refrescar=1' : ''}`) as Promise<ApiResponse<AdminCursoDetalle>>,
+  /** Con `campus`, solo esos campus suyos (el servidor no lee de Moodle los demás). Vacío = todos. */
+  miCampus: (refrescar = false, campus: number[] = []) => {
+    const q = new URLSearchParams();
+    if (refrescar) q.set('refrescar', '1');
+    if (campus.length) q.set('campus', campus.join(','));
+    const s = q.toString();
+    return client.get(`/tutores/mi-campus${s ? `?${s}` : ''}`) as Promise<ApiResponse<MiCampus>>;
+  },
   /** Por defecto solo los que dan clase hoy. Con `incluirRetirados` salen
    *  tambien los que se dieron de baja — es la unica forma de volver a
    *  activar a alguien, porque retirado desaparece de la lista. */
@@ -351,7 +484,7 @@ export const tutoresApi = {
    *  está, se le da de alta ahí en el mismo paso (#384). Sin él, ese caso es un
    *  409 `OTRO_PROYECTO` con el campus en `data`. */
   crearColaboracion: (datos: {
-    tutorId: number; productId: number; pct: number; desde: string; hasta?: string | null; notas?: string;
+    tutorId: number; productId: number; pct?: number; desde: string; hasta?: string | null; notas?: string;
     anadirAlCampus?: boolean;
   }) => client.post('/tutores/colaboraciones', datos) as Promise<ApiResponse<Colaboracion & {
     campusAnadido?: { projectId: number; proyecto: string | null };
@@ -365,20 +498,24 @@ export const tutoresApi = {
   cambiarCobraDesde: (tutorId: number, desde: string) =>
     client.patch(`/tutores/${tutorId}/cobra-desde`, { desde }) as Promise<ApiResponse<ResultadoCobraDesde>>,
 
-  // «Avisar tutor» (#145 / nota del 14/09). La vista previa y el envio van
-  // separados: nadie deberia mandar un correo sin ver antes lo que sale.
-  previoDelAviso: (tutorId: number, periodo: string) =>
-    client.get(`/tutores/comisiones/aviso?tutorId=${tutorId}&periodo=${periodo}`) as Promise<ApiResponse<AvisoAlTutor>>,
+  // «Avisar al tutor» (CRM#165 / CRM-ISEIE#188). La vista previa y el envío van
+  // separados: nadie debería mandar un correo sin ver antes lo que sale.
+  previoDelAviso: (tutorId: number, periodo: string, ambito: AmbitoDelAviso = {}) =>
+    client.get('/tutores/comisiones/aviso', {
+      params: { tutorId, periodo, projectId: ambito.projectId ?? undefined, issuerId: ambito.issuerId ?? undefined },
+    }) as Promise<ApiResponse<AvisoAlTutor>>,
 
   /**
-   * Manda el aviso. `retoque` solo si se edito a mano en la pantalla — y lleva
-   * los dos campos o ninguno, que el backend rechaza medio retoque.
-   *
-   * A QUIEN va NO se manda: sale del tutor, en el servidor. Por eso esto no
-   * sirve para mandar un correo cualquiera a cualquiera.
+   * Manda el aviso. De aquí solo sale el asunto y una nota: a quién va y por
+   * cuánto lo decide el servidor. Si ya se le mandó el de ese mes, el servidor
+   * contesta 409 (`YA_AVISADO`) salvo con `repetir: true`.
    */
-  avisarTutor: (tutorId: number, periodo: string, retoque?: { asunto: string; html: string }) =>
-    client.post('/tutores/comisiones/avisar', { tutorId, periodo, ...(retoque || {}) }) as Promise<ApiResponse<{ enviado: boolean; a: string; total: number }>>,
+  avisarTutor: (datos: {
+    tutorId: number; periodo: string; asunto?: string | null; nota?: string | null; repetir?: boolean;
+  } & AmbitoDelAviso) =>
+    client.post('/tutores/comisiones/avisar', datos) as Promise<ApiResponse<{
+      enviado: boolean; a: string; total: number; avisadoAt: string | null; repetido: boolean;
+    }>>,
 
   // Mover el tramite de una comision. Solo entre las tres que no han cobrado:
   // pagar y revertir tienen su propio camino, que deja rastro de quien y por que.
@@ -492,4 +629,32 @@ export const tutoresApi = {
     client.post(`/tutores/${id}/reactivar`, {}) as Promise<ApiResponse<{
       id: number; nombre: string; email: string;
     }>>,
+};
+
+// ─── Supervisión de tutores (la dirección, 26/11/2026) ────────────────────────────
+// Quien tiene `tutores.supervisar` ve, sin tocar nada, a los tutores de sus campus.
+
+export interface TutorSupervisado {
+  id: number; nombre: string; email: string; campus: string[];
+  disponible: boolean; motivo_no_disponible: string | null;
+  /** Lo último que dijo de su carga de trabajo (Consultas › Mi carga). */
+  carga: { nivel: string; texto: string | null; created_at: string } | null;
+  carga_desactualizada: boolean;
+  alumnos_activos: number; consultas_abiertas: number; alumnos_sin_mensajes: number;
+  es_redactora: boolean; tareas_abiertas: number; por_desarrollar: number;
+}
+export interface TareaSupervisada {
+  id: number; titulo: string; estado: string; columna: string; prioridad: string;
+  vence: string | null; creada: string; actualizada: string; hecha: string | null;
+  equipo: string | null; comentarios: number;
+  ultimoComentario: { texto: string; at: string; autor: string | null } | null;
+}
+
+export const supervisionApi = {
+  lista: () => client.get('/tutores/supervision') as Promise<ApiResponse<{ tutores: TutorSupervisado[] }>>,
+  /** Su «Mi campus», solo en los campus que comparte con quien mira. */
+  miCampus: (tutorId: number, refrescar = false) =>
+    client.get(`/tutores/supervision/${tutorId}/mi-campus${refrescar ? '?refrescar=1' : ''}`) as Promise<ApiResponse<MiCampus>>,
+  tareas: (tutorId: number) =>
+    client.get(`/tutores/supervision/${tutorId}/tareas`) as Promise<ApiResponse<TareaSupervisada[]>>,
 };

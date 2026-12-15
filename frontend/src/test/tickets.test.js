@@ -65,8 +65,8 @@ beforeEach(() => {
 });
 
 describe('los catálogos, que no han cambiado', () => {
-  it('TICKET_STATUS tiene 4 estados con label + tone', () => {
-    expect(Object.keys(TICKET_STATUS)).toEqual(['open', 'in_review', 'resolved', 'closed']);
+  it('TICKET_STATUS tiene 5 estados con label + tone (24/11: «En seguimiento»)', () => {
+    expect(Object.keys(TICKET_STATUS)).toEqual(['open', 'in_review', 'follow_up', 'resolved', 'closed']);
     for (const v of Object.values(TICKET_STATUS)) {
       expect(v.label).toBeTruthy();
       expect(v.tone).toBeTruthy();
@@ -77,15 +77,17 @@ describe('los catálogos, que no han cambiado', () => {
     expect(Object.keys(TICKET_SEVERITY)).toEqual(['low', 'medium', 'high', 'critical']);
   });
 
-  it('TICKET_KIND tiene bug/feature/question', () => {
-    expect(Object.keys(TICKET_KIND)).toEqual(['bug', 'feature', 'question']);
+  // 'access' (CRM#820): la petición de acceso. Solo la crea «Pedir acceso o permiso».
+  it('TICKET_KIND tiene bug/feature/question y access', () => {
+    expect(Object.keys(TICKET_KIND)).toEqual(['bug', 'feature', 'question', 'access']);
   });
 
   it('coinciden con lo que acepta el servidor', () => {
     // Si aquí se añadiera un estado que la migración 172 no tiene en su CHECK,
     // la pantalla lo ofrecería y el servidor lo rechazaría con un 500.
-    expect(Object.keys(TICKET_STATUS)).toEqual(['open', 'in_review', 'resolved', 'closed']);
-    expect(Object.keys(TICKET_KIND)).toEqual(['bug', 'feature', 'question']);
+    expect(Object.keys(TICKET_STATUS)).toEqual(['open', 'in_review', 'follow_up', 'resolved', 'closed']);
+    // Y el tipo, con el CHECK de la migración 294 (CRM#820).
+    expect(Object.keys(TICKET_KIND)).toEqual(['bug', 'feature', 'question', 'access']);
   });
 });
 
@@ -154,7 +156,18 @@ describe('cambiar y borrar', () => {
 
   it('el comentario va por POST y se le hace trim', async () => {
     await addComment('7', '  lo miro yo  ');
-    expect(post).toHaveBeenCalledWith('/soporte/7/mensajes', { body: 'lo miro yo' });
+    expect(post).toHaveBeenCalledWith('/soporte/7/mensajes', { body: 'lo miro yo', interna: false });
+  });
+
+  // CRM#1307: la ficha responde con «Nota interna» y resuelve con su solución.
+  it('una nota interna lo dice', async () => {
+    await addComment('7', 'para el equipo', true);
+    expect(post).toHaveBeenCalledWith('/soporte/7/mensajes', { body: 'para el equipo', interna: true });
+  });
+
+  it('resolver manda la solución con el estado', async () => {
+    await updateTicketStatus('7', 'resolved', '  era el permiso  ');
+    expect(patch).toHaveBeenCalledWith('/soporte/7/estado', { status: 'resolved', solucion: 'era el permiso' });
   });
 
   it('borrar va por DELETE y avisa', async () => {
@@ -170,12 +183,16 @@ describe('cambiar y borrar', () => {
     // Si no avisaran, la pantalla se quedaría enseñando el estado viejo sin
     // que nada indique que la operación no se hizo.
     patch.mockRejectedValue(new Error('x'));
+    post.mockRejectedValue(new Error('x'));
     del.mockRejectedValue(new Error('x'));
     const oido = vi.fn();
     window.addEventListener('crm:tickets-changed', oido);
-    await updateTicketStatus('7', 'closed');
+    // Desde la #1307 el estado y la respuesta DEVUELVEN el error (la ficha lo
+    // enseña: «Escribe la solución…»); antes fallaban callados. Avisan igual.
+    await expect(updateTicketStatus('7', 'closed')).rejects.toThrow('x');
+    await expect(addComment('7', 'hola')).rejects.toThrow('x');
     await deleteTicket('7');
-    expect(oido).toHaveBeenCalledTimes(2);
+    expect(oido).toHaveBeenCalledTimes(3);
     window.removeEventListener('crm:tickets-changed', oido);
   });
 });

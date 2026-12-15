@@ -3,7 +3,7 @@ import { AppError } from '../../shared/utils/AppError.js';
 import * as reportes from '../reports/report.model.js';
 import { resumenDelDia } from '../reports/resumenDelDia.js';
 import * as proceso from '../proceso/proceso.model.js';
-import * as feedback from '../feedback/feedback.model.js';
+import * as feedback from '../feedback/feedback.service.js';
 import * as metas from '../sales/sales.goals.js';
 import * as metaAds from '../meta-ads/meta-ads.service.js';
 import * as egresos from '../expenses/expense.model.js';
@@ -11,6 +11,9 @@ import * as porPagar from '../accounts-payable/payable.model.js';
 import * as stripe from '../stripe-payments/stripe-payments.model.js';
 import * as comisiones from '../commissions/commission.model.js';
 import * as duplicados from '../leads/dup-queue.service.js';
+import * as searchConsole from '../search-console/search-console.service.js';
+import * as googleAds from '../google-ads/google-ads.service.js';
+import * as googleAnalytics from '../google-analytics/google-analytics.service.js';
 import * as model from './mcp.model.js';
 import { acotarProyectos, responsableImpuesto, alcanceDelAmbito, fueraDelAlcance } from './mcp.acceso.js';
 import { enteroEnv } from './mcp.config.js';
@@ -93,8 +96,8 @@ export const INFORMES = {
     ejecutar: reportes.seguimientoYTiempos,
   },
   cobros_mensuales: {
-    descripcion: 'Dinero cobrado mes a mes: cada pago registrado, por su FECHA DE COBRO (la base de Finanzas). Es la respuesta a «cuánto dinero entró en tal mes».',
-    ejecutar: reportes.cobrosMensuales,
+    descripcion: 'Dinero cobrado mes a mes: cada pago registrado, por su FECHA DE COBRO (la base de Finanzas), y cada reembolso en negativo por su fecha (tipo «reembolso»), así que la suma de un mes es lo que de verdad se quedó. Es la respuesta a «cuánto dinero entró en tal mes». Para ver cada cargo de Stripe con su estado, «listar_pagos_stripe».',
+    ejecutar: reportes.cobrosMensualesNetos,
   },
   paises: {
     descripcion: 'Países que más compran.',
@@ -103,6 +106,17 @@ export const INFORMES = {
   formaciones: {
     descripcion: 'Formaciones (productos) más vendidas.',
     ejecutar: reportes.formacionesMasVendidas,
+  },
+  // Reportes › Canales (#48), por el MCP (#1250): la MISMA función que la pantalla
+  // (`GET /api/informes/canales`), con el mismo alcance (una gestora, lo suyo).
+  canales: {
+    descripcion: 'De dónde vienen los prospectos y las ventas, como Reportes › Canales: por categorías fijas (pago_google = anuncios de Google, '
+      + 'pago_meta = anuncios de Facebook e Instagram, organico = buscadores sin anuncio, ia = ChatGPT, Perplexity y otras IA, directo, '
+      + 'referido y otros = TikTok, WhatsApp, Instagram y lo demás). Cada una con prospectos, convertidos, tasa de conversión, ventas, '
+      + 'vendido, cobrado y % de los prospectos. «sin_origen» va APARTE y no se reparte entre las demás: son los prospectos de los que '
+      + 'no se sabe nada, y su porcentaje dice si la web y Make están trayendo el origen. Prospectos por su fecha de entrada y ventas por '
+      + 'su fecha de venta.',
+    ejecutar: reportes.origenDeLosProspectos,
   },
   // ── Lo comercial del día a día (#325) ─────────────────────────────────────
   // Las MISMAS funciones que las pantallas de origen, para que las cifras
@@ -126,8 +140,18 @@ export const INFORMES = {
     ejecutar: ({ projectIds, asesoraId }) => proceso.resumenDeSeguimiento({ projectIds, asesoraId }),
   },
   feedback: {
-    descripcion: 'Encuestas de feedback de Reportes: enviadas y respondidas, motivos de no compra, por disparador, campus, gestora y mes. Acepta desde y hasta.',
-    ejecutar: ({ projectIds, asesoraId, from, to }) => feedback.panel({ projectIds, gestoraId: asesoraId, desde: from, hasta: to }),
+    descripcion: 'Encuestas de feedback de Reportes: enviadas, respondidas y tasa de respuesta, motivos de no compra, nota media de cada pregunta, por disparador, campus, empresa, gestora y mes. Acepta desde y hasta.',
+    // La MISMA función que el panel (#1154): antes iba al modelo a pelo, sin la
+    // tasa ni el resumen por pregunta y con las respuestas en bruto; una fecha
+    // imposible («2026-02-30») daba un error de la base; y un campus de pruebas
+    // pedido por su id salía vacío, cuando en la pantalla sí cuenta.
+    ejecutar: ({ projectIds, asesoraId, from, to }) => feedback.resumenDelPanel({
+      projectIds,
+      conPruebas: Array.isArray(projectIds) && projectIds.length === 1,
+      gestoraId: asesoraId,
+      desde: feedback.fechaValida(from),
+      hasta: feedback.fechaValida(to),
+    }),
   },
   pendientes_de_facturar: {
     descripcion: 'Cobros que todavía no tienen factura (cliente abreviado, curso, último cobro e importe), como «Pendientes de facturar». Acepta desde y hasta (por fecha de cobro).',
@@ -177,9 +201,12 @@ export const INFORMES = {
   // Todas devuelven cifras y listas cortas. Sin correos, teléfonos ni textos de
   // mensajes; los clientes que aparecen (solo en «whatsapp») salen abreviados.
   matriculas: {
-    descripcion: 'La pantalla de Matrículas en cifras: cuántas hay por estado (pendientes, validadas, rechazadas…), por producto, por campus y por mes de alta. '
-      + 'Acepta desde y hasta (por fecha de alta). Una gestora solo cuenta las de sus ventas.',
-    ejecutar: ({ projectIds, asesoraId, from, to }) => model.resumenMatriculas({ projectIds, asesoraId, from, to }),
+    descripcion: 'La pantalla Solicitud de admisión en cifras: cuántas hay por estado (pendientes, validadas, rechazadas…), por producto, por campus y por mes de alta. '
+      + 'Acepta desde y hasta (por fecha de alta). Cuenta las de los campus de quien pregunta, también a una gestora (como la pantalla).',
+    // Sin `asesoraId` (Diego, 17/11/2026: «que todas las gestoras puedan ver en Matrículas
+    // la información»): la pantalla enseña a la gestora todas las solicitudes de SUS campus,
+    // y Claude cuenta lo mismo. El recorte por campus (`projectIds`) sigue.
+    ejecutar: ({ projectIds, from, to }) => model.resumenMatriculas({ projectIds, from, to }),
   },
   catalogo_completo: {
     descripcion: 'El catálogo por dentro, por campus: formaciones activas e inactivas, cuántas no tienen SKU o lo repiten o no tienen precio, el árbol de categorías '
@@ -239,6 +266,18 @@ function soloAdministracion(ambito, herramienta) {
   }
 }
 
+/**
+ * Para lo que tiene su propio permiso en el catálogo (#423), como la pantalla:
+ * se lee en cada consulta, así que quitarlo cierra la puerta en la siguiente.
+ * Se llama DESPUÉS de acotar, como `soloAdministracion`.
+ */
+async function conPermiso(ambito, clave, herramienta, nombrePermiso) {
+  const { explicarPermisos } = await import('../permissions/permissions.service.js');
+  if ((await explicarPermisos(ambito.userId))?.mapa?.[clave] !== true) {
+    throw new AppError(`«${herramienta}» necesita el permiso ${nombrePermiso}, y no lo tienes. Pídeselo a un super admin.`, 403, 'MCP_SIN_PERMISO');
+  }
+}
+
 /** Un periodo al revés no da «0 de todo»: se le dice a Claude que lo corrija. */
 function periodoEnOrden({ desde, hasta }) {
   if (desde && hasta && desde > hasta) {
@@ -289,6 +328,7 @@ export const GRUPO_DE_CONSULTA = Object.freeze({
   resumen_prospectos: 'Campus y prospectos',
   listar_ventas: 'Ventas, facturas y cobros',
   resumen_ventas: 'Ventas, facturas y cobros',
+  listar_pagos_stripe: 'Ventas, facturas y cobros',
   listar_facturas: 'Ventas, facturas y cobros',
   resumen_facturas: 'Ventas, facturas y cobros',
   cobros_pendientes: 'Ventas, facturas y cobros',
@@ -303,6 +343,8 @@ export const GRUPO_DE_CONSULTA = Object.freeze({
   resumen_publicidad: 'Publicidad',
   campanas_publicitarias: 'Publicidad',
   meta_ads: 'Publicidad',
+  meta_conjuntos: 'Publicidad',
+  meta_anuncios: 'Publicidad',
   actividad_por_comercial: 'Equipo y actividad',
   equipo: 'Equipo y actividad',
   clientes: 'Campus y prospectos',
@@ -310,7 +352,30 @@ export const GRUPO_DE_CONSULTA = Object.freeze({
   moodle_alumnos: 'Moodle de los campus',
   moodle_recursos_externos: 'Moodle de los campus',
   moodle_estructura: 'Moodle de los campus',
+  informe_seo: 'Tráfico orgánico',
+  google_ads_campanas: 'Publicidad',
+  informe_ga4: 'Google Analytics',
   informe: 'Informes',
+});
+
+/** Los filtros de «meta_conjuntos» y «meta_anuncios» (#362). */
+const FILTROS_META = {
+  cuenta_id: z.string().regex(/^(act_)?\d{1,30}$/, 'El id de la cuenta de Meta: act_ y números').optional()
+    .describe('Una cuenta de Meta («cuenta_meta» de «cuentas_publicitarias», act_…). Un campus puede tener varias.'),
+  campana_id: z.string().max(50).optional().describe('Una campaña (id de Meta, de «campanas_publicitarias» o de «meta_conjuntos»)'),
+  estado: z.enum(['todos', 'activos', 'pausados', 'archivados']).default('todos')
+    .describe('activos: entregando; pausados: pausados ellos o su campaña; archivados: archivados o borrados. Por defecto, todos.'),
+  texto: z.string().max(100).optional().describe('Parte del nombre, sin distinguir mayúsculas ni tildes'),
+  creados_desde: fecha.optional().describe('Solo los creados en Meta desde este día (AAAA-MM-DD, día de Madrid)'),
+  creados_hasta: fecha.optional().describe('Solo los creados en Meta hasta este día (AAAA-MM-DD)'),
+  solo_con_gasto: z.boolean().default(false).describe('true: solo los que han gastado en el periodo'),
+};
+
+/** De los argumentos de Claude, los filtros que entiende el modelo. */
+const filtrosMeta = (a) => ({
+  desde: a.desde, hasta: a.hasta, cuenta: a.cuenta_id, campanaId: a.campana_id, estado: a.estado, texto: a.texto,
+  creadosDesde: a.creados_desde, creadosHasta: a.creados_hasta, soloConGasto: a.solo_con_gasto === true,
+  pagina: a.pagina, limite: a.limite,
 });
 
 /** De una campaña de la pantalla de Meta, lo que le sirve a Claude (sin ids internos de la cuenta publicitaria). */
@@ -351,7 +416,9 @@ export const HERRAMIENTAS = [
     // En esta lista, «nombre» es el de un cliente: sale abreviado (#196).
     listasDeClientes: ['prospectos'],
     titulo: 'Buscar prospectos',
-    descripcion: 'Busca prospectos (leads) por estado, canal, texto (nombre, email o teléfono), gestora, programa de interés y fechas de solicitud. Cada fila trae el último contacto, el próximo (según el proceso comercial), el paso en el que va y lo vendido. Devuelve una página de resultados y el total.',
+    descripcion: 'Busca prospectos (leads) por estado, canal, texto (nombre, email o teléfono), gestora, programa de interés, fechas de solicitud '
+      + 'y la publicidad de Meta de la que vinieron (conjunto o anuncio). Cada fila trae el último contacto, el próximo (según el proceso comercial), '
+      + 'el paso en el que va, lo vendido y, si vino de Meta, su campaña, conjunto y anuncio (id y nombre). Devuelve una página de resultados y el total.',
     entrada: { ...DATOS_COMPLETOS,
       ...AMBITO,
       estado: z.string().max(40).optional().describe('nuevo, por_contactar, contactado, en_seguimiento, convertido, no_interesado…'),
@@ -359,21 +426,28 @@ export const HERRAMIENTAS = [
       texto: z.string().max(100).optional().describe('Busca en nombre, email o teléfono'),
       gestora_id: z.number().int().positive().optional().describe('Solo los de una gestora (id de «ventas_por_asesora»). Quien ve solo lo suyo no puede pedir los de otra.'),
       programa: z.string().max(100).optional().describe('Parte del nombre del programa de interés, sin tildes ni mayúsculas (por ejemplo «coaching»)'),
+      // Puerta 8 (CRM#806): por la publicidad de Meta.
+      conjunto_id: z.string().regex(/^\d{1,30}$/, 'Solo dígitos').optional()
+        .describe('Solo los que vinieron de este conjunto de anuncios de Meta (id de «meta_conjuntos»)'),
+      conjunto: z.string().max(100).optional()
+        .describe('Parte del nombre del conjunto de anuncios de Meta, sin tildes ni mayúsculas'),
+      anuncio_id: z.string().regex(/^\d{1,30}$/, 'Solo dígitos').optional()
+        .describe('Solo los que vinieron de este anuncio de Meta (id de «meta_anuncios»)'),
       ...PERIODO,
       ...PAGINA,
     },
     ejecutar: async (ambito, a) => {
-      const { gestora_id: gestoraId, ...resto } = a;
+      const { gestora_id: gestoraId, conjunto_id: conjuntoId, anuncio_id: anuncioId, ...resto } = a;
       if (fueraDelAlcance(ambito, gestoraId)) {
         throw new AppError('Solo ves tus propios prospectos (y los de tu equipo, si llevas uno): no puedes pedir los de otra gestora.', 403, 'MCP_FUERA_DE_AMBITO');
       }
-      return model.buscarProspectos({ ...resto, gestoraId, ...acotar(ambito, a) });
+      return model.buscarProspectos({ ...resto, gestoraId, conjuntoId, anuncioId, ...acotar(ambito, a) });
     },
   },
   {
     nombre: 'ver_prospecto',
     titulo: 'Ver un prospecto',
-    descripcion: 'Ficha de un prospecto: datos de contacto, origen, últimas interacciones y sus ventas.',
+    descripcion: 'Ficha de un prospecto: datos de contacto, origen (con la campaña, el conjunto y el anuncio de Meta si vino de ahí, y la URL del anuncio; el clic de Google Ads, `gclid`, y el de TikTok Ads, `ttclid`, si los trajo), últimas interacciones y sus ventas.',
     entrada: { ...DATOS_COMPLETOS, id: z.number().int().positive().describe('Id del prospecto') },
     ejecutar: async (ambito, a) => {
       const r = await model.verProspecto({ id: a.id, ...acotar(ambito, {}) });
@@ -418,6 +492,36 @@ export const HERRAMIENTAS = [
       + 'Para comparar gestoras no uses esto: se miden por lo cobrado, con el informe «ranking_gestoras».',
     entrada: { ...AMBITO, ...PERIODO },
     ejecutar: (ambito, a) => model.resumenVentas({ ...a, ...acotar(ambito, a) }),
+  },
+  {
+    // Puerta 3 del conector (CRM#806): los cargos de Stripe uno a uno.
+    nombre: 'listar_pagos_stripe',
+    titulo: 'Pagos de Stripe, uno a uno',
+    descripcion: 'Cada cargo de Stripe, como en Finanzas → Pagos Stripe: fecha, importe en euros, estado (cobrado, reembolsado, '
+      + 'reembolsado_en_parte o fallido), lo reembolsado y el neto, la venta y la formación si está asociado y cómo se asoció '
+      + '(por el correo, por la suscripción, compra directa en la web o a mano), y si es el primer '
+      + 'pago, una cuota («cuota 2 de 3») u otro pago. Las fechas son días de Madrid. Trae además las cifras del periodo entero '
+      + '(cobrado, reembolsado, neto, fallidos y sin asociar). Solo super admin y admin.',
+    entrada: { ...DATOS_COMPLETOS,
+      ...AMBITO,
+      ...PERIODO,
+      estado: z.enum(['todos', 'cobrado', 'reembolsado', 'fallido']).default('todos')
+        .describe('cobrado: sin reembolso; reembolsado: con reembolso total o en parte; fallido: no se cobró. Por defecto, todos.'),
+      sin_asociar: z.boolean().optional()
+        .describe('true: solo los cobrados que no están asociados a ninguna venta; false: solo los asociados'),
+      ...PAGINA,
+    },
+    ejecutar: async (ambito, a) => {
+      // Primero el campus (un campus ajeno se rechaza como tal) y después el rol,
+      // como «listar_tutores».
+      const acotado = acotar(ambito, a);
+      soloAdministracion(ambito, 'listar_pagos_stripe');
+      periodoEnOrden(a);
+      return model.listarPagosStripe({
+        desde: a.desde, hasta: a.hasta, estado: a.estado, sinAsociar: a.sin_asociar,
+        pagina: a.pagina, limite: a.limite, ...acotado,
+      });
+    },
   },
   {
     nombre: 'listar_facturas',
@@ -555,7 +659,8 @@ export const HERRAMIENTAS = [
   {
     nombre: 'listar_formaciones',
     titulo: 'Formaciones y precios',
-    descripcion: 'El catálogo de tus campus: cada formación activa (o también las inactivas con incluir_inactivas) con su SKU, precio, moneda, campus y enlace a la web, como la pantalla de Productos. '
+    descripcion: 'El catálogo de tus campus: cada formación activa (o también las inactivas con incluir_inactivas) con su SKU, precio, moneda, campus, enlace a la web '
+      + 'y categoría (curso, diplomado, máster…, con su subcategoría si la tiene), como la pantalla de Productos. '
       + 'Busca por nombre sin distinguir mayúsculas ni tildes. Devuelve una página y el total: con muchas, pide un nombre o usa «resumen_catalogo». '
       + 'Si una formación no tiene precio, contesta que en el CRM no consta; no lo deduzcas ni lo inventes. No da ventas.',
     entrada: {
@@ -805,6 +910,248 @@ export const HERRAMIENTAS = [
         }
       }
       return { vista: a.vista, desde: a.desde || null, hasta: a.hasta || null, campus };
+    },
+  },
+  // Conjuntos y anuncios de Meta (#362): para «qué formaciones cambiamos esta
+  // semana, cuáles se quedan y qué creativos cambiamos». Solo lectura de lo que
+  // ya guarda el CRM; nada va a Meta. Solo super admin y admin, como meta_ads.
+  {
+    nombre: 'meta_conjuntos',
+    titulo: 'Conjuntos de anuncios de Meta',
+    descripcion: 'Cada conjunto de anuncios (ad set) de Meta de tus campus, TAMBIÉN los pausados y los que no han gastado en el periodo: id, nombre exacto, '
+      + 'cuenta de Meta (id y nombre; un campus puede tener varias y salen separadas, con un resumen en «por_cuenta»), campus, campaña, estado, '
+      + 'fecha de creación y de inicio, gasto, impresiones y clics del periodo (desde/hasta; sin fechas, todo lo sincronizado), '
+      + 'gasto de TODA la vida (gasto_total, el que da Meta), cuántos anuncios tiene y las formaciones asociadas (origen: manual, auto —por la URL de sus anuncios— o campaña). '
+      + 'Filtra por cuenta, campaña, estado (activos, pausados, archivados), nombre y fecha de creación (creados_desde/creados_hasta). '
+      + 'Para «¿qué formaciones cambiamos esta semana?»: los creados esta semana (creados_desde) y los activos frente a los pausados; los anuncios de cada uno, con «meta_anuncios». '
+      + 'Ordenados por gasto del periodo; devuelve una página y el total (solo super admin y admin).',
+    entrada: {
+      ...AMBITO,
+      ...PERIODO,
+      ...FILTROS_META,
+      ...PAGINA,
+    },
+    ejecutar: async (ambito, a) => {
+      const { projectIds } = acotar(ambito, a);
+      soloAdministracion(ambito, 'meta_conjuntos');
+      periodoEnOrden(a);
+      periodoEnOrden({ desde: a.creados_desde, hasta: a.creados_hasta });
+      return conTope(model.conjuntosDeMeta({ projectIds, ...filtrosMeta(a) }), TOPE_INFORME_MS, 'meta_conjuntos');
+    },
+  },
+  {
+    nombre: 'meta_anuncios',
+    titulo: 'Anuncios de Meta y su URL de destino',
+    descripcion: 'Cada anuncio (creativo) de Meta de tus campus, también los pausados y los que no han gastado: id, nombre, conjunto, campaña, cuenta, estado, '
+      + 'fecha de creación (un anuncio no tiene fecha de inicio propia: empieza con su conjunto, «fecha_inicio_del_conjunto»), gasto, impresiones y clics del periodo, '
+      + 'gasto de toda la vida y la URL de DESTINO (la de la web a la que lleva). «formato»: enlace, carrusel (todas las URLs en «todas_las_urls»; la principal es la de la primera tarjeta), '
+      + 'video, dinamico, formulario_instantaneo (sin URL: es un formulario de Meta), publicacion_existente (el enlace no viene en el anuncio) o sin_enlace. '
+      + 'Filtra por conjunto (conjunto_id de «meta_conjuntos»), cuenta, campaña, estado, nombre y fecha de creación: «¿qué creativos cambiamos esta semana?» son los creados esta semana. '
+      + 'Ordenados por gasto del periodo; devuelve una página y el total (solo super admin y admin).',
+    entrada: {
+      ...AMBITO,
+      ...PERIODO,
+      conjunto_id: z.string().max(50).optional().describe('Un conjunto de anuncios (conjunto_id de «meta_conjuntos»)'),
+      ...FILTROS_META,
+      ...PAGINA,
+    },
+    ejecutar: async (ambito, a) => {
+      const { projectIds } = acotar(ambito, a);
+      soloAdministracion(ambito, 'meta_anuncios');
+      periodoEnOrden(a);
+      periodoEnOrden({ desde: a.creados_desde, hasta: a.creados_hasta });
+      return conTope(model.anunciosDeMeta({ projectIds, conjuntoId: a.conjunto_id, ...filtrosMeta(a) }), TOPE_INFORME_MS, 'meta_anuncios');
+    },
+  },
+  // Search Console (#36) para Claude: lee lo que ya guardó la sincronización
+  // (tablas gsc_*); no llama a Google en cada pregunta. Pide el mismo permiso
+  // que la pantalla «Tráfico orgánico» (`search_console.view`) y solo de sus campus.
+  {
+    nombre: 'informe_seo',
+    titulo: 'Informe SEO (Search Console)',
+    descripcion: 'El tráfico orgánico de Google de tus campus, como la pantalla «Tráfico orgánico»: por campus y periodo, clics, impresiones, CTR (en %) y posición media; '
+      + 'su evolución por semana (por mes si el periodo pasa de 90 días; solo los tramos con datos, el primero y el último pueden estar a medias); '
+      + 'las búsquedas y las páginas con MÁS CLICS («top»); y, salvo con comparar_con_periodo_anterior: false, '
+      + 'el periodo anterior de la misma longitud, lo que cambia («cambio»; la posición BAJA cuando mejora) y las búsquedas y páginas que más SUBEN y más BAJAN en clics. '
+      + 'Sin fechas, las últimas cuatro semanas hasta el último día que tiene guardado cada campus (Google va dos o tres días por detrás: no cuentes los días que faltan como caída). '
+      + 'Son los datos que trae la sincronización diaria, no los de este minuto. Si un campus no tiene Search Console conectado o aún no tiene datos, sale con un «aviso», '
+      + 'no con cero clics. Necesita el permiso «Ver Tráfico orgánico».',
+    entrada: {
+      ...AMBITO,
+      ...PERIODO,
+      limite: z.number().int().min(1).max(50).default(10).describe('Cuántas búsquedas y páginas en cada lista (el top, las que suben y las que bajan)'),
+      comparar_con_periodo_anterior: z.boolean().default(true)
+        .describe('true (de serie): compara con el periodo anterior de la misma longitud. false: ni se calcula ni se devuelve (sin «anterior», «cambio», «suben» ni «bajan»)'),
+    },
+    ejecutar: async (ambito, a) => {
+      const { projectIds } = acotar(ambito, a);
+      await conPermiso(ambito, 'search_console.view', 'informe_seo', '«Ver Tráfico orgánico»');
+      periodoEnOrden(a);
+      const nombres = new Map((ambito.proyectos || []).map((p) => [Number(p.id), p.nombre]));
+      const campus = [];
+      for (const projectId of projectIds) {
+        const entrada = { campus_id: projectId, campus: nombres.get(projectId) || String(projectId) };
+        const estado = await searchConsole.estadoDelCampus(projectId);
+        if (!estado.ultimo_dia) {
+          campus.push({
+            ...entrada,
+            aviso: estado.conectado ? 'Search Console conectado, pero aún sin datos sincronizados' : 'sin Search Console conectado',
+          });
+          continue;
+        }
+        const { desde, hasta } = searchConsole.periodoDelInforme({ desde: a.desde, hasta: a.hasta, ultimoDia: estado.ultimo_dia });
+        if (desde > hasta) {
+          campus.push({ ...entrada, aviso: `el último día guardado es ${estado.ultimo_dia}, anterior a «desde» (${desde})`, ultimo_dia: estado.ultimo_dia });
+          continue;
+        }
+        const informe = await conTope(searchConsole.informeSeo(projectId, desde, hasta, {
+          limite: a.limite,
+          comparar: a.comparar_con_periodo_anterior !== false,
+          tope: estado.ultimo_dia,
+        }), TOPE_INFORME_MS, 'informe_seo');
+        campus.push({
+          ...entrada,
+          ultimo_dia: estado.ultimo_dia,
+          ultima_sincronizacion: estado.ultima_sincronizacion,
+          ...(estado.estado_sincronizacion === 'error' ? { aviso: 'la última sincronización falló: los datos pueden estar atrasados' } : {}),
+          ...informe,
+        });
+      }
+      return { desde: a.desde || null, hasta: a.hasta || null, campus };
+    },
+  },
+  // Google Analytics 4 (#55) para Claude (#1247): lee lo que ya guardó la
+  // sincronización (tablas ga4_*) con las MISMAS funciones que la pantalla
+  // «Google Analytics» (`embudo` y `paginas`). Pide su permiso
+  // (`google_analytics.view`) y solo de sus campus, como «informe_seo».
+  {
+    nombre: 'informe_ga4',
+    titulo: 'Informe de Google Analytics 4',
+    descripcion: 'Las visitas a la web de tus campus según Google Analytics 4, como la pantalla «Google Analytics»: por campus y periodo, '
+      + 'sesiones, usuarios, conversiones (eventos clave de GA4), y cuántas acaban en prospecto y en venta (lead_por_sesion y venta_por_lead, en %); '
+      + 'el reparto por canal de GA4; las páginas de entrada (las de formación) con MÁS SESIONES, con sus prospectos y ventas; y, salvo con comparar_con_periodo_anterior: false, '
+      + 'el periodo anterior de la misma longitud y lo que cambia («cambio»). '
+      + 'Sin fechas, las últimas cuatro semanas hasta el último día que tiene guardado cada campus. '
+      + 'Los usuarios son la suma por día y canal, como en la pantalla: no son personas únicas. '
+      + 'Son los datos que trae la sincronización, no los de este minuto. Si un campus no tiene GA4 conectado o aún no tiene datos, sale con un «aviso», '
+      + 'no con cero sesiones. Necesita el permiso «Ver Google Analytics».',
+    entrada: {
+      ...AMBITO,
+      ...PERIODO,
+      limite: z.number().int().min(1).max(50).default(10).describe('Cuántas páginas en el top'),
+      comparar_con_periodo_anterior: z.boolean().default(true)
+        .describe('true (de serie): compara con el periodo anterior de la misma longitud. false: ni se calcula ni se devuelve (sin «anterior» ni «cambio»)'),
+    },
+    ejecutar: async (ambito, a) => {
+      const { projectIds } = acotar(ambito, a);
+      await conPermiso(ambito, 'google_analytics.view', 'informe_ga4', '«Ver Google Analytics»');
+      periodoEnOrden(a);
+      const nombres = new Map((ambito.proyectos || []).map((p) => [Number(p.id), p.nombre]));
+      const campus = [];
+      for (const projectId of projectIds) {
+        const entrada = { campus_id: projectId, campus: nombres.get(projectId) || String(projectId) };
+        const estado = await googleAnalytics.estadoDelCampus(projectId);
+        if (!estado.ultimo_dia) {
+          campus.push({
+            ...entrada,
+            aviso: estado.conectado ? 'Google Analytics 4 conectado, pero aún sin datos sincronizados' : 'sin Google Analytics 4 conectado',
+          });
+          continue;
+        }
+        const { desde, hasta } = searchConsole.periodoDelInforme({ desde: a.desde, hasta: a.hasta, ultimoDia: estado.ultimo_dia });
+        if (desde > hasta) {
+          campus.push({ ...entrada, aviso: `el último día guardado es ${estado.ultimo_dia}, anterior a «desde» (${desde})`, ultimo_dia: estado.ultimo_dia });
+          continue;
+        }
+        const informe = await conTope(googleAnalytics.informeGa4(projectId, desde, hasta, {
+          limite: a.limite,
+          comparar: a.comparar_con_periodo_anterior !== false,
+        }), TOPE_INFORME_MS, 'informe_ga4');
+        campus.push({
+          ...entrada,
+          ultimo_dia: estado.ultimo_dia,
+          ultima_sincronizacion: estado.ultima_sincronizacion,
+          ...(estado.estado_sincronizacion === 'error' ? { aviso: 'la última sincronización falló: los datos pueden estar atrasados' } : {}),
+          ...informe,
+        });
+      }
+      return { desde: a.desde || null, hasta: a.hasta || null, campus };
+    },
+  },
+  // Google Ads (#54) para Claude (#1195): lee lo que ya guardó la sincronización
+  // (tablas google_ads_*); no llama a Google en cada pregunta. Las cifras son las
+  // de la pantalla «Publicidad › Google Ads», porque es la MISMA función
+  // (`campanas` del servicio). Pide su permiso (`google_ads.view`) y solo de sus campus.
+  {
+    nombre: 'google_ads_campanas',
+    titulo: 'Google Ads',
+    descripcion: 'La publicidad de Google Ads de tus campus, como la pantalla «Publicidad › Google Ads»: por campus y periodo, cada campaña con su estado, gasto, impresiones, clics, CTR (en %), '
+      + 'coste por clic y las conversiones que cuenta Google; y lo que ha traído al CRM: prospectos, ventas, vendido, cobrado, coste por prospecto, COSTE POR VENTA y retorno (cobrado menos gasto). '
+      + 'Un prospecto es de una campaña si su utm_campaign es el id o el nombre de la campaña, y cuenta el día que entró; una venta es la que ya tiene algún cobro y no es mensualidad. '
+      + 'Las «conversiones de Google» y las ventas del CRM no tienen por qué coincidir. Sin fechas, de hace 30 días a ayer (como la pantalla); como mucho 400 días. '
+      + 'Son los datos que trae la sincronización, no los de este minuto. Si un campus no tiene Google Ads conectado o aún no tiene datos, sale con un «aviso», '
+      + 'no con cero gastado. Necesita el permiso «Ver Google Ads».',
+    entrada: {
+      ...AMBITO,
+      ...PERIODO,
+      limite: z.number().int().min(1).max(100).default(30).describe('Máximo de campañas por campus (las de más gasto); el total es de todas'),
+    },
+    ejecutar: async (ambito, a) => {
+      const { projectIds } = acotar(ambito, a);
+      await conPermiso(ambito, 'google_ads.view', 'google_ads_campanas', '«Ver Google Ads»');
+      periodoEnOrden(a);
+      const { desde, hasta } = googleAds.periodoPorDefecto({ desde: a.desde, hasta: a.hasta });
+      if (desde > hasta) {
+        throw new AppError(`Sin «hasta», el periodo acaba ayer (${hasta}), antes de «desde» (${desde}).`, 400, 'MCP_PERIODO_AL_REVES');
+      }
+      if ((Date.parse(hasta) - Date.parse(desde)) / 86400000 > 400) {
+        throw new AppError('Como mucho 400 días, como la pantalla. Acorta el periodo.', 400, 'MCP_PERIODO_LARGO');
+      }
+      const nombres = new Map((ambito.proyectos || []).map((p) => [Number(p.id), p.nombre]));
+      const campus = [];
+      for (const projectId of projectIds) {
+        const entrada = { campus_id: projectId, campus: nombres.get(projectId) || String(projectId) };
+        const estado = await googleAds.estadoDelCampus(projectId);
+        if (!estado.conectado) { campus.push({ ...entrada, aviso: 'sin Google Ads conectado' }); continue; }
+        if (!estado.ultimo_dia) {
+          campus.push({
+            ...entrada,
+            aviso: estado.estado_sincronizacion === 'error'
+              ? 'Google Ads conectado, pero la sincronización falla y aún no hay datos'
+              : 'Google Ads conectado, pero aún sin datos sincronizados',
+          });
+          continue;
+        }
+        const r = await conTope(googleAds.campanas(projectId, desde, hasta), TOPE_INFORME_MS, 'google_ads_campanas');
+        const comun = {
+          ...entrada,
+          cuenta: estado.cuenta,
+          ultimo_dia: estado.ultimo_dia,
+          ultima_sincronizacion: estado.ultima_sincronizacion,
+        };
+        // La pantalla enseña las campañas activas aunque no hayan gastado; a
+        // Claude, un periodo sin gasto ni prospectos le llega como aviso, no como ceros.
+        if (!r.total.coste && !r.total.leads) {
+          campus.push({
+            ...comun,
+            aviso: estado.ultimo_dia < desde
+              ? `sin datos en el periodo: el último día guardado es ${estado.ultimo_dia}`
+              : 'sin gasto ni prospectos de Google Ads en el periodo',
+          });
+          continue;
+        }
+        const avisos = [];
+        if (estado.estado_sincronizacion === 'error') avisos.push('la última sincronización falló: los datos pueden estar atrasados');
+        if (estado.ultimo_dia < hasta) avisos.push(`el último día guardado es ${estado.ultimo_dia}: lo posterior aún no está`);
+        campus.push({
+          ...comun,
+          ...(avisos.length ? { aviso: avisos.join('; ') } : {}),
+          total: r.total,
+          campanas: r.campanas.slice(0, a.limite),
+          total_campanas: r.campanas.length,
+        });
+      }
+      return { desde, hasta, campus };
     },
   },
   {

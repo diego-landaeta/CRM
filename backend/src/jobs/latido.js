@@ -20,6 +20,8 @@
 
 import { query } from '../shared/config/db.js';
 import { logger } from '../shared/utils/logger.js';
+import { enSegundoPlano } from '../shared/services/moodle.limitador.js';
+import { ajusteDe, alCambiar } from './tareas.ajustes.js';
 
 const tareas = new Map();
 
@@ -138,10 +140,29 @@ export { DIAS_QUE_SE_GUARDAN };
  *   llegaba ya en la hora siguiente (Diego, 09/10: el resumen de ISEIE salió tarde
  *   por mis reinicios). Solo para tareas que no repiten lo hecho: esas dos llevan
  *   la clave del día en cada correo.
+ *
+ * Cada vuelta del intervalo sale con un desfase fijo propio (`desfaseDe`), y corre
+ * «en segundo plano»: lo que llame a Moodle espera detrás de lo que pide una persona
+ * (shared/services/moodle.limitador.js).
  */
-export function vigilar(nombre, titulo, tick, cadaMs, { alArrancarMs = null } = {}) {
+export function vigilar(nombre, titulo, tick, cadaMs, {
+  alArrancarMs = null, apagadaCon = null, cadaCon = null, horas = [], frase = null, conHora = false,
+  // El módulo del que es la tarea (CRM#1276, segunda parte): { clave, encendido }.
+  // Con el módulo apagado la tarea sigue programada pero no da la vuelta, y en
+  // cuanto lo encienden en la pantalla vuelve sola, sin reiniciar.
+  modulo = null,
+} = {}) {
+  const anterior = tareas.get(nombre);
+  if (anterior?.timer) clearInterval(anterior.timer);
   tareas.set(nombre, {
-    nombre, titulo, cadaMs,
+    nombre, titulo, frase,
+    // El de siempre (o el del .env, que ya viene en `cadaMs`); la pantalla lo puede cambiar (#1276).
+    cadaMsBase: cadaMs,
+    cadaMs: cadaMs,
+    apagadaCon, cadaCon, horas, modulo,
+    // Mira «¿es la hora?» en cada vuelta (las que tienen horas, o lo dice ella):
+    // su ritmo no puede pasar de MAX_MINUTOS_CON_HORA (CRM#1288, revisión de Diego).
+    conHora: !!conHora || horas.length > 0,
     desde: ARRANQUE,
     ultima: null,        // cuando termino de dar la ultima vuelta
     duracionMs: null,
@@ -149,10 +170,19 @@ export function vigilar(nombre, titulo, tick, cadaMs, { alArrancarMs = null } = 
     fallos: 0,
     ultimoFallo: null,   // { cuando, mensaje }
     corriendo: false,
+    apagada: false,
+    timer: null,
+    desfaseMs: desfaseDe(nombre, cadaMs),
   });
 
   const envuelto = async () => {
     const t = tareas.get(nombre);
+    if (!t) return; // la quitaron (las pruebas) con una vuelta ya en camino
+    // Apagada (en la pantalla o con su *_DISABLED): no da la vuelta ni la apunta,
+    // pero sigue programada, para volver en cuanto la enciendan (#1276).
+    t.apagada = apagadaEfectiva(t).valor;
+    if (t.apagada) return;
+    if (t.modulo && !moduloEncendidoDe(t)) return;
     // Si la vuelta anterior sigue viva no se solapa. Las tareas ya se protegen
     // por dentro, pero asi el dato de «corriendo» es de verdad y no de fe.
     if (t.corriendo) return;
@@ -163,7 +193,7 @@ export function vigilar(nombre, titulo, tick, cadaMs, { alArrancarMs = null } = 
     let resultado = null;
     let fallo = null;
     try {
-      const r = await tick();
+      const r = await enSegundoPlano(() => tick());
       resultado = (r && typeof r === 'object' && !Array.isArray(r)) ? r : null;
       t.vueltas += 1;
     } catch (err) {
@@ -184,8 +214,178 @@ export function vigilar(nombre, titulo, tick, cadaMs, { alArrancarMs = null } = 
     }
   };
 
+  const t = tareas.get(nombre);
+  t.envuelto = envuelto;
+  t.apagada = apagadaEfectiva(t).valor;
+  // Cuándo toca la vuelta de arranque, para `proximaVueltaDe` (CRM#1210).
+  t.alArrancarEn = alArrancarMs !== null ? Date.now() + alArrancarMs : null;
   if (alArrancarMs !== null) setTimeout(envuelto, alArrancarMs);
-  return setInterval(envuelto, cadaMs);
+  programar(t);
+  // Un asa que no se queda vieja (CRM#1288): `t.timer` cambia cada vez que se
+  // reprograma (al cambiar el ritmo en la pantalla), y quien guardara el de
+  // ahora pararía uno que ya no corre.
+  return { nombre, parar: () => pararTarea(nombre) };
+}
+
+/** Para una tarea: su intervalo de ahora y su registro. */
+export function pararTarea(nombre) {
+  const t = tareas.get(nombre);
+  if (!t) return false;
+  if (t.timer) clearInterval(t.timer);
+  t.timer = null;
+  tareas.delete(nombre);
+  return true;
+}
+
+/** (Re)programa el intervalo de una tarea con el ritmo que vale ahora. */
+function programar(t) {
+  if (t.timer) clearInterval(t.timer);
+  t.cadaMs = cadaEfectivo(t).ms;
+  t.desfaseMs = desfaseDe(t.nombre, t.cadaMs);
+  const desfase = t.desfaseMs;
+  // El intervalo cuenta desde aquí: cambiar el ritmo en la pantalla lo reprograma.
+  t.programadaEn = Date.now();
+  t.timer = setInterval(desfase ? () => { setTimeout(t.envuelto, desfase); } : t.envuelto, t.cadaMs);
+}
+
+/**
+ * Cuándo da su próxima vuelta una tarea, o `null` si no corre en este proceso o
+ * está apagada. Lo enseña la tarjeta de GA4 y Search Console («próxima vuelta»,
+ * CRM#1210).
+ *
+ * Sale de cómo está programada DE VERDAD, no de un reloj aparte:
+ *   - el intervalo que vale ahora, también si se cambió en la pantalla (#1276),
+ *     que la reprograma desde ese momento;
+ *   - su desfase;
+ *   - y la vuelta de arranque, si aún no ha llegado.
+ */
+export function proximaVueltaDe(nombre, ahora = Date.now()) {
+  const t = tareas.get(nombre);
+  if (!t?.timer || t.programadaEn == null) return null;
+  if (apagadaEfectiva(t).valor) return null;
+  // Con su módulo apagado (#1276, parte 2) no da vueltas: tampoco hay próxima.
+  if (t.modulo && !moduloEncendidoDe(t)) return null;
+  const a = ahora instanceof Date ? ahora.getTime() : ahora;
+  // Las vueltas del intervalo caen en programadaEn + desfase + k·cada, con k ≥ 1.
+  const base = t.programadaEn + (t.desfaseMs || 0);
+  const k = Math.max(1, Math.floor((a - base) / t.cadaMs) + 1);
+  let proxima = base + k * t.cadaMs;
+  if (t.alArrancarEn != null && t.alArrancarEn > a) proxima = Math.min(proxima, t.alArrancarEn);
+  return new Date(proxima);
+}
+
+// ─── Lo que dice la pantalla (#1276) ──────────────────────────────────────
+
+/** El ritmo más lento de una tarea que mira la hora: más, y la vuelta puede no caer nunca en su hora. */
+export const MAX_MINUTOS_CON_HORA = 60;
+
+/**
+ * ¿Apagada? `{ valor, origen }`: la pantalla, el `*_DISABLED` del servidor o encendida de serie.
+ *
+ * Del `.env`, SOLO '1' apaga, como siempre (CRM#1288, revisión de Diego):
+ * desplegar no debe cambiar nada, y un X_DISABLED=true que hoy no apaga nada
+ * pasaría a apagar la tarea al desplegar.
+ */
+export function apagadaEfectiva(t, env = process.env) {
+  const p = ajusteDe(t.nombre);
+  if (p && p.apagada !== null && p.apagada !== undefined) return { valor: !!p.apagada, origen: 'pantalla' };
+  if (t.apagadaCon && env[t.apagadaCon] !== undefined && String(env[t.apagadaCon]).trim() !== '') {
+    return { valor: String(env[t.apagadaCon]).trim() === '1', origen: 'servidor' };
+  }
+  return { valor: false, origen: 'defecto' };
+}
+
+/**
+ * ¿Está encendido el módulo de la tarea? Si su interruptor falla, lo que diga
+ * el módulo (`siFalla`): encendido de serie, APAGADO si mueve dinero (CRM#1299).
+ */
+function moduloEncendidoDe(t) {
+  try {
+    return !!t.modulo.encendido();
+  } catch {
+    return t.modulo.siFalla !== false;
+  }
+}
+
+/**
+ * Lo mismo para una tarea por su NOMBRE, esté o no programada en este proceso
+ * (`apagadaCon` y el ritmo de serie hacen falta si no lo está). Para quien
+ * depende de otra tarea, como la lectura de consultas del repaso del plugin.
+ */
+export function apagadaDe(nombre, apagadaCon, env = process.env) {
+  const t = tareas.get(nombre) || { nombre, apagadaCon };
+  return apagadaEfectiva(t, env).valor;
+}
+
+export function cadaMsDe(nombre, cadaMsBase, env = process.env) {
+  const t = tareas.get(nombre) || { nombre, cadaMsBase };
+  return cadaEfectivo(t, env).ms;
+}
+
+/** Cada cuánto: `{ ms, origen }`. */
+export function cadaEfectivo(t, env = process.env) {
+  const p = ajusteDe(t.nombre);
+  if (p?.cada_minutos) {
+    // Uno guardado antes del tope (o a mano en la base) tampoco pasa de él.
+    const min = t.conHora ? Math.min(p.cada_minutos, MAX_MINUTOS_CON_HORA) : p.cada_minutos;
+    return { ms: min * 60_000, origen: 'pantalla' };
+  }
+  const deEnv = t.cadaCon ? Number.parseInt(env[t.cadaCon], 10) : NaN;
+  if (Number.isFinite(deEnv) && deEnv > 0) return { ms: t.cadaMsBase, origen: 'servidor' };
+  return { ms: t.cadaMsBase, origen: 'defecto' };
+}
+
+/**
+ * La hora de un aviso de una tarea (0-23): la de la pantalla, la de su
+ * variable del `.env` o `defecto`. Las tareas la piden en cada vuelta, así un
+ * cambio vale en la siguiente sin reiniciar.
+ */
+export function horaDe(nombre, variable, defecto, env = process.env) {
+  return horaEfectiva(nombre, variable, defecto, env).valor;
+}
+
+export function horaEfectiva(nombre, variable, defecto, env = process.env) {
+  const p = ajusteDe(nombre)?.horas?.[variable];
+  if (Number.isInteger(p) && p >= 0 && p <= 23) return { valor: p, origen: 'pantalla' };
+  const n = Number.parseInt(env[variable], 10);
+  if (Number.isInteger(n) && n >= 0 && n <= 23) return { valor: n, origen: 'servidor' };
+  return { valor: defecto, origen: 'defecto' };
+}
+
+// Cuando cambia lo de la pantalla, se reprograma lo que haya cambiado de ritmo
+// y se anota si está apagada (para la pantalla de estado), al momento.
+alCambiar(() => {
+  for (const t of tareas.values()) {
+    t.apagada = apagadaEfectiva(t).valor;
+    if (t.envuelto && cadaEfectivo(t).ms !== t.cadaMs) programar(t);
+  }
+});
+
+/**
+ * El desfase de cada tarea: fijo, sale del nombre (siempre el mismo para la misma tarea,
+ * en este proceso y en el siguiente) y en segundos enteros.
+ *
+ * Por qué (27/11): todos los `setInterval` arrancan en el mismo milisegundo, así que las
+ * tareas de 5, 15, 60 y 120 minutos coinciden en el mismo segundo cada dos horas, y las de
+ * Moodle llamaban a la vez a siete campus. Con el desfase, cada una sale en su segundo y
+ * la frecuencia no cambia: la vuelta llega a los `cadaMs` de siempre más el desfase.
+ *
+ * Como mucho, la mitad del intervalo (así la primera vuelta llega antes de que la pantalla
+ * de estado la dé por caída, que es a los dos intervalos) y TAREAS_DESFASE_MAX_MS (10 min).
+ * Las tareas de menos de un minuto no se desfasan. Con TAREAS_DESFASE_MAX_MS=0, sin desfase.
+ */
+export function desfaseDe(nombre, cadaMs) {
+  const tope = Number.parseInt(process.env.TAREAS_DESFASE_MAX_MS ?? String(10 * 60_000), 10);
+  if (!(cadaMs >= 60_000) || !(tope > 0)) return 0;
+  const segundos = Math.floor(Math.min(cadaMs / 2, tope) / 1000);
+  if (segundos < 1) return 0;
+  // FNV-1a de 32 bits: reparte bien nombres que se parecen («consultas_campus», «consultas_alumnos»).
+  let h = 0x811c9dc5;
+  for (let i = 0; i < nombre.length; i++) {
+    h ^= nombre.charCodeAt(i);
+    h = Math.imul(h, 0x01000193) >>> 0;
+  }
+  return (h % segundos) * 1000;
 }
 
 /**
@@ -216,7 +416,10 @@ export function tareasProgramadas(ahora = Date.now()) {
       const desdeArranque = ahora - t.desde;
       const margen = margenDe(t.cadaMs);
       let estado;
-      if (t.ultima === null) {
+      if (t.apagada) {
+        // Apagada a propósito (#1276): ni caída ni esperando.
+        estado = 'apagada';
+      } else if (t.ultima === null) {
         // Nunca ha dado una vuelta. Solo es un problema si ya deberia haberla
         // dado: una tarea diaria a los diez minutos de arrancar esta bien.
         estado = desdeArranque > margen ? 'caida' : 'esperando';
@@ -240,9 +443,44 @@ export function tareasProgramadas(ahora = Date.now()) {
         // Unico campo con texto de dentro. Si esta pantalla llega a enseñarse
         // fuera, es lo que hay que quitar — ver #26.
         detalle: t.ultimoFallo?.mensaje || null,
+        apagada: !!t.apagada,
       };
     })
     .sort((a, b) => a.titulo.localeCompare(b.titulo, 'es'));
+}
+
+/**
+ * Lo que enseña «Módulos y tareas programadas» de cada tarea (#1276): si está
+ * apagada, cada cuánto va y sus horas, cada cosa con de dónde sale ('pantalla',
+ * 'servidor' o 'defecto') y el nombre de su variable del `.env`.
+ */
+export function ajustesDeTareas(env = process.env) {
+  return [...tareas.values()].map((t) => {
+    const apagada = apagadaEfectiva(t, env);
+    const cada = cadaEfectivo(t, env);
+    return {
+      nombre: t.nombre,
+      titulo: t.titulo,
+      frase: t.frase,
+      apagada: { ...apagada, variable: t.apagadaCon },
+      // El módulo del que depende, si tiene (CRM#1276): apagado, la tarea no corre.
+      modulo: t.modulo ? { clave: t.modulo.clave, encendido: moduloEncendidoDe(t) } : null,
+      cada: {
+        minutos: Math.round(cada.ms / 60_000 * 100) / 100, origen: cada.origen, variable: t.cadaCon,
+        // El tope de la pantalla: una semana, o una hora si mira la hora (CRM#1288).
+        maxMinutos: t.conHora ? MAX_MINUTOS_CON_HORA : 10080,
+      },
+      horas: (t.horas || []).map((h) => ({
+        variable: h.con, etiqueta: h.etiqueta, defecto: h.defecto, ...horaEfectiva(t.nombre, h.con, h.defecto, env),
+      })),
+    };
+  }).sort((a, b) => a.titulo.localeCompare(b.titulo, 'es'));
+}
+
+/** Si hay una tarea con ese nombre en este proceso, y sus horas. */
+export function tareaRegistrada(nombre) {
+  const t = tareas.get(nombre);
+  return t ? { nombre: t.nombre, titulo: t.titulo, horas: (t.horas || []).map((h) => h.con), conHora: !!t.conHora } : null;
 }
 
 /** Para las pruebas. */

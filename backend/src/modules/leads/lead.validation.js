@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { leerFiltroPais } from './pais.js';
 
 export const webhookLeadSchema = z.object({
   nombre: z.string().min(1, 'Nombre requerido').max(200),
@@ -14,6 +15,10 @@ export const webhookLeadSchema = z.object({
   producto_interes_sku: z.string().max(100).optional(),
   notas: z.string().max(2000).optional(),
   landing_url: z.string().url().optional().or(z.literal('')),
+  // La página del formulario con el nombre que usan Elementor y Make («Page
+  // URL» → `page_url`). Si no viene `landing_url`, se usa esta: de ella salen
+  // el canal, el producto y el país de entrada (#221).
+  page_url: z.string().url().optional().or(z.literal('')),
   utm_source: z.string().max(100).optional(),
   utm_medium: z.string().max(100).optional(),
   utm_campaign: z.string().max(255).optional(),
@@ -22,6 +27,19 @@ export const webhookLeadSchema = z.object({
   // De dónde venía la persona (document.referrer). Va junto a las UTM porque
   // ChatGPT a veces no manda utm_source y a veces no manda referrer (#48).
   referrer: z.string().max(2000).optional(),
+  // Los identificadores de clic como campo suelto (un campo oculto, Make): dicen
+  // que es de pago aunque la dirección llegue sin ellos (#48).
+  gclid: z.string().max(500).optional(),
+  fbclid: z.string().max(500).optional(),
+  ttclid: z.string().max(500).optional(),
+  // La campaña, el conjunto y el anuncio de Meta (puerta 8, CRM#806): los manda
+  // Make con los formularios instantáneos. Con nombre propio o como los llama Meta.
+  meta_campaign_id: z.coerce.string().max(50).optional(),
+  meta_adset_id: z.coerce.string().max(50).optional(),
+  meta_ad_id: z.coerce.string().max(50).optional(),
+  campaign_id: z.coerce.string().max(50).optional(),
+  adset_id: z.coerce.string().max(50).optional(),
+  ad_id: z.coerce.string().max(50).optional(),
   // Make puede decidir el canal directamente (override de la deteccion automatica)
   canal: z.enum(['meta_ads', 'google_ads', 'tiktok_ads', 'organico', 'chatgpt_ia', 'directo', 'referido', 'whatsapp']).optional(),
   // Asignacion explicita desde Make (saltea round-robin si vienen).
@@ -47,6 +65,13 @@ export const webhookLeadSchema = z.object({
   { message: 'Hace falta al menos una forma de contacto: correo, teléfono o usuario de WhatsApp' }
 );
 
+// AAAA-MM-DD que es un día del calendario (ni 2026-02-30 ni 2026-13-45).
+function esDiaQueExiste(v) {
+  const [a, m, d] = v.split('-').map(Number);
+  const f = new Date(Date.UTC(a, m - 1, d));
+  return f.getUTCFullYear() === a && f.getUTCMonth() === m - 1 && f.getUTCDate() === d;
+}
+
 export const listLeadsSchema = z.object({
   projectId: z.coerce.number().int().positive().optional(),
   // Vista multi-proyecto: lista CSV de IDs ("1,2,3")
@@ -64,18 +89,27 @@ export const listLeadsSchema = z.object({
   responsableId: z.coerce.number().int().positive().optional(),
   unassigned: z.coerce.boolean().optional(),
   canal: z.enum(['meta_ads', 'google_ads', 'tiktok_ads', 'organico', 'chatgpt_ia', 'directo', 'referido', 'whatsapp']).optional(),
+  // País de entrada (#221): código ISO de dos letras o `sin_pais`.
+  paisEntrada: z.string()
+    .refine((v) => leerFiltroPais(v) !== null, 'País no válido: un código de dos letras (CL, MX…) o sin_pais')
+    .transform((v) => leerFiltroPais(v))
+    .optional(),
   productId: z.coerce.number().int().positive().optional(),
   search: z.string().max(100).optional(),
   page: z.coerce.number().int().positive().default(1),
   limit: z.coerce.number().int().positive().max(500).default(20),
   includeConverted: z.coerce.boolean().optional(),
   // Filtro por rango de fechas (sobre fecha_solicitud o created_at)
-  dateFrom: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Formato dateFrom: YYYY-MM-DD').optional(),
-  dateTo: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Formato dateTo: YYYY-MM-DD').optional(),
+  // Además de la forma, que el día exista: `2026-13-45` llegaba a PostgreSQL y
+  // respondía 500 (QA de la #1406; la lista de Clientes lo manda desde la URL).
+  dateFrom: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Formato dateFrom: YYYY-MM-DD')
+    .refine(esDiaQueExiste, 'dateFrom no es un día que exista').optional(),
+  dateTo: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Formato dateTo: YYYY-MM-DD')
+    .refine(esDiaQueExiste, 'dateTo no es un día que exista').optional(),
   // Filtro rapido, el mismo que las pestañas del listado (#132). Se valida
   // como enum porque su valor elige un fragmento de SQL: cerrado por
   // construccion, no por confianza.
-  qf: z.enum(['overdue', 'today', 'tomorrow', 'week', 'no-reminder', 'no-contact', 'urgent', 'sin-revisar']).optional(),
+  qf: z.enum(['overdue', 'today', 'tomorrow', 'week', 'no-reminder', 'no-contact', 'urgent', 'sin-revisar', 'sin-gestora', 'sin-actividad']).optional(),
   // Orden: recent = cronológico puro (DEFAULT). dir invierte asc/desc.
   sort: z.enum(['value', 'recent', 'urgency', 'recent_value']).optional(),
   dir: z.enum(['asc', 'desc']).optional(),
@@ -85,6 +119,14 @@ export const listLeadsSchema = z.object({
   reincidente: z.coerce.boolean().optional(),
   // "Clientes" = leads con al menos una venta (conversión).
   conConversion: z.coerce.boolean().optional(),
+  // Estado de las cuotas de un cliente (#1388, como CRM-ISEIE): con alguna sin
+  // cobrar, todas cobradas o sin plan de cuotas. Solo cuenta con conConversion.
+  installmentStatus: z.enum(['pending', 'completed', 'no_plan']).optional(),
+  // Estado de pago de un cliente (#1388): lo cobrado frente a lo facturado, sumando
+  // sus ventas. Antes lo filtraba el navegador, solo en la página cargada.
+  estadoPago: z.enum(['pagado', 'parcial', 'sin_pagar', 'sin_ventas']).optional(),
+  // Solo los que siguen suspendidos en Moodle (CRM#531). «true» o «1»; cualquier otra cosa, 400.
+  suspendidoMoodle: z.enum(['true', '1']).transform(() => true).optional(),
 }).refine(
   (d) => d.projectId || (d.projectIds && d.projectIds.length > 0),
   { message: 'projectId o projectIds requerido', path: ['projectId'] }

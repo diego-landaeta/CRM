@@ -1,6 +1,14 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { ArrowRight, DownloadSimple, PaperPlaneTilt, Sparkle, Wrench } from '@phosphor-icons/react';
+import { ArrowRight, Compass, DownloadSimple, PaperPlaneTilt, Sparkle, Wrench } from '@phosphor-icons/react';
+import { RECORRIDOS_DE_PANTALLA, rutaConRecorrido } from '@/shared/components/layout/RecorridoDeLaDireccion';
+import { RECORRIDOS_COBROS, tienePermiso, type RecorridoCobros } from '@/shared/lib/recorridosCobros';
+import usePermission from '@/shared/hooks/usePermission';
+
+/** La pantalla del recorrido (la suya, sin «:id»); si no tiene, la de la novedad. */
+const recorridoDe = (id: string) => (RECORRIDOS_COBROS as Record<string, RecorridoCobros | undefined>)[id];
+const pantallaDelRecorrido = (id: string, ruta: string) =>
+  recorridoDe(id)?.rutas.find((r) => !r.includes(':')) || RECORRIDOS_DE_PANTALLA[id] || ruta;
 import PageHeader from '@/shared/components/ui/PageHeader';
 import { useAuth } from '@/contexts/AuthContext';
 import { rolesDe } from '@/shared/lib/roles';
@@ -9,6 +17,7 @@ import {
   traerNovedades, traerEnvios, bajarPdf, enviarNovedades,
   type Novedades, type Envio,
 } from '../api/novedades.api';
+import { PARA_OPCIONES } from '../para';
 
 /**
  * Novedades: todo lo que trae cada versión (Diego, 28/09: «que tenga su
@@ -37,12 +46,19 @@ const cuando = (iso: string) => new Date(iso).toLocaleString('es-ES', { day: 'nu
 export default function NovedadesPage() {
   const { user } = useAuth() as { user: { role?: string; email?: string } | null };
   const roles = rolesDe(user as never);
+  const { can } = usePermission();
+  /** «Ver recorrido» solo a quien puede verlo (el permiso del recorrido). */
+  // Los de pantalla (el tablero) los filtra su pantalla: si la novedad te toca, sale.
+  const puedeVerRecorrido = (id: string) => { const r = recorridoDe(id); return r ? tienePermiso(r.permiso, can) : id in RECORRIDOS_DE_PANTALLA; };
   const dirige = roles.some((r) => r === 'superadmin' || r === 'soporte');
   const [datos, setDatos] = useState<Novedades | null>(null);
   const [version, setVersion] = useState<string | null>(null);
   const [envios, setEnvios] = useState<Envio[]>([]);
   const [correo, setCorreo] = useState('');
   const [yendo, setYendo] = useState<null | 'pdf' | 'prueba' | 'equipo'>(null);
+  // «Para…»: el PDF y la prueba, como los recibiría ese rol. Solo quien dirige o administra elige.
+  const [para, setPara] = useState('');
+  const eligePara = roles.some((r) => ['superadmin', 'soporte', 'admin'].includes(r));
 
   useEffect(() => {
     traerNovedades().then((d) => { setDatos(d); setVersion(d?.actual ?? null); });
@@ -53,7 +69,12 @@ export default function NovedadesPage() {
     traerEnvios(version).then(setEnvios);
   }, [version]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const v = useMemo(() => datos?.versiones.find((x) => x.version === version) || null, [datos, version]);
+  // Una versión sin `grupos` o sin `arreglos` (la 2.2.0 no trae arreglos) se lee
+  // como vacía: antes `v.arreglos.length` tumbaba la pantalla entera («Algo se ha roto»).
+  const v = useMemo(() => {
+    const x = datos?.versiones.find((y) => y.version === version);
+    return x ? { ...x, grupos: x.grupos ?? [], arreglos: x.arreglos ?? [] } : null;
+  }, [datos, version]);
   const total = v ? v.grupos.reduce((s, g) => s + g.items.length, 0) : 0;
   const alEquipo = envios.find((e) => e.alcance === 'equipo');
 
@@ -72,12 +93,14 @@ export default function NovedadesPage() {
     return () => window.removeEventListener('keydown', alPulsar);
   }, [v]);
 
-  const leToca = (itemRoles: string[]) => !itemRoles?.length || itemRoles.some((r) => roles.includes(r as never));
+  // Lo que es de la gestora también le toca a la líder de equipo (CRM#1105): es una gestora con equipo.
+  const leToca = (itemRoles: string[]) => !itemRoles?.length || itemRoles.some((r) => roles.includes(r as never)
+    || (r === 'gestor' && roles.includes('lider_equipo' as never)));
 
   async function pdf() {
     if (!v || !datos) return;
     setYendo('pdf');
-    try { await bajarPdf(v.version, datos.crm.nombre); } catch (e) {
+    try { await bajarPdf(v.version, datos.crm.nombre, para); } catch (e) {
       toast({ title: 'No se ha podido bajar el PDF', description: (e as Error).message, variant: 'destructive' });
     } finally { setYendo(null); }
   }
@@ -87,10 +110,10 @@ export default function NovedadesPage() {
     if (alcance === 'equipo' && !window.confirm(`Se manda la versión ${v.version} a TODO el equipo: aviso en la campana y correo con el PDF. Solo se puede hacer una vez. ¿Seguro?`)) return;
     setYendo(alcance);
     try {
-      const r = await enviarNovedades(v.version, { alcance, correo: alcance === 'prueba' ? correo.trim() || null : null });
+      const r = await enviarNovedades(v.version, { alcance, correo: alcance === 'prueba' ? correo.trim() || null : null, para: alcance === 'prueba' ? para || null : null });
       toast({
         title: alcance === 'prueba' ? `Prueba: correo ${r?.correo || '¿?'}` : `Mandado a ${r?.personas} personas`,
-        description: alcance === 'prueba' ? `A ${r?.a}. También tienes el aviso en la campana.` : `${r?.correos} correos enviados.`,
+        description: alcance === 'prueba' ? `A ${r?.a}, como la recibe: ${r?.para || 'tu rol'}. También tienes el aviso en la campana.` : `${r?.correos} correos enviados, cada uno con lo de su rol.`,
       });
       setEnvios(await traerEnvios(v.version));
     } catch (e) {
@@ -119,6 +142,12 @@ export default function NovedadesPage() {
               <select value={v.version} onChange={(e) => setVersion(e.target.value)} aria-label="Versión"
                 className="h-9 rounded-md border border-border bg-card px-2 text-sm">
                 {datos.versiones.map((x) => <option key={x.version} value={x.version}>Versión {x.version}</option>)}
+              </select>
+            )}
+            {eligePara && (
+              <select value={para} onChange={(e) => setPara(e.target.value)} aria-label="Para quién es el PDF y la prueba"
+                data-testid="novedades-para" className="h-9 rounded-md border border-border bg-card px-2 text-sm">
+                {PARA_OPCIONES.map((o) => <option key={o.valor} value={o.valor}>{o.valor ? `Para: ${o.texto}` : 'Para: mi rol'}</option>)}
               </select>
             )}
             <button type="button" onClick={pdf} disabled={yendo === 'pdf'}
@@ -164,7 +193,7 @@ export default function NovedadesPage() {
                   <PaperPlaneTilt size={15} weight="bold" /> {yendo === 'equipo' ? 'Mandando…' : 'Enviar a todo el equipo'}
                 </button>
               )}
-              <p className="mt-1 text-xs text-muted-foreground">En producción se manda sola al equipo al subir la versión, una vez.</p>
+              <p className="mt-1 text-xs text-muted-foreground">Cada persona recibe solo lo de su rol, con las capturas. Una vez por versión.</p>
             </div>
           </div>
         )}
@@ -205,10 +234,18 @@ export default function NovedadesPage() {
                     <h3 className="text-sm font-semibold">{it.titulo}</h3>
                     <p className="mt-1.5 flex-1 text-sm leading-relaxed text-muted-foreground">{it.texto}</p>
                     {it.ruta && leToca(it.roles) && (
-                      <Link to={it.ruta}
-                        className="mt-3 inline-flex items-center gap-1.5 self-start rounded-md border border-border px-3 py-1.5 text-xs font-semibold text-primary hover:bg-primary/5">
-                        {it.boton || 'Ir'} <ArrowRight size={12} weight="bold" />
-                      </Link>
+                      <div className="mt-3 flex flex-wrap gap-2">
+                        <Link to={it.ruta}
+                          className="inline-flex items-center gap-1.5 rounded-md border border-border px-3 py-1.5 text-xs font-semibold text-primary hover:bg-primary/5">
+                          {it.boton || 'Ir'} <ArrowRight size={12} weight="bold" />
+                        </Link>
+                        {it.recorrido && puedeVerRecorrido(it.recorrido) && (
+                          <Link to={rutaConRecorrido(pantallaDelRecorrido(it.recorrido, it.ruta), it.recorrido)}
+                            className="inline-flex items-center gap-1.5 rounded-md bg-primary px-3 py-1.5 text-xs font-semibold text-primary-foreground hover:bg-primary/90">
+                            <Compass size={12} weight="bold" /> Ver recorrido
+                          </Link>
+                        )}
+                      </div>
                     )}
                   </article>
                 ))}

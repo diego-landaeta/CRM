@@ -74,7 +74,8 @@ export async function upsertConfig(projectId, fields) {
 // o superadmin no atiende leads. Las dos consultas de abajo lo comparten: si la
 // lista del panel lo dijera y la rotacion publica no, marcar a un tutor por
 // error le mandaria los leads de la web.
-const ROLES_DEL_WIDGET = `u.role IN ('gestor', 'admin')`;
+// La líder de equipo (CRM#1105) atiende prospectos como una gestora.
+const ROLES_DEL_WIDGET = `u.role IN ('gestor', 'lider_equipo', 'admin')`;
 
 // Lista usuarios candidatos al widget = gestoras y admin del proyecto, activos
 export async function listCandidateUsers(projectId) {
@@ -85,6 +86,7 @@ export async function listCandidateUsers(projectId) {
      FROM users u
      JOIN user_projects up ON up.user_id = u.id AND up.project_id = $1 AND up.active = true
      WHERE u.active = true
+       AND NOT u.ya_no_trabaja_aqui
        AND ${ROLES_DEL_WIDGET}
      ORDER BY u.whatsapp_widget_active DESC, u.nombre ASC`,
     [projectId]
@@ -103,6 +105,7 @@ export async function listActiveWidgetUsers(projectId, excludedIds = []) {
      FROM users u
      JOIN user_projects up ON up.user_id = u.id AND up.project_id = $1 AND up.active = true
      WHERE u.active = true
+       AND NOT u.ya_no_trabaja_aqui
        AND ${ROLES_DEL_WIDGET}
        AND u.whatsapp_widget_active = true
        AND u.whatsapp_phone IS NOT NULL

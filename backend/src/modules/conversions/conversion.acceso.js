@@ -2,6 +2,7 @@ import { query } from '../../shared/config/db.js';
 import { AppError } from '../../shared/utils/AppError.js';
 import { campusDeLaPersona, veTodoElCrm } from '../../shared/utils/ambito.js';
 import { alcanceComercial, enElAlcance } from '../../shared/utils/roles.js';
+import { esDeLaGestora } from './parteDeGestora.js';
 
 /**
  * Quién puede tocar UNA venta (y sus cuotas, pagos, devoluciones y reparto).
@@ -36,19 +37,31 @@ async function puede(user, { project_id, responsable_id = null, vendedora_id = n
 
 const PROHIBIDO = () => new AppError('No tienes acceso a esa venta', 403, 'FORBIDDEN');
 
+/*
+  UNA VENTA AJENA RESPONDE IGUAL QUE UNA QUE NO EXISTE (CRM#1356).
+
+  Antes era un 403 «No tienes acceso a esa venta», y una venta inexistente, un
+  404: probando ids se distinguía cuáles existen. Ahora la guardia responde a
+  la ajena con SU 404 (el mismo texto y código que cuando el id no está: «Venta
+  no encontrada», «Cuota no encontrada», «Pago no encontrado»…). Lo de dentro
+  no cambia: ni antes ni ahora se devolvía un dato de la venta ajena.
+  `prospectoPorId` y `puedeCrearEn` siguen con su 403: el prospecto inexistente
+  ya devuelve una lista vacía y crear no revela nada.
+*/
+const SIN_ACCESO = Symbol('sin acceso a la venta');
+
 async function exigirVenta(req, conversionId) {
   // En el reparto de quien pregunta o, si lleva un equipo, de alguna de su equipo.
   const alcance = await alcanceComercial(req.user);
   const quienes = alcance || [req.user?.userId ?? 0];
   const { rows: [v] } = await query(
     `SELECT c.id, c.project_id, c.vendedora_id, l.responsable_id,
-            EXISTS (SELECT 1 FROM conversion_reparto r WHERE r.conversion_id = c.id AND r.vendedora_id = ANY($2::int[])) AS en_reparto
+            ${esDeLaGestora('c', '$2')} AS en_reparto
        FROM conversions c JOIN leads l ON l.id = c.lead_id
       WHERE c.id = $1`,
     [conversionId, quienes.map(Number)]
   );
-  if (!v) throw new AppError('Venta no encontrada', 404, 'CONVERSION_NOT_FOUND');
-  if (!(await puede(req.user, v))) throw PROHIBIDO();
+  if (!v || !(await puede(req.user, v))) throw SIN_ACCESO;
 }
 
 /**
@@ -61,14 +74,34 @@ const numero = (valor) => (/^[1-9]\d{0,14}$/.test(String(valor ?? '')) ? Number(
 
 const IDENTIFICADOR_NO_VALIDO = () => new AppError('Identificador no válido', 400, 'INVALID_ID');
 
+/*
+  COBRO AUTOMÁTICO DE LAS CUOTAS (309): si la gestora cambia la fecha o el importe
+  de una cuota, la borra, rehace el plan, apunta o borra un cobro, o cambia el
+  total, el plan se vuelve a pasar a Stripe al acabar la petición (sin hacerla
+  esperar). Solo en las ventas con cobro automático; en las demás no hace nada.
+*/
+function repasarAlAcabar(req, res, conversionId) {
+  if (req.method === 'GET' || req._repasoCobroAuto) return;
+  req._repasoCobroAuto = true;
+  res.on('finish', () => {
+    if (res.statusCode >= 400) return;
+    import('../links-pago/links-pago.cobro-auto.js')
+      .then((m) => m.alCambiarElPlan(Number(conversionId)))
+      .catch(() => {});
+  });
+}
+
 /** Para `router.param(nombre, guardia(...))`. */
 const guardia = (buscar, noEncontrada, codigo = 'NOT_FOUND') => async (req, res, next, valor) => {
   try {
     const id = numero(valor);
     if (id === null) throw IDENTIFICADOR_NO_VALIDO();
+    const noEsta = () => new AppError(noEncontrada, 404, codigo);
     const conversionId = await buscar(id);
-    if (conversionId === null) throw new AppError(noEncontrada, 404, codigo);
-    await exigirVenta(req, conversionId);
+    if (conversionId === null) throw noEsta();
+    // Ajena o inexistente: la misma respuesta (CRM#1356).
+    await exigirVenta(req, conversionId).catch((err) => { throw err === SIN_ACCESO ? noEsta() : err; });
+    repasarAlAcabar(req, res, conversionId);
     next();
   } catch (err) { next(err); }
 };

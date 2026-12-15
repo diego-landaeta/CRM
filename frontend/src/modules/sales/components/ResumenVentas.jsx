@@ -26,9 +26,10 @@ function Cifra({ icon: Icon, etiqueta, valor, pie }) {
   );
 }
 
-export default function ResumenVentas({ projectId, issuerId = null, from, to, responsableId = null }) {
+export default function ResumenVentas({ projectId, issuerId = null, from, to, responsableId = null, paisEntrada = null, compartidas = null }) {
   const [d, setD] = useState(null);
   const [cargando, setCargando] = useState(true);
+  const [fallo, setFallo] = useState(false);
 
   useEffect(() => {
     // Sin campus ni empresa es «Todos»: el servidor recorta a lo de quien
@@ -37,18 +38,36 @@ export default function ResumenVentas({ projectId, issuerId = null, from, to, re
     // para siempre (#218, comprobado en /testeo el 05/11).
     let vivo = true;
     setCargando(true);
+    setFallo(false);
     const p = new URLSearchParams();
     if (projectId) p.set('projectId', String(projectId));
     if (issuerId) p.set('issuerId', String(issuerId));
     if (from) p.set('from', from);
     if (to) p.set('to', to);
     if (responsableId) p.set('responsableId', String(responsableId));
+    if (paisEntrada) p.set('paisEntrada', paisEntrada);
+    if (compartidas) p.set('compartidas', compartidas);
     client.get(`/ventas/resumen?${p}`)
-      .then((r) => { if (vivo) setD(r.success ? r.data : null); })
-      .catch(() => { if (vivo) setD(null); })
+      .then((r) => {
+        if (!vivo) return;
+        setD(r.success ? r.data : null);
+        setFallo(!r.success || !r.data);
+      })
+      .catch(() => { if (vivo) { setD(null); setFallo(true); } })
       .finally(() => { if (vivo) setCargando(false); });
     return () => { vivo = false; };
-  }, [projectId, issuerId, from, to, responsableId]);
+  }, [projectId, issuerId, from, to, responsableId, paisEntrada, compartidas]);
+
+  // Tras un error (o sin respuesta) no se queda en «cargando» para siempre: lo
+  // dice. Antes, a la gestora el 403 de /ventas/resumen dejaba las cinco
+  // tarjetas en gris sin fin (#1272).
+  if (!cargando && (fallo || !d)) {
+    return (
+      <div className="bg-card border border-border rounded-lg p-4 text-sm text-muted-foreground">
+        No se ha podido cargar el resumen de ventas de este periodo.
+      </div>
+    );
+  }
 
   if (cargando || !d) {
     return (
@@ -61,11 +80,11 @@ export default function ResumenVentas({ projectId, issuerId = null, from, to, re
   }
 
   const cuotas = d.cuotas || {};
-  // Las ventas sin ningún cobro, al lado y sin sumar (#225). Diego, 10/10:
-  // «se enseñan aparte, como "ventas sin cobro (en proformas)": salen de las
-  // proformas sin cobrar, y cuando se cobran pasan a contar como venta».
-  // Con ellas al lado, las cifras de la pantalla se explican: estas tarjetas
-  // más las sin cobro dan lo mismo que Claude.
+  // #901: ya están sumadas arriba (antes iban aparte, #225) para que Ventas
+  // y Reportes den la misma cifra con los mismos filtros. Se deja el detalle
+  // de cuántas son proformas sin cobrar todavía, como nota aparte.
+
+
   const sinCobro = d.sin_cobro && d.sin_cobro.ventas > 0 ? d.sin_cobro : null;
   return (
     <div className="space-y-2">
@@ -90,20 +109,20 @@ export default function ResumenVentas({ projectId, issuerId = null, from, to, re
       <Cifra icon={Clock} etiqueta="Pendiente" valor={eur(d.pendiente)}
         pie={`${num(d.con_saldo)} con saldo`} />
       <Cifra icon={ChartBar} etiqueta="Cuotas" valor={`${num(cuotas.cobradas)} / ${num(cuotas.total)}`}
-        pie={cuotas.vencidas ? `${num(cuotas.vencidas)} vencidas` : `${num(cuotas.pendientes)} por cobrar`} />
+        pie={cuotas.vencidas ? `${num(cuotas.vencidas)} ${cuotas.vencidas === 1 ? 'vencida' : 'vencidas'}` : `${num(cuotas.pendientes)} por cobrar`} />
     </div>
-    {sinCobro && (
+       {sinCobro && (
       <p className="text-xs text-muted-foreground px-1">
+        De esas,{' '}
         <strong className="text-foreground tabular-nums">{num(sinCobro.ventas)}</strong>{' '}
-        {sinCobro.ventas === 1 ? 'venta sin cobro' : 'ventas sin cobro'}
+        {sinCobro.ventas === 1 ? 'venta sigue sin ningún cobro' : 'ventas siguen sin ningún cobro'}
         {' · '}<strong className="text-foreground tabular-nums">{eur(sinCobro.importe)}</strong> (proformas)
         {sinCobro.con_proforma < sinCobro.ventas
           ? ` — ${num(sinCobro.ventas - sinCobro.con_proforma)} aún sin proforma emitida`
-          : ''}
-        . No están en las cifras de arriba: pasan a contar como venta cuando se cobran.
-        Con ellas, {num(d.ventas + sinCobro.ventas)} ventas · {eur(d.importe + sinCobro.importe)}.
+          : ''}.
       </p>
     )}
+
     </div>
   );
 }

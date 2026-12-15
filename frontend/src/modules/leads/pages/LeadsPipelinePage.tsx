@@ -12,6 +12,7 @@ import ChannelBadge from '@/shared/components/ui/ChannelBadge';
 import PageHeader from '@/shared/components/ui/PageHeader';
 import type { Lead, LeadStatus } from '@/shared/types';
 import { idsDelAmbito } from '@/shared/lib/ambitoInforme';
+import { getInitials } from '../lib/leadFormat';
 
 const LeadDrawer = lazy(() => import('../components/LeadDrawer'));
 
@@ -28,11 +29,6 @@ const COLUMNS = [
   { key: 'no_interesado', label: 'No interesado' },
   { key: 'proxima_convocatoria', label: 'Próxima convocatoria' },
 ].map((c) => ({ ...c, bg: fondoDeEstado(c.key), dot: puntoDeEstado(c.key), ring: haloDeEstado(c.key), color: cssDeEstado(c.key) }));
-
-function getInitials(name: string | null | undefined): string {
-  if (!name) return '??';
-  return name.split(' ').map((w) => w[0]).join('').toUpperCase().slice(0, 2);
-}
 
 function daysAgo(dateStr: string | null | undefined): string {
   if (!dateStr) return '';
@@ -180,6 +176,9 @@ export default function LeadsPipelinePage() {
 
   const fetchAllLeads = useCallback(async () => {
     if (isAllProjects && (!projects || projects.length === 0)) return;
+    // Con el ámbito aún sin cargar iría `projectIds=` vacío, y el servidor lo
+    // rechaza con 400 (CRM#859).
+    if (isAllProjects && idsDelAmbito.length === 0) return;
     if (!isAllProjects && !pid) return;
     setLoading(true);
     try {
@@ -242,6 +241,17 @@ export default function LeadsPipelinePage() {
     e.preventDefault();
     setDragOverCol(null);
     if (!dragLead || dragLead.estado === targetEstado) {
+      setDragLead(null);
+      return;
+    }
+    // «Convertido» no se pone arrastrando: hay que registrar la venta, como en
+    // la ficha y en el cambio rápido (QuickStatusChange). Se abre su ficha.
+    if (targetEstado === 'convertido') {
+      toast({
+        title: 'Registra la compra desde la ficha',
+        description: 'Para marcar como convertido entra al lead y registra la conversión con importe.',
+      });
+      setDrawerLeadId(dragLead.id);
       setDragLead(null);
       return;
     }

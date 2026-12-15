@@ -1,7 +1,15 @@
 import { query } from '../../shared/config/db.js';
+import { yCompartidas } from '../conversions/compartidas.js';
+// La parte de cada gestora en una venta compartida: UNA sola forma (#1257).
+import { esDeLaGestora, pesoDeLaGestora, sinGestora } from '../conversions/parteDeGestora.js';
 // `asesoraId` puede ser una gestora o varias: las de un equipo comercial
 // (09/11/2026, `alcanceComercial`). Por eso todo va con `= ANY($n::int[])`.
 import { comoIds } from '../../shared/utils/roles.js';
+// El país de entrada de un prospecto (#221).
+import { sqlPaisDelLead, sqlPaisDeLaVenta } from '../leads/pais.js';
+import { categoriaEnSql, CATEGORIAS, SIN_ORIGEN } from '../leads/canal.js';
+// Lo cobrado de una venta es la suma de sus pagos (#692), no `importe_pagado`.
+import { COBRADO_DE } from '../conversions/cobrado.js';
 
 // A que proyectos se acota un informe.
 //
@@ -56,17 +64,13 @@ export async function overview({ projectId, projectIds, from, to, asesoraId }) {
   if (to) params.push(to);
   // El parametro de la gestora va el ULTIMO y lo usan TODAS las consultas que
   // reciben `params`: Postgres rechaza un parametro que sobra.
-  const pAses = asesoraId ? `$${idx++}::int[]` : null;
+  const pAses = asesoraId ? `$${idx++}` : null;
   if (asesoraId) params.push(comoIds(asesoraId));
-  const deLaGestora = (alias = '') => (pAses ? `AND ${alias}responsable_id = ANY(${pAses})` : '');
+  const deLaGestora = (alias = '') => (pAses ? `AND ${alias}responsable_id = ANY(${pAses}::int[])` : '');
   // Su parte de la venta: 1 sin gestora (la venta es una para la casa). Con un
   // equipo, la suma de las partes de las del equipo.
-  const PESO = (cv = 'conversions') => (pAses
-    ? `(SELECT SUM(r.peso) FROM conversion_reparto r WHERE r.conversion_id = ${cv}.id AND r.vendedora_id = ANY(${pAses}))`
-    : '1');
-  const suVenta = (cv = 'conversions') => (pAses
-    ? `AND EXISTS (SELECT 1 FROM conversion_reparto r WHERE r.conversion_id = ${cv}.id AND r.vendedora_id = ANY(${pAses}))`
-    : '');
+  const PESO = (cv = 'conversions') => (pAses ? pesoDeLaGestora(cv, pAses) : '1');
+  const suVenta = (cv = 'conversions') => (pAses ? `AND ${esDeLaGestora(cv, pAses)}` : '');
 
   // Leads: total + por estado + por canal + por gestor
   const { rows: leadsKpi } = await query(
@@ -115,8 +119,11 @@ export async function overview({ projectId, projectIds, from, to, asesoraId }) {
     `SELECT
        ${pAses ? `COALESCE(SUM(${PESO()}), 0)::float8` : 'COUNT(*)::int'} as total,
        COALESCE(SUM(importe_total * ${PESO()}), 0)::numeric as ventas_brutas,
-       COALESCE(SUM(importe_pagado * ${PESO()}), 0)::numeric as cobrado,
-       COALESCE(SUM((importe_total - importe_pagado) * ${PESO()}), 0)::numeric as por_cobrar
+       COALESCE(SUM(${COBRADO_DE('conversions')} * ${PESO()}), 0)::numeric as cobrado,
+       -- Venta a venta y nunca por debajo de 0 (#692): una venta cobrada de
+       -- más no resta de lo que deben las demás. Lo de más va aparte.
+       COALESCE(SUM(GREATEST(importe_total - ${COBRADO_DE('conversions')}, 0) * ${PESO()}), 0)::numeric as por_cobrar,
+       COALESCE(SUM(GREATEST(${COBRADO_DE('conversions')} - importe_total, 0) * ${PESO()}), 0)::numeric as cobrado_de_mas
      FROM conversions
      WHERE 1=1 ${pFilter} ${suVenta()}
        AND (${fromParam}::date IS NULL OR fecha_conversion >= ${fromParam}::date)
@@ -130,7 +137,7 @@ export async function overview({ projectId, projectIds, from, to, asesoraId }) {
                     NULLIF(TRIM(regexp_replace(regexp_replace(regexp_replace(producto_contratado, '^[[:space:]]*Producto/servicio:[[:space:]]*servicio[[:space:]]+acad[eé]mico[,;]?[[:space:]]*', '', 'i'), '^[[:space:]]*pago[[:space:]]+(de[[:space:]]+)?(la[[:space:]]+)?(mensualidad|cuota|matr[ií]cula)[^,]*[,]?[[:space:]]*', '', 'i'), '^[[:space:]]*servicio[[:space:]]+acad[eé]mico[[:space:]]*$', '', 'i')), ''), '— sin producto —') as producto,
             ${pAses ? `COALESCE(SUM(${PESO()}), 0)::float8` : 'COUNT(*)::int'} as ventas,
             COALESCE(SUM(importe_total * ${PESO()}), 0)::numeric as total,
-            COALESCE(SUM(importe_pagado * ${PESO()}), 0)::numeric as cobrado
+            COALESCE(SUM(${COBRADO_DE('conversions')} * ${PESO()}), 0)::numeric as cobrado
      FROM conversions
      WHERE 1=1 ${pFilter} ${suVenta()}
        AND (${fromParam}::date IS NULL OR fecha_conversion >= ${fromParam}::date)
@@ -150,9 +157,9 @@ export async function overview({ projectId, projectIds, from, to, asesoraId }) {
   let filtroTrend = '';
   if (pAses) {
     trendParams.push(comoIds(asesoraId));
-    const ph = `$${trendParams.length}::int[]`;
-    pesoTrend = `(SELECT SUM(r.peso) FROM conversion_reparto r WHERE r.conversion_id = c.id AND r.vendedora_id = ANY(${ph}))`;
-    filtroTrend = `AND EXISTS (SELECT 1 FROM conversion_reparto r WHERE r.conversion_id = c.id AND r.vendedora_id = ANY(${ph}))`;
+    const ph = `$${trendParams.length}`;
+    pesoTrend = pesoDeLaGestora('c', ph);
+    filtroTrend = `AND ${esDeLaGestora('c', ph)}`;
   }
   const { rows: trend } = await query(
     `SELECT to_char(date_trunc('month', fecha), 'YYYY-MM') as mes,
@@ -190,7 +197,7 @@ export async function overview({ projectId, projectIds, from, to, asesoraId }) {
        LEFT JOIN LATERAL (
          SELECT ${pAses ? `SUM(${PESO()})::float8` : 'COUNT(*)::int'} AS total,
                 SUM(importe_total * ${PESO()})  AS facturado,
-                SUM(importe_pagado * ${PESO()}) AS cobrado
+                SUM(${COBRADO_DE('conversions')} * ${PESO()}) AS cobrado
            FROM conversions
           WHERE project_id = p.id ${suVenta()}
             AND (${fromParam}::date IS NULL OR fecha_conversion >= ${fromParam}::date)
@@ -249,12 +256,10 @@ function filtroAsesora(projectCol, ph) {
   // Nivel VENTA. Sustituye al COALESCE(vendedora_id, responsable_id) de antes:
   // hace lo mismo cuando la venta no esta repartida, y ademas encuentra las que
   // si lo estan.
-  const c = projectCol.startsWith('c.') ? 'c.' : '';
-  return `EXISTS (SELECT 1 FROM conversion_reparto r
-                   WHERE r.conversion_id = ${c}id AND r.vendedora_id = ANY(${ph}::int[]))`;
+  return esDeLaGestora(projectCol.startsWith('c.') ? 'c' : '', ph);
 }
 
-function buildFilter({ projectId, projectIds, from, to, asesoraId }, dateCol, projectCol = 'project_id') {
+function buildFilter({ projectId, projectIds, from, to, asesoraId, paisEntrada }, dateCol, projectCol = 'project_id') {
   const params = [];
   const cond = [];
   let idx = 1;
@@ -268,7 +273,17 @@ function buildFilter({ projectId, projectIds, from, to, asesoraId }, dateCol, pr
   // El parametro se referencia dos veces en el caso del prospecto, pero se
   // empuja UNA: en Postgres $1 puede repetirse dentro de la misma consulta.
   if (asesoraId) { cond.push(filtroAsesora(projectCol, `$${idx++}`)); params.push(comoIds(asesoraId)); }
+  // País de entrada (#221): el del prospecto, o el del prospecto de la venta.
+  // (`paisEntrada` y no `pais`: `pais` es el del teléfono, el de «Ventas por país».)
+  if (paisEntrada) { cond.push(`${filtroPais(projectCol)} = $${idx++}`); params.push(paisEntrada); }
   return { where: cond.length ? 'WHERE ' + cond.join(' AND ') : '', params };
+}
+
+// El país de entrada en el nivel del informe, con la misma regla que
+// `filtroAsesora`: `l.` es el prospecto; `c.` o nada, la venta (#221).
+function filtroPais(projectCol) {
+  if (projectCol.startsWith('l.')) return sqlPaisDelLead('l');
+  return sqlPaisDeLaVenta(projectCol.startsWith('c.') ? 'c' : '');
 }
 
 // La zona de la aplicacion, la misma que usa el listado de prospectos. Sin
@@ -577,8 +592,8 @@ const DIAS_PARA_MADURAR = 30;
 
 // Una fila por mes de ENTRADA + el total. No hace medias de medias: el total
 // se calcula sobre la suma, que no es lo mismo cuando los meses son desiguales.
-export async function tasaDeCierre({ projectId, projectIds, from, to, asesoraId }) {
-  const f = buildFilter({ projectId, projectIds, from, to, asesoraId }, ENTRY, 'l.project_id');
+export async function tasaDeCierre({ projectId, projectIds, from, to, asesoraId, paisEntrada }) {
+  const f = buildFilter({ projectId, projectIds, from, to, asesoraId, paisEntrada }, ENTRY, 'l.project_id');
   const { rows } = await query(
     `SELECT to_char(date_trunc('month', ${ENTRY}), 'YYYY-MM') AS mes,
             COUNT(*)::int AS leads,
@@ -616,8 +631,8 @@ export async function tasaDeCierre({ projectId, projectIds, from, to, asesoraId 
 
 // Los dos sumandos, uno a uno, para el «¿de dónde sale?». `lado` dice cual:
 // 'cerrados' son los que compraron y 'todos' el total de entrados.
-export async function detalleTasaDeCierre({ projectId, projectIds, from, to, asesoraId, lado = 'cerrados', limit = 500 }) {
-  const f = buildFilter({ projectId, projectIds, from, to, asesoraId }, ENTRY, 'l.project_id');
+export async function detalleTasaDeCierre({ projectId, projectIds, from, to, asesoraId, paisEntrada = null, lado = 'cerrados', limit = 500 }) {
+  const f = buildFilter({ projectId, projectIds, from, to, asesoraId, paisEntrada }, ENTRY, 'l.project_id');
   const soloCerrados = lado === 'cerrados' ? `AND ${VENTA_CERRADA(ENTRY)}` : '';
   const where = f.where ? `${f.where} ${soloCerrados}` : (soloCerrados ? `WHERE ${soloCerrados.slice(4)}` : '');
   const { rows } = await query(
@@ -643,7 +658,7 @@ export async function detalleTasaDeCierre({ projectId, projectIds, from, to, ase
 // - cliente con venta: fecha de conversión.
 // Filtrar todo por la fecha de entrada hacía que una importación de ventas
 // históricas pareciera generar cientos de ventas el día de la importación.
-function buildGeneralFilter({ projectId, projectIds, from, to, asesoraId }) {
+function buildGeneralFilter({ projectId, projectIds, from, to, asesoraId, paisEntrada }) {
   const params = [];
   const cond = [];
   let idx = 1;
@@ -671,6 +686,7 @@ function buildGeneralFilter({ projectId, projectIds, from, to, asesoraId }) {
   }
   if (from) { cond.push(`${reportDate} >= $${idx++}::date`); params.push(from); }
   if (to) { cond.push(`${reportDate} <= $${idx++}::date`); params.push(to); }
+  if (paisEntrada) { cond.push(`${sqlPaisDelLead('l')} = $${idx++}`); params.push(paisEntrada); }
   return { where: cond.length ? 'WHERE ' + cond.join(' AND ') : '', params };
 }
 
@@ -698,11 +714,19 @@ const PAIS = `COALESCE(NULLIF(l.pais_fiscal, ''), CASE
     ELSE NULL END)`;
 
 // 1) RESUMEN MENSUAL: prospectos entrados (por entrada) vs convertidos (por venta) por mes.
-export async function resumenMensual({ projectId, projectIds, from, to, asesoraId }) {
-  const e = buildFilter({ projectId, projectIds, from, to, asesoraId }, ENTRY, 'l.project_id');
-  const c = buildFilter({ projectId, projectIds, from, to, asesoraId }, 'fecha_conversion', 'project_id');
+export async function resumenMensual({ projectId, projectIds, from, to, asesoraId, paisEntrada }) {
+  const e = buildFilter({ projectId, projectIds, from, to, asesoraId, paisEntrada }, ENTRY, 'l.project_id');
+  const c = buildFilter({ projectId, projectIds, from, to, asesoraId, paisEntrada }, 'fecha_conversion', 'project_id');
   // Reindexar params de conversiones tras los de leads
   const cSql = c.where.replace(/\$(\d+)/g, (_, n) => `$${Number(n) + e.params.length}`);
+  // Con gestora, su PARTE de cada venta (#1257): la compartida le cuenta la mitad.
+  // Su parametro va el ultimo.
+  const params = [...e.params, ...c.params];
+  let peso = '1';
+  if (asesoraId) {
+    params.push(comoIds(asesoraId));
+    peso = pesoDeLaGestora('conversions', `$${params.length}`);
+  }
   const { rows } = await query(
     `WITH entrados AS (
        SELECT to_char(date_trunc('month', ${ENTRY}), 'YYYY-MM') AS mes, COUNT(*)::int AS prospectos
@@ -710,8 +734,8 @@ export async function resumenMensual({ projectId, projectIds, from, to, asesoraI
      ), convertidos AS (
        SELECT to_char(date_trunc('month', fecha_conversion), 'YYYY-MM') AS mes,
               COUNT(*)::int AS convertidos,
-              COALESCE(SUM(importe_total),0)::numeric AS ventas,
-              COALESCE(SUM(importe_pagado),0)::numeric AS cobrado
+              COALESCE(SUM(importe_total * ${peso}),0)::numeric AS ventas,
+              COALESCE(SUM(${COBRADO_DE('conversions')} * ${peso}),0)::numeric AS cobrado
        FROM conversions ${cSql} GROUP BY 1
      )
      SELECT COALESCE(e.mes, c.mes) AS mes,
@@ -724,16 +748,16 @@ export async function resumenMensual({ projectId, projectIds, from, to, asesoraI
             COALESCE(c.cobrado,0) AS cobrado
      FROM entrados e FULL OUTER JOIN convertidos c ON e.mes = c.mes
      ORDER BY mes`,
-    [...e.params, ...c.params]
+    params
   );
   return rows;
 }
 
 // 2) PROSPECTOS: por fecha de entrada, con valor ESTIMADO (precio del producto de interés).
-export async function prospectosReport({ projectId, projectIds, from, to, asesoraId }) {
-  const { where, params } = buildFilter({ projectId, projectIds, from, to, asesoraId }, ENTRY, 'l.project_id');
+export async function prospectosReport({ projectId, projectIds, from, to, asesoraId, paisEntrada }) {
+  const { where, params } = buildFilter({ projectId, projectIds, from, to, asesoraId, paisEntrada }, ENTRY, 'l.project_id');
   const { rows } = await query(
-    `SELECT p.nombre AS proyecto, l.nombre, l.telefono, l.email, l.status AS estado,
+    `SELECT p.nombre AS proyecto, l.nombre, l.telefono, l.email, l.status AS estado, l.pais_origen AS pais_entrada,
             prod.nombre AS producto, prod.precio AS valor_estimado, prod.moneda,
             u.nombre AS responsable, ${ENTRY} AS fecha_entrada
      FROM (SELECT * FROM leads WHERE deleted_at IS NULL) l
@@ -749,27 +773,29 @@ export async function prospectosReport({ projectId, projectIds, from, to, asesor
 
 // 3) VENTAS: una fila por conversión, filtrada por fecha de venta.
 // Los pagos/abonos pertenecen al reporte de cobros y no deben inflar ventas.
-export async function ventasReport({ projectId, projectIds, from, to, asesoraId }) {
-  const { where, params } = buildFilter({ projectId, projectIds, from, to, asesoraId }, 'c.fecha_conversion', 'c.project_id');
+export async function ventasReport({ projectId, projectIds, from, to, asesoraId, paisEntrada }) {
+  const { where, params } = buildFilter({ projectId, projectIds, from, to, asesoraId, paisEntrada }, 'c.fecha_conversion', 'c.project_id');
   const { rows } = await query(
     `SELECT c.id AS venta_id,
             c.fecha_conversion AS fecha_venta,
             l.nombre AS cliente,
             c.producto_contratado AS formacion,
             c.importe_total AS venta_total,
-            c.importe_pagado AS cobrado,
-            (c.importe_total - c.importe_pagado) AS pendiente,
+            cob.cobrado,
+            GREATEST(c.importe_total - cob.cobrado, 0) AS pendiente,
             CASE
-              WHEN c.importe_pagado >= c.importe_total THEN 'Pagada'
-              WHEN c.importe_pagado > 0 THEN 'Pago parcial'
+              WHEN cob.cobrado >= c.importe_total THEN 'Pagada'
+              WHEN cob.cobrado > 0 THEN 'Pago parcial'
               ELSE 'Pendiente'
             END AS estado_pago,
             ${PAIS} AS pais,
+            l.pais_origen AS pais_entrada,
             c.metodo_pago,
             l.status AS estado,
             u.nombre AS responsable,
             p.nombre AS proyecto
      FROM conversions c
+     CROSS JOIN LATERAL (SELECT ${COBRADO_DE('c')} AS cobrado) cob
      LEFT JOIN leads l ON l.id = c.lead_id
      -- Se atribuye a la vendedora de la VENTA; si no la tiene, al responsable del lead.
      LEFT JOIN users u ON u.id = COALESCE(c.vendedora_id, l.responsable_id)
@@ -782,15 +808,16 @@ export async function ventasReport({ projectId, projectIds, from, to, asesoraId 
 }
 
 // 4) GENERAL: todos los prospectos (por entrada) con lo estimado + lo real de su venta.
-export async function generalReport({ projectId, projectIds, from, to, asesoraId }) {
-  const { where, params } = buildGeneralFilter({ projectId, projectIds, from, to, asesoraId });
+export async function generalReport({ projectId, projectIds, from, to, asesoraId, paisEntrada }) {
+  const { where, params } = buildGeneralFilter({ projectId, projectIds, from, to, asesoraId, paisEntrada });
   const { rows } = await query(
     `SELECT p.nombre AS proyecto, l.nombre, l.telefono, l.email, l.status AS estado,
             ${PAIS} AS pais,
+            l.pais_origen AS pais_entrada,
             prod.nombre AS producto_interes, prod.precio AS valor_estimado,
             conv.producto_contratado, conv.importe_total AS venta_total,
-            conv.importe_pagado AS venta_cobrado,
-            (conv.importe_total - conv.importe_pagado) AS venta_pendiente,
+            conv.cobrado AS venta_cobrado,
+            GREATEST(conv.importe_total - conv.cobrado, 0) AS venta_pendiente,
             conv.metodo_pago, conv.fecha_conversion AS fecha_venta,
             COALESCE(uv.nombre, u.nombre) AS responsable, ${ENTRY} AS fecha_entrada
      FROM (SELECT * FROM leads WHERE deleted_at IS NULL) l
@@ -798,7 +825,8 @@ export async function generalReport({ projectId, projectIds, from, to, asesoraId
      LEFT JOIN users u ON u.id = l.responsable_id
      LEFT JOIN projects p ON p.id = l.project_id
      LEFT JOIN LATERAL (
-       SELECT * FROM conversions c WHERE c.lead_id = l.id
+       -- Lo cobrado, de sus pagos (#692). Sin venta, conv es NULL entero.
+       SELECT c.*, ${COBRADO_DE('c')} AS cobrado FROM conversions c WHERE c.lead_id = l.id
        ORDER BY c.fecha_conversion DESC LIMIT 1
      ) conv ON TRUE
      -- Si la venta tiene vendedora propia, ella manda sobre el responsable del lead.
@@ -811,14 +839,14 @@ export async function generalReport({ projectId, projectIds, from, to, asesoraId
 }
 
 // 5) GENERAL + FACTURACIÓN: lo mismo que #4, más lo facturado (nº facturas + importe facturado).
-export async function generalFacturacionReport({ projectId, projectIds, from, to, asesoraId }) {
-  const { where, params } = buildGeneralFilter({ projectId, projectIds, from, to, asesoraId });
+export async function generalFacturacionReport({ projectId, projectIds, from, to, asesoraId, paisEntrada }) {
+  const { where, params } = buildGeneralFilter({ projectId, projectIds, from, to, asesoraId, paisEntrada });
   const { rows } = await query(
     `SELECT p.nombre AS proyecto, l.nombre, l.telefono, l.status AS estado,
             prod.nombre AS producto_interes, prod.precio AS valor_estimado,
             conv.producto_contratado, conv.importe_total AS venta_total,
-            conv.importe_pagado AS venta_cobrado,
-            (conv.importe_total - conv.importe_pagado) AS venta_pendiente,
+            conv.cobrado AS venta_cobrado,
+            GREATEST(conv.importe_total - conv.cobrado, 0) AS venta_pendiente,
             conv.fecha_conversion AS fecha_venta,
             COALESCE(fac.num_facturas, 0) AS num_facturas,
             COALESCE(fac.facturado, 0) AS facturado,
@@ -829,7 +857,8 @@ export async function generalFacturacionReport({ projectId, projectIds, from, to
      LEFT JOIN users u ON u.id = l.responsable_id
      LEFT JOIN projects p ON p.id = l.project_id
      LEFT JOIN LATERAL (
-       SELECT * FROM conversions c WHERE c.lead_id = l.id
+       -- Lo cobrado, de sus pagos (#692). Sin venta, conv es NULL entero.
+       SELECT c.*, ${COBRADO_DE('c')} AS cobrado FROM conversions c WHERE c.lead_id = l.id
        ORDER BY c.fecha_conversion DESC LIMIT 1
      ) conv ON TRUE
      LEFT JOIN LATERAL (
@@ -849,8 +878,8 @@ export async function generalFacturacionReport({ projectId, projectIds, from, to
 }
 
 // 6) COBROS POR MES (cuotas): cada pago real en su mes. Cuadra con facturación.
-export async function cobrosMensuales({ projectId, projectIds, from, to, asesoraId }) {
-  const { where, params } = buildFilter({ projectId, projectIds, from, to, asesoraId }, 'cp.fecha', 'c.project_id');
+export async function cobrosMensuales({ projectId, projectIds, from, to, asesoraId, paisEntrada }) {
+  const { where, params } = buildFilter({ projectId, projectIds, from, to, asesoraId, paisEntrada }, 'cp.fecha', 'c.project_id');
   const { rows } = await query(
     `SELECT to_char(date_trunc('month', cp.fecha), 'YYYY-MM') AS mes,
             cp.fecha, l.nombre AS cliente, c.producto_contratado AS producto,
@@ -866,14 +895,56 @@ export async function cobrosMensuales({ projectId, projectIds, from, to, asesora
   return rows;
 }
 
+// 6b) LO MISMO, NETO DE REEMBOLSOS: para el conector de Claude (puerta 3,
+// CRM#806). Son los mismos cobros que «cobrosMensuales» (`tipo: 'cobro'`) y,
+// además, cada reembolso en negativo y por SU fecha (`tipo: 'reembolso'`): así la
+// suma de un mes es lo que de verdad se quedó ese mes. La pantalla de Reportes
+// sigue con «cobrosMensuales» tal cual.
+//
+// Un reembolso que llega de Stripe (`origen = 'stripe'`) se guarda en la moneda
+// ORIGINAL del cargo, mientras que su cobro está en euros liquidados: si el cargo
+// era en otra moneda, se pasa a euros con la proporción de ese cargo. Sin esto,
+// un reembolso de 100.000 COP restaba 100.000 € (revisión de la PR, 16/11).
+export async function cobrosMensualesNetos(filtros) {
+  const cobros = await cobrosMensuales(filtros);
+  const { where, params } = buildFilter(filtros, 'cr.fecha', 'c.project_id');
+  const { rows: reembolsos } = await query(
+    `SELECT to_char(date_trunc('month', cr.fecha), 'YYYY-MM') AS mes,
+            cr.fecha, l.nombre AS cliente, c.producto_contratado AS producto,
+            -(CASE WHEN conv.factor IS NOT NULL THEN ROUND(cr.importe * conv.factor, 2) ELSE cr.importe END) AS importe,
+            'reembolso' AS metodo_pago, p.nombre AS proyecto
+     FROM conversion_refunds cr
+     JOIN conversions c ON c.id = cr.conversion_id
+     LEFT JOIN leads l ON l.id = c.lead_id
+     LEFT JOIN projects p ON p.id = c.project_id
+     LEFT JOIN LATERAL (
+       SELECT sp.amount / (sp.metadata->>'original_amount')::numeric AS factor
+         FROM stripe_payments sp
+        WHERE cr.origen = 'stripe' AND cr.payment_id IS NOT NULL
+          AND sp.conversion_payment_id = cr.payment_id
+          AND (sp.metadata->>'original_amount') ~ '^[0-9.]+$'
+          AND (sp.metadata->>'original_amount')::numeric > 0
+        LIMIT 1
+     ) conv ON true
+     ${where}
+     ORDER BY cr.fecha DESC, cr.id DESC`,
+    params
+  );
+  const hora = (f) => new Date(f).getTime();
+  return [
+    ...cobros.map((r) => ({ ...r, tipo: 'cobro' })),
+    ...reembolsos.map((r) => ({ ...r, tipo: 'reembolso' })),
+  ].sort((a, b) => hora(b.fecha) - hora(a.fecha));
+}
+
 // 7) VENTAS POR VENDEDORA. Ojo con las dos fechas: lo VENDIDO se cuenta por la
 // fecha de la venta, pero lo COBRADO se cuenta por la fecha de cada pago. Antes
 // se sumaba el importe_pagado de las ventas del rango, que mete en el periodo
 // dinero cobrado en otros meses (y deja fuera lo que se cobra ahora de ventas
 // antiguas). "Sin asignar" cuando la venta no tiene vendedora ni el lead gestora.
-export async function ventasVendedora({ projectId, projectIds, from, to, asesoraId }) {
-  const v = buildFilter({ projectId, projectIds, from, to, asesoraId }, 'c.fecha_conversion', 'c.project_id');
-  const pgo = buildFilter({ projectId, projectIds, from, to, asesoraId }, 'cp.fecha', 'c.project_id');
+export async function ventasVendedora({ projectId, projectIds, from, to, asesoraId, paisEntrada }) {
+  const v = buildFilter({ projectId, projectIds, from, to, asesoraId, paisEntrada }, 'c.fecha_conversion', 'c.project_id');
+  const pgo = buildFilter({ projectId, projectIds, from, to, asesoraId, paisEntrada }, 'cp.fecha', 'c.project_id');
   // El segundo bloque de parametros va detras del primero.
   const off = v.params.length;
   const wherePago = pgo.where.replace(/\$(\d+)/g, (_, n) => '$' + (Number(n) + off));
@@ -888,7 +959,8 @@ export async function ventasVendedora({ projectId, projectIds, from, to, asesora
               COALESCE(SUM(r.peso), 0)::float8 AS ventas,
               COUNT(DISTINCT c.lead_id)::int AS clientes,
               COALESCE(SUM(c.importe_total * r.peso), 0)::numeric AS total,
-              COALESCE(SUM((c.importe_total - c.importe_pagado) * r.peso), 0)::numeric AS pendiente
+              -- De los pagos y nunca por debajo de 0, venta a venta (#692).
+              COALESCE(SUM(GREATEST(c.importe_total - ${COBRADO_DE('c')}, 0) * r.peso), 0)::numeric AS pendiente
          FROM conversions c
          JOIN conversion_reparto r ON r.conversion_id = c.id
          LEFT JOIN leads l ON l.id = c.lead_id
@@ -924,8 +996,8 @@ export async function ventasVendedora({ projectId, projectIds, from, to, asesora
 // La venta se atribuye a su vendedora; si no la tiene, al responsable del lead.
 
 // DETALLE: una fila por venta, para descargar.
-export async function ventasPorAsesoraReport({ projectId, projectIds, from, to, asesoraId }) {
-  const { where, params } = buildFilter({ projectId, projectIds, from, to, asesoraId }, 'c.fecha_conversion', 'c.project_id');
+export async function ventasPorAsesoraReport({ projectId, projectIds, from, to, asesoraId, paisEntrada }) {
+  const { where, params } = buildFilter({ projectId, projectIds, from, to, asesoraId, paisEntrada }, 'c.fecha_conversion', 'c.project_id');
   const { rows } = await query(
     `SELECT COALESCE(u.nombre, '— sin asesora —') AS asesora,
             c.fecha_conversion AS fecha_venta,
@@ -933,13 +1005,14 @@ export async function ventasPorAsesoraReport({ projectId, projectIds, from, to, 
             l.email AS cliente_email,
             l.telefono AS cliente_telefono,
             ${PAIS} AS pais,
+            l.pais_origen AS pais_entrada,
             c.producto_contratado AS formacion,
             c.importe_total AS venta_total,
-            c.importe_pagado AS cobrado,
-            (c.importe_total - c.importe_pagado) AS pendiente,
+            cob.cobrado,
+            GREATEST(c.importe_total - cob.cobrado, 0) AS pendiente,
             CASE
-              WHEN c.importe_pagado >= c.importe_total THEN 'Pagada'
-              WHEN c.importe_pagado > 0 THEN 'Pago parcial'
+              WHEN cob.cobrado >= c.importe_total THEN 'Pagada'
+              WHEN cob.cobrado > 0 THEN 'Pago parcial'
               ELSE 'Pendiente'
             END AS estado_pago,
             c.metodo_pago,
@@ -952,6 +1025,7 @@ export async function ventasPorAsesoraReport({ projectId, projectIds, from, to, 
             ${ENTRY}::date AS fecha_entrada,
             p.nombre AS proyecto
        FROM conversions c
+       CROSS JOIN LATERAL (SELECT ${COBRADO_DE('c')} AS cobrado) cob
        LEFT JOIN leads l ON l.id = c.lead_id
        LEFT JOIN users u ON u.id = COALESCE(c.vendedora_id, l.responsable_id)
        LEFT JOIN projects p ON p.id = c.project_id
@@ -1078,7 +1152,7 @@ function fechasDeLaBase(base) {
   };
 }
 
-export async function asesorasPorMes({ projectId, projectIds, from, to, asesoraId, base, agrupar = 'mes' }) {
+export async function asesorasPorMes({ projectId, projectIds, from, to, asesoraId, paisEntrada = null, base, agrupar = 'mes' }) {
   // Tres cosas distintas con tres fechas distintas: los leads por su fecha de
   // entrada, las ventas por su fecha de venta y los cobros por su fecha de cobro.
   // Los leads van por su FECHA DE SOLICITUD, no por cuando se metieron en el CRM:
@@ -1098,11 +1172,11 @@ export async function asesorasPorMes({ projectId, projectIds, from, to, asesoraI
   const CUBO = (col) => (porRango ? `'rango'::text` : `to_char(date_trunc('month', ${col}), 'YYYY-MM')`);
 
   // Los leads NO cambian nunca de base: siempre por fecha de entrada.
-  const fl = buildFilter({ projectId, projectIds, from, to, asesoraId }, ENTRY, 'l.project_id');
-  const fv = buildFilter({ projectId, projectIds, from, to, asesoraId }, DV, 'c.project_id');
-  const fc = buildFilter({ projectId, projectIds, from, to, asesoraId }, DC, 'c.project_id');
+  const fl = buildFilter({ projectId, projectIds, from, to, asesoraId, paisEntrada }, ENTRY, 'l.project_id');
+  const fv = buildFilter({ projectId, projectIds, from, to, asesoraId, paisEntrada }, DV, 'c.project_id');
+  const fc = buildFilter({ projectId, projectIds, from, to, asesoraId, paisEntrada }, DC, 'c.project_id');
   // Lo facturado va SIEMPRE por la fecha de emision, sea cual sea la base.
-  const ff = buildFilter({ projectId, projectIds, from, to, asesoraId }, 'i.fecha_emision', 'c.project_id');
+  const ff = buildFilter({ projectId, projectIds, from, to, asesoraId, paisEntrada }, 'i.fecha_emision', 'c.project_id');
   const off1 = fl.params.length;
   const off2 = off1 + fv.params.length;
   const off3 = off2 + fc.params.length;
@@ -1320,24 +1394,25 @@ export async function panelReportes({ projectId, projectIds, from, to, asesoraId
   const al = asesoraId ? ` AND l.responsable_id = ANY($${iAs}::int[])` : '';
   const ac = asesoraId
     // La vista resuelve titular y reparto de una vez.
-    ? ` AND EXISTS (SELECT 1 FROM conversion_reparto r
-                     WHERE r.conversion_id = c.id AND r.vendedora_id = ANY($${iAs}::int[]))`
+    ? ` AND ${esDeLaGestora('c', `$${iAs}`)}`
     : '';
   const pl = (lista ? 'AND l.project_id = ANY($3::int[])' : `AND ${SIN_PRUEBAS('l.project_id')}`) + al;
   const pc = (lista ? 'AND c.project_id = ANY($3::int[])' : `AND ${SIN_PRUEBAS('c.project_id')}`) + ac;
   const par = (a, b) => [a, b, ...(lista ? [lista] : []), ...(asesoraId ? [comoIds(asesoraId)] : [])];
+  // Con gestora, su PARTE de cada venta y de cada cobro (#1257).
+  const peso = asesoraId ? pesoDeLaGestora('c', `$${iAs}`) : '1';
 
   async function bloque(d, h) {
     const { rows: le } = await query(
       `SELECT COUNT(*)::int AS n FROM (SELECT * FROM leads WHERE deleted_at IS NULL) l
         WHERE ${ENTRY}::date BETWEEN $1 AND $2 ${pl}`, par(d, h));
     const { rows: ve } = await query(
-      `SELECT COUNT(*)::int AS n, COALESCE(SUM(c.importe_total), 0) AS vendido
+      `SELECT COUNT(*)::int AS n, COALESCE(SUM(c.importe_total * ${peso}), 0) AS vendido
          FROM conversions c WHERE c.fecha_conversion BETWEEN $1 AND $2 ${pc}`, par(d, h));
     const { rows: co } = await query(
-      `SELECT COALESCE(SUM(cp.importe), 0) AS cobrado,
-              COALESCE(SUM(cp.importe) FILTER (WHERE (NOT c.es_mensualidad AND NOT EXISTS (SELECT 1 FROM conversion_payments p0 WHERE p0.conversion_id = cp.conversion_id AND (p0.fecha < cp.fecha OR (p0.fecha = cp.fecha AND p0.id < cp.id))))), 0) AS de_venta,
-              COALESCE(SUM(cp.importe) FILTER (WHERE (c.es_mensualidad OR EXISTS (SELECT 1 FROM conversion_payments p0 WHERE p0.conversion_id = cp.conversion_id AND (p0.fecha < cp.fecha OR (p0.fecha = cp.fecha AND p0.id < cp.id))))), 0) AS de_cuotas,
+      `SELECT COALESCE(SUM(cp.importe * ${peso}), 0) AS cobrado,
+              COALESCE(SUM(cp.importe * ${peso}) FILTER (WHERE (NOT c.es_mensualidad AND NOT EXISTS (SELECT 1 FROM conversion_payments p0 WHERE p0.conversion_id = cp.conversion_id AND (p0.fecha < cp.fecha OR (p0.fecha = cp.fecha AND p0.id < cp.id))))), 0) AS de_venta,
+              COALESCE(SUM(cp.importe * ${peso}) FILTER (WHERE (c.es_mensualidad OR EXISTS (SELECT 1 FROM conversion_payments p0 WHERE p0.conversion_id = cp.conversion_id AND (p0.fecha < cp.fecha OR (p0.fecha = cp.fecha AND p0.id < cp.id))))), 0) AS de_cuotas,
               COUNT(*) FILTER (WHERE (c.es_mensualidad OR EXISTS (SELECT 1 FROM conversion_payments p0 WHERE p0.conversion_id = cp.conversion_id AND (p0.fecha < cp.fecha OR (p0.fecha = cp.fecha AND p0.id < cp.id)))))::int AS n_cuotas
          FROM conversion_payments cp JOIN conversions c ON c.id = cp.conversion_id
         WHERE cp.fecha BETWEEN $1 AND $2 ${pc}`, par(d, h));
@@ -1376,13 +1451,13 @@ export async function panelReportes({ projectId, projectIds, from, to, asesoraId
      ),
      ve AS (
        SELECT date_trunc('${grano}', c.fecha_conversion)::date AS p, COUNT(*)::int AS n,
-              COALESCE(SUM(c.importe_total), 0) AS vendido
+              COALESCE(SUM(c.importe_total * ${peso}), 0) AS vendido
          FROM conversions c WHERE c.fecha_conversion BETWEEN $1 AND $2 ${pc} GROUP BY 1
      ),
      co AS (
-       SELECT date_trunc('${grano}', cp.fecha)::date AS p, COALESCE(SUM(cp.importe), 0) AS cobrado,
-              COALESCE(SUM(cp.importe) FILTER (WHERE (NOT c.es_mensualidad AND NOT EXISTS (SELECT 1 FROM conversion_payments p0 WHERE p0.conversion_id = cp.conversion_id AND (p0.fecha < cp.fecha OR (p0.fecha = cp.fecha AND p0.id < cp.id))))), 0) AS de_venta,
-              COALESCE(SUM(cp.importe) FILTER (WHERE (c.es_mensualidad OR EXISTS (SELECT 1 FROM conversion_payments p0 WHERE p0.conversion_id = cp.conversion_id AND (p0.fecha < cp.fecha OR (p0.fecha = cp.fecha AND p0.id < cp.id))))), 0) AS de_cuotas
+       SELECT date_trunc('${grano}', cp.fecha)::date AS p, COALESCE(SUM(cp.importe * ${peso}), 0) AS cobrado,
+              COALESCE(SUM(cp.importe * ${peso}) FILTER (WHERE (NOT c.es_mensualidad AND NOT EXISTS (SELECT 1 FROM conversion_payments p0 WHERE p0.conversion_id = cp.conversion_id AND (p0.fecha < cp.fecha OR (p0.fecha = cp.fecha AND p0.id < cp.id))))), 0) AS de_venta,
+              COALESCE(SUM(cp.importe * ${peso}) FILTER (WHERE (c.es_mensualidad OR EXISTS (SELECT 1 FROM conversion_payments p0 WHERE p0.conversion_id = cp.conversion_id AND (p0.fecha < cp.fecha OR (p0.fecha = cp.fecha AND p0.id < cp.id))))), 0) AS de_cuotas
          FROM conversion_payments cp JOIN conversions c ON c.id = cp.conversion_id
         WHERE cp.fecha BETWEEN $1 AND $2 ${pc} GROUP BY 1
      )
@@ -1485,33 +1560,45 @@ const PAIS_TEL = `CASE
     ELSE '— sin prefijo — revisar'
   END`;
 
-export async function paisesMasVendidos({ projectId, projectIds, from, to, asesoraId }) {
+export async function paisesMasVendidos({ projectId, projectIds, from, to, asesoraId, paisEntrada, compartidas = null }) {
   // Dos fechas distintas otra vez: las ventas por fecha de venta y los leads por
   // fecha de entrada. Se juntan por pais con FULL OUTER JOIN porque hay paises
   // que mandan leads y no compran, y al reves (clientes cargados sin lead).
-  const fv = buildFilter({ projectId, projectIds, from, to, asesoraId }, 'c.fecha_conversion', 'c.project_id');
-  const fl = buildFilter({ projectId, projectIds, from, to, asesoraId }, ENTRY, 'l.project_id');
+  const fv = buildFilter({ projectId, projectIds, from, to, asesoraId, paisEntrada }, 'c.fecha_conversion', 'c.project_id');
+  const fl = buildFilter({ projectId, projectIds, from, to, asesoraId, paisEntrada }, ENTRY, 'l.project_id');
   const off = fv.params.length;
   const wl = fl.where.replace(/\$(\d+)/g, (_, n) => '$' + (Number(n) + off));
+  // Con una gestora, su PARTE de cada venta (`conversion_reparto`), como el
+  // resto de Ventas y `overview`: la compartida le cuenta la mitad. Antes salía
+  // entera a las dos (QA de CRM#1182 y CRM-ISEIE#820). Su parámetro va el
+  // último, detrás de los de los dos filtros.
+  const params = [...fv.params, ...fl.params];
+  let peso = '1';
+  if (asesoraId) {
+    params.push(comoIds(asesoraId));
+    peso = pesoDeLaGestora('c', `$${params.length}`);
+  }
 
   const { rows } = await query(
     `WITH v AS (
-       SELECT c.id, c.importe_total, c.lead_id,
+       SELECT c.id, c.importe_total, c.lead_id, ${peso} AS peso,
               (CASE WHEN LENGTH(regexp_replace(regexp_replace(COALESCE(l.telefono, ''), '[^0-9]', '', 'g'), '^00', '')) > 15 THEN LEFT(regexp_replace(regexp_replace(COALESCE(l.telefono, ''), '[^0-9]', '', 'g'), '^00', ''), 11) ELSE regexp_replace(regexp_replace(COALESCE(l.telefono, ''), '[^0-9]', '', 'g'), '^00', '') END) AS tel
          FROM conversions c
          LEFT JOIN leads l ON l.id = c.lead_id
          ${fv.where}
           AND NOT c.es_mensualidad
+          -- Solo compartidas o solo enteras (#186): las ventas; los leads, todos.
+          ${yCompartidas(compartidas, 'c')}
      ),
 
      ventas AS (
        SELECT ${PAIS_TEL} AS pais,
               COUNT(*)::int AS ventas,
               COUNT(DISTINCT v.lead_id)::int AS clientes,
-              ROUND(COALESCE(SUM(v.importe_total), 0), 2) AS vendido,
+              ROUND(COALESCE(SUM(v.importe_total * v.peso), 0), 2) AS vendido,
               ROUND(COALESCE(SUM(
                 (SELECT COALESCE(SUM(cp.importe), 0)
-                   FROM conversion_payments cp WHERE cp.conversion_id = v.id)), 0), 2) AS cobrado
+                   FROM conversion_payments cp WHERE cp.conversion_id = v.id) * v.peso), 0), 2) AS cobrado
          FROM v GROUP BY 1
      ),
      le AS (
@@ -1540,12 +1627,13 @@ export async function paisesMasVendidos({ projectId, projectIds, from, to, aseso
        FROM ventas
        FULL OUTER JOIN lds ON lds.pais = ventas.pais
       ORDER BY vendido DESC, leads DESC`,
-    [...fv.params, ...fl.params]
+    params
   );
   return rows;
 }
 
-// De dónde vienen los prospectos y las ventas (#48).
+// De dónde vienen los prospectos y las ventas (#48), en las categorías fijas
+// (`CATEGORIA_DE_ORIGEN`, abajo).
 //
 // El canal sale de `lead_utms.canal_detectado`, que lo rellena el alta con la
 // regla de leads/canal.js (o el script que la aplica hacia atrás). Un prospecto
@@ -1555,7 +1643,7 @@ export async function paisesMasVendidos({ projectId, projectIds, from, to, aseso
 // «sin teléfono» de países.
 //
 // «Sin origen»: no hay fila de origen, o la fila no trae ninguna pista (ni UTM,
-// ni referrer, ni dirección) y su canal es «directo» o nulo. Un «directo» con
+// ni referrer, ni dirección, ni gclid/ttclid) y su canal es «directo» o nulo. Un «directo» con
 // la dirección guardada y sin referrer SÍ es un directo de verdad.
 //
 // Dos fechas distintas, como en países: los prospectos por su fecha de entrada
@@ -1566,34 +1654,69 @@ export const CANAL_DE_ORIGEN = `CASE
     WHEN (lu.canal_detectado IS NULL OR lu.canal_detectado = 'directo')
          AND COALESCE(lu.utm_source, '') = '' AND COALESCE(lu.utm_medium, '') = ''
          AND COALESCE(lu.utm_campaign, '') = '' AND COALESCE(lu.landing_url, '') = ''
-         AND COALESCE(lu.referrer, '') = '' THEN 'sin_origen'
+         AND COALESCE(lu.referrer, '') = '' AND COALESCE(lu.gclid, '') = ''
+         AND COALESCE(lu.ttclid, '') = '' THEN 'sin_origen'
     ELSE COALESCE(lu.canal_detectado::text, 'directo')
   END`;
 
-export async function origenDeLosProspectos({ projectId, projectIds, from, to, asesoraId }) {
-  const fv = buildFilter({ projectId, projectIds, from, to, asesoraId }, 'c.fecha_conversion', 'c.project_id');
-  const fl = buildFilter({ projectId, projectIds, from, to, asesoraId }, ENTRY, 'l.project_id');
+// Las categorías fijas del informe (Diego, 25/11/2026, #48): Pago Google, Pago
+// Meta, Orgánico, IA, Directo, Referido y Otros, y «sin origen» aparte. Salen
+// de `CATEGORIAS` (leads/canal.js), la misma tabla que usa el código.
+export const CATEGORIA_DE_ORIGEN = categoriaEnSql(CANAL_DE_ORIGEN);
+const TEXTO_DE_CATEGORIA = Object.fromEntries([...CATEGORIAS.map((c) => [c.clave, c.texto]), [SIN_ORIGEN, 'Sin origen']]);
+
+// Lo de DENTRO de «IA» y de «Otros» (#1248): una categoría fija no dice si la IA
+// es ChatGPT o Perplexity, ni si «Otros» es TikTok o WhatsApp.
+//   · IA: la web de la que llegó (el host del referrer o, si no hay, de la
+//     utm_source: chatgpt.com, perplexity.ai…). Sin ninguna, '' («sin web»).
+//   · Otros: el canal guardado (tiktok_ads, whatsapp, instagram…).
+//   · El resto de categorías no se abre: NULL.
+// Las categorías NO cambian: el desglose es para mirar dentro.
+const HOST_DE_ORIGEN = `COALESCE(NULLIF(lower(substring(
+    COALESCE(NULLIF(lu.referrer, ''), NULLIF(lu.utm_source, ''))
+    from '^(?:[a-zA-Z][a-zA-Z0-9+.-]*://)?(?:www\.)?([^/:?#\s]+)')), ''), '')`;
+const DENTRO_DE_LA_CATEGORIA = `CASE (${CATEGORIA_DE_ORIGEN})
+    WHEN 'ia' THEN ${HOST_DE_ORIGEN}
+    WHEN 'otros' THEN COALESCE(lu.canal_detectado::text, '')
+    ELSE NULL END`;
+/** Las categorías que se pueden abrir, y por qué se abren. */
+export const CATEGORIAS_CON_DESGLOSE = { ia: 'web', otros: 'canal' };
+
+export async function origenDeLosProspectos({ projectId, projectIds, from, to, asesoraId, paisEntrada }) {
+  const fv = buildFilter({ projectId, projectIds, from, to, asesoraId, paisEntrada }, 'c.fecha_conversion', 'c.project_id');
+  const fl = buildFilter({ projectId, projectIds, from, to, asesoraId, paisEntrada }, ENTRY, 'l.project_id');
   const off = fv.params.length;
   const wl = fl.where.replace(/\$(\d+)/g, (_, n) => '$' + (Number(n) + off));
+  // Con gestora, su PARTE de cada venta (#1257), como `paisesMasVendidos`.
+  const params = [...fv.params, ...fl.params];
+  let peso = '1';
+  if (asesoraId) {
+    params.push(comoIds(asesoraId));
+    peso = pesoDeLaGestora('c', `$${params.length}`);
+  }
 
+  // Una fila por (categoría, lo de dentro). Las categorías se suman aquí abajo a
+  // partir de estas filas, así lo de dentro cuadra SIEMPRE con lo de fuera.
   const { rows } = await query(
     `WITH ventas AS (
-       SELECT ${CANAL_DE_ORIGEN} AS canal,
+       SELECT ${CATEGORIA_DE_ORIGEN} AS canal,
+              ${DENTRO_DE_LA_CATEGORIA} AS dentro,
               COUNT(*)::int AS ventas,
               COUNT(DISTINCT c.lead_id)::int AS clientes,
-              ROUND(COALESCE(SUM(c.importe_total), 0), 2) AS vendido,
+              ROUND(COALESCE(SUM(c.importe_total * ${peso}), 0), 2) AS vendido,
               ROUND(COALESCE(SUM(
                 (SELECT COALESCE(SUM(cp.importe), 0)
-                   FROM conversion_payments cp WHERE cp.conversion_id = c.id)), 0), 2) AS cobrado
+                   FROM conversion_payments cp WHERE cp.conversion_id = c.id) * ${peso}), 0), 2) AS cobrado
          FROM conversions c
          LEFT JOIN leads l ON l.id = c.lead_id
          LEFT JOIN lead_utms lu ON lu.lead_id = c.lead_id
          ${fv.where}
           AND NOT c.es_mensualidad
-        GROUP BY 1
+        GROUP BY 1, 2
      ),
      lds AS (
-       SELECT ${CANAL_DE_ORIGEN} AS canal,
+       SELECT ${CATEGORIA_DE_ORIGEN} AS canal,
+              ${DENTRO_DE_LA_CATEGORIA} AS dentro,
               COUNT(*)::int AS leads,
               COUNT(*) FILTER (WHERE EXISTS (SELECT 1 FROM conversions cvx
                                               WHERE cvx.lead_id = l.id
@@ -1601,9 +1724,122 @@ export async function origenDeLosProspectos({ projectId, projectIds, from, to, a
          FROM (SELECT * FROM leads WHERE deleted_at IS NULL) l
          LEFT JOIN lead_utms lu ON lu.lead_id = l.id
          ${wl}
-        GROUP BY 1
+        GROUP BY 1, 2
      )
      SELECT COALESCE(ventas.canal, lds.canal) AS canal,
+            COALESCE(ventas.dentro, lds.dentro) AS dentro,
+            COALESCE(lds.leads, 0) AS leads,
+            COALESCE(lds.leads_convertidos, 0) AS leads_convertidos,
+            COALESCE(ventas.ventas, 0) AS ventas,
+            COALESCE(ventas.clientes, 0) AS clientes,
+            COALESCE(ventas.vendido, 0) AS vendido,
+            COALESCE(ventas.cobrado, 0) AS cobrado
+       FROM ventas
+       FULL OUTER JOIN lds ON lds.canal = ventas.canal AND lds.dentro IS NOT DISTINCT FROM ventas.dentro`,
+    params
+  );
+
+  const totalLeads = rows.reduce((s, r) => s + Number(r.leads || 0), 0);
+  const cifras = (r) => {
+    const leads = Number(r.leads || 0);
+    const convertidos = Number(r.leads_convertidos || 0);
+    return {
+      leads,
+      leads_convertidos: convertidos,
+      tasa_conversion: leads > 0 ? Math.round((convertidos * 1000) / leads) / 10 : 0,
+      ventas: Number(r.ventas || 0),
+      clientes: Number(r.clientes || 0),
+      vendido: Math.round(Number(r.vendido || 0) * 100) / 100,
+      cobrado: Math.round(Number(r.cobrado || 0) * 100) / 100,
+      // Qué parte de los prospectos del rango es de esta fila. En `sin_origen`
+      // es EL porcentaje que dice si la tubería funciona.
+      pct_prospectos: totalLeads > 0 ? Number(((leads * 100) / totalLeads).toFixed(1)) : 0,
+    };
+  };
+  const sumar = (filas) => filas.reduce((a, r) => ({
+    leads: a.leads + Number(r.leads || 0),
+    leads_convertidos: a.leads_convertidos + Number(r.leads_convertidos || 0),
+    ventas: a.ventas + Number(r.ventas || 0),
+    clientes: a.clientes + Number(r.clientes || 0),
+    vendido: a.vendido + Number(r.vendido || 0),
+    cobrado: a.cobrado + Number(r.cobrado || 0),
+  }), { leads: 0, leads_convertidos: 0, ventas: 0, clientes: 0, vendido: 0, cobrado: 0 });
+  const orden = (a, b) => (b.vendido - a.vendido) || (b.leads - a.leads);
+
+  const porCategoria = new Map();
+  for (const r of rows) {
+    if (!porCategoria.has(r.canal)) porCategoria.set(r.canal, []);
+    porCategoria.get(r.canal).push(r);
+  }
+  return [...porCategoria.entries()].map(([canal, filas]) => {
+    const fila = {
+      // `canal` es la clave de la categoría fija; `nombre`, cómo se llama en pantalla.
+      canal,
+      nombre: TEXTO_DE_CATEGORIA[canal] || canal,
+      ...cifras(sumar(filas)),
+    };
+    if (CATEGORIAS_CON_DESGLOSE[canal]) {
+      // Lo de dentro, con las mismas cifras; `clave` es la web o el canal ('' = sin ninguno).
+      fila.desglose_por = CATEGORIAS_CON_DESGLOSE[canal];
+      fila.desglose = filas.map((r) => ({ clave: r.dentro || '', ...cifras(r) })).sort(orden);
+    }
+    return fila;
+  }).sort(orden);
+}
+
+// Prospectos y ventas por CAMPUS y PAÍS DE ENTRADA (#221): «Psiko Aprende ·
+// México», «Fono Aprende · Chile». El país es el del subdominio por el que
+// entró el prospecto (`leads.pais_origen`), no el del teléfono —ese es el de
+// `paisesMasVendidos`, que sigue igual—. Lo que no tiene país sale aparte
+// (`pais` = null): su tamaño dice cuánto falta por medir (Make sin la página,
+// dominio raíz).
+//
+// Mismas dos fechas que países y canales: los prospectos por su entrada y las
+// ventas por su fecha de venta. Una venta cuenta en el campus de la VENTA y en
+// el país de su prospecto; sin prospecto, sin país.
+export async function paisesDeEntrada({ projectId, projectIds, from, to, asesoraId, paisEntrada }) {
+  const fv = buildFilter({ projectId, projectIds, from, to, asesoraId, paisEntrada }, 'c.fecha_conversion', 'c.project_id');
+  const fl = buildFilter({ projectId, projectIds, from, to, asesoraId, paisEntrada }, ENTRY, 'l.project_id');
+  const off = fv.params.length;
+  const wl = fl.where.replace(/\$(\d+)/g, (_, n) => '$' + (Number(n) + off));
+  // Con una gestora, su PARTE de cada venta (`conversion_reparto`), igual que
+  // `paisesMasVendidos`: la compartida le cuenta la mitad, no entera (QA de
+  // CRM#1182 y CRM-ISEIE#820). Su parámetro va el último.
+  const params = [...fv.params, ...fl.params];
+  let peso = '1';
+  if (asesoraId) {
+    params.push(comoIds(asesoraId));
+    peso = pesoDeLaGestora('c', `$${params.length}`);
+  }
+
+  const { rows } = await query(
+    `WITH ventas AS (
+       SELECT c.project_id, lv.pais_origen AS pais,
+              COUNT(*)::int AS ventas,
+              COUNT(DISTINCT c.lead_id)::int AS clientes,
+              ROUND(COALESCE(SUM(c.importe_total * ${peso}), 0), 2) AS vendido,
+              ROUND(COALESCE(SUM(
+                (SELECT COALESCE(SUM(cp.importe), 0)
+                   FROM conversion_payments cp WHERE cp.conversion_id = c.id) * ${peso}), 0), 2) AS cobrado
+         FROM conversions c
+         LEFT JOIN leads lv ON lv.id = c.lead_id
+         ${fv.where}
+          AND NOT c.es_mensualidad
+        GROUP BY 1, 2
+     ),
+     lds AS (
+       SELECT l.project_id, l.pais_origen AS pais,
+              COUNT(*)::int AS leads,
+              COUNT(*) FILTER (WHERE EXISTS (SELECT 1 FROM conversions cvx
+                                              WHERE cvx.lead_id = l.id
+                                                AND cvx.fecha_conversion >= ${ENTRY}::date))::int AS leads_convertidos
+         FROM (SELECT * FROM leads WHERE deleted_at IS NULL) l
+         ${wl}
+        GROUP BY 1, 2
+     )
+     SELECT COALESCE(ventas.project_id, lds.project_id) AS project_id,
+            p.nombre AS campus,
+            COALESCE(ventas.pais, lds.pais) AS pais,
             COALESCE(lds.leads, 0) AS leads,
             COALESCE(lds.leads_convertidos, 0) AS leads_convertidos,
             CASE WHEN COALESCE(lds.leads, 0) > 0
@@ -1614,19 +1850,18 @@ export async function origenDeLosProspectos({ projectId, projectIds, from, to, a
             COALESCE(ventas.vendido, 0) AS vendido,
             COALESCE(ventas.cobrado, 0) AS cobrado
        FROM ventas
-       FULL OUTER JOIN lds ON lds.canal = ventas.canal
-      ORDER BY vendido DESC, leads DESC`,
-    [...fv.params, ...fl.params]
+       FULL OUTER JOIN lds ON lds.project_id = ventas.project_id
+                          AND lds.pais IS NOT DISTINCT FROM ventas.pais
+       LEFT JOIN projects p ON p.id = COALESCE(ventas.project_id, lds.project_id)
+      ORDER BY p.nombre, (COALESCE(ventas.pais, lds.pais) IS NULL), vendido DESC, leads DESC`,
+    params
   );
-  const totalLeads = rows.reduce((s, r) => s + Number(r.leads || 0), 0);
   return rows.map((r) => ({
     ...r,
+    project_id: Number(r.project_id),
     tasa_conversion: Number(r.tasa_conversion),
     vendido: Number(r.vendido),
     cobrado: Number(r.cobrado),
-    // Qué parte de los prospectos del rango es de este canal. En `sin_origen`
-    // es EL porcentaje que dice si la tubería funciona.
-    pct_prospectos: totalLeads > 0 ? Number(((Number(r.leads || 0) * 100) / totalLeads).toFixed(1)) : 0,
   }));
 }
 
@@ -1641,8 +1876,14 @@ const FORMACION = `COALESCE(
       '^[[:space:]]*servicio[[:space:]]+acad[eé]mico[[:space:]]*$', '', 'i')), ''),
     '— sin formación —')`;
 
-export async function formacionesMasVendidas({ projectId, projectIds, from, to, asesoraId }) {
-  const { where, params } = buildFilter({ projectId, projectIds, from, to, asesoraId }, 'c.fecha_conversion', 'c.project_id');
+export async function formacionesMasVendidas({ projectId, projectIds, from, to, asesoraId, paisEntrada }) {
+  const { where, params } = buildFilter({ projectId, projectIds, from, to, asesoraId, paisEntrada }, 'c.fecha_conversion', 'c.project_id');
+  // Con gestora, su PARTE de cada venta (#1257). Su parametro va el ultimo.
+  let peso = '1';
+  if (asesoraId) {
+    params.push(comoIds(asesoraId));
+    peso = pesoDeLaGestora('c', `$${params.length}`);
+  }
   const { rows } = await query(
     `SELECT ${FORMACION} AS formacion,
             CASE WHEN pcat.id IS NOT NULL THEN 'catálogo'
@@ -1650,8 +1891,8 @@ export async function formacionesMasVendidas({ projectId, projectIds, from, to, 
                  ELSE 'texto libre' END AS origen,
             COUNT(*)::int AS ventas,
             COUNT(DISTINCT c.lead_id)::int AS clientes,
-            ROUND(COALESCE(SUM(c.importe_total), 0), 2) AS vendido,
-            ROUND(COALESCE(AVG(c.importe_total), 0), 2) AS ticket_medio
+            ROUND(COALESCE(SUM(c.importe_total * ${peso}), 0), 2) AS vendido,
+            ROUND(COALESCE(AVG(c.importe_total * ${peso}), 0), 2) AS ticket_medio
        FROM conversions c
        LEFT JOIN products pcat ON pcat.id = c.producto_contratado_id
        LEFT JOIN products pnom ON pnom.project_id = c.project_id
@@ -1735,8 +1976,8 @@ export async function detalleMetrica({ projectId, projectIds, from, to, tipo, as
     add(`${DV} >= ?`, desde);
     cond.push(finMes ? `${DV} <= ${finMes}` : `${DV} <= $${idx++}`);
     if (!finMes) params.push(hasta);
-    if (asesoraId === 'sin') cond.push('NOT EXISTS (SELECT 1 FROM conversion_reparto r WHERE r.conversion_id = c.id AND r.vendedora_id IS NOT NULL)');
-    else if (asesoraId) add('EXISTS (SELECT 1 FROM conversion_reparto r WHERE r.conversion_id = c.id AND r.vendedora_id = ANY(?::int[]))', comoIds(asesoraId));
+    if (asesoraId === 'sin') cond.push(sinGestora('c'));
+    else if (asesoraId) add(esDeLaGestora('c', '?'), comoIds(asesoraId));
     // LA PARTE QUE LE TOCA A ELLA.
     //
     // Mirando lo de UNA asesora, una venta repartida no es suya entera: es
@@ -1746,8 +1987,7 @@ export async function detalleMetrica({ projectId, projectIds, from, to, tipo, as
     let PESO = '1';
     if (asesoraId && asesoraId !== 'sin') {
       params.push(comoIds(asesoraId));
-      PESO = `COALESCE((SELECT SUM(r.peso) FROM conversion_reparto r
-                         WHERE r.conversion_id = c.id AND r.vendedora_id = ANY($${idx++}::int[])), 1)`;
+      PESO = pesoDeLaGestora('c', `$${idx++}`);
     }
     // Placeholder explicito: FORMACION lleva '?' dentro de sus regex y add()
     // sustituiria el primero, que no es el nuestro.
@@ -1771,17 +2011,17 @@ export async function detalleMetrica({ projectId, projectIds, from, to, tipo, as
               c.fecha_conversion AS fecha,
               ${FORMACION_CON_FACTURA} AS formacion,
               ${ES_MENSUALIDAD} AS es_mensualidad,
-              ROUND(c.importe_total * ${PESO}, 2) AS importe,
+              c.importe_total * ${PESO} AS importe,
               -- De los cobros reales, NO de c.importe_pagado: ese campo declara
               -- 240.502,95 EUR de mas en 2026 y enseñaba cobros donde no los hay.
-              ROUND(COALESCE((SELECT SUM(cp2.importe) FROM conversion_payments cp2
-                               WHERE cp2.conversion_id = c.id), 0) * ${PESO}, 2) AS cobrado,
+              COALESCE((SELECT SUM(cp2.importe) FROM conversion_payments cp2
+                               WHERE cp2.conversion_id = c.id), 0) * ${PESO} AS cobrado,
               -- Lo que cuenta COMO VENTA: el cobro que abre la ficha. Los
               -- siguientes son mensualidades y se cuentan en su metrica. Sin
               -- esta columna la fila solo enseñaba el precio del curso entero.
-              ROUND(COALESCE((SELECT cp3.importe FROM conversion_payments cp3
+              COALESCE((SELECT cp3.importe FROM conversion_payments cp3
                                WHERE cp3.conversion_id = c.id
-                               ORDER BY cp3.fecha, cp3.id LIMIT 1), 0) * ${PESO}, 2) AS como_venta,
+                               ORDER BY cp3.fecha, cp3.id LIMIT 1), 0) * ${PESO} AS como_venta,
               -- La asesora, y las DOS cuando la venta esta repartida.
               COALESCE(
                 (SELECT string_agg(u2.nombre, ' + ' ORDER BY u2.nombre)
@@ -1842,17 +2082,15 @@ export async function detalleMetrica({ projectId, projectIds, from, to, tipo, as
     } else if (asesoraId) {
       p.push(comoIds(asesoraId));
       // Una fila por cobro aunque la venta la compartan dos del mismo equipo:
-      // su parte es la suma de las dos.
-      reparto = `JOIN LATERAL (SELECT SUM(rr.peso) AS peso FROM conversion_reparto rr
-                                 WHERE rr.conversion_id = c.id AND rr.vendedora_id = ANY($${p.length}::int[])) r
-                   ON r.peso IS NOT NULL`;
-      PESO = 'r.peso';
+      // su parte es la suma de las dos (#1257: la misma funcion que el resto).
+      w.push(esDeLaGestora('c', `$${p.length}`));
+      PESO = pesoDeLaGestora('c', `$${p.length}`);
     }
     // CAJAS[tipo] sale de la lista de arriba, nunca de la URL.
     w.push(`(${claseDelCobro({ DV, DC: DCb, pDesde: pIni, pHasta: pFin, porMes: false })}) = '${CAJAS[tipo]}'`);
     const { rows } = await query(
       `SELECT cp.id, l.nombre AS cliente, l.email, cp.fecha,
-              ROUND(cp.importe * ${PESO}, 2) AS importe,
+              cp.importe * ${PESO} AS importe,
               COALESCE(cp.metodo, '—') AS metodo,
               c.id AS venta, c.fecha_conversion AS fecha_venta,
               LEFT(COALESCE(c.producto_contratado, ''), 46) AS formacion,
@@ -1882,8 +2120,8 @@ export async function detalleMetrica({ projectId, projectIds, from, to, tipo, as
   add(`${DC} >= ?`, desde);
   cond.push(finMes ? `${DC} <= ${finMes}` : `${DC} <= $${idx++}`);
   if (!finMes) params.push(hasta);
-  if (asesoraId === 'sin') cond.push('NOT EXISTS (SELECT 1 FROM conversion_reparto r WHERE r.conversion_id = c.id AND r.vendedora_id IS NOT NULL)');
-  else if (asesoraId) add('EXISTS (SELECT 1 FROM conversion_reparto r WHERE r.conversion_id = c.id AND r.vendedora_id = ANY(?::int[]))', comoIds(asesoraId));
+  if (asesoraId === 'sin') cond.push(sinGestora('c'));
+  else if (asesoraId) add(esDeLaGestora('c', '?'), comoIds(asesoraId));
   // Un cobro es "de la venta" si es el primero Y su ficha es una venta de
   // verdad: en una marcada como mensualidad no hay venta que cobrar, así que
   // todos sus cobros son cuota.
@@ -1983,8 +2221,7 @@ export async function ventasSinFacturaEnRango({ projectId, projectIds, from, to,
            WHERE i.tipo <> 'proforma' AND i.estado <> 'cancelada'
              AND (i.conversion_id = cv.id OR i.payment_id = cp.id))
         -- De una gestora o de un equipo comercial: por el reparto, como el resto.
-        AND ($4::int[] IS NULL OR EXISTS (SELECT 1 FROM conversion_reparto r
-                                           WHERE r.conversion_id = cv.id AND r.vendedora_id = ANY($4::int[])))
+        AND ($4::int[] IS NULL OR ${esDeLaGestora('cv', '$4')})
       GROUP BY cv.id, l.nombre, cv.producto_contratado
       ORDER BY ultimo_cobro DESC, cobrado DESC`,
     [lista, from || null, to || null, asesoraId ? comoIds(asesoraId) : null]
@@ -2040,7 +2277,7 @@ export async function ventasSinFacturaEnRango({ projectId, projectIds, from, to,
  *
  * El orden NO cambia: por lo cobrado (decidido el 08/10).
  */
-export async function miPuesto({ userId, projectId, projectIds, from, to, base = 'cobro', esJefe = false }) {
+export async function miPuesto({ userId, projectId, projectIds, from, to, base = 'cobro', esJefe = false, soloEstas = null }) {
   // `base = 'cobro'` cuenta cada venta POR SU FECHA DE VENTA; 'factura', por la
   // fecha de la factura. Para «cuantas llevo este mes» manda la de venta: una
   // venta cerrada hoy cuenta hoy, y una que todavia no se ha facturado cuenta
@@ -2067,6 +2304,13 @@ export async function miPuesto({ userId, projectId, projectIds, from, to, base =
 
   // El rango puede coger mas de un mes: se suma por asesora y se recalcula la
   // tasa, porque la media de dos porcentajes no es el porcentaje del total.
+  // Quien ya no trabaja aquí no compite en el ranking aunque tenga ventas
+  // del periodo (CRM#1431/CRM-ISEIE#1022): a diferencia de getGestoresStats
+  // (que arranca de users), esta tabla arranca de las ventas/leads, así que
+  // hay que excluirla a mano.
+  const { rows: bajas } = await query('SELECT id FROM users WHERE ya_no_trabaja_aqui = true');
+  const idsBaja = new Set(bajas.map((b) => b.id));
+
   const porAsesora = new Map();
   // «Sin asesora» no compite, pero SI cuenta: va en su fila y en el total.
   const sinGestora = vacia(null, 'Sin gestora');
@@ -2074,6 +2318,7 @@ export async function miPuesto({ userId, projectId, projectIds, from, to, base =
   for (const f of filas) {
     sumar(total, f);
     if (f.asesora_id == null) { sumar(sinGestora, f); continue; }
+    if (idsBaja.has(f.asesora_id)) { sumar(sinGestora, f); continue; }
     const a = porAsesora.get(f.asesora_id) || vacia(f.asesora_id, f.asesora);
     sumar(a, f);
     porAsesora.set(f.asesora_id, a);
@@ -2110,7 +2355,12 @@ export async function miPuesto({ userId, projectId, projectIds, from, to, base =
   for (const a of porAsesora.values()) cerrar(a);
   cerrar(sinGestora);
   cerrar(total);
-  const tabla = [...porAsesora.values()].sort((x, y) => y.cobrado - x.cobrado || y.ventas - x.ventas);
+  // Quien lleva un equipo (CRM#1105): la clasificación es la de su equipo. Su
+  // puesto, «de cuántas», la media y quién va delante salen de esas filas, no
+  // del campus entero.
+  const tabla = [...porAsesora.values()]
+    .filter((a) => !Array.isArray(soloEstas) || soloEstas.includes(Number(a.user_id)))
+    .sort((x, y) => y.cobrado - x.cobrado || y.ventas - x.ventas);
 
   const equipo = tabla.reduce((s, a) => ({
     leads: s.leads + a.leads, ventas: s.ventas + a.ventas, cobrado: s.cobrado + a.cobrado, facturado: s.facturado + a.facturado,

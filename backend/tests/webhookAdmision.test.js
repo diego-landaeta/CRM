@@ -14,8 +14,9 @@ import path from 'node:path';
  * Diego (WhatsApp, 20/10): «un webhook abierto que reciba [los datos de admisión]
  * y luego se pueda mapear, por campus», y que se una a la persona por el correo.
  * Lo que pide la #198: archivos (multipart, URL o base64; JPG, PNG, WEBP, PDF;
- * 10 MB; tipo real), campos propios, vincular por email y luego teléfono (si no
- * existe se crea) y con la venta, e idempotente.
+ * 10 MB; tipo real), campos propios, vincular por email y luego móvil y con la
+ * venta, e idempotente. Si la persona no tiene ficha, NO se crea (Diego, 18/11:
+ * «no es para vender, solamente es respaldo de datos»).
  *
  *   docker compose -f docker-compose.dev.yml up -d && npm run db:preparar
  *   npx vitest run tests/webhookAdmision.test.js
@@ -34,7 +35,7 @@ const { errorHandler } = await import('../src/shared/middleware/errorHandler.js'
 const tokenModel = await import('../src/modules/webhook-tokens/token.model.js');
 const matriculaModel = await import('../src/modules/matriculas/matricula.model.js');
 const { obtenerArchivo, desdeUrl, ipPrivada, tipoReal } = await import('../src/modules/matriculas/admision.archivos.js');
-const { fechaDeNacimiento } = await import('../src/modules/matriculas/admision.service.js');
+const { fechaDeNacimiento, movilNormalizado } = await import('../src/modules/matriculas/admision.service.js');
 const certifexModel = await import('../src/modules/certifex/certifex.model.js');
 
 const app = express();
@@ -74,7 +75,8 @@ const historial = async (id) => (await q('SELECT evento, documento FROM matricul
 beforeAll(async () => {
   [PROYECTO] = await q(`INSERT INTO projects (nombre, slug, webhook_api_key) VALUES ($1, $2, $3) RETURNING id`,
     [`${MARCA} Campus`, MARCA.toLowerCase(), `${MARCA}-key`]);
-  // Una gestora en el campus: si el prospecto nuevo entrara en el reparto, se lo llevaría ella.
+  // Una gestora en el campus: la dueña de las fichas que se unen, y la que se llevaría
+  // un prospecto si la solicitud lo creara (no debe: 18/11).
   [GESTORA] = await q(`INSERT INTO users (nombre, email, password_hash, role) VALUES ($1, $2, 'x', 'gestor') RETURNING id`,
     [`${MARCA} Gestora`, correo('gestora')]);
   await q('INSERT INTO user_projects (user_id, project_id) VALUES ($1, $2)', [GESTORA.id, PROYECTO.id]);
@@ -87,6 +89,7 @@ beforeAll(async () => {
 afterAll(async () => {
   fs.rmSync(CARPETA, { recursive: true, force: true });
   await q(`DELETE FROM matriculas WHERE project_id = $1`, [PROYECTO.id]);
+  await q(`DELETE FROM invoices WHERE project_id = $1`, [PROYECTO.id]);
   await q(`DELETE FROM conversions WHERE project_id = $1`, [PROYECTO.id]);
   await q(`DELETE FROM leads WHERE project_id = $1`, [PROYECTO.id]);
   await q(`DELETE FROM project_webhook_tokens WHERE project_id = $1`, [PROYECTO.id]);
@@ -120,7 +123,8 @@ describe('los datos de la persona, en campos propios', () => {
     expect(r.body.data).toEqual({ recibido: true, envio_id: expect.stringMatching(/^[0-9a-f]{64}$/) });
     const m = await enviada(r);
     expect(m).toMatchObject({
-      nombre: 'Laura Sanz', email: correo('laura'), telefono: '+34 600 111 222', documento_tipo: 'DNI', dni: '12345678Z',
+      // El teléfono, con su prefijo y sin espacios (E.164, 17/11): así funciona el botón de WhatsApp.
+      nombre: 'Laura Sanz', email: correo('laura'), telefono: '+34600111222', documento_tipo: 'DNI', dni: '12345678Z',
       direccion: 'C/ Mayor 1', pais: 'España', estudios: 'Grado en Psicología', curso_solicitado: 'Máster en Neuropsicología',
       estado: 'solicitud_admision', source: 'webhook',
     });
@@ -129,7 +133,22 @@ describe('los datos de la persona, en campos propios', () => {
     expect(dia.slice(0, 10)).toBe('1990-05-17');
     // El envío se conserva tal cual llegó.
     expect(m.datos_admision.estudios).toBe('Grado en Psicología');
+    expect(m.datos_admision.telefono).toBe('+34 600 111 222');
     expect((await historial(m.id)).map((e) => e.evento)).toEqual(['recibida']);
+  });
+
+  it('un envío vacío (p. ej. solo `_cors`) no es una solicitud: 400 y no se guarda nada (13/11)', async () => {
+    const cuantas = async () => (await q('SELECT count(*)::int AS n FROM matriculas WHERE project_id = $1', [PROYECTO.id]))[0].n;
+    const antes = await cuantas();
+    for (const cuerpo of [{ _cors: '1' }, {}, { acepta_terminos: 'on', comentarios: '' }]) {
+      const r = await recibir().send(cuerpo);
+      expect(r.status).toBe(400);
+      expect(r.body).toMatchObject({ success: false, data: { recibido: false } });
+    }
+    expect(await cuantas()).toBe(antes);
+    // Con solo el correo sí es una solicitud.
+    const r = await recibir().send({ email: correo('solo-correo') });
+    expect(r.status).toBe(200);
   });
 
   it('con mapeo: cada formulario manda sus propios nombres (Elementor, Gravity…)', async () => {
@@ -304,24 +323,51 @@ describe('se une a la persona («que se sincronicen con el mail»)', () => {
     expect((await q('SELECT count(*)::int AS n FROM leads WHERE project_id = $1 AND lower(email) = $2', [PROYECTO.id, correo('rosa')]))[0].n).toBe(1);
   });
 
-  it('si no hay correo que coincida, por el teléfono', async () => {
-    const [l] = await q(`INSERT INTO leads (project_id, nombre, email, telefono) VALUES ($1, 'Telmo', $2, '+34 611 222 333') RETURNING id`,
-      [PROYECTO.id, correo('telmo-viejo')]);
-    // El CRM compara los teléfonos con su prefijo (claveTelefono de lead.model.js): «+34 611 222 333» = «0034611222333».
-    const r = await recibir().send({ nombre: 'Telmo', email: correo('telmo-nuevo'), telefono: '0034611222333' });
-    const m = await enviada(r);
-    expect(m.lead_id).toBe(l.id);
-    // El buscador de Matrículas la encuentra también por el correo que escribió en el formulario.
-    const { matriculas } = await matriculaModel.findAll({ projectId: PROYECTO.id, search: correo('telmo-nuevo') });
-    expect(matriculas.map((x) => x.id)).toContain(m.id);
+  it('POR EL MÓVIL si el correo no está en ninguna ficha: da igual el prefijo (13/11, «une por correo o móvil»)', async () => {
+    const [l] = await q(`INSERT INTO leads (project_id, nombre, email, telefono, responsable_id) VALUES ($1, 'Telmo', $2, '+34 611 222 333', $3) RETURNING id`,
+      [PROYECTO.id, correo('telmo-gestora'), GESTORA.id]);
+    // Otro correo, y el móvil sin prefijo: es su ficha, con su gestora.
+    const r = await admitir({ nombre: 'Telmo', email: correo('telmo-formulario'), telefono: '611 22 23 33' });
+    expect(r.interno).toMatchObject({ accion: 'created', leadId: l.id, unidaPor: 'movil', nota: null });
+    expect((await q('SELECT count(*)::int AS n FROM leads WHERE project_id = $1 AND lower(email) = $2', [PROYECTO.id, correo('telmo-formulario')]))[0].n).toBe(0);
+    const { matriculas } = await matriculaModel.findAll({ projectId: PROYECTO.id, search: correo('telmo-formulario') });
+    expect(matriculas.find((x) => x.id === r.interno.matriculaId)).toMatchObject({ gestora_id: GESTORA.id });
+    // Y con otro prefijo (0034…) también.
+    const otra = await admitir({ nombre: 'Telmo', email: correo('telmo-otra'), telefono: '0034611222333', curso_solicitado: 'Otro curso' });
+    expect(otra.interno).toMatchObject({ leadId: l.id, unidaPor: 'movil' });
   });
 
-  it('si no existe, se crea el prospecto SIN GESTORA (fuera del reparto; decidido el 20/10)', async () => {
-    const r = await recibir().send({ nombre: 'Nuevo Alumno', email: correo('nuevo') });
+  it('el móvil en DOS fichas del campus: no se une a ninguna ni se crea otra, y queda la nota', async () => {
+    await q(`INSERT INTO leads (project_id, nombre, email, telefono) VALUES ($1, 'Madre', $2, '+57 300 444 5555'), ($1, 'Hija', $3, '3004445555')`,
+      [PROYECTO.id, correo('madre'), correo('hija')]);
+    const r = await admitir({ nombre: 'Hija', email: correo('hija-formulario'), telefono: '0057 300 444 5555' });
+    expect(r.interno).toMatchObject({ accion: 'created', leadId: null, nota: 'movil_en_varias_fichas' });
+    expect((await q('SELECT count(*)::int AS n FROM leads WHERE project_id = $1 AND lower(email) = $2', [PROYECTO.id, correo('hija-formulario')]))[0].n).toBe(0);
+  });
+
+  it('el correo gana al móvil, y un número de menos de 7 dígitos no une a nadie', async () => {
+    const [porCorreo] = await q(`INSERT INTO leads (project_id, nombre, email) VALUES ($1, 'Carla Correo', $2) RETURNING id`, [PROYECTO.id, correo('carla')]);
+    await q(`INSERT INTO leads (project_id, nombre, email, telefono) VALUES ($1, 'Otra con ese móvil', $2, '+34 655 777 888')`, [PROYECTO.id, correo('otra-movil')]);
+    const r = await admitir({ nombre: 'Carla', email: correo('carla'), telefono: '655777888' });
+    expect(r.interno).toMatchObject({ leadId: porCorreo.id, unidaPor: 'correo' });
+    await q(`INSERT INTO leads (project_id, nombre, email, telefono) VALUES ($1, 'Corto', $2, '123456')`, [PROYECTO.id, correo('corto')]);
+    const corto = await admitir({ nombre: 'Corto', email: correo('corto-nuevo'), telefono: '123456' });
+    expect(corto.interno).toMatchObject({ leadId: null, unidaPor: null });
+    expect(movilNormalizado('+34 611 222 333')).toBe('611222333');
+    expect(movilNormalizado('0057 300 444 5555')).toBe('004445555');
+    expect(movilNormalizado('12-34-56')).toBeNull();
+  });
+
+  it('si no existe, NO se crea prospecto: la solicitud queda sin vincular (Diego, 18/11: «solamente es respaldo de datos»)', async () => {
+    const r = await recibir().send({ nombre: 'Nuevo Alumno', email: correo('nuevo'), telefono: '+34 622 000 111' });
+    expect(r.status).toBe(200);
     const m = await enviada(r);
-    const [l] = await q('SELECT responsable_id, notas FROM leads WHERE id = $1', [m.lead_id]);
-    expect(l.responsable_id).toBeNull();
-    expect(l.notas).toBe('Creado por la solicitud de admisión');
+    expect(m).toMatchObject({ estado: 'solicitud_admision', email: correo('nuevo') });
+    expect(m.lead_id).toBeNull();
+    // Ninguna ficha con ese correo ni ninguna creada por la admisión en el campus.
+    expect((await q('SELECT count(*)::int AS n FROM leads WHERE lower(email) = $1', [correo('nuevo')]))[0].n).toBe(0);
+    expect((await q(`SELECT count(*)::int AS n FROM leads l WHERE l.project_id = $1 AND (l.notas = 'Creado por la solicitud de admisión'
+      OR EXISTS (SELECT 1 FROM lead_utms u WHERE u.lead_id = l.id AND u.utm_source = 'admision'))`, [PROYECTO.id]))[0].n).toBe(0);
   });
 
   it('sin correo no se crea prospecto (es obligatorio en la ficha): la solicitud queda sin vincular', async () => {
@@ -337,8 +383,12 @@ describe('se une a la persona («que se sincronicen con el mail»)', () => {
   });
 
   it('y si la venta llega DESPUÉS de la solicitud («cuando la haya»), se une al registrarla', async () => {
+    // La ficha la crea la gestora que le está vendiendo (la solicitud ya no la crea, 18/11).
+    const [l] = await q(`INSERT INTO leads (project_id, nombre, email, responsable_id) VALUES ($1, 'Venta Tardía', $2, $3) RETURNING id`,
+      [PROYECTO.id, correo('tardia'), GESTORA.id]);
     const r = await recibir().send({ nombre: 'Venta Tardía', email: correo('tardia') });
     const m = await enviada(r);
+    expect(m.lead_id).toBe(l.id);
     expect(m.conversion_id).toBeNull();
     // La venta, como la registra el CRM (conversion.model.create: todas pasan por ahí).
     const { create: crearVenta } = await import('../src/modules/conversions/conversion.model.js');
@@ -346,6 +396,38 @@ describe('se une a la persona («que se sincronicen con el mail»)', () => {
       lead_id: m.lead_id, project_id: PROYECTO.id, producto_contratado: 'Curso Tardío', importe_total: 300, importe_pagado: 0,
     });
     expect((await matricula(m.id)).conversion_id).toBe(c.id);
+  });
+
+  it('los datos de la solicitud pasan a la ficha fiscal SOLO donde está vacía: nunca encima (13/11)', async () => {
+    const [l] = await q(`INSERT INTO leads (project_id, nombre, email, direccion_fiscal, codigo_postal_fiscal, pais_fiscal)
+                         VALUES ($1, 'Fina Fiscal', $2, 'Calle Vieja 9', '  ', 'España') RETURNING id`, [PROYECTO.id, correo('fina')]);
+    await admitir({ nombre: 'Fina', email: correo('fina'), dni: '33333333P', direccion: 'Calle Nueva 1', pais: 'México', ciudad: 'Puebla', codigo_postal: '72000' });
+    const [f] = await q('SELECT identificacion_fiscal, direccion_fiscal, ciudad_fiscal, codigo_postal_fiscal, pais_fiscal FROM leads WHERE id = $1', [l.id]);
+    expect(f).toEqual({
+      identificacion_fiscal: '33333333P', // vacío: se rellena
+      direccion_fiscal: 'Calle Vieja 9',   // ya tenía: no se toca
+      ciudad_fiscal: 'Puebla',
+      codigo_postal_fiscal: '72000',       // solo espacios cuenta como vacío
+      pais_fiscal: 'España',               // alguien rellenó sus datos fiscales: el «España» es suyo
+    });
+  });
+
+  it('el país «España» por defecto de la base sí se cambia si nadie ha rellenado los datos fiscales', async () => {
+    const [l] = await q(`INSERT INTO leads (project_id, nombre, email) VALUES ($1, 'Pablo País', $2) RETURNING id`, [PROYECTO.id, correo('pablo')]);
+    const r = await admitir({ nombre: 'Pablo País', email: correo('pablo'), dni: '44444444W', pais: 'Colombia' });
+    expect(r.interno.leadId).toBe(l.id);
+    const [f] = await q('SELECT identificacion_fiscal, pais_fiscal FROM leads WHERE id = $1', [l.id]);
+    expect(f).toEqual({ identificacion_fiscal: '44444444W', pais_fiscal: 'Colombia' });
+  });
+
+  it('la lista de Matrículas trae la gestora de la ficha, y nada si no hay ficha (no se asigna a nadie)', async () => {
+    const [l] = await q(`INSERT INTO leads (project_id, nombre, email, responsable_id) VALUES ($1, 'Gema', $2, $3) RETURNING id`, [PROYECTO.id, correo('gema'), GESTORA.id]);
+    const con = await admitir({ nombre: 'Gema', email: correo('gema') });
+    const sin = await admitir({ nombre: 'Sin Gestora', email: correo('sin-gestora') });
+    const { matriculas } = await matriculaModel.findAll({ projectId: PROYECTO.id });
+    expect(con.interno.leadId).toBe(l.id);
+    expect(matriculas.find((x) => x.id === con.interno.matriculaId)).toMatchObject({ gestora_id: GESTORA.id, gestora_nombre: `${MARCA} Gestora` });
+    expect(matriculas.find((x) => x.id === sin.interno.matriculaId)).toMatchObject({ gestora_id: null, gestora_nombre: null });
   });
 
   it('Certifex encuentra su firma por el correo mapeado (aunque el formulario no lo llame «email»)', async () => {
@@ -412,8 +494,9 @@ describe('ni el tiempo ni los documentos delatan si la persona ya existe (caja n
     const prospecto = await cronometrar({ nombre: 'Ya Prospecto', email: correo('ya-prospecto') });
     const repetida = await cronometrar({ nombre: 'Ya Pidió', email: correo('ya-pidio'), curso_solicitado: 'Otro' });
     expect([nuevo.r.interno.accion, prospecto.r.interno.accion, repetida.r.interno.accion]).toEqual(['created', 'created', 'duplicate_skipped']);
-    expect(nuevo.r.interno.leadCreado).toBe(true);
-    expect(prospecto.r.interno.leadCreado).toBe(false);
+    // El correo nuevo no tiene ficha y no se le crea (18/11); el prospecto, se une.
+    expect(nuevo.r.interno.leadId).toBeNull();
+    expect(prospecto.r.interno.leadId).toBeTruthy();
     // Arriba, margen de sobra: un runner lento de GitHub no debe tumbar la prueba.
     for (const { ms } of [nuevo, prospecto, repetida]) {
       expect(ms).toBeGreaterThanOrEqual(FIJO - 5);
@@ -703,7 +786,7 @@ describe('el contrato de la lista y la ficha (Diego, 01/10)', () => {
     const m = await enviada(r);
     const fila = lista.body.data.find((x) => x.id === m.id);
     expect(fila).toMatchObject({
-      persona: { nombre: 'Rosa Contrato', email: correo('rosa-contrato'), telefono: '+34 677 000 111' },
+      persona: { nombre: 'Rosa Contrato', email: correo('rosa-contrato'), telefono: '+34677000111' },
       curso: 'Curso C', proyecto: `${MARCA} Campus`, documento: '44444444A', estado: 'solicitud_admision',
       documentos: { dni_frente: false, dni_dorso: false, foto: false, titulo: false, firma: true },
       lead_id: m.lead_id, conversion_id: null,

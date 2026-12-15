@@ -153,18 +153,41 @@ export const CAMBIOS = [
     sentido: 'gana',
     aprobadoPor: 'Diego, 04/11',
   },
+  {
+    id: 'gestoras-corrigen-facturas',
+    que: 'Las gestoras corrigen, cambian las fechas, asocian a una venta, abonan, anulan y borran (si se emitió por error) cualquier factura de su campus, y las ven todas.',
+    motivo: 'Diego (19/11): «las gestoras deben de PODER EDITAR, BORRAR Y ESO CADA FACTURA». Ganan «Anular y abonar», «Cambiar fechas» y «Editar facturas» de serie.',
+    filas: [
+      'PATCH /api/invoices/:id', 'PATCH /api/invoices/:id/corregir', 'PATCH /api/invoices/:id/fechas',
+      'PATCH /api/invoices/:id/asociar', 'DELETE /api/invoices/:id', 'POST /api/invoices/:id/rectificar',
+      'POST /api/invoices/ · invoices.rectificativa',
+    ],
+    roles: ['gestor'],
+    sentido: 'gana',
+    aprobadoPor: 'Diego, 19/11',
+  },
 ];
 
-// #211 (05/11): propuesta de Hugo, a la espera de Diego. Si dice que solo el
-// tutor, se quita esta entrada y los roles de `cuenta.cambiar_correo`.
+// #211: decisión de Diego del 06/11 (en la #688): todos los roles.
 CAMBIOS.push({
   id: 'correo-propio-con-codigo',
-  que: 'Cambiar su propio correo desde «Mi perfil», con un código a la dirección nueva y su contraseña actual: también admin, gestora y soporte. Hasta ahora solo el tutor, y sin código.',
+  que: 'Cambiar su propio correo desde «Mi perfil», con un código a la dirección nueva y su contraseña actual: todos los roles (admin, gestora, soporte, project manager, colaborador y tutor redactor, #708). Hasta ahora solo el tutor, y sin código. Al tutor y al tutor redactor no les sale el código mientras siga el freno de correos a tutores.',
   motivo: '#211: el correo es la credencial y se cambiaba sin comprobar nada (así quedaron 39 de 45 tutores de ISEIE sin poder entrar). Con el código, nadie se queda con una dirección que no existe.',
   filas: ['PATCH /api/auth/me/email', 'POST /api/auth/me/email/codigo'],
-  roles: ['admin', 'gestor', 'soporte'],
+  roles: ['admin', 'gestor', 'soporte', 'project_manager', 'colaborador', 'tutor_redactor'],
   sentido: 'gana',
-  aprobadoPor: null,
+  aprobadoPor: 'Diego, 06/11',
+});
+
+// #1272 (Diego, 28/11): la opción A de la issue.
+CAMBIOS.push({
+  id: 'resumen-ventas-gestora',
+  que: 'La gestora puede pedir el resumen de Ventas (las cinco tarjetas de arriba), recortado a lo suyo, como la serie, el desglose y los países. Las ventas por asesora, la tabla del equipo y las ventas sin formación siguen solo para el equipo de administración.',
+  motivo: 'Prueba de usabilidad del 28/11: a la gestora `/ventas/resumen` le daba 403 y las tarjetas se quedaban cargando para siempre. El controlador ya la recortaba a lo suyo (`filtrosDeQuery` → `alcanceComercial`): no ve nada que no viera ya en la serie y el desglose.',
+  filas: ['GET /api/ventas/resumen'],
+  roles: ['gestor'],
+  sentido: 'gana',
+  aprobadoPor: 'Diego, 28/11',
 });
 
 /** ¿Está aprobado (o pendiente de aprobar en esta lista) que esta fila cambie para este rol? */
@@ -243,6 +266,17 @@ export const CAMBIOS_POR_DATOS = [
   },
 ];
 
+// #694 / #752 (Diego, 12/11): «MCP del colaborador: bloqueado siempre». Va por DATOS:
+// de serie el colaborador no lo traía; lo pierde solo el que lo tenía con la casilla
+// (o una excepción). Su `mcp.usar` ahora es `nunca` / `nuncaPrincipal`.
+CAMBIOS_POR_DATOS.push({
+  id: 'colaborador-sin-mcp',
+  que: 'El colaborador no puede usar el MCP, ni con la casilla ni con excepción ni con un rol de más, como el tutor y el tutor redactor. El colaborador que lo tenía con la casilla lo pierde. En su ficha sale la casilla bloqueada, con el motivo.',
+  motivo: 'Diego, 11/11 en la #694 («Nunca para ese rol: WhatsApp y el MCP para tutor, tutor redactor y colaborador») y 12/11 en la #752, sabiendo que el colaborador con la casilla lo pierde: «bloqueado siempre».',
+  explica: ({ persona, fila, antes, despues }) => persona.role === 'colaborador' && fila.modulo === 'mcp' && antes === true && despues === false,
+  aprobadoPor: 'Diego, 12/11',
+});
+
 /**
  * Lo que cambia en el MENÚ, por perfil (QA de Diego, punto 6: «soporte pierde
  * 10 entradas del menú; el admin con factura_manager gana Facturación»). Ningún
@@ -252,7 +286,23 @@ export const CAMBIOS_POR_DATOS = [
  * antes y las de ahora, y la foto del menú (`menuPorPerfil423.test.jsx`) solo
  * deja pasar estas diferencias. `+` aparece, `-` desaparece.
  */
+const ENTRADA_IMPAGOS = ['+ Finanzas › Impagos y suspensiones'];
+const PRODUCTOS_PARA_TODOS = ['+ Académico › Productos', '+ Académico › Productos por categoría'];
+
 export const CAMBIOS_DE_MENU = [
+  {
+    id: 'menu-mi-factura-con-ficha',
+    // Solo se esconde del menú: la ruta sigue abierta y responde igual que antes (solo lo suyo).
+    soloMenu: true,
+    que: '«Mi factura» la ve quien tiene ficha viva en Facturas de colaboradores (colaborador, tutor redactor o vendedora de la lista, CRM#710); el super admin sin ficha deja de verla.',
+    motivo: 'Las vendedoras de la lista suben su factura del mes, y las cuatro excepciones de la issue no tienen sección de factura (criterio 4 de la issue). El super admin lo puede todo, así que el menú se la enseñaba aunque no factura a nadie. El acceso no cambia: la ruta sigue abierta y solo devuelve lo suyo.',
+    perfiles: {
+      superadmin: ['- Equipo de Desarrollo › Mi factura'],
+    },
+    rutas: { 'Equipo de Desarrollo › Mi factura': 'GET /api/facturas-colaborador/mias' },
+    // Diego lo aprobó el 19/11 en la sesión de trabajo: «sube todo y aprueba».
+    aprobadoPor: 'Diego, 19/11',
+  },
   {
     id: 'menu-mi-campus',
     que: '«Tutores › Mi campus»: la tutora ve sus cursos de Moodle con lo que tiene por corregir y sus dudas, y corrige desde el CRM (CRM#681).',
@@ -266,7 +316,8 @@ export const CAMBIOS_DE_MENU = [
     // «Mis cursos» (sus cursos y su parte) sale del menú pero NO se pierde: se abre desde
     // «Mi campus» («Tu parte · comisiones») y sigue en /mis-cursos (los correos enlazan ahí).
     seMueve: { 'Tutores › Mis cursos': 'Tutores › Mi campus' },
-    aprobadoPor: 'Pendiente de Diego (PR de #679/#681)',
+    // Diego lo aprobó el 19/11 en la sesión de trabajo: «sube todo y aprueba».
+    aprobadoPor: 'Diego, 19/11',
   },
   {
     id: 'menu-claves-admin',
@@ -429,6 +480,18 @@ export const CAMBIOS_DE_MENU = [
     aprobadoPor: 'Diego, 10/11',
   },
   {
+    id: 'menu-sin-proximamente-534',
+    que: 'Las entradas de «Próximamente» salen del menú: «Captación › Campañas», «Captación › Tráfico orgánico» y «Publicidad › Google Ads» (CRM#534, parte 3).',
+    motivo: 'Manuel (29/10) y la maqueta de Diego (03/11): «fuera del menú hasta que funcionen». No llevan a ninguna pantalla —se pintan apagadas, sin enlace—, así que no cambia el acceso de nadie. Vuelven al menú cuando exista su pantalla.',
+    // Solo menú y sin ruta (`null`): no hay pantalla detrás.
+    soloMenu: true,
+    perfiles: Object.fromEntries(['superadmin', 'admin', 'soporte', 'gestora+admin'].map((p) => [p, [
+      '- Captación › Campañas', '- Captación › Tráfico orgánico', '- Publicidad › Google Ads',
+    ]])),
+    rutas: { 'Captación › Campañas': null, 'Captación › Tráfico orgánico': null, 'Publicidad › Google Ads': null },
+    aprobadoPor: 'Diego, 18/11',
+  },
+  {
     id: 'historial-de-tareas',
     que: '«Equipo de Desarrollo › Por revisar» desaparece y en su sitio sale «Historial de tareas» a quien tiene tablero (CRM#707).',
     motivo: 'Diego y Carlos (10/11): quien hace la tarea la pasa a «Hecha» él mismo; las de programación las cierra Diego. Ya no hay una bandeja de «por aprobar» ni su contador (tampoco para Carlos): la pantalla y su ruta (`/api/tasks/review`) se quitan enteras. El historial enseña lo hecho con el alcance del tablero: no abre nada que no se viera ya en «Mi tablero».',
@@ -471,6 +534,280 @@ export const CAMBIOS_DE_MENU = [
     },
     aprobadoPor: 'Diego, 06/11',
   },
+  {
+    id: 'menu-disputas-stripe-396',
+    que: '«Finanzas › Disputas de Stripe»: las disputas abiertas de cada cuenta de Stripe, por empresa y por campus, solo lectura (CRM#396). La ve quien tiene `stripe.edit` («llevar las disputas»), cada uno en sus campus.',
+    motivo: 'Tarea #396 del tablero (Manuel): ver las disputas abiertas por empresa y proyecto. No cambia el acceso: `stripe.edit` ya decidía las disputas en Pagos Stripe.',
+    perfiles: {
+      superadmin: ['+ Finanzas › Disputas de Stripe'],
+      admin: ['+ Finanzas › Disputas de Stripe'],
+      soporte: ['+ Finanzas › Disputas de Stripe'],
+      'gestora+admin': ['+ Finanzas › Disputas de Stripe'],
+    },
+    rutas: {
+      'Finanzas › Disputas de Stripe': 'GET /api/stripe-payments/disputas',
+    },
+    // Aprobado por Diego el 18/11, tras probarla en /testeo (permisos por rol, filtros, sin claves, solo lectura y móvil).
+    aprobadoPor: 'Diego, 18/11',
+  },
+  {
+    id: 'menu-actividad-paypal-incidencias',
+    que: '«Equipo de Desarrollo › Actividad» (Monitask), «Finanzas › PayPal y banco» (cobros de PayPal y extractos del banco) y «Sistema › Incidencias» salen en el menú a quien tiene su permiso.',
+    motivo: 'Entraron con sus funciones y no se habían apuntado aquí: la foto del menú las daba como sobrantes (menuPorPerfil423 en rojo en los dos staging). Diego las aprobó las tres el 18/11. «Actividad» y «PayPal y banco» siguen detrás de su interruptor: en producción no se ven hasta que se encienda. «PayPal y banco» la ven también soporte y project manager, por su permiso.',
+    perfiles: {
+      superadmin: ['+ Equipo de Desarrollo › Actividad', '+ Finanzas › PayPal y banco', '+ Sistema › Incidencias'],
+      admin: ['+ Equipo de Desarrollo › Actividad', '+ Finanzas › PayPal y banco', '+ Sistema › Incidencias'],
+      'gestora+admin': ['+ Equipo de Desarrollo › Actividad', '+ Finanzas › PayPal y banco', '+ Sistema › Incidencias'],
+      soporte: ['+ Finanzas › PayPal y banco', '+ Sistema › Incidencias'],
+      project_manager: ['+ Finanzas › PayPal y banco'],
+      gestora: ['+ Sistema › Incidencias'],
+      'gestora+tutor': ['+ Sistema › Incidencias'],
+      'gestora con factura_manager': ['+ Sistema › Incidencias'],
+      'gestora con editar_fechas_factura': ['+ Sistema › Incidencias'],
+      'gestora con usa_mcp': ['+ Sistema › Incidencias'],
+      'gestora con diplomas.view': ['+ Sistema › Incidencias'],
+      'gestora con tasks.close': ['+ Sistema › Incidencias'],
+    },
+    rutas: {
+      'Equipo de Desarrollo › Actividad': 'GET /api/monitask/actividad',
+      'Finanzas › PayPal y banco': 'GET /api/cobros-externos/estado',
+      'Sistema › Incidencias': 'GET /api/incidencias/',
+    },
+    // Aprobado por Diego el 18/11 en la sesión de trabajo: «apruébalas las tres».
+    aprobadoPor: 'Diego, 18/11',
+  },
+  {
+    id: 'menu-links-de-pago-680',
+    que: '«Comercial › Links de pago»: la lista de links de Stripe (estado, alumno, programa, venta, importe, quién lo creó, caducidad y pago) con «Crear link de pago». La ve quien tiene `links_pago.crear` o `links_pago.ver_todos`, y solo con los links encendidos en el servidor.',
+    motivo: 'Diego (19/11): «no sé cómo hacer los enlaces de pago, tampoco hay una opción en el menú». No cambia el acceso: `GET /api/links-pago` ya respondía a esos permisos desde la tarjeta de la ficha (#680).',
+    perfiles: {
+      superadmin: ['+ Comercial › Links de pago'],
+      admin: ['+ Comercial › Links de pago'],
+      soporte: ['+ Comercial › Links de pago'],
+      gestora: ['+ Comercial › Links de pago'],
+      'gestora+admin': ['+ Comercial › Links de pago'],
+      'gestora+tutor': ['+ Comercial › Links de pago'],
+      'gestora con factura_manager': ['+ Comercial › Links de pago'],
+      'gestora con editar_fechas_factura': ['+ Comercial › Links de pago'],
+      'gestora con usa_mcp': ['+ Comercial › Links de pago'],
+      'gestora con diplomas.view': ['+ Comercial › Links de pago'],
+      'gestora con tasks.close': ['+ Comercial › Links de pago'],
+    },
+    rutas: {
+      'Comercial › Links de pago': 'GET /api/links-pago/',
+    },
+    // La escribe Claude principal con el sí de Diego.
+    aprobadoPor: 'Pendiente de Diego',
+  },
+  {
+    id: 'menu-testeo-solo-diseno',
+    que: 'El apartado «Testeo» del menú (TESTEO2, SUITE DASH y «Las 22 primitivas») sale solo a superadmin, admin y soporte. Solo existe en /testeo y en local; en producción no sale a nadie.',
+    motivo: 'QA de /testeo del 18/11: a una gestora le salían la maqueta del rediseño, la referencia y el muestrario de primitivas, que son herramientas de diseño y no pantallas de trabajo. Solo se esconden: no tienen ruta del servidor y sus páginas siguen abriendo igual.',
+    // Solo menú: no tienen ruta del servidor (`null`), el acceso no cambia.
+    soloMenu: true,
+    perfiles: Object.fromEntries([
+      'gestora', 'project_manager', 'gestora+tutor', 'gestora con factura_manager', 'gestora con editar_fechas_factura',
+      'gestora con usa_mcp', 'gestora con diplomas.view', 'gestora con tasks.close',
+    ].map((perfil) => [perfil, ['- Testeo › TESTEO2', '- Testeo › SUITE DASH', '- Testeo › Las 22 primitivas']])),
+    rutas: { 'Testeo › TESTEO2': null, 'Testeo › SUITE DASH': null, 'Testeo › Las 22 primitivas': null },
+    aprobadoPor: 'Pendiente de Diego (QA de /testeo del 18/11)',
+  },
+  {
+    id: 'menu-conciliacion-905',
+    que: '«Finanzas › Conciliación»: facturas emitidas sin cobro y cobros sin factura, por campus y por mes, con «Enlazar» y «Enlazar todas las seguras» (CRM#905). La ve quien tiene `facturas.gestionar` («asociar a una venta»), admin y super admin de serie, cada uno en sus campus. Una gestora con el permiso por excepción no la ve ni concilia: es de administración.',
+    motivo: 'Diego (18/11): enlazó a mano en producción 89 facturas sin cobro; quedan unas 56 y unos 400 cobros sin factura, y tiene que poder hacerlo administración desde el CRM. No cambia el acceso: `facturas.gestionar` ya asociaba una factura a una venta. La pestaña de los cargos de Stripe (CRM#906) irá dentro de esta misma entrada.',
+    perfiles: {
+      superadmin: ['+ Finanzas › Conciliación'],
+      admin: ['+ Finanzas › Conciliación'],
+      'gestora+admin': ['+ Finanzas › Conciliación'],
+    },
+    rutas: {
+      'Finanzas › Conciliación': 'GET /api/conciliacion/facturas-cobros',
+    },
+    aprobadoPor: 'Pendiente de Diego (CRM#905)',
+  },
+  {
+    id: 'menu-conciliacion-cargos-stripe-906',
+    que: '«Finanzas › Conciliación › Cargos de Stripe»: los cargos de Stripe cobrados que no están en ningún cobro del CRM, por campus y por mes, con su cobro candidato para enlazarlo, apuntarlo en la venta del alumno o crear la venta (CRM#906). La pestaña la ve quien tiene `stripe.edit`, cada uno en sus campus; por eso la entrada «Conciliación» le sale también a soporte, que tiene `stripe.edit` y no `facturas.gestionar` (solo verá esta pestaña).',
+    motivo: 'Diego (18/11): quedaban unos 246 cargos (unos 62.000 €) sin enlazar en el 360 y se enlazaban a mano en la base. No cambia el acceso: `stripe.edit` ya asociaba cargos en Pagos Stripe.',
+    perfiles: {
+      soporte: ['+ Finanzas › Conciliación'],
+    },
+    rutas: {
+      'Finanzas › Conciliación': 'GET /api/stripe-payments/conciliacion',
+    },
+    aprobadoPor: 'Pendiente de Diego (CRM#906)',
+  },
+  {
+    id: 'menu-cursos-moodle-957',
+    que: '«Académico › Cursos de Moodle» (y la pestaña del mismo nombre en Productos): cada producto del catálogo de un campus con su curso de Moodle, o «Sin curso», y elegirlo de la lista de cursos de su Moodle, cambiarlo o quitarlo (CRM#957). Avisa de los productos vendidos sin curso. La ve quien tiene `moodle.cursos_producto`, clave nueva: admin y soporte de serie, cada uno en sus campus.',
+    motivo: 'Diego (19/11, CRM#957, a petición de CRM-ISEIE#355): sin esta unión la matrícula automática (#767) no sabe en qué curso matricular a quien compra. Hasta ahora solo se podía con SQL a mano en `moodle_cursos_producto`.',
+    // Diego, 25/11: apartado Moodle. La entrada sigue siendo la misma; desde ese día vive en
+    // el bloque «Moodle» (`bloquesDelMenu.js`), y aquí se nombra ya con su sitio nuevo.
+    perfiles: {
+      superadmin: ['+ Moodle › Cursos de Moodle'],
+      admin: ['+ Moodle › Cursos de Moodle'],
+      soporte: ['+ Moodle › Cursos de Moodle'],
+      'gestora+admin': ['+ Moodle › Cursos de Moodle'],
+    },
+    rutas: {
+      'Moodle › Cursos de Moodle': 'GET /api/moodle/campus/:id/productos-cursos',
+    },
+    aprobadoPor: 'Pendiente de Diego (CRM#957)',
+  },
+  {
+    id: 'menu-por-permiso-productos',
+    que: 'El menú decide por PERMISO, no por rol (#423: «el rol solo vale para el ALCANCE»): una entrada que pide `permiso` sale a quien lo tiene, sea cual sea su rol. Una gestora con permisos de admin dados como excepción ve sus pantallas. A una gestora normal solo le aparecen «Productos» y «Productos por categoría» (su rol trae `products.view` de serie); las demás entradas cuyo permiso trae de serie su rol siguen por rol (`seguirPorRol`) hasta que Diego decida.',
+    motivo: 'Diego (23/11): «los productos los ven todos, de todos». Una gestora con permisos de admin como excepción perdía «Productos» aunque tuviera `products.view`. No cambia el acceso: `GET /api/products` ya respondía a la gestora (ahora, además, de cualquier campus).',
+    perfiles: {
+      'gestora': PRODUCTOS_PARA_TODOS,
+      'gestora+tutor': PRODUCTOS_PARA_TODOS,
+      'gestora con factura_manager': PRODUCTOS_PARA_TODOS,
+      'gestora con editar_fechas_factura': PRODUCTOS_PARA_TODOS,
+      'gestora con usa_mcp': PRODUCTOS_PARA_TODOS,
+      'gestora con diplomas.view': PRODUCTOS_PARA_TODOS,
+      'gestora con tasks.close': PRODUCTOS_PARA_TODOS,
+    },
+    rutas: {
+      'Académico › Productos': 'GET /api/products/',
+      'Académico › Productos por categoría': 'GET /api/products/',
+    },
+    aprobadoPor: 'Pendiente de Diego (menú por permiso)',
+  },
+  {
+    id: 'menu-google-analytics-55',
+    que: '«Publicidad › Google Analytics»: visitas de la web por día, por canal y por página de entrada, cruzadas con prospectos y ventas (CRM#55). La ve quien tiene `google_analytics.view`, clave nueva: admin, soporte y project manager de serie, cada uno en sus campus. Sincronizar a mano, `google_analytics.edit` (admin y soporte).',
+    motivo: 'CRM#55: el embudo empezaba cuando alguien deja su teléfono; con GA4 se ve lo de antes, y si un curso no vende porque no lo ven o porque no convence.',
+    perfiles: {
+      superadmin: ['+ Publicidad › Google Analytics'],
+      admin: ['+ Publicidad › Google Analytics'],
+      soporte: ['+ Publicidad › Google Analytics'],
+      project_manager: ['+ Publicidad › Google Analytics'],
+      'gestora+admin': ['+ Publicidad › Google Analytics'],
+    },
+    rutas: {
+      'Publicidad › Google Analytics': 'GET /api/google-analytics/estado',
+    },
+    aprobadoPor: 'Pendiente de Diego (CRM#55)',
+  },
+  {
+    id: 'menu-trafico-organico-36',
+    que: '«Publicidad › Tráfico orgánico»: clics, impresiones, CTR y posición de Google comparados con el periodo anterior, las búsquedas, las páginas con muchas impresiones y CTR bajo y las páginas de formación sin indexar (CRM#36). La ve quien tiene `search_console.view`, clave nueva: admin, soporte y project manager de serie, cada uno en sus campus. Sincronizar a mano, `search_console.edit` (admin y soporte).',
+    motivo: 'CRM#36 (tarea 222 de Carlos): hacer el análisis SEO desde el CRM sin entrar en Search Console. Sustituye a «Campañas › Tráfico orgánico», que decía «Aún no conectado» y había salido del menú (#534).',
+    perfiles: {
+      superadmin: ['+ Publicidad › Tráfico orgánico'],
+      admin: ['+ Publicidad › Tráfico orgánico'],
+      soporte: ['+ Publicidad › Tráfico orgánico'],
+      project_manager: ['+ Publicidad › Tráfico orgánico'],
+      'gestora+admin': ['+ Publicidad › Tráfico orgánico'],
+    },
+    rutas: {
+      'Publicidad › Tráfico orgánico': 'GET /api/search-console/estado',
+    },
+    aprobadoPor: 'Pendiente de Diego (CRM#36)',
+  },
+  {
+    id: 'menu-apostillas',
+    que: 'Clientes › Apostillas (el trámite de la Apostilla de La Haya) sale a todos los que entran al CRM: admin, gestoras, líder, soporte y project manager. Tutores y colaboradores, no.',
+    motivo: 'CRM#1130 / CRM-ISEIE#786 (Diego, 25/11/2026): «lo ven todos», un producto propio que tiene que poder medirse. Es una pantalla nueva con su permiso `apostillas.view` y su ruta nueva: nadie pierde nada.',
+    perfiles: Object.fromEntries([
+      'superadmin', 'admin', 'soporte', 'project_manager', 'gestora', 'gestora+admin', 'gestora+tutor',
+      'gestora con factura_manager', 'gestora con editar_fechas_factura', 'gestora con usa_mcp',
+      'gestora con diplomas.view', 'gestora con tasks.close',
+    ].map((perfil) => [perfil, ['+ Comercial › Apostillas']])),
+    rutas: { 'Comercial › Apostillas': 'GET /api/apostillas/' },
+    aprobadoPor: 'Diego, 25/11',
+  },
+  {
+    id: 'menu-mi-campus-administracion',
+    que: '«Mi campus» sale también a admin (y a quien tenga `tutores.campus_administracion`): la vista de administración, con todos los cursos del Moodle de sus campus. El super admin ya la veía. Tutoras y redactoras, igual.',
+    motivo: 'Diego (25/11/2026): «que los admin puedan verlo también y los superadmin». Bárbara (ISEIE) revisa los 314 cursos y no es profesora en ninguno. Es un permiso nuevo con su ruta nueva y solo lee: nadie pierde nada.',
+    // Diego, 25/11: apartado Moodle. «Mi campus» vive desde ese día en el bloque «Moodle».
+    perfiles: {
+      admin: ['+ Moodle › Mi campus'],
+      'gestora+admin': ['+ Moodle › Mi campus'],
+    },
+    rutas: { 'Moodle › Mi campus': 'GET /api/tutores/mi-campus/administracion' },
+    aprobadoPor: 'Diego, 25/11',
+  },
+  {
+    id: 'menu-apartado-moodle',
+    que: 'Un apartado «Moodle» en el menú con todo lo de Moodle junto (Mi campus, Consultas, Cursos y alumnos, Cursos de Moodle, Cursos pendientes y Diplomas, que solo cambian de sitio) y una entrada nueva, «Moodle › Conexión del campus», que lleva a la tarjeta Moodle de Integraciones. La ve quien ya veía «Integraciones»: superadmin, admin, soporte, gestora+admin y project manager.',
+    motivo: 'Diego, 25/11: apartado Moodle («necesito que en el menú salga un apartado de Moodle, porque no se entiende del todo, y poder meter todo lo de Moodle ahí»). La conexión del campus es la misma pantalla de Integraciones con el mismo permiso (`integrations.view`): nadie gana ni pierde nada.',
+    perfiles: Object.fromEntries(['superadmin', 'admin', 'soporte', 'gestora+admin', 'project_manager']
+      .map((perfil) => [perfil, ['+ Moodle › Conexión del campus']])),
+    rutas: { 'Moodle › Conexión del campus': 'GET /api/integrations/' },
+    aprobadoPor: 'Diego, 25/11',
+  },
+  {
+    id: 'menu-google-ads-54',
+    que: '«Publicidad › Google Ads»: campañas, grupos y anuncios de Google con su gasto, y los prospectos, ventas y coste por venta que han traído al CRM (CRM#54). La ve quien tiene `google_ads.view`, clave nueva: admin, soporte y project manager de serie, cada uno en sus campus. Sincronizar a mano y asociar una campaña a otro campus, `google_ads.edit` (admin y soporte).',
+    motivo: 'CRM#54: el CRM no sabía nada de Google Ads; ni gasto, ni campañas. Sustituye a «Campañas › Google Ads», que enseñaba «Aún no conectado» (#216).',
+    perfiles: {
+      superadmin: ['+ Publicidad › Google Ads'],
+      admin: ['+ Publicidad › Google Ads'],
+      soporte: ['+ Publicidad › Google Ads'],
+      project_manager: ['+ Publicidad › Google Ads'],
+      'gestora+admin': ['+ Publicidad › Google Ads'],
+    },
+    rutas: {
+      'Publicidad › Google Ads': 'GET /api/google-ads/estado',
+    },
+    aprobadoPor: 'Diego, 27/11',
+  },
+  {
+    id: 'menu-tareas-programadas',
+    que: '«Sistema › Módulos y tareas programadas», nueva: cada tarea programada con su encendido, su ritmo y su hora, cuándo corrió y cómo le fue. Solo el super admin (`tareas_programadas.view`, clave nueva).',
+    motivo: 'CRM#1276 (Diego, 28/11): «una pantalla Módulos y tareas programadas en Configuración, solo para superadmin». Es una pantalla nueva con su permiso y su ruta nuevos: nadie pierde nada.',
+    perfiles: { superadmin: ['+ Sistema › Módulos y tareas programadas'] },
+    rutas: { 'Sistema › Módulos y tareas programadas': 'GET /api/tareas-programadas/' },
+    aprobadoPor: 'Diego, 28/11',
+  },  {
+    id: 'menu-impagos-1439',
+    que: '«Finanzas › Impagos y suspensiones», nueva: las cuotas que vencen hoy sin pagar, las que se suspenden mañana, los alumnos suspendidos en Moodle por impago, los reactivados y lo que se dejó sin suspender (CRM#1439). La ve quien tiene `impagos.view`, clave nueva: admin, gestora (lo suyo), soporte y project manager de serie, cada uno en sus campus. Encender la suspensión de un campus es otra clave (`impagos.ajustes`), que ningún rol trae de serie.',
+    motivo: 'CRM#1439 (Carlos, 07/12, tablero #1394): «vista en Cobros: vencen hoy, se suspenden mañana, suspendidos por impago y reactivados». Pantalla y permiso nuevos: nadie pierde nada.',
+    perfiles: {
+      superadmin: ENTRADA_IMPAGOS,
+      admin: ENTRADA_IMPAGOS,
+      soporte: ENTRADA_IMPAGOS,
+      gestora: ENTRADA_IMPAGOS,
+      project_manager: ENTRADA_IMPAGOS,
+      'gestora+admin': ENTRADA_IMPAGOS,
+      'gestora+tutor': ENTRADA_IMPAGOS,
+      'gestora con factura_manager': ENTRADA_IMPAGOS,
+      'gestora con editar_fechas_factura': ENTRADA_IMPAGOS,
+      'gestora con usa_mcp': ENTRADA_IMPAGOS,
+      'gestora con diplomas.view': ENTRADA_IMPAGOS,
+      'gestora con tasks.close': ENTRADA_IMPAGOS,
+    },
+    rutas: { 'Finanzas › Impagos y suspensiones': 'GET /api/impagos/resumen' },
+    aprobadoPor: 'Diego, 08/12',
+  },
+  {
+    id: 'menu-subir-al-campus',
+    que: '«Moodle › Subir al campus», nueva: subir a un módulo de un curso de Moodle archivos, vídeos, enlaces, páginas, tareas, H5P y SCORM (plugin local_crm 1.19.0). La ve quien tiene `moodle.subir_contenido`, clave nueva: tutora redactora, admin y soporte de serie, cada uno en sus campus, y solo con CONTENIDO_MOODLE_EN_PRODUCCION encendido.',
+    motivo: 'Diego (11/12/2026): «necesito que los tutores redactores puedan subir cosas de módulos desde el CRM… subir archivos, crear tareas, vídeos y todo eso para el Moodle». Pantalla, permiso y rutas nuevos; solo añade en Moodle: nadie pierde nada.',
+    perfiles: Object.fromEntries(['superadmin', 'admin', 'soporte', 'gestora+admin']
+      .map((perfil) => [perfil, ['+ Moodle › Subir al campus']])),
+    rutas: { 'Moodle › Subir al campus': 'GET /api/moodle/contenido/campus' },
+    aprobadoPor: 'Diego, 11/12',
+  },
+  {
+    id: 'menu-notificaciones-tutora-1420',
+    que: '«Sistema › Notificaciones» para quien es SOLO tutora: la pantalla entera de sus avisos y «Qué avisos quiero». La campana ya la veía y el servidor ya le dejaba `/api/notifications`; faltaban la ruta (la echaba a «Mi campus») y la entrada del menú.',
+    motivo: 'CRM#1420 (Diego, 08/12): «La tutora en Notificaciones: sí, que entre». Solo sus avisos: el servidor le devuelve los suyos y nada más.',
+    perfiles: { tutor: ['+ Sistema › Notificaciones'] },
+    rutas: { 'Sistema › Notificaciones': 'GET /api/notifications/' },
+    aprobadoPor: 'Diego, 08/12',
+  },
+  {
+    id: 'menu-notificaciones-colaborador-1420',
+    que: '«Sistema › Notificaciones» también para quien es SOLO colaborador o SOLO tutora redactora, por lo mismo que la tutora: tienen la misma campana y «Ver todas» los devolvía al tablero.',
+    motivo: 'Encontrado al hacer el de la tutora (CRM#1420); Diego lo aprobó el 14/12 para colaborador y tutora redactora.',
+    perfiles: { colaborador: ['+ Sistema › Notificaciones'] },
+    rutas: { 'Sistema › Notificaciones': 'GET /api/notifications/' },
+    aprobadoPor: 'Diego, 14/12',
+  },
 ];
 
 /**
@@ -502,6 +839,14 @@ export function cambiosDeMenuPorPerfil() {
  * para Diego.
  */
 export const CAMBIOS_DE_REGLA = [
+  {
+    id: 'colaborador-atiende-soporte',
+    que: 'Un rol cerrado (colaborador, tutor o tutor redactor) con el permiso «Atender tickets de Soporte» (`soporte.gestionar`) dado en su ficha puede pedir `/api/soporte`: atender los tickets. Sin ese permiso, de Soporte solo pide acceso, como hasta hoy.',
+    motivo: 'Diego (01/12): Ángel (CEDIA), colaborador en ISEIE, tiene el permiso pero el corte del colaborador le cerraba Soporte. El permiso lo da una persona, uno a uno.',
+    roles: ['colaborador', 'tutor', 'tutor_redactor'],
+    sentido: 'gana',
+    aprobadoPor: 'Diego, 01/12',
+  },
   {
     id: 'nadie-da-lo-que-no-tiene',
     que: 'Dar de alta a alguien o cambiarle el rol o los roles de más, y ponerle permisos a un rol: solo si quien lo hace tiene todo lo que se gana (salvo lo que es solo sobre lo suyo: sus cursos, su correo, su factura, su WhatsApp). Un admin ya no hace soporte a nadie. Soporte SÍ sigue dando de alta admins, gestoras y colaboradores (Diego, 26/10).',

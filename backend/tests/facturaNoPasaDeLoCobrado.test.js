@@ -22,6 +22,12 @@ vi.mock('../src/shared/config/db.js', () => ({
   getClient: vi.fn(),
 }));
 
+// Los permisos de quien mira: sin «Poner número al cobrar» salvo que la prueba lo diga.
+let mapaPermisos = {};
+vi.mock('../src/modules/permissions/permissions.service.js', () => ({
+  explicarPermisos: vi.fn(async () => ({ mapa: mapaPermisos })),
+}));
+
 const real = await vi.importActual('../src/modules/invoices/invoices.model.js');
 const { motivoParaNoFacturarDeMas } = real;
 
@@ -93,7 +99,7 @@ const model = await import('../src/modules/invoices/invoices.model.js');
 
 const CARLOS = {
   projectId: 4, conversionId: 569, leadId: 3546,
-  clienteNombre: 'Carlos', clienteNif: '12345678Z', clienteDireccion: 'Calle 1',
+  clienteNombre: 'Carlos', clienteNif: '48392017V', clienteDireccion: 'Calle 1',
   clienteCiudad: 'Valencia', clienteCp: '46021', clientePais: 'España',
   ivaPct: 0, metodoPago: 'transferencia',
 };
@@ -206,6 +212,18 @@ describe('de quien es una factura, para una gestora', () => {
     respuestas = [{ rows: [] }];
     expect(await real.esFacturaQueGestiona(5, 'admin', 392)).toBe(true);
   });
+
+  it('con acceso a la facturación, cualquiera de sus campus, lleve o no equipo (Diego, 19/11/2026)', async () => {
+    mapaPermisos = { 'facturas.emitir': true };
+    try {
+      consultas.length = 0;
+      respuestas = [];
+      expect(await real.esFacturaQueGestiona(5, 'admin', 392)).toBe(true);
+      expect(await real.esFacturaQueGestiona(6, 'gestor', 392)).toBe(true);
+      // Ni se mira el equipo ni de quién es la factura.
+      expect(consultas).toEqual([]);
+    } finally { mapaPermisos = {}; }
+  });
 });
 
 describe('al borrar la ultima de la serie', () => {
@@ -218,7 +236,9 @@ describe('al borrar la ultima de la serie', () => {
     db.getClient.mockResolvedValueOnce({
       query: vi.fn(async (sql, params) => {
         sqls.push({ sql, params });
-        if (/FOR UPDATE/.test(sql)) return { rows: [{ id: 388, ano: 2026, serie: 'CEDIA', numero: 188, issuer_id: 8 }] };
+        // Una proforma: comparte el correlativo con las facturas y, a diferencia
+        // de una emitida (CRM#793), se sigue pudiendo borrar.
+        if (/FOR UPDATE/.test(sql)) return { rows: [{ id: 388, ano: 2026, serie: 'CEDIA', numero: 188, issuer_id: 8, tipo: 'proforma', estado: 'emitida' }] };
         if (/MAX\(numero\)/.test(sql)) return { rows: [{ m: 185 }] };
         return { rows: [] };
       }),

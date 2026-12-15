@@ -2,6 +2,7 @@ import { query } from '../../shared/config/db.js';
 import { logger } from '../../shared/utils/logger.js';
 import { sendEmail } from '../../shared/services/brevo.service.js';
 import { correo, parrafo, boton, nota, esc, enlace } from '../../shared/services/email-plantilla.service.js';
+import { conPantalla } from '../../shared/config/modulosPantalla.js';
 
 /**
  * EL AVISO DE UNA SOLICITUD DE ADMISIÓN, SIN DATOS (#714).
@@ -34,10 +35,10 @@ import { correo, parrafo, boton, nota, esc, enlace } from '../../shared/services
  * había mandado la suya.
  */
 
-export const avisoActivo = () => {
+export const avisoActivo = () => conPantalla('ADMISION_AVISO_ACTIVO', () => {
   const v = String(process.env.ADMISION_AVISO_ACTIVO || '').toLowerCase();
   return v === 'true' || v === '1';
-};
+});
 
 /** Las direcciones del webhook, limpias y sin repetir. */
 export function destinatarios(lista) {
@@ -69,10 +70,10 @@ export function armarAviso({ marca = {}, matriculaId, curso = null }) {
     resumen: `Ha llegado una solicitud de admisión a ${campus}. Ábrela en el CRM.`,
     bloques: [
       parrafo(`Ha llegado una <strong>solicitud de admisión</strong> a ${esc(campus)}${c ? ` para <strong>${esc(c)}</strong>` : ''}.`),
-      nota(`Solicitud nº <strong>${esc(String(matriculaId))}</strong><br>Los datos y los documentos (DNI, firma, título) están solo en el CRM, en Matrículas. Por protección de datos este correo no los lleva.`),
+      nota(`Solicitud nº <strong>${esc(String(matriculaId))}</strong><br>Los datos y los documentos (DNI, firma, título) están solo en el CRM, en Solicitud de admisión. Por protección de datos este correo no los lleva.`),
       boton({ texto: 'Abrir la solicitud', url: enlace(`clientes/matriculas?matricula=${encodeURIComponent(matriculaId)}`) }),
       // Sin «apagar en Mis preferencias»: quien lo recibe puede ser un buzón sin usuario en el CRM.
-      parrafo('<span style="font-size:13px;color:#71717a">Recibes este aviso porque tu dirección está en el webhook de admisión de este campus (Matrículas → Webhooks).</span>'),
+      parrafo('<span style="font-size:13px;color:#71717a">Recibes este aviso porque tu dirección está en el webhook de admisión de este campus (Solicitud de admisión → Webhooks de admisión).</span>'),
     ],
   });
   return { asunto: `${titulo} · ${campus}`, htmlContent, textContent };

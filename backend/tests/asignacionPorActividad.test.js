@@ -45,8 +45,12 @@ async function persona(c, role, campus = []) {
   T[c] = jwt.sign({ userId: u.id, email: u.email, role, roles_extra: [], customRoleId: null }, process.env.JWT_SECRET, { expiresIn: '1h' });
 }
 const como = (c) => ({ Authorization: `Bearer ${T[c]}` });
+// Cada alta con SU teléfono (14/12): con el mismo para todas, desde la segunda todas eran
+// duplicados por teléfono, y un duplicado va a la gestora de su ficha (no a la activa).
+const telefonoDe = (uid) => `+346${String([...String(uid)].reduce((h, c) => (h * 31 + c.charCodeAt(0)) % 9999999, 7)).padStart(8, '0')}`;
+
 const entrar = (uid, extra = {}) => request.post('/api/asignacion/entrada').set('Authorization', `Bearer ${clave}`)
-  .send({ uid: `${MARCA}-${uid}`, nombre: `${MARCA} cliente ${uid}`, email: `${uid}_${MARCA.toLowerCase()}@cliente.test`, telefono: '+34600000000', ...extra });
+  .send({ uid: `${MARCA}-${uid}`, nombre: `${MARCA} cliente ${uid}`, email: `${uid}_${MARCA.toLowerCase()}@cliente.test`, telefono: telefonoDe(uid), ...extra });
 const esperar = () => new Promise((s) => setTimeout(s, 400));
 const correosA = (dir) => sendEmail.mock.calls.map(([a]) => a).filter((m) => m.to?.[0]?.email === dir);
 let leadDePrueba;
@@ -202,7 +206,11 @@ describe('a quién y a qué escenario', () => {
     const dec = await one('SELECT responsable_id FROM asignacion_decisiones WHERE uid = $1', [`${MARCA}-isecd`]);
     expect(dec.responsable_id).toBe(U.cris.id);
     await esperar();
-    const [correo] = correosA(MAIL2);
+    // El correo de ESTE lead, no el primero que haya: el de la prueba anterior
+    // («ana-y-bea») sale sin esperar y, con la CI cargada, a veces llega después
+    // del mockClear y se colaba aquí (CI de la #731, 11/11).
+    const correo = correosA(MAIL2).find((m) => m.textContent?.includes(email));
+    expect(correo, 'el correo de Make de este lead').toBeTruthy();
     expect(correo.textContent).toContain(`GESTORA ASIGNADA: ${MARCA} cris`);
     expect(correo.textContent).not.toContain(`GESTORA ASIGNADA: ${MARCA} ana`);
   });

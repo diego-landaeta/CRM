@@ -71,10 +71,12 @@ describe('Nueva factura (#106)', () => {
   it('los conceptos se apilan en el móvil y cada casilla dice qué es', async () => {
     const { container } = await abrir();
     const fila = screen.getByRole('textbox', { name: 'Concepto 1' }).parentElement;
-    // 7 columnas en el móvil: cantidad, precio y subtotal, 2 cada uno (con 1, el
-    // subtotal no cabía a 390 px).
-    expect(fila.className).toMatch(/grid-cols-7 sm:grid-cols-12/);
-    expect([...fila.children].find((h) => h.textContent.includes('0.00')).className).toMatch(/col-span-2 sm:col-span-1/);
+    // 12 columnas siempre. En el móvil el concepto ocupa su línea (con la «×») y
+    // debajo van cantidad, precio y subtotal: 3 + 5 + 4. Con 2 cada uno, el precio
+    // se cortaba y un subtotal de seis cifras pisaba la casilla de al lado (QA #1443).
+    expect(fila.className).toMatch(/grid-cols-12/);
+    expect(fila.className).not.toMatch(/grid-cols-7/);
+    expect([...fila.children].find((h) => h.textContent.includes('0,00')).className).toMatch(/col-span-4 sm:col-span-2/);
     expect(screen.getByRole('spinbutton', { name: 'Cantidad del concepto 1' })).toBeTruthy();
     expect(screen.getByRole('spinbutton', { name: 'Precio unitario del concepto 1' })).toBeTruthy();
     // La cabecera de columnas solo sale cuando cabe.
@@ -204,7 +206,8 @@ describe('Datos fiscales para la factura (#106)', () => {
     await abrirDialogo();
     expect(screen.getByRole('button', { name: /Emitir factura/ })).toHaveProperty('disabled', true);
     expect(screen.getByRole('status').textContent)
-      .toBe('Para emitirla, falta en «Cliente»: Nombre · NIF / DNI / CIF · Código postal · Dirección fiscal · Ciudad.');
+      // Sin DNI ni dirección ya se emite (09/12/2026): solo el nombre la para.
+      .toBe('Para emitirla, falta en «Cliente»: Nombre.');
   });
 
   it('cada etiqueta enlazada a su campo, también los datos del cliente', async () => {

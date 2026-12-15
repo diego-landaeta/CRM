@@ -10,10 +10,16 @@ import {
   cobraDesdeSchema,
   busquedaDeTutorSchema, buscarTutoresSchema,
   empresaDelTutorSchema, campusDelTutorSchema, disponibleSchema,
+  supervisionTutorSchema, supervisionMiCampusSchema,
+  avisoTutorQuerySchema, avisarTutorSchema,
 } from './tutor.validation.js';
 import * as campusTutor from './tutor.campus.js';
 import * as campusDeLaTutora from './tutor.micampus.js';
+import { redaccionEnMoodle } from './tutor.redaccion.js';
 import * as correccion from './tutor.correccion.js';
+import * as administracion from './tutor.campusAdministracion.js';
+// Supervisión de tutores (la dirección, 26/11/2026): ver a los tutores de sus campus, sin tocar nada.
+import * as supervision from './tutor.supervision.js';
 import { query } from '../../shared/config/db.js';
 import { logger } from '../../shared/utils/logger.js';
 import { avisarDisponibilidad } from '../consultas/consultas.plugin.js';
@@ -22,7 +28,7 @@ import {
   misCampus, exigirTutorDeMisCampus, exigirFormacionMia, exigirProyectoMio, exigirColaboracionMia,
   exigirComisionesMias, recortarProyectos,
 } from './tutor.acceso.js';
-import { NO_ESCRIBIR_A_TUTORES } from '../../shared/config/frenoTutores.js';
+import { noEscribirATutores } from '../../shared/config/frenoTutores.js';
 import { tienePermiso } from '../../shared/middleware/permissions.js';
 // El tutor redactor (CRM#708) ve lo suyo como un tutor.
 import { ROLES_DE_TUTOR } from '../../shared/utils/roles.js';
@@ -55,6 +61,13 @@ async function exigirGestion(req) {
 // Las guardas de «solo lo de tus campus» (#245) viven en `tutor.acceso.js`: la ficha de un
 // tutor, una formación, una colaboración, unas comisiones. `exigirGestion` dice QUIÉN gestiona;
 // ellas dicen DE QUÉ CAMPUS.
+
+// Una fecha de la base, como «AAAA-MM-DD». Llegan como texto, pero un `Date`
+// no puede acabar comparado como «Thu Oct 01…».
+function diaDe(v) {
+  if (!v) return null;
+  return v instanceof Date ? v.toISOString().slice(0, 10) : String(v).slice(0, 10);
+}
 
 function valida(schema, datos) {
   const r = schema.safeParse(datos);
@@ -94,7 +107,22 @@ export async function buscar(req, res, next) {
 export async function miCampus(req, res, next) {
   try {
     const refrescar = req.query.refrescar === '1';
-    res.json({ success: true, data: await campusDeLaTutora.miCampus(req.user.userId, { refrescar }) });
+    // ?campus=3,7: solo esos campus suyos (el selector de Mi campus). Lo que no es un id, fuera.
+    const campus = String(req.query.campus || '').split(',').map((x) => parseInt(x, 10))
+      .filter((n) => Number.isInteger(n) && n > 0).slice(0, 50);
+    res.json({ success: true, data: await campusDeLaTutora.miCampus(req.user.userId, { refrescar, campus }) });
+  } catch (err) { next(err); }
+}
+
+// GET /api/tutores/mi-campus/administracion?campus=ID — «Mi campus» de administración (25/11):
+// todo el campus elegido, leído con el token del campus. Solo lee.
+export async function campusAdministracion(req, res, next) {
+  try {
+    const campus = parseInt(req.query.campus, 10);
+    res.json({ success: true, data: await administracion.campusAdministracion(req, {
+      campus: Number.isInteger(campus) && campus > 0 ? campus : null,
+      refrescar: req.query.refrescar === '1',
+    }) });
   } catch (err) { next(err); }
 }
 
@@ -113,6 +141,17 @@ export async function verCurso(req, res, next) {
   try {
     const { projectId, cursoId } = req.params;
     res.json({ success: true, data: await correccion.verCurso(req.user.userId, entero(projectId), entero(cursoId)) });
+  } catch (err) { next(err); }
+}
+
+// GET /api/tutores/mi-campus/administracion/cursos/:projectId/:cursoId — un curso del campus
+// al abrirlo: profesoras, alumnos con su % hecho y sus tareas. Solo lee.
+export async function cursoAdministracion(req, res, next) {
+  try {
+    const { projectId, cursoId } = req.params;
+    res.json({ success: true, data: await administracion.cursoDeAdministracion(req, entero(projectId), entero(cursoId), {
+      refrescar: req.query.refrescar === '1',
+    }) });
   } catch (err) { next(err); }
 }
 
@@ -169,7 +208,7 @@ export async function alta(req, res, next) {
     // Con el freno de correos a tutores puesto, el alta SIN contraseña dejaria
     // a la persona sin forma de entrar: no le llega ningun correo para ponerla.
     // Diego, 01/10: «esa opción para tutores no debe de mandarse ni hacerse».
-    if (NO_ESCRIBIR_A_TUTORES && !d.password) {
+    if (noEscribirATutores() && !d.password) {
       throw new AppError('Ponle una contraseña: a los tutores no se les manda ningún correo.', 400, 'CONTRASENA_OBLIGATORIA');
     }
 
@@ -337,6 +376,21 @@ export async function editarColaboracion(req, res, next) {
 
     const actual = await exigirColaboracionMia(req, id);
 
+    // «Hasta» anterior a «Desde». Al crear lo para el esquema; aquí no puede,
+    // porque suele llegar una sola fecha y la otra es la guardada. Sin esto la
+    // actualización llegaba a la base, saltaba la restricción de la tabla
+    // (migración 124) y la gestora recibía un 500 con el texto de PostgreSQL.
+    if (d.desde || d.hasta !== undefined) {
+      const desde = d.desde || diaDe(actual.vigente_desde);
+      const hasta = d.hasta !== undefined ? d.hasta : diaDe(actual.vigente_hasta);
+      if (hasta && desde && hasta < desde) {
+        throw new AppError(
+          '«Hasta» no puede ser anterior a «Desde». Déjalo en blanco si sigue en adelante.',
+          400, 'FECHAS_AL_REVES',
+        );
+      }
+    }
+
     // Si se mueven las fechas, hay que volver a comprobar el solape con las
     // demas de ese tutor en esa formacion —excluyendo esta, que si no choca
     // consigo misma—.
@@ -397,7 +451,7 @@ export async function ajustes(req, res, next) {
     // `correos_a_tutores`: si el CRM les escribe. Con el freno puesto, la
     // pantalla no ofrece nada que dependa de un correo (alta sin contraseña,
     // «mandarle el enlace») ni dice que se le vaya a mandar.
-    res.json({ success: true, data: { ...(await model.ajustes()), correos_a_tutores: !NO_ESCRIBIR_A_TUTORES } });
+    res.json({ success: true, data: { ...(await model.ajustes()), correos_a_tutores: !noEscribirATutores() } });
   } catch (err) { next(err); }
 }
 
@@ -704,46 +758,56 @@ export async function reactivarTutor(req, res, next) {
   } catch (err) { next(err); }
 }
 
-/** El periodo que llega por la URL, o nada. Siempre «AAAA-MM». */
-function periodoDe(req) {
-  const p = String(req.query.periodo || req.body?.periodo || '');
-  return /^\d{4}-\d{2}$/.test(p) ? p : null;
+/*
+  «Avisar al tutor» desde Comisiones (CRM#165 / CRM-ISEIE#188).
+
+  Quién: `tutores.avisar` en la ruta y, además, gestionar colaboraciones
+  (`exigirGestion`), como el resto de Comisiones. De qué tutor: uno de mis
+  campus. Con qué cifra: la del recorte de la pantalla (campus o empresa),
+  dentro de mis campus (`proyectosDelAmbito`), la misma que pinta la fila.
+*/
+async function ambitoDelAviso(req, d) {
+  // `proyectosDelAmbito` lee el campus y la empresa de la URL; en el POST
+  // llegan en el cuerpo, ya validados.
+  return proyectosDelAmbito({
+    user: req.user,
+    query: { projectId: d.projectId || undefined, issuerId: d.issuerId || undefined },
+  });
 }
 
 /**
  * GET /api/tutores/comisiones/aviso — lo que se le va a mandar, sin mandarlo.
  *
- * Existe separado del envio porque un correo no se manda a ciegas: la pantalla
- * enseña el texto, el total y la cuenta, y solo entonces aparece el boton.
+ * Separado del envío porque un correo no se manda a ciegas: la pantalla enseña
+ * el correo, la cuenta y si ya se le mandó el de ese mes; solo entonces se envía.
  */
 export async function previoDelAviso(req, res, next) {
   try {
-    // Antes bastaba con estar autenticado: cualquiera veía lo que se le debe a un tutor.
     await exigirGestion(req);
-    const periodo = periodoDe(req);
-    if (!periodo) throw new AppError('Falta el mes (AAAA-MM).', 400, 'SIN_PERIODO');
-    await exigirTutorDeMisCampus(req, Number(req.query.tutorId));
-    const datos = await previsualizar({ tutorId: Number(req.query.tutorId), periodo });
+    const d = valida(avisoTutorQuerySchema, req.query || {});
+    await exigirTutorDeMisCampus(req, d.tutorId);
+    const datos = await previsualizar({ tutorId: d.tutorId, periodo: d.periodo, ...(await ambitoDelAviso(req, d)) });
     res.json({ success: true, data: datos });
   } catch (e) { next(e); }
 }
 
-/** POST /api/tutores/comisiones/avisar — lo manda y anota cuando y quien. */
+/**
+ * POST /api/tutores/comisiones/avisar — lo manda y anota quién y cuándo.
+ * Si ya se le mandó el de ese mes, 409 `YA_AVISADO` salvo con `repetir: true`.
+ */
 export async function avisarTutor(req, res, next) {
   try {
-    // Antes bastaba con estar autenticado: cualquiera mandaba el correo de facturación a un tutor.
     await exigirGestion(req);
-    const periodo = periodoDe(req);
-    if (!periodo) throw new AppError('Falta el mes (AAAA-MM).', 400, 'SIN_PERIODO');
-    await exigirTutorDeMisCampus(req, Number(req.body?.tutorId));
+    const d = valida(avisarTutorSchema, req.body || {});
+    await exigirTutorDeMisCampus(req, d.tutorId);
     const r = await avisar({
-      tutorId: Number(req.body?.tutorId),
-      periodo,
+      tutorId: d.tutorId,
+      periodo: d.periodo,
       userId: req.user?.userId,
-      // Lo retocado a mano en la pantalla, si se retoco. Solo el texto: a quien
-      // va lo sigue decidiendo el tutor, no lo que llegue en el cuerpo.
-      asunto: req.body?.asunto,
-      html: req.body?.html,
+      ...(await ambitoDelAviso(req, d)),
+      asunto: d.asunto || null,
+      nota: d.nota || null,
+      repetir: d.repetir === true,
     });
     res.json({ success: true, data: r });
   } catch (e) { next(e); }
@@ -782,6 +846,9 @@ export function avisosDeLaComprobacion(resultados, campus) {
       avisos.push(`${nombre(r.project_id)}: su correo no es usuario del campus. Queda pendiente de matrícula y no recibirá consultas de ese campus hasta que lo den de alta allí.`);
     } else if (r.estado === 'baja') {
       avisos.push(`${nombre(r.project_id)}: está de baja en el campus. No recibirá consultas de ese campus.`);
+    } else if (r.sin_cursos) {
+      // #1394: la cuenta existe, pero no da clase en ningún curso.
+      avisos.push(`${nombre(r.project_id)}: sin cursos. ${campusTutor.AVISO_SIN_CURSOS}`);
     }
   }
   return avisos;
@@ -915,7 +982,8 @@ export async function asignarCampus(req, res, next) {
 export async function comprobarCampus(req, res, next) {
   try {
     const id = await exigirTutorGestionable(req);
-    const { resultados, campus } = await campusTutor.comprobarTutor(id);
+    // Al pulsar el botón, también sus cursos, aunque se hayan contado hace poco (#1394).
+    const { resultados, campus } = await campusTutor.comprobarTutor(id, { recontar: true });
     res.json({ success: true, data: await panelDelTutor(req, id, avisosDeLaComprobacion(resultados, campus)) });
   } catch (err) { next(err); }
 }
@@ -946,7 +1014,10 @@ export async function buscarCuentaMoodle(req, res, next) {
   } catch (err) { next(err); }
 }
 
-// POST /api/tutores/:id/campus/:projectId/vincular  { moodleUserId } — vincular a mano esa cuenta
+// POST /api/tutores/:id/campus/:projectId/vincular  { moodleUserId, excepcionAdminDelSitio? } — vincular a mano esa cuenta
+// `excepcionAdminDelSitio: true` (Diego, 24/11): enlazar igual la cuenta de administración del
+// sitio porque ella da clase con ella. Solo `true` de verdad cuenta como confirmación; la ruta ya
+// pide `tutores.gestionar`, y queda anotado quién lo confirmó.
 export async function vincularCuentaMoodle(req, res, next) {
   try {
     const id = await exigirTutorGestionable(req);
@@ -954,8 +1025,67 @@ export async function vincularCuentaMoodle(req, res, next) {
     const moodleUserId = parseInt(req.body?.moodleUserId);
     if (!Number.isInteger(moodleUserId) || moodleUserId <= 0) throw new AppError('Cuenta de Moodle no válida', 400, 'VALIDATION_ERROR');
     await exigirCampusMio(req, projectId);
-    await campusTutor.vincularAMano(id, projectId, moodleUserId);
-    res.json({ success: true, data: await panelDelTutor(req, id, []) });
+    const cuenta = await campusTutor.vincularAMano(id, projectId, moodleUserId, {
+      excepcionAdminDelSitio: req.body?.excepcionAdminDelSitio === true,
+      porQuien: Number.isInteger(req.user?.userId) && req.user.userId > 0 ? req.user.userId : null,
+    });
+    res.json({ success: true, data: { ...(await panelDelTutor(req, id, [])), admin_del_sitio: Boolean(cuenta?.adminDelSitio) } });
+  } catch (err) { next(err); }
+}
+
+// GET /api/tutores/:id/redaccion-moodle — la redactora en Moodle (#1026): su cuenta de cada
+// campus y si es profesora de los cursos que redacta. Solo lee. Solo los campus de quien mira.
+export async function redaccionMoodle(req, res, next) {
+  try {
+    const id = await exigirTutorGestionable(req);
+    const campusVisibles = veTodoElCrm(req.user) ? null : await campusDeLaPersona(req.user.userId);
+    const data = await redaccionEnMoodle(id, { campusVisibles });
+    if (!data) throw new AppError('Tutor no encontrado', 404, 'NOT_FOUND');
+    res.json({ success: true, data });
+  } catch (err) { next(err); }
+}
+
+// GET /api/tutores/mi-campus/redaccion-moodle — lo mismo, para la propia redactora en «Mi
+// campus» (#1026, Diego en #1059). Siempre con el id del token: la ruta no recibe ninguno.
+export async function miRedaccionMoodle(req, res, next) {
+  try {
+    const data = await redaccionEnMoodle(req.user.userId, { ella: true });
+    if (!data) throw new AppError('Tutor no encontrado', 404, 'NOT_FOUND');
+    res.json({ success: true, data });
+  } catch (err) { next(err); }
+}
+
+// ─── Supervisión de tutores (la dirección, 26/11/2026) ─────────────────────────────
+// Todo de lectura y recortado a los campus de quien mira (`tutor.supervision.js`).
+
+// GET /api/tutores/supervision
+export async function supervisionLista(req, res, next) {
+  try {
+    res.json({ success: true, data: await supervision.lista(req) });
+  } catch (err) { next(err); }
+}
+
+// GET /api/tutores/supervision/:id/mi-campus[?refrescar=1]
+export async function supervisionMiCampus(req, res, next) {
+  try {
+    const { id, refrescar } = valida(supervisionMiCampusSchema, { ...req.params, ...req.query });
+    res.json({ success: true, data: await supervision.miCampusDe(req, id, { refrescar }) });
+  } catch (err) { next(err); }
+}
+
+// GET /api/tutores/supervision/:id/tareas
+export async function supervisionTareas(req, res, next) {
+  try {
+    const { id } = valida(supervisionTutorSchema, req.params);
+    res.json({ success: true, data: await supervision.tareasDe(req, id) });
+  } catch (err) { next(err); }
+}
+
+// GET /api/tutores/supervision/:id/redaccion-moodle
+export async function supervisionRedaccion(req, res, next) {
+  try {
+    const { id } = valida(supervisionTutorSchema, req.params);
+    res.json({ success: true, data: await supervision.redaccionDe(req, id) });
   } catch (err) { next(err); }
 }
 

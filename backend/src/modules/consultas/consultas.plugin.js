@@ -1,7 +1,7 @@
 /*
   EL PLUGIN DEL CRM EN CADA MOODLE (#679).
 
-  `local_crm` (tools/moodle-local-crm) avisa al CRM de cada mensaje privado del
+  `local_crm` (en molinangel/Campus-Moodle, #1037) avisa al CRM de cada mensaje privado del
   campus, firmado con la clave de ese campus. Aquí vive esa clave y el estado:
   si el plugin está activo y cuándo llegó el último aviso.
 
@@ -27,6 +27,8 @@ import { AppError } from '../../shared/utils/AppError.js';
 import { pluginMoodleActivo } from '../../shared/config/soloEnPruebas.js';
 import { llamar } from '../../shared/services/moodle.client.js';
 import { conexionDelCampus } from '../tutores/tutor.campus.js';
+import { anotarActualizacion, leerEstado, explicar } from './consultas.actualizacion.js';
+import { apagadaDe, cadaMsDe } from '../../jobs/latido.js';
 
 export const VENTANA_FIRMA_S = 300;
 
@@ -65,9 +67,13 @@ export async function desactivar(projectId) {
 /** Lo que enseña el panel: si hay clave, si está activo y el último aviso. */
 export async function estado(projectId) {
   const { rows } = await query(
-    `SELECT activo, ultimo_aviso_at, updated_at, sincronizado_at, sincronizacion_error, version_plugin
-       FROM moodle_plugin_campus WHERE project_id = $1`, [projectId]);
+    // `to_jsonb(m)->…`: la actualización pendiente (Campus-Moodle#24) sale NULL también si
+    // todavía no está la columna (migración 337), en lugar de romper el panel.
+    `SELECT activo, ultimo_aviso_at, updated_at, sincronizado_at, sincronizacion_error, version_plugin,
+            to_jsonb(m)->'actualizacion_pendiente' AS actualizacion_pendiente
+       FROM moodle_plugin_campus m WHERE project_id = $1`, [projectId]);
   const r = rows[0];
+  const pendiente = r?.actualizacion_pendiente || null;
   return {
     project_id: projectId,
     configurado: Boolean(r),
@@ -77,6 +83,8 @@ export async function estado(projectId) {
     sincronizado_at: r?.sincronizado_at || null,
     sincronizacion_error: r?.sincronizacion_error || null,
     version_plugin: r?.version_plugin || null,
+    // El Moodle tiene una actualización pendiente: desde cuándo, versiones y qué hacer.
+    actualizacion_pendiente: pendiente ? { ...pendiente, explicacion: explicar(pendiente) } : null,
     clave_desde: r?.updated_at || null,
     ruta: rutaDelAviso(projectId),
   };
@@ -91,8 +99,11 @@ const REPASO_POR_DEFECTO_MS = 15 * 60 * 1000;
  * basta para volver a leerlo cada 5 minutos; dos seguidos, sí.
  */
 export function minutosPluginAlDia(env = process.env) {
+  // El ritmo que vale DE VERDAD (CRM#1288, revisión de Diego): si se cambia en
+  // «Módulos y tareas programadas», el margen sigue al repaso y no al `.env`.
   const tick = parseInt(env.MOODLE_SINCRONIZACION_TICK_MS || '', 10);
-  const ms = Number.isFinite(tick) && tick > 0 ? tick : REPASO_POR_DEFECTO_MS;
+  const base = Number.isFinite(tick) && tick > 0 ? tick : REPASO_POR_DEFECTO_MS;
+  const ms = cadaMsDe('moodle_sincronizacion', base, env);
   return Math.ceil((2 * ms) / 60000) + 5;
 }
 
@@ -105,13 +116,16 @@ export function minutosPluginAlDia(env = process.env) {
  * (`minutosPluginAlDia`). Vuelve a la lectura de 5 minutos, sola, en cuanto deja de estarlo:
  * plugin desconectado, repaso con error (token revocado, plugin desinstalado o viejo) o sin
  * repaso bueno reciente (Moodle caído). Y ninguno se salta si el plugin está apagado en este
- * CRM (PLUGIN_MOODLE_EN_PRODUCCION) o el repaso lo está (MOODLE_SINCRONIZACION_DISABLED=1):
+ * CRM (PLUGIN_MOODLE_EN_PRODUCCION) o el repaso lo está (MOODLE_SINCRONIZACION_DISABLED=1
+ * o apagado en la pantalla):
  * sin repaso, un aviso perdido no lo recogería nadie.
  *
  * @returns {Promise<Set<number>>} ids de proyecto.
  */
 export async function campusConPluginAlDia(env = process.env) {
-  if (!pluginMoodleActivo(env) || env.MOODLE_SINCRONIZACION_DISABLED === '1') return new Set();
+  // Apagado también desde la pantalla (CRM#1288): sin repaso, un aviso perdido
+  // no lo recoge nadie, así que entonces se leen todos.
+  if (!pluginMoodleActivo(env) || apagadaDe('moodle_sincronizacion', 'MOODLE_SINCRONIZACION_DISABLED', env)) return new Set();
   try {
     const { rows } = await query(
       `SELECT project_id FROM moodle_plugin_campus
@@ -357,13 +371,17 @@ export async function sincronizarCampus(projectId, { procesar, desdeFecha = null
   let desdeId = c.sincronizado_hasta_id != null ? Number(c.sincronizado_hasta_id) : 0;
   // La primera vez, desde que se encendió «Leer las consultas» (o la última hora).
   const desde = desdeFecha ? Math.floor(new Date(desdeFecha).getTime() / 1000) : Math.floor(Date.now() / 1000) - 3600;
-  const r = { projectId, mensajes: 0, nuevos: 0, paginas: 0, version: null };
+  const r = { projectId, mensajes: 0, nuevos: 0, paginas: 0, version: null, descartados: 0 };
+  let atascado = null;
+  let actualizacion = null;
   try {
-    for (let i = 0; i < PAGINAS_POR_REPASO; i++) {
+    for (let i = 0; i < PAGINAS_POR_REPASO && !atascado; i++) {
       const pagina = await llamar(conexion, 'local_crm_mensajes_desde',
         desdeId > 0 ? { desdeid: desdeId, limite: 200 } : { desdefecha: desde, limite: 200 }, opciones);
       r.paginas += 1;
       r.version = pagina?.version || r.version;
+      // Campus-Moodle#24: ¿tiene el Moodle una actualización pendiente? (plugin 1.12.0 o después)
+      if (i === 0) actualizacion = leerEstado(pagina);
       let avisos = [];
       try { avisos = JSON.parse(pagina?.avisos || '[]'); } catch { avisos = []; }
       for (const aviso of avisos) {
@@ -373,12 +391,33 @@ export async function sincronizarCampus(projectId, { procesar, desdeFecha = null
           if (hecho && !['repetido', 'ignorado'].includes(hecho.resultado)) r.nuevos += 1;
         } catch (err) {
           logger.warn({ projectId, mensaje: aviso?.mensaje?.id, err: err.message }, 'consultas/plugin: un mensaje del repaso no se ha podido guardar');
+          // Un aviso que no vale (400) no valdrá nunca: se sigue sin él. Cualquier otro fallo
+          // (la base, un tropiezo) puede salir bien en el siguiente repaso: el cursor se queda
+          // JUSTO ANTES de ese mensaje. Antes avanzaba igual y ese mensaje no volvía a pedirse
+          // nunca: si además se había perdido su aviso, no llegaba al CRM.
+          const idMensaje = Number(aviso?.mensaje?.id);
+          if (err?.statusCode === 400 || !(idMensaje > desdeId)) {
+            r.descartados += 1;
+            continue;
+          }
+          atascado = { id: idMensaje, motivo: err.message };
+          break;
         }
       }
-      if (Number(pagina?.hastaid) > desdeId) desdeId = Number(pagina.hastaid);
+      if (atascado) desdeId = atascado.id - 1;
+      else if (Number(pagina?.hastaid) > desdeId) desdeId = Number(pagina.hastaid);
       // Hasta dónde se ha llegado, página a página: si algo corta, se sigue desde aquí.
       await query('UPDATE moodle_plugin_campus SET sincronizado_hasta_id = $2 WHERE project_id = $1', [projectId, desdeId || null]);
       if (!pagina?.mas) break;
+    }
+    if (actualizacion) await anotarActualizacion(projectId, actualizacion);
+    if (atascado) {
+      // Con error, el campus vuelve también a la lectura de cada 5 minutos (campusConPluginAlDia)
+      // y el panel lo enseña. El siguiente repaso empieza por ese mensaje.
+      const mensaje = `El mensaje ${atascado.id} del campus no se ha podido guardar (${atascado.motivo}); el próximo repaso lo vuelve a intentar.`;
+      await query('UPDATE moodle_plugin_campus SET sincronizacion_error = $2, version_plugin = COALESCE($3, version_plugin) WHERE project_id = $1',
+        [projectId, mensaje, r.version]);
+      return { ...r, error: mensaje };
     }
     await avisarDisponibilidad([projectId], opciones);
     await query(

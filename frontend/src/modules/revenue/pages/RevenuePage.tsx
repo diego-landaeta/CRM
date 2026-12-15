@@ -6,8 +6,11 @@ import PageHeader from '@/shared/components/ui/PageHeader';
 import SkeletonTable from '@/shared/components/ui/SkeletonTable';
 import { CurrencyEur, TrendUp, Receipt, CheckCircle } from '@phosphor-icons/react';
 import { AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from 'recharts';
-import { formatNumber } from '@/shared/lib/format';
+import { formatNumber, formatDate } from '@/shared/lib/format';
+import { soloFecha } from '@/shared/lib/fechas';
 import { ponerAmbito } from '@/shared/lib/ambitoInforme';
+// El recorrido guiado de la pantalla (#941): señala, paso a paso, cada parte.
+import VerRecorrido from '@/shared/components/ui/VerRecorrido';
 
 type TipoPago = 'pago_completo' | 'abono_parcial' | string;
 
@@ -27,17 +30,20 @@ interface MonthlyPoint {
 }
 
 const TIPO_STYLES: Record<string, string> = {
-  pago_completo: 'bg-emerald-50 text-emerald-600',
-  abono_parcial: 'bg-amber-50 text-amber-600',
+  pago_completo: 'bg-success-soft text-success-soft-foreground',
+  abono_parcial: 'bg-warning-soft text-warning-soft-foreground',
 };
 
 function fmt(n: number | string | null | undefined): string {
   return formatNumber(n);
 }
 
+// Las fechas de venta llegan como DATE («2026-10-12»): `new Date()` las lee
+// en UTC y en Latinoamérica salían un día antes (#693). `formatDate` lee el día
+// tal cual y, si trae hora, la respeta.
 function fmtDate(d: string | null | undefined): string {
   if (!d) return '—';
-  return new Date(d).toLocaleDateString('es-ES', { day: '2-digit', month: 'short', year: 'numeric' });
+  return formatDate(d);
 }
 
 interface CustomTooltipProps {
@@ -49,9 +55,9 @@ interface CustomTooltipProps {
 function CustomTooltip({ active, payload, label }: CustomTooltipProps) {
   if (!active || !payload?.length) return null;
   return (
-    <div className="bg-zinc-900 text-white text-xs font-semibold px-3 py-2 rounded-lg">
-      {label}: <span className="text-emerald-300">{fmt(payload[0].value)} €</span>
-    </div>
+        <div className="rounded-lg border border-border bg-card px-3 py-2 text-xs font-semibold text-foreground shadow-lg">
+      {label}: <span className="text-success">{fmt(payload[0].value)} €</span>
+     </div>
   );
 }
 
@@ -59,24 +65,30 @@ export default function RevenuePage() {
   const { activeProject, activeIssuerId } = useProjectContext();
   const [conversions, setConversions] = useState<Conversion[]>([]);
   const [loading, setLoading] = useState(true);
+  // El servidor no ha respondido: el aviso se va solo y la pantalla decía «no hay» (QA de la #1413).
+  const [fallo, setFallo] = useState(false);
+  const [intento, setIntento] = useState(0);
 
   useEffect(() => {
     if (!activeProject?.id && !activeIssuerId) return;
     setLoading(true);
+    setFallo(false);
     // Con una EMPRESA puesta van sus campus; `/conversions` ya sabia recibirlos.
     const p = ponerAmbito(new URLSearchParams({ limit: '100' }), { activeIssuerId, activeProject });
     client.get(`/conversions?${p.toString()}`)
       .then(res => { if (res.success) setConversions((res.data as Conversion[]) || []); })
-      .catch(() => toast({ title: 'Error al cargar conversiones', variant: 'destructive' }))
+      .catch(() => { setFallo(true); setConversions([]); toast({ title: 'Error al cargar conversiones', variant: 'destructive' }); })
       .finally(() => setLoading(false));
-  }, [activeProject?.id, activeIssuerId]);
+  }, [activeProject?.id, activeIssuerId, intento]);
 
   const stats = useMemo(() => {
     const now = new Date();
     const mesActual = now.getMonth();
     const anioActual = now.getFullYear();
     const estesMes = conversions.filter(c => {
-      const d = new Date(c.fecha_conversion);
+      // Una venta del día 1 contaba en el mes anterior en Latinoamérica (#693).
+      const d = soloFecha(c.fecha_conversion);
+      if (!d) return false;
       return d.getMonth() === mesActual && d.getFullYear() === anioActual;
     });
     const ingresosMes = estesMes.reduce((s, c) => s + Number(c.importe_total || 0), 0);
@@ -94,7 +106,8 @@ export default function RevenuePage() {
       map[key] = { mes: key, ingresos: 0 };
     }
     conversions.forEach(c => {
-      const d = new Date(c.fecha_conversion);
+      const d = soloFecha(c.fecha_conversion);
+      if (!d) return;
       const key = d.toLocaleDateString('es-ES', { month: 'short', year: '2-digit' });
       if (map[key]) map[key].ingresos += Number(c.importe_total || 0);
     });
@@ -104,38 +117,43 @@ export default function RevenuePage() {
   const recent = conversions.slice(0, 20);
 
   return (
-    <div className="space-y-6">
+    /* Margen de scroll en lo que señala el recorrido (#941): la barra fija de
+       arriba no tapa el principio al subir hasta ello. */
+    <div className="space-y-6 [&_[data-recorrido]]:scroll-mt-40 max-sm:[&_[data-recorrido]]:scroll-mt-64">
       <PageHeader
-        title="Ingresos"
-        subtitle={`Conversiones, pagos y evolución${activeProject?.nombre ? ' — ' + activeProject.nombre : ''}`}
+        // «Conversiones», como su pestaña (#1390): decía «Ingresos», que es otra
+        // pantalla de Finanzas.
+        title="Conversiones"
+        subtitle={`Las ventas cerradas, sus pagos y la evolución${activeProject?.nombre ? ' — ' + activeProject.nombre : ''}`}
+        actions={<VerRecorrido id="conversiones" listo={!loading} />}
       />
 
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+      <div data-recorrido="conversiones-tarjetas" className="grid grid-cols-1 sm:grid-cols-3 gap-4">
         <div className="bg-card p-6 rounded-lg border border-border">
           <div className="flex items-center justify-between mb-4">
-            <div className="w-10 h-10 rounded-md bg-emerald-50 flex items-center justify-center text-emerald-600"><CurrencyEur size={20} weight="regular" /></div>
-            <span className="text-[10px] font-bold bg-emerald-50 text-emerald-600 px-2 py-1 rounded-full flex items-center gap-1"><TrendUp size={12} weight="bold" />Este mes</span>
+                        <div className="w-10 h-10 rounded-md bg-success-soft flex items-center justify-center text-success-soft-foreground"><CurrencyEur size={20} weight="regular" /></div>
+            <span className="text-[10px] font-bold bg-success-soft text-success-soft-foreground px-2 py-1 rounded-full flex items-center gap-1"><TrendUp size={12} weight="bold" />Este mes</span>
           </div>
           <p className="text-xs text-muted-foreground">Ingresos del mes</p>
           <h3 className="text-3xl font-semibold mt-1">{fmt(stats.ingresosMes)} &euro;</h3>
         </div>
         <div className="bg-card p-6 rounded-lg border border-border">
           <div className="flex items-center justify-between mb-4">
-            <div className="w-10 h-10 rounded-md bg-violet-50 flex items-center justify-center text-violet-600"><CheckCircle size={20} weight="regular" /></div>
+          <div className="w-10 h-10 rounded-md bg-primary/10 flex items-center justify-center text-primary"><CheckCircle size={20} weight="regular" /></div>
           </div>
           <p className="text-xs text-muted-foreground">Conversiones del mes</p>
           <h3 className="text-3xl font-semibold mt-1">{stats.convertidoMes}</h3>
         </div>
         <div className="bg-card p-6 rounded-lg border border-border">
           <div className="flex items-center justify-between mb-4">
-            <div className="w-10 h-10 rounded-md bg-blue-50 flex items-center justify-center text-blue-600"><Receipt size={20} weight="regular" /></div>
+          <div className="w-10 h-10 rounded-md bg-info-soft flex items-center justify-center text-info-soft-foreground"><Receipt size={20} weight="regular" /></div>
           </div>
           <p className="text-xs text-muted-foreground">Ticket medio</p>
           <h3 className="text-3xl font-semibold mt-1">{fmt(stats.ticketMedio)} &euro;</h3>
         </div>
       </div>
 
-      <div className="bg-card p-6 rounded-lg border border-border">
+      <div data-recorrido="conversiones-evolucion" className="bg-card p-6 rounded-lg border border-border">
         <div className="mb-6">
           <h3 className="font-semibold">Evolucion de Ingresos</h3>
           <p className="text-[11px] text-muted-foreground mt-0.5">Últimos 6 meses</p>
@@ -157,13 +175,19 @@ export default function RevenuePage() {
         </ResponsiveContainer>
       </div>
 
-      <div className="bg-card rounded-lg border border-border overflow-x-auto">
+      <div data-recorrido="conversiones-lista" className="bg-card rounded-lg border border-border overflow-x-auto">
         <div className="p-5">
-          <h3 className="font-semibold">Conversiones Recientes</h3>
+          <h3 className="font-semibold">Conversiones recientes</h3>
           <p className="text-[11px] text-muted-foreground mt-0.5">Últimos pagos registrados</p>
         </div>
         {loading ? (
           <SkeletonTable rows={4} columns={5} className="border-0 rounded-none" />
+        ) : fallo ? (
+          <div className="px-5 py-12 text-center">
+            <p className="font-semibold text-sm">No se han podido cargar las conversiones</p>
+            <p className="text-xs text-muted-foreground mt-1">No es que no haya: el servidor no ha respondido. Vuelve a intentarlo.</p>
+            <button type="button" onClick={() => setIntento((n) => n + 1)} className="mt-3 inline-flex items-center h-9 px-4 rounded-md border border-border bg-card text-sm font-semibold hover:bg-muted">Reintentar</button>
+          </div>
         ) : recent.length === 0 ? (
           <div className="px-5 py-12 text-center text-muted-foreground">No hay conversiones para este proyecto aun.</div>
         ) : (

@@ -8,6 +8,9 @@ import EmptyState from '@/shared/components/ui/EmptyState';
 import SkeletonTable from '@/shared/components/ui/SkeletonTable';
 import { ShoppingBag, FloppyDisk, ArrowsClockwise, Eye } from '@phosphor-icons/react';
 import { toast } from '@/shared/hooks/useToast';
+import PasoAPaso, { Ruta } from '@/shared/components/ui/PasoAPaso';
+import WebsDelCatalogo from '../components/WebsDelCatalogo';
+import UltimaImportacion, { ESTADO_DE_IMPORTACION, type ImportacionEnCurso } from '../components/UltimaImportacion';
 
 type SourceStrategy = 'wc_only' | 'wc_plus_cpt';
 type ScrapeStrategy = 'plain_text' | 'preserve_html';
@@ -112,6 +115,17 @@ interface WooPreview {
   cpt?: CptSchema | null;
 }
 
+// El formulario de un campus sin tienda. También al cambiar a uno: si no, se
+// quedaba con la tienda del campus anterior (QA de la #1409).
+const formVacio = (): WooForm => ({
+  store_url: '', consumer_key: '', consumer_secret: '',
+  auto_sync_enabled: false, sync_interval_minutes: 30, default_currency: 'EUR',
+  wp_user: '', wp_app_password: '',
+  source_strategy: 'wc_only', cpt_endpoints: [],
+  scraper_enabled: false, scrape_strategy: 'plain_text',
+  section_keywords: DEFAULT_SECTION_KEYWORDS,
+});
+
 export default function WooCommercePage() {
   const { activeProject: cabecera } = useProjectContext();
   // Con «Todos» o una empresa (#218, Diego 04/11): la tienda de cada campus,
@@ -119,19 +133,16 @@ export default function WooCommercePage() {
   const { general, ambito } = useVistaGeneral();
   const activeProject = general ? null : cabecera;
   const [creds, setCreds] = useState<WooCredentials | null>(null);
-  const [form, setForm] = useState<WooForm>({
-    store_url: '', consumer_key: '', consumer_secret: '',
-    auto_sync_enabled: false, sync_interval_minutes: 30, default_currency: 'EUR',
-    wp_user: '', wp_app_password: '',
-    source_strategy: 'wc_only', cpt_endpoints: [],
-    scraper_enabled: false, scrape_strategy: 'plain_text',
-    section_keywords: DEFAULT_SECTION_KEYWORDS,
-  });
+  const [form, setForm] = useState<WooForm>(formVacio);
   const [testUrl, setTestUrl] = useState('');
   const [scrapePreview, setScrapePreview] = useState<any | null>(null);
   const [scrapingPreview, setScrapingPreview] = useState(false);
   const [runs, setRuns] = useState<WooRun[]>([]);
+  const [currentRun, setCurrentRun] = useState<ImportacionEnCurso | null>(null);
   const [loading, setLoading] = useState(true);
+  // Si las credenciales no cargan, el formulario vacío parecería una tienda sin
+  // configurar y se podría guardar encima (QA de la #1411): se dice y no se deja guardar.
+  const [cargaFallida, setCargaFallida] = useState<string | null>(null);
   const [importing, setImporting] = useState(false);
   const [previewData, setPreviewData] = useState<WooPreview | null>(null);
   const [mapping, setMapping] = useState<Record<string, MappingSource>>({});
@@ -145,7 +156,7 @@ export default function WooCommercePage() {
     setDiscovering(true);
     try {
       // project_id va en el body, no sólo en query (el schema Zod lo exige)
-      await client.put('/woocommerce/credentials', { project_id: activeProject.id, ...form });
+      await client.put(`/woocommerce/credentials?projectId=${activeProject.id}`, { project_id: activeProject.id, ...form });
       const res = await client.post(`/woocommerce/auto-discover-cpts?projectId=${activeProject.id}`, { apply: true });
       if (res.success) {
         setDiscoverResult(res.data);
@@ -185,7 +196,8 @@ export default function WooCommercePage() {
       if (c.success) {
         const data = c.data as WooCredentials | null;
         setCreds(data);
-        if (data) setForm({
+        if (!data) setForm(formVacio());
+        else setForm({
           store_url: data.store_url,
           consumer_key: data.consumer_key,
           consumer_secret: '',
@@ -202,27 +214,70 @@ export default function WooCommercePage() {
         });
       }
       if (r.success) setRuns((r.data as WooRun[]) || []);
+      setCargaFallida(null);
+    } catch (e) {
+      setCargaFallida((e as Error)?.message || 'Error del servidor');
     } finally { setLoading(false); }
   }, [activeProject?.id]);
 
   useEffect(() => { load(); }, [load]);
 
-  async function saveCreds(): Promise<void> {
-    if (!activeProject?.id) return;
+  // La última importación (#1389, como en ISEIE): se pregunta al entrar y al
+  // pulsar «Importar ahora» y, solo mientras corre, cada 2 s. Al terminar se
+  // recarga el historial.
+  const pedirUltima = useCallback(async (): Promise<ImportacionEnCurso | null> => {
+    if (!activeProject?.id) return null;
     try {
-      await client.put('/woocommerce/credentials', { project_id: activeProject.id, ...form });
+      const r = await client.get(`/woocommerce/runs/current?projectId=${activeProject.id}`);
+      const run = r.success && r.data && !Array.isArray(r.data) && (r.data as ImportacionEnCurso).id ? (r.data as ImportacionEnCurso) : null;
+      setCurrentRun(run);
+      return run;
+    } catch { /* sin recuadro */ }
+    return null;
+  }, [activeProject?.id]);
+  useEffect(() => { pedirUltima(); }, [pedirUltima]);
+  const importacionEnCurso = currentRun?.status === 'running';
+  useEffect(() => {
+    if (!importacionEnCurso) return;
+    const t = setInterval(async () => {
+      const r = await pedirUltima();
+      if (r && r.status !== 'running') load();
+    }, 2000);
+    return () => clearInterval(t);
+  }, [importacionEnCurso, pedirUltima, load]);
+
+  // Lo que se probó con la tienda de un campus no vale para otro.
+  useEffect(() => {
+    setPreviewData(null); setScrapePreview(null); setDiscoverResult(null); setTestUrl('');
+  }, [activeProject?.id]);
+
+  // Mientras guarda, el botón se apaga: con el servidor lento, el doble clic
+  // mandaba dos veces lo mismo. Y sin red el aviso decía solo «Error» (QA de la #1409).
+  const [saving, setSaving] = useState(false);
+  async function saveCreds(): Promise<void> {
+    if (!activeProject?.id || saving) return;
+    setSaving(true);
+    try {
+      await client.put(`/woocommerce/credentials?projectId=${activeProject.id}`, { project_id: activeProject.id, ...form });
       toast({ title: 'Credenciales guardadas' });
       load();
-    } catch (err: any) { toast({ title: 'Error', description: err?.data?.error, variant: 'destructive' }); }
+    } catch (err: any) {
+      toast({
+        title: 'No se han guardado las credenciales',
+        description: err?.data?.error || 'No hay conexión con el CRM. Comprueba tu conexión y vuelve a pulsar «Guardar».',
+        variant: 'destructive',
+      });
+    } finally { setSaving(false); }
   }
   async function importNow(): Promise<void> {
     if (!activeProject?.id) return;
     setImporting(true);
     try {
       await client.post(`/woocommerce/runs/start?projectId=${activeProject.id}`);
-      toast({ title: 'Import iniciado en background' });
+      toast({ title: 'Importación iniciada en segundo plano' });
       if (reloadTimeoutRef.current) clearTimeout(reloadTimeoutRef.current);
       reloadTimeoutRef.current = setTimeout(load, 3000);
+      pedirUltima();
     } catch (err: any) { toast({ title: 'Error', description: err?.data?.error, variant: 'destructive' }); }
     finally { setImporting(false); }
   }
@@ -308,11 +363,42 @@ export default function WooCommercePage() {
     <div className="space-y-5 pb-8">
       <PageHeader title="WooCommerce" subtitle="Importar productos desde tu tienda" />
 
-      <div className="bg-card border border-border rounded-2xl p-5 w-full max-w-2xl space-y-3">
+      <div className="bg-card border border-border rounded-2xl p-5 w-full space-y-3">
         <h3 className="font-bold">Credenciales</h3>
-        <input value={form.store_url} onChange={e => setForm({ ...form, store_url: e.target.value })} placeholder="https://tu-tienda.com" className="w-full h-10 px-3 rounded-lg border border-border bg-muted/30 text-sm" />
-        <input value={form.consumer_key} onChange={e => setForm({ ...form, consumer_key: e.target.value })} placeholder="Consumer key (ck_...)" className="w-full h-10 px-3 rounded-lg border border-border bg-muted/30 text-sm font-mono text-xs" />
-        <input value={form.consumer_secret} onChange={e => setForm({ ...form, consumer_secret: e.target.value })} type="password" placeholder={creds ? '(sin cambios — dejar vacio para mantener)' : 'Consumer secret (cs_...)'} className="w-full h-10 px-3 rounded-lg border border-border bg-muted/30 text-sm font-mono text-xs" />
+        {cargaFallida && (
+          <div role="alert" className="rounded-md border border-destructive/40 bg-destructive/10 px-3 py-2 text-sm text-foreground">
+            No se han podido cargar las credenciales de este campus ({cargaFallida}). Hasta que carguen no se puede guardar, para no escribir encima de las que hay.
+            <button type="button" onClick={load} className="ml-2 inline-flex h-8 items-center rounded-md border border-border bg-card px-3 font-semibold hover:bg-muted">Reintentar</button>
+          </div>
+        )}
+        <PasoAPaso
+          id="woocommerce"
+          abiertoAlEmpezar={!creds}
+          que={<>La conexión con la tienda WooCommerce de este campus, para traer sus cursos al catálogo del CRM sin copiarlos a mano. Solo lee la tienda: no cambia nada en ella.</>}
+          pasos={[
+            <>En el primer campo, la dirección de la tienda: la de la web, con <code>https://</code> y sin nada detrás (por ejemplo <code>https://psikoaprende.com</code>).</>,
+            <>En el WordPress de la tienda, con un usuario administrador: <Ruta>WooCommerce › Ajustes › Avanzado › API REST › Añadir clave</Ruta>. Descripción «CRM», usuario el tuyo y permisos <Ruta>Lectura</Ruta>. Pulsa <Ruta>Generar clave API</Ruta>.</>,
+            <>Copia la <Ruta>Clave de cliente</Ruta> (empieza por <code>ck_</code>) en «Consumer key» y la <Ruta>Clave secreta de cliente</Ruta> (<code>cs_</code>) en «Consumer secret». La secreta solo se ve en ese momento.</>,
+            <>Elige la <Ruta>Divisa por defecto</Ruta> de los precios de la tienda y, si quieres que se mantenga al día sola, marca <Ruta>Sincronización automática</Ruta>.</>,
+            <>Solo si los cursos están en tipos de entrada propios o en campos de ACF (cursos, másteres, diplomados…): en el WordPress, <Ruta>Usuarios › Perfil › Contraseñas de aplicación</Ruta>, escribe «CRM» y pulsa <Ruta>Añadir nueva contraseña de aplicación</Ruta>. Pon aquí ese usuario y la contraseña generada, y en <Ruta>Estrategia de origen</Ruta> elige «WC + Custom Post Types».</>,
+            <>Pulsa <Ruta>Guardar</Ruta>.</>,
+          ]}
+          alGuardar={<>Las claves se guardan cifradas y la secreta no vuelve a enseñarse (al editar, déjala vacía para mantenerla). Con la sincronización automática, el servidor mira la tienda cada tantos minutos e importa si cambia el número de productos.</>}
+          comprobar={<>En <Ruta>Importar productos</Ruta>, pulsa <Ruta>Preview primer producto</Ruta>: si sale un curso de la tienda con su nombre y su precio, la conexión va. Revisa el mapeo de campos, guárdalo y pulsa <Ruta>Importar ahora</Ruta>; los cursos aparecen en Productos.</>}
+        />
+        {/* Cada campo con su nombre: el texto de ejemplo desaparece al rellenarlo (QA de la #1409). */}
+        <label className="block text-xs">
+          <span className="font-bold uppercase text-muted-foreground">Dirección de la tienda</span>
+          <input value={form.store_url} onChange={e => setForm({ ...form, store_url: e.target.value })} placeholder="https://tu-tienda.com" className="mt-1 w-full h-10 px-3 rounded-lg border border-border bg-muted/30 text-sm" />
+        </label>
+        <label className="block text-xs">
+          <span className="font-bold uppercase text-muted-foreground">Clave de cliente</span>
+          <input value={form.consumer_key} onChange={e => setForm({ ...form, consumer_key: e.target.value })} placeholder="Consumer key (ck_...)" className="mt-1 w-full h-10 px-3 rounded-lg border border-border bg-muted/30 text-sm font-mono text-xs" />
+        </label>
+        <label className="block text-xs">
+          <span className="font-bold uppercase text-muted-foreground">Clave secreta de cliente</span>
+          <input value={form.consumer_secret} onChange={e => setForm({ ...form, consumer_secret: e.target.value })} type="password" placeholder={creds ? '(sin cambios — dejar vacio para mantener)' : 'Consumer secret (cs_...)'} className="mt-1 w-full h-10 px-3 rounded-lg border border-border bg-muted/30 text-sm font-mono text-xs" />
+        </label>
 
         <label className="block text-xs">
           <span className="font-bold uppercase text-muted-foreground">Divisa por defecto</span>
@@ -339,24 +425,30 @@ export default function WooCommercePage() {
               <input type="number" min="5" max="1440" value={form.sync_interval_minutes} onChange={e => setForm({ ...form, sync_interval_minutes: Number(e.target.value) })} className="mt-1 w-32 h-9 px-3 rounded-lg border border-border bg-muted/30 text-sm" />
             </label>
           )}
-          <p className="text-xs text-muted-foreground">{form.auto_sync_enabled ? `El servidor revisa cada ${form.sync_interval_minutes} min y solo importa si cambia la cantidad de productos en WC.` : 'Sin auto-sync: deberas pulsar "Importar ahora" manualmente.'}</p>
+          <p className="text-xs text-muted-foreground">{form.auto_sync_enabled ? `El servidor revisa cada ${form.sync_interval_minutes} min y solo importa si cambia la cantidad de productos en WC.` : 'Sin auto-sync: deberás pulsar "Importar ahora" manualmente.'}</p>
         </div>
 
         <div className="pt-3 border-t border-border space-y-2">
           <h4 className="text-xs font-bold uppercase text-muted-foreground">WordPress REST API (para ACF / CPTs)</h4>
-          <input
-            value={form.wp_user}
-            onChange={e => setForm({ ...form, wp_user: e.target.value })}
-            placeholder="Usuario WP admin (p.ej. SEOdiego)"
-            className="w-full h-10 px-3 rounded-lg border border-border bg-muted/30 text-sm"
-          />
-          <input
-            value={form.wp_app_password}
-            onChange={e => setForm({ ...form, wp_app_password: e.target.value })}
-            type="password"
-            placeholder={creds?.wp_user ? '(sin cambios — dejar vacío para mantener)' : 'Application Password de WP'}
-            className="w-full h-10 px-3 rounded-lg border border-border bg-muted/30 text-sm font-mono text-xs"
-          />
+          <label className="block text-xs">
+            <span className="font-bold uppercase text-muted-foreground">Usuario de WordPress</span>
+            <input
+              value={form.wp_user}
+              onChange={e => setForm({ ...form, wp_user: e.target.value })}
+              placeholder="Usuario WP admin"
+              className="mt-1 w-full h-10 px-3 rounded-lg border border-border bg-muted/30 text-sm"
+            />
+          </label>
+          <label className="block text-xs">
+            <span className="font-bold uppercase text-muted-foreground">Contraseña de aplicación</span>
+            <input
+              value={form.wp_app_password}
+              onChange={e => setForm({ ...form, wp_app_password: e.target.value })}
+              type="password"
+              placeholder={creds?.wp_user ? '(sin cambios — dejar vacío para mantener)' : 'Application Password de WP'}
+              className="mt-1 w-full h-10 px-3 rounded-lg border border-border bg-muted/30 text-sm font-mono text-xs"
+            />
+          </label>
 
           <label className="block text-xs">
             <span className="font-bold uppercase text-muted-foreground">Estrategia de origen</span>
@@ -377,14 +469,14 @@ export default function WooCommercePage() {
               disabled={discovering}
               className="inline-flex items-center gap-1.5 h-9 px-3 rounded-md border border-primary/30 bg-primary/5 hover:bg-primary/10 text-primary text-xs font-semibold disabled:opacity-50"
             >
-              🔍 {discovering ? 'Detectando…' : 'Auto-detectar CPTs'}
+              {discovering ? 'Detectando…' : 'Auto-detectar CPTs'}
             </button>
             <p className="text-[10px] text-muted-foreground mt-1">
               Llama a <code>/wp-json/wp/v2/types</code> con las credenciales WP de arriba, descubre los CPTs custom con ACF (cursos, masters…) y los configura solo.
               Requiere wp_user + wp_app_password.
             </p>
             {discoverResult && (
-              <div className={`mt-2 p-2.5 rounded-md text-xs ${discoverResult.applied ? 'bg-emerald-50 dark:bg-emerald-950/30 border border-emerald-200 dark:border-emerald-800' : 'bg-blue-50 dark:bg-blue-950/30 border border-blue-200 dark:border-blue-800'}`}>
+              <div className={`mt-2 p-2.5 rounded-md text-xs ${discoverResult.applied ? 'bg-success-soft border border-success/30' : 'bg-info-soft border border-info/30'}`}>
                 <p className="font-semibold mb-1">
                   {discoverResult.applied ? '✓ Aplicado' : 'Detectados'}: {discoverResult.recommended_slugs.length} CPT(s)
                 </p>
@@ -465,8 +557,8 @@ export default function WooCommercePage() {
               </details>
 
               {/* Test URL */}
-              <div className="p-3 rounded-lg bg-amber-50 dark:bg-amber-950/20 border border-amber-200">
-                <p className="text-[11px] font-bold text-amber-900 dark:text-amber-300 uppercase mb-1">Probar scraper en una URL</p>
+                <div className="p-3 rounded-lg bg-warning-soft border border-warning/30">
+                 <p className="text-[11px] font-bold text-warning-soft-foreground uppercase mb-1">Probar scraper en una URL</p>
                 <div className="flex gap-2">
                   <input
                     value={testUrl}
@@ -480,7 +572,7 @@ export default function WooCommercePage() {
                       setScrapingPreview(true);
                       try {
                         // Primero guarda creds para que el endpoint lea los keywords actuales
-                        await client.put('/woocommerce/credentials', { project_id: activeProject.id, ...form });
+                        await client.put(`/woocommerce/credentials?projectId=${activeProject.id}`, { project_id: activeProject.id, ...form });
                         const res = await client.post(`/woocommerce/scrape-preview?projectId=${activeProject.id}`, { url: testUrl });
                         if (res.success) setScrapePreview(res.data);
                       } catch (err: any) {
@@ -488,7 +580,7 @@ export default function WooCommercePage() {
                       } finally { setScrapingPreview(false); }
                     }}
                     disabled={scrapingPreview}
-                    className="h-9 px-3 rounded bg-amber-600 text-white text-xs font-bold disabled:opacity-50"
+                    className="h-9 px-3 rounded bg-warning text-warning-foreground text-xs font-bold disabled:opacity-50"                    
                   >
                     {scrapingPreview ? '…' : 'Probar'}
                   </button>
@@ -519,7 +611,7 @@ export default function WooCommercePage() {
                         </ul>
                       </div>
                     )}
-                    {scrapePreview.error && <div className="text-red-600">Error: {scrapePreview.error}</div>}
+                    {scrapePreview.error && <div className="text-destructive">Error: {scrapePreview.error}</div>}
                   </div>
                 )}
               </div>
@@ -528,9 +620,12 @@ export default function WooCommercePage() {
         </div>
 
         <div className="flex gap-2 justify-end pt-3 border-t border-border">
-          <button onClick={saveCreds} className="flex items-center gap-1 px-4 py-2 rounded-lg bg-primary text-primary-foreground text-xs font-bold"><FloppyDisk size={14} weight="bold" /> Guardar</button>
+          <button onClick={saveCreds} disabled={saving || !!cargaFallida} className="flex items-center gap-1 px-4 py-2 rounded-lg bg-primary text-primary-foreground text-xs font-bold disabled:opacity-60 disabled:cursor-not-allowed"><FloppyDisk size={14} weight="bold" /> {saving ? 'Guardando…' : 'Guardar'}</button>
         </div>
       </div>
+
+      {/* Otras webs del catálogo, cada una con su país (p. ej. ie.dominio.com → IE). */}
+      {activeProject?.id && <WebsDelCatalogo key={activeProject.id} projectId={activeProject.id} />}
 
       {creds && (
         <div className="bg-card border border-border rounded-2xl p-5 space-y-3">
@@ -545,18 +640,21 @@ export default function WooCommercePage() {
             Pulsa <strong>Preview</strong> para ver cómo viene un producto desde WC + lo extraído por el scraper, y elegir qué va a cada campo del CRM.
           </p>
 
+          {currentRun && <UltimaImportacion run={currentRun} />}
+
           {/* Input URL para previsualizar un producto específico */}
           <div className="flex gap-2 items-center pt-2 border-t border-border">
             <input
               value={previewUrl}
               onChange={(e) => setPreviewUrl(e.target.value)}
               placeholder="O pega la URL de un producto/máster concreto para previsualizar ese..."
+              aria-label="URL de un producto para previsualizar"
               className="flex-1 h-9 px-3 rounded-md border border-border bg-muted/30 text-xs"
             />
             <button
               onClick={() => preview(previewUrl)}
               disabled={!previewUrl}
-              className="h-9 px-4 rounded-md bg-amber-600 text-white text-xs font-bold disabled:opacity-50"
+              className="h-9 px-4 rounded-md bg-warning text-warning-foreground text-xs font-bold disabled:opacity-50"
             >
               Previsualizar esa URL
             </button>
@@ -584,12 +682,12 @@ export default function WooCommercePage() {
           </div>
 
           {previewData.scraped && previewData.scraped.url_used && (
-            <div className="p-3 rounded-lg bg-blue-50 dark:bg-blue-950/20 border border-blue-200 dark:border-blue-900 text-xs">
-              <div className="font-bold text-blue-900 dark:text-blue-300 uppercase mb-1">SEO page detectada (recomendada para url_info)</div>
-              <code className="text-blue-700 dark:text-blue-300 break-all">{previewData.scraped.url_used}</code>
-              <p className="mt-1 text-blue-700/80 dark:text-blue-300/80">
+            <div className="p-3 rounded-lg bg-info-soft border border-info/30 text-xs">
+              <div className="font-bold text-info-soft-foreground uppercase mb-1">SEO page detectada (recomendada para url_info)</div>
+              <code className="text-info break-all">{previewData.scraped.url_used}</code>          
+              <p className="mt-1 text-info/80">
                 Para que el CRM use ESTE link en vez del de WC (que tiene sufijo numérico tipo <code>-2105-2</code>),
-                mapea <strong>URL de la landing</strong> → <code className="bg-blue-100 dark:bg-blue-900/40 px-1 rounded">scraper.url_used</code>.
+                mapea <strong>URL de la landing</strong> → <code className="bg-info-soft px-1 rounded">scraper.url_used</code>.
               </p>
             </div>
           )}
@@ -609,7 +707,7 @@ export default function WooCommercePage() {
                       <div key={target.key} className="grid grid-cols-1 md:grid-cols-[180px_1fr_200px] gap-2 items-start text-xs">
                         <label className="font-medium flex items-center gap-1 pt-2">
                           {target.label}
-                          {target.required && <span className="text-red-500">*</span>}
+                          {target.required && <span className="text-destructive">*</span>}
                           <span className="text-muted-foreground font-mono ml-1">({target.key})</span>
                         </label>
                         <div className="space-y-1.5">
@@ -738,9 +836,11 @@ export default function WooCommercePage() {
       )}
 
       <div className="bg-card border border-border rounded-2xl overflow-hidden">
-        <div className="px-4 py-3 border-b border-border"><h3 className="font-bold text-sm">Historial de imports</h3></div>
-        {loading ? <SkeletonTable rows={4} columns={6} className="border-0" /> : runs.length === 0 ? (
-          <EmptyState icon={ShoppingBag} title="Sin imports aún" description="Configura credenciales y dispara el primero" />
+        <div className="px-4 py-3 border-b border-border"><h3 className="font-bold text-sm">Historial de importaciones</h3></div>
+        {loading ? <SkeletonTable rows={4} columns={6} className="border-0" /> : cargaFallida ? (
+          <p className="p-6 text-center text-sm text-muted-foreground">No se ha podido cargar el historial.</p>
+        ) : runs.length === 0 ? (
+          <EmptyState icon={ShoppingBag} title="Sin importaciones todavía" description="Guarda las credenciales y pulsa «Importar ahora»" />
         ) : (
           <>
             {/* Desktop table */}
@@ -749,10 +849,10 @@ export default function WooCommercePage() {
                 <thead className="bg-muted/40 text-[11px] uppercase text-muted-foreground"><tr>
                   <th className="text-left px-4 py-2.5 font-bold">Inicio</th>
                   <th className="text-center px-4 py-2.5 font-bold">Estado</th>
-                  <th className="text-right px-4 py-2.5 font-bold">Fetched</th>
-                  <th className="text-right px-4 py-2.5 font-bold">Created</th>
-                  <th className="text-right px-4 py-2.5 font-bold">Updated</th>
-                  <th className="text-right px-4 py-2.5 font-bold">Skipped</th>
+                  <th className="text-right px-4 py-2.5 font-bold">Traídos</th>
+                  <th className="text-right px-4 py-2.5 font-bold">Creados</th>
+                  <th className="text-right px-4 py-2.5 font-bold">Actualizados</th>
+                  <th className="text-right px-4 py-2.5 font-bold">Saltados</th>
                   <th className="text-left px-4 py-2.5 font-bold">Error</th>
                 </tr></thead>
                 <tbody>
@@ -760,13 +860,13 @@ export default function WooCommercePage() {
                     <tr key={r.id} className="border-b last:border-0">
                       <td className="px-4 py-3 text-xs">{new Date(r.started_at).toLocaleString('es-ES')}</td>
                       <td className="px-4 py-3 text-center">
-                        <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${r.status === 'success' ? 'bg-emerald-100 text-emerald-700' : r.status === 'error' ? 'bg-red-100 text-red-700' : 'bg-amber-100 text-amber-700'}`}>{r.status}</span>
+                        <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${r.status === 'success' ? 'bg-success-soft text-success-soft-foreground' : r.status === 'error' ? 'bg-destructive-soft text-destructive-soft-foreground' : 'bg-warning-soft text-warning-soft-foreground'}`}>{ESTADO_DE_IMPORTACION[r.status] || r.status}</span>
                       </td>
                       <td className="px-4 py-3 text-right tabular-nums">{r.total_fetched}</td>
-                      <td className="px-4 py-3 text-right tabular-nums text-emerald-600">{r.total_created}</td>
-                      <td className="px-4 py-3 text-right tabular-nums text-blue-600">{r.total_updated}</td>
+                      <td className="px-4 py-3 text-right tabular-nums text-success">{r.total_created}</td>
+                      <td className="px-4 py-3 text-right tabular-nums text-info">{r.total_updated}</td>
                       <td className="px-4 py-3 text-right tabular-nums text-muted-foreground">{r.total_skipped}</td>
-                      <td className="px-4 py-3 text-xs text-red-500 truncate max-w-[200px]">{r.error_message || ''}</td>
+                      <td className="px-4 py-3 text-xs text-destructive truncate max-w-[200px]">{r.error_message || ''}</td>
                     </tr>
                   ))}
                 </tbody>
@@ -779,15 +879,15 @@ export default function WooCommercePage() {
                 <div key={r.id} className="p-3 space-y-1.5">
                   <div className="flex items-center justify-between gap-2">
                     <span className="text-xs text-muted-foreground">{new Date(r.started_at).toLocaleString('es-ES')}</span>
-                    <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold flex-shrink-0 ${r.status === 'success' ? 'bg-emerald-100 text-emerald-700' : r.status === 'error' ? 'bg-red-100 text-red-700' : 'bg-amber-100 text-amber-700'}`}>{r.status}</span>
+                    <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold flex-shrink-0 ${r.status === 'success' ? 'bg-success-soft text-success-soft-foreground' : r.status === 'error' ? 'bg-destructive-soft text-destructive-soft-foreground' : 'bg-warning-soft text-warning-soft-foreground'}`}>{ESTADO_DE_IMPORTACION[r.status] || r.status}</span>
                   </div>
                   <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs">
-                    <div><div className="text-muted-foreground">Fetched</div><div className="tabular-nums">{r.total_fetched}</div></div>
-                    <div><div className="text-muted-foreground">Created</div><div className="tabular-nums text-emerald-600">{r.total_created}</div></div>
-                    <div><div className="text-muted-foreground">Updated</div><div className="tabular-nums text-blue-600">{r.total_updated}</div></div>
-                    <div><div className="text-muted-foreground">Skipped</div><div className="tabular-nums text-muted-foreground">{r.total_skipped}</div></div>
+                    <div><div className="text-muted-foreground">Traídos</div><div className="tabular-nums">{r.total_fetched}</div></div>
+                    <div><div className="text-muted-foreground">Creados</div><div className="tabular-nums text-success">{r.total_created}</div></div> 
+                     <div><div className="text-muted-foreground">Actualizados</div><div className="tabular-nums text-info">{r.total_updated}</div></div>
+                     <div><div className="text-muted-foreground">Saltados</div><div className="tabular-nums text-muted-foreground">{r.total_skipped}</div></div>                  
                   </div>
-                  {r.error_message && <p className="text-[11px] text-red-500 break-words">{r.error_message}</p>}
+                  {r.error_message && <p className="text-[11px] text-destructive break-words">{r.error_message}</p>}
                 </div>
               ))}
             </div>

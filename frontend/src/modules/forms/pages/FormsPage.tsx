@@ -1,5 +1,7 @@
+import { apiPublicUrl, appPublicUrl } from '@/shared/lib/direccionesPublicas';
 import { useEffect, useState, useCallback, lazy, Suspense } from 'react';
 import { copyToClipboard } from '@/shared/lib/clipboard';
+import { codigoIframe } from '../lib/codigoIframe';
 import { useSearchParams } from 'react-router-dom';
 import { useProjectContext } from '@/contexts/ProjectContext';
 import client from '@/shared/api/client';
@@ -9,6 +11,8 @@ import SkeletonTable from '@/shared/components/ui/SkeletonTable';
 import Select from '@/shared/components/ui/Select';
 import { Globe, Plus, Trash, Copy, X, FloppyDisk, Code, Power } from '@phosphor-icons/react';
 import { toast } from '@/shared/hooks/useToast';
+// El recorrido guiado de la pantalla (#941, tanda H).
+import VerRecorrido from '@/shared/components/ui/VerRecorrido';
 
 const ConfirmDialog = lazy(() => import('@/shared/components/ui/ConfirmDialog'));
 
@@ -106,18 +110,24 @@ export default function FormsPage() {
   }
 
   return (
-    <div className="space-y-5 pb-8">
+    /* El margen de scroll de lo que señala el recorrido (#941, tanda H): que la
+       barra fija de arriba no tape el principio de lo señalado. */
+    <div className="space-y-5 pb-8 [&_[data-recorrido]]:scroll-mt-40 max-sm:[&_[data-recorrido]]:scroll-mt-64">
       <PageHeader
         title="Forms"
         subtitle={`${forms.length} en ${activeProject?.nombre || 'este proyecto'}`}
         actions={
-          <button
-            onClick={() => setEditing({ nombre: '', kind: 'form', template_kind: 'contacto_basico', config: { color: '#4361ee', button_label: 'Enviar', success_msg: 'Gracias!' }, schema: {}, field_mapping: {}, active: true })}
-            aria-label="Nuevo form"
-            className="inline-flex items-center gap-1.5 h-9 px-3 sm:px-4 rounded-lg bg-primary text-primary-foreground text-sm font-semibold hover:bg-primary/90 focus:outline-none focus:ring-2 focus:ring-primary/40"
-          >
-            <Plus size={14} weight="bold" /> <span className="hidden sm:inline">Nuevo form</span>
-          </button>
+          <div className="flex flex-wrap items-center gap-2">
+            <VerRecorrido id="formularios" listo={!loading} />
+            <button
+              data-recorrido="forms-nuevo"
+              onClick={() => setEditing({ nombre: '', kind: 'form', template_kind: 'contacto_basico', config: { color: '#4361ee', button_label: 'Enviar', success_msg: 'Gracias!' }, schema: {}, field_mapping: {}, active: true })}
+              aria-label="Nuevo form"
+              className="inline-flex items-center gap-1.5 h-9 px-3 sm:px-4 rounded-lg bg-primary text-primary-foreground text-sm font-semibold hover:bg-primary/90 focus:outline-none focus:ring-2 focus:ring-primary/40"
+            >
+              <Plus size={14} weight="bold" /> <span className="hidden sm:inline">Nuevo form</span>
+            </button>
+          </div>
         }
       />
 
@@ -125,7 +135,7 @@ export default function FormsPage() {
         forms.length === 0 ? (
           <EmptyState icon={Globe} title="Sin forms" description="Crea uno y embebelo en tu landing." />
         ) : (
-          <div className="grid gap-3">
+          <div data-recorrido="forms-lista" className="grid gap-3">
             {forms.map(f => (
               <div key={f.id} className={`bg-card border rounded-2xl p-4 flex flex-col sm:flex-row sm:items-center gap-3 sm:gap-4 ${!f.active ? 'opacity-60 border-border' : 'border-border'}`}>
                 <div className="flex-1 min-w-0">
@@ -137,10 +147,10 @@ export default function FormsPage() {
                     {KINDS.find(k => k.v === f.template_kind)?.label || f.template_kind} · {f.submissions_count || 0} submissions · <code>{f.embed_id}</code>
                   </p>
                 </div>
-                <div className="flex items-center gap-1.5 flex-wrap sm:flex-nowrap">
+                <div data-recorrido="forms-acciones" className="flex items-center gap-1.5 flex-wrap sm:flex-nowrap">
                   <button
                     onClick={() => toggleActive(f)}
-                    className={`flex items-center gap-1 px-3 py-1.5 rounded text-xs font-bold ${f.active ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-400' : 'bg-muted text-muted-foreground'}`}
+                    className={`flex items-center gap-1 px-3 py-1.5 rounded text-xs font-bold ${f.active ? 'bg-success-soft text-success-soft-foreground' : 'bg-muted text-muted-foreground'}`}
                     title={f.active ? 'Apagar form' : 'Encender form'}
                   >
                     <Power size={12} weight="bold" /> {f.active ? 'ON' : 'OFF'}
@@ -149,7 +159,7 @@ export default function FormsPage() {
                     <Code size={12} /> Embed
                   </button>
                   <button onClick={() => setEditing(f)} className="px-3 py-1.5 rounded bg-muted text-xs font-bold">Editar</button>
-                  <button onClick={() => handleDelete(f)} className="p-2 rounded hover:bg-red-50 dark:hover:bg-red-950/40 text-red-500" aria-label="Eliminar"><Trash size={14} /></button>
+                  <button onClick={() => handleDelete(f)} className="p-2 rounded hover:bg-destructive-soft text-destructive" aria-label="Eliminar"><Trash size={14} /></button>
                 </div>
               </div>
             ))}
@@ -248,10 +258,11 @@ function EmbedDialog({ form, onClose }: EmbedDialogProps) {
     toast({ title: ok ? 'Copiado' : 'No se pudo copiar — usa Ctrl+C', variant: ok ? undefined : 'destructive' });
   }
 
-  const apiBase = `${window.location.origin}${(import.meta.env.BASE_URL || '/crm/').replace(/\/$/, '')}/api/forms/public/${form.embed_id}`;
-  const iframeSrc = `${window.location.origin}/embed/form/${form.embed_id}`;
-  const iframeHtml = `<iframe src="${iframeSrc}" width="100%" height="500" frameborder="0"></iframe>`;
-  const scriptHtml = `<div id="crm-form-${form.embed_id}"></div>\n<script src="${window.location.origin}/embed/form.js" data-form-id="${form.embed_id}"></script>`;
+  const apiBase = apiPublicUrl(`/forms/public/${form.embed_id}`);
+  // Con la base: sin ella el iframe apuntaba a /embed/form/... fuera del CRM.
+  const iframeSrc = appPublicUrl(`/embed/form/${form.embed_id}`);
+  const iframeHtml = codigoIframe(iframeSrc, form.embed_id);
+  const scriptHtml = `<div id="crm-form-${form.embed_id}"></div>\n<script src="${appPublicUrl('/embed/form.js')}" data-form-id="${form.embed_id}"></script>`;
   return (
     <div className="fixed inset-0 !m-0 z-50 flex items-center justify-center p-4 bg-black/50" onClick={onClose}>
       <div role="dialog" aria-modal="true" aria-labelledby="form-embed-title" className="bg-card rounded-2xl border border-border max-w-2xl w-full max-h-[90vh] overflow-y-auto" onClick={e => e.stopPropagation()}>
@@ -266,7 +277,7 @@ function EmbedDialog({ form, onClose }: EmbedDialogProps) {
           </div>
           <div>
             <p className="font-bold uppercase text-muted-foreground mb-1">Iframe</p>
-            <div className="flex gap-2"><code className="flex-1 p-2 bg-muted/40 rounded overflow-x-auto">{iframeHtml}</code><button onClick={() => copy(iframeHtml)} aria-label="Copiar iframe" className="p-2 rounded bg-muted"><Copy size={12} /></button></div>
+            <div className="flex gap-2"><code className="flex-1 p-2 bg-muted/40 rounded overflow-x-auto whitespace-pre">{iframeHtml}</code><button onClick={() => copy(iframeHtml)} aria-label="Copiar iframe" className="p-2 rounded bg-muted"><Copy size={12} /></button></div>
           </div>
           <div>
             <p className="font-bold uppercase text-muted-foreground mb-1">Script (Shadow DOM)</p>

@@ -10,6 +10,10 @@ export async function findUserByEmail(email) {
             -- leer la columna directamente romperia el login de todos. Asi vale false.
             COALESCE((to_jsonb(u)->>'usa_mcp')::boolean, false) AS usa_mcp,
             -- La casilla de WhatsApp, igual: null si falta la columna (no se le niega a nadie).
+            -- «Mi factura» (CRM#710): si tiene una ficha viva en Facturas de colaboradores
+            -- (colaborador o vendedora de la lista). Quien no, no ve la entrada del menú.
+            EXISTS (SELECT 1 FROM colaboradores c WHERE c.user_id = u.id
+                     AND (c.baja_desde IS NULL OR c.baja_desde > date_trunc('month', NOW() AT TIME ZONE 'Europe/Madrid')::date)) AS factura_propia,
             (to_jsonb(u)->>'usa_whatsapp')::boolean AS usa_whatsapp
      FROM users u
      -- Sin distinguir mayusculas: el formulario de entrada pasa el correo a
@@ -27,6 +31,10 @@ export async function findUserById(id) {
     `SELECT u.id, u.nombre, u.email, u.role, u.roles_extra::text[] AS roles_extra, u.active, u.avatar_url, u.custom_role_id,
             u.factura_manager, u.editar_fechas_factura, u.gestor_colaboraciones,
             COALESCE((to_jsonb(u)->>'usa_mcp')::boolean, false) AS usa_mcp,
+            -- «Mi factura» (CRM#710): si tiene una ficha viva en Facturas de colaboradores
+            -- (colaborador o vendedora de la lista). Quien no, no ve la entrada del menú.
+            EXISTS (SELECT 1 FROM colaboradores c WHERE c.user_id = u.id
+                     AND (c.baja_desde IS NULL OR c.baja_desde > date_trunc('month', NOW() AT TIME ZONE 'Europe/Madrid')::date)) AS factura_propia,
             (to_jsonb(u)->>'usa_whatsapp')::boolean AS usa_whatsapp,
             cr.label AS custom_role_label
      FROM users u
@@ -152,10 +160,12 @@ export async function logActivity(userId, action, details, ipAddress) {
  *
  * Solo lo que hace falta para mandarle el enlace. Una baja no recupera
  * contraseña: se le cerro la puerta a proposito y esto seria una rendija.
+ * Los roles, para el freno de los tutores (noEscribirATutores()): a un tutor
+ * no se le manda el enlace mientras siga puesto.
  */
 export async function findActiveUserByEmail(email) {
   const { rows } = await query(
-    `SELECT id, email, nombre
+    `SELECT id, email, nombre, role, roles_extra::text[] AS roles_extra
      FROM users
      WHERE LOWER(email) = LOWER($1) AND active = true`,
     [email]
