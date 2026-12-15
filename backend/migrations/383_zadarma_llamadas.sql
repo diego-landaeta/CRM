@@ -67,6 +67,17 @@ CREATE TABLE IF NOT EXISTS llamadas (
 
 -- La idempotencia del aviso: el mismo id de Zadarma no entra dos veces.
 CREATE UNIQUE INDEX IF NOT EXISTS uq_llamadas_pbx_call_id ON llamadas (pbx_call_id);
+
+-- Y la misma llamada firmada tampoco (revisión de Diego del 10/11). Zadarma no
+-- firma `pbx_call_id`: un aviso reenviado con otro id pasaba como llamada nueva
+-- y sumaba en el informe y en Actividad por comercial. `huella_firmada` es el
+-- sha256 del evento y de lo que sí va firmado (NOTIFY_OUT_END: internal +
+-- destination + call_start; NOTIFY_END: caller_id + called_did + call_start).
+-- ADD COLUMN aparte del CREATE TABLE: así entra también donde ya se pasó esta
+-- migración con su número antiguo (249). Parcial: las filas de antes, sin huella.
+ALTER TABLE llamadas ADD COLUMN IF NOT EXISTS huella_firmada VARCHAR(64);
+CREATE UNIQUE INDEX IF NOT EXISTS uq_llamadas_huella_firmada
+    ON llamadas (huella_firmada) WHERE huella_firmada IS NOT NULL;
 CREATE INDEX IF NOT EXISTS idx_llamadas_campus_inicio  ON llamadas (project_id, inicio);
 CREATE INDEX IF NOT EXISTS idx_llamadas_gestora_inicio ON llamadas (user_id, inicio);
 CREATE INDEX IF NOT EXISTS idx_llamadas_lead           ON llamadas (lead_id);

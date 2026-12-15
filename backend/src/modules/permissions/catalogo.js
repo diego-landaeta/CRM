@@ -135,7 +135,7 @@ export const SECCIONES = [
         // (`integrations.edit`) y el reporte va con Reportes (`reports.mis_informes`).
         clave: 'zadarma', nombre: 'Llamadas (Zadarma)', acciones: [
           a('llamar', 'Llamar con Zadarma', 'Llamar a sus prospectos por la centralita, con su extensión; la llamada se apunta sola al colgar.', TODOS,
-            { nunca: ['tutor', 'colaborador'] }),
+            { nunca: ['tutor', 'colaborador', 'tutor_redactor'] }),
         ],
       },
       {

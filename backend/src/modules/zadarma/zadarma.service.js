@@ -1,5 +1,6 @@
 import * as model from './zadarma.model.js';
-import { pedirCallback, firmaDelAvisoValida } from './zadarma.client.js';
+import { pedirCallback, firmaDelAvisoValida, huellaDelAviso } from './zadarma.client.js';
+import { explicarPermisosRecordados } from '../permissions/permissions.service.js';
 import { addInteraction } from '../leads/lead.service.js';
 import { AppError } from '../../shared/utils/AppError.js';
 import { logger } from '../../shared/utils/logger.js';
@@ -163,6 +164,7 @@ export async function registrarAviso(cuerpo, firma) {
     grabada,
     callIdWithRec: cuerpo.call_id_with_rec ? String(cuerpo.call_id_with_rec).slice(0, 120) : null,
     pbxCallId: pbxCallId.slice(0, 120),
+    huellaFirmada: huellaDelAviso(cuerpo),
   });
   if (!guardada) return { duplicada: true };
 
@@ -186,6 +188,24 @@ export async function registrarAviso(cuerpo, firma) {
     }
   }
   return { llamadaId: guardada.id, leadId: lead?.leadId || null, userId: gestora?.userId || null, interaccionId };
+}
+
+// ─── Extensiones ───────────────────────────────────────────────────────────
+
+/**
+ * Las personas del campus a las que se les puede dar extensión: quien tenga el
+ * permiso `zadarma.llamar` (su rol, un rol a medida o una excepción suya), y
+ * quien ya tenga una aunque lo haya perdido, para poder quitársela.
+ */
+export async function extensionesDelCampus(projectId) {
+  const personas = await model.personasDelCampus(projectId);
+  const out = [];
+  for (const p of personas) {
+    if (p.extension) { out.push(p); continue; }
+    const e = await explicarPermisosRecordados(p.user_id);
+    if (e?.mapa?.['zadarma.llamar'] === true) out.push(p);
+  }
+  return out;
 }
 
 // ─── Reporte ───────────────────────────────────────────────────────────────

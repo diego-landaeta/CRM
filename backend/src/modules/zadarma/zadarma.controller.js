@@ -41,7 +41,7 @@ export async function reporte(req, res, next) {
 // GET /api/zadarma/extensiones?projectId=N  (el campus ya comprobado por projectAccess)
 export async function extensiones(req, res, next) {
   try {
-    res.json({ success: true, data: await model.extensionesDelCampus(req.projectId) });
+    res.json({ success: true, data: await service.extensionesDelCampus(req.projectId) });
   } catch (err) { next(err); }
 }
 
@@ -57,7 +57,7 @@ export async function guardarExtensiones(req, res, next) {
       throw new AppError('Alguna de esas personas no está en este campus.', 400, 'FUERA_DEL_CAMPUS', { user_ids: fuera });
     }
     await client.query('COMMIT');
-    res.json({ success: true, data: await model.extensionesDelCampus(req.projectId) });
+    res.json({ success: true, data: await service.extensionesDelCampus(req.projectId) });
   } catch (err) {
     await client.query('ROLLBACK').catch(() => {});
     if (err.code === '23505') {

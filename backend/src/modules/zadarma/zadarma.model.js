@@ -128,14 +128,17 @@ export async function apuntarPedida({ projectId, leadId, userId, extension, nume
 
 // ─── Extensiones (las edita el admin desde Integraciones) ──────────────────
 
-/** Las personas de un campus que pueden llamar, con su extensión. */
-export async function extensionesDelCampus(projectId) {
+/**
+ * Las personas activas de un campus, con su extensión. Quién PUEDE llamar no se
+ * decide aquí por el rol: lo filtra el servicio con el permiso `zadarma.llamar`
+ * (revisión de Diego del 10/11: un rol a medida con el permiso no salía).
+ */
+export async function personasDelCampus(projectId) {
   const { rows } = await query(
     `SELECT u.id AS user_id, u.nombre, u.role, up.zadarma_extension AS extension
        FROM user_projects up
        JOIN users u ON u.id = up.user_id
       WHERE up.project_id = $1 AND up.active AND u.active
-        AND u.role IN ('gestor', 'admin', 'project_manager', 'soporte', 'superadmin')
       ORDER BY (up.zadarma_extension IS NULL), u.nombre`,
     [projectId]
   );
@@ -240,17 +243,19 @@ export async function leadDeLaLlamada({ cola9, userId, projectIds, inicio, zonaH
 /**
  * Guarda la llamada. Si ese `pbx_call_id` ya estaba, no hace nada y devuelve
  * null: es el mismo aviso repetido (Zadarma reintenta si no contestamos a
- * tiempo).
+ * tiempo). Lo mismo si ya estaba su `huella_firmada`: el mismo aviso firmado
+ * reenviado con otro `pbx_call_id` (que Zadarma no firma) tampoco suma.
+ * Sin destino en el ON CONFLICT: vale cualquiera de los dos índices únicos.
  */
 export async function guardarLlamada(l) {
   const { rows } = await query(
     `INSERT INTO llamadas (project_id, lead_id, user_id, extension, numero, direccion, inicio,
-                           duracion_seg, contestada, estado, grabada, call_id_with_rec, pbx_call_id)
-     VALUES ($1, $2, $3, $4, $5, $6, ($7::timestamp AT TIME ZONE $8), $9, $10, $11, $12, $13, $14)
-     ON CONFLICT (pbx_call_id) DO NOTHING
+                           duracion_seg, contestada, estado, grabada, call_id_with_rec, pbx_call_id, huella_firmada)
+     VALUES ($1, $2, $3, $4, $5, $6, ($7::timestamp AT TIME ZONE $8), $9, $10, $11, $12, $13, $14, $15)
+     ON CONFLICT DO NOTHING
      RETURNING id, inicio`,
     [l.projectId, l.leadId, l.userId, l.extension, l.numero, l.direccion, l.inicio, l.zonaHoraria,
-     l.duracion, l.contestada, l.estado, l.grabada, l.callIdWithRec, l.pbxCallId]
+     l.duracion, l.contestada, l.estado, l.grabada, l.callIdWithRec, l.pbxCallId, l.huellaFirmada || null]
   );
   return rows[0] || null;
 }

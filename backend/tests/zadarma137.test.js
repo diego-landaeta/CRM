@@ -142,6 +142,7 @@ afterAll(async () => {
   await q('DELETE FROM lead_steps WHERE lead_id = ANY($1::int[])', [ids.leads]).catch(() => {});
   await q('DELETE FROM leads WHERE id = ANY($1::int[])', [ids.leads]);
   await q('DELETE FROM project_integrations WHERE project_id = ANY($1::int[])', [ids.projects]);
+  await q('DELETE FROM user_permission_overrides WHERE user_id = ANY($1::int[])', [ids.users]);
   await q('DELETE FROM user_projects WHERE user_id = ANY($1::int[])', [ids.users]);
   await q('DELETE FROM users WHERE id = ANY($1::int[])', [ids.users]);
   await q('DELETE FROM projects WHERE id = ANY($1::int[])', [ids.projects]);
@@ -252,6 +253,18 @@ describe('el aviso de fin de llamada (POST /api/zadarma/webhook)', () => {
     expect(contactos[0].nota).toContain('2 min 05 s');
   });
 
+  it('el mismo aviso firmado con otro pbx_call_id (que no va firmado) tampoco suma', async () => {
+    const c = avisoSaliente({ pbx: `${MARCA}-orig`, destino: '34699999992', inicio: '2026-10-16 11:00:00', estado: 'no answer', duracion: 0 });
+    expect((await enviarAviso(c, firmaDe(c))).status).toBe(200);
+    // Reenviado con otro id y otra duración: la firma sigue valiendo, porque no los cubre.
+    const reenviado = { ...c, pbx_call_id: `${MARCA}-otro`, duration: '999' };
+    const r = await enviarAviso(reenviado, firmaDe(reenviado));
+    expect(r.status).toBe(200);
+    expect(r.body.data).toEqual({ duplicada: true });
+    const filas = await q('SELECT pbx_call_id FROM llamadas WHERE pbx_call_id = ANY($1::text[])', [[`${MARCA}-orig`, `${MARCA}-otro`]]);
+    expect(filas.map((f) => f.pbx_call_id)).toEqual([`${MARCA}-orig`]);
+  });
+
   it('una llamada a un número de nadie queda sin lead y sin contacto', async () => {
     const c = avisoSaliente({ pbx: `${MARCA}-2`, destino: '34699999990', estado: 'no answer', duracion: 0 });
     const r = await enviarAviso(c, firmaDe(c));
@@ -269,8 +282,10 @@ describe('el aviso de fin de llamada (POST /api/zadarma/webhook)', () => {
 describe('el reporte por gestora (GET /api/zadarma/reporte)', () => {
   beforeAll(async () => {
     // Dayana: una contestada de 60 s y una no contestada a su prospecto.
-    for (const [pbx, dur, estado] of [[`${MARCA}-d1`, 60, 'answered'], [`${MARCA}-d2`, 0, 'busy']]) {
-      const c = avisoSaliente({ pbx, extension: '102', destino: '34600333444', duracion: dur, estado, inicio: '2026-10-15 12:00:00' });
+    // Cada una a su hora: dos avisos con la misma extensión, número y segundo son
+    // la misma llamada firmada y el segundo no cuenta (huella_firmada).
+    for (const [pbx, dur, estado, hora] of [[`${MARCA}-d1`, 60, 'answered', '12:00:00'], [`${MARCA}-d2`, 0, 'busy', '12:05:00']]) {
+      const c = avisoSaliente({ pbx, extension: '102', destino: '34600333444', duracion: dur, estado, inicio: `2026-10-15 ${hora}` });
       await enviarAviso(c, firmaDe(c)).expect(200);
     }
   });
@@ -366,5 +381,23 @@ describe('extensiones de quien ya no está', () => {
     expect(g.status).toBe(200);
     const [fila] = await q('SELECT zadarma_extension FROM user_projects WHERE user_id = $1 AND project_id = $2', [ENTRA.id, A]);
     expect(fila.zadarma_extension).toBe('110');
+  });
+});
+
+describe('a quién se le puede dar extensión: por el permiso, no por el rol', () => {
+  it('sale quien tiene zadarma.llamar o ya tiene extensión; no, quien no puede llamar', async () => {
+    const TUTORA = await persona('Tutora', 'tutor', [A]);
+    const SIN_PERMISO = await persona('SinPermiso', 'gestor', [A]);
+    const CON_EXT = await persona('ConExt', 'gestor', [A], '111');
+    // Una gestora a la que se le ha quitado el permiso, y otra igual pero con extensión.
+    for (const u of [SIN_PERMISO, CON_EXT]) {
+      await q(`INSERT INTO user_permission_overrides (user_id, resource, action, allowed) VALUES ($1, 'zadarma', 'llamar', false)`, [u.id]);
+    }
+    const r = await request.get(`/api/zadarma/extensiones?projectId=${A}`).set(como(ADMIN));
+    expect(r.status).toBe(200);
+    const salen = r.body.data.map((p) => p.user_id);
+    expect(salen).toEqual(expect.arrayContaining([ANA.id, DAYANA.id, CON_EXT.id]));
+    expect(salen).not.toContain(TUTORA.id);
+    expect(salen).not.toContain(SIN_PERMISO.id);
   });
 });

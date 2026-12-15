@@ -1626,7 +1626,7 @@ lo que pide para tener sentido (editar pide ver).
 
 | Permiso | Clave | Qué deja hacer | De serie | Necesita |
 |---|---|---|---|---|
-| Llamar con Zadarma | `zadarma.llamar` | Llamar a sus prospectos por la centralita, con su extensión; la llamada se apunta sola al colgar. · nunca: Tutor, Colaborador | Admin, Gestora, Soporte, Project manager, Líder de equipo |  |
+| Llamar con Zadarma | `zadarma.llamar` | Llamar a sus prospectos por la centralita, con su extensión; la llamada se apunta sola al colgar. · nunca: Tutor, Colaborador, Tutor redactor | Admin, Gestora, Soporte, Project manager, Líder de equipo |  |
 
 ### Ventas
 

@@ -31,6 +31,7 @@ export default function Llamar({
   nombre,
   apuntada,
   zadarma,
+  apuntarMovil,
   onCerrar,
 }: {
   telefono: string;
@@ -44,9 +45,16 @@ export default function Llamar({
    */
   /** `telefonoFicha`: el teléfono de la ficha, que es al que llama Zadarma (null si no se pudo leer). */
   zadarma?: { leadId: number; projectId: number; telefonoFicha: string | null };
+  /**
+   * Con Zadarma, lo que se marque en el móvil no pasa por la centralita: al
+   * pulsar «Marcar en el móvil» se apunta el intento (primero) y luego se marca.
+   */
+  apuntarMovil?: () => Promise<boolean>;
   onCerrar: () => void;
 }) {
   const [copiado, setCopiado] = useState(false);
+  // null: aún no se ha pulsado «Marcar en el móvil» (solo cuenta con Zadarma).
+  const [movilApuntada, setMovilApuntada] = useState<boolean | null>(null);
 
   useEffect(() => {
     const alPulsar = (e: KeyboardEvent) => { if (e.key === 'Escape') onCerrar(); };
@@ -137,6 +145,13 @@ export default function Llamar({
                   no hacer nada — para eso esta el boton de copiar debajo. */}
               <a
                 href={`tel:${limpio}`}
+                onClick={zadarma && apuntarMovil ? async (e) => {
+                  // El registro PRIMERO y el marcado después, como sin Zadarma:
+                  // `tel:` puede congelar la pestaña en un móvil antes de apuntar.
+                  e.preventDefault();
+                  setMovilApuntada(await apuntarMovil());
+                  window.location.href = `tel:${limpio}`;
+                } : undefined}
                 className={`h-9 px-4 rounded-md text-sm font-medium inline-flex items-center justify-center gap-2 whitespace-nowrap
                            focus:outline-none focus-visible:ring-2 focus-visible:ring-ring ${zadarma
                   // Con Zadarma, el móvil es la segunda salida: un solo botón principal.
@@ -166,9 +181,15 @@ export default function Llamar({
               // Con Zadarma no se apunta el intento: la llamada entra sola al
               // colgar, con su duración. Lo que se marque en el móvil no pasa
               // por la centralita y no llega: se dice.
-              <p className="text-xs text-center text-muted-foreground flex items-center justify-center gap-1.5">
+              <p className={`text-xs text-center flex items-center justify-center gap-1.5 ${
+                movilApuntada === false ? 'text-warning' : 'text-muted-foreground'
+              }`}>
                 <Phone size={12} weight="fill" aria-hidden="true" />
-                Por Zadarma se apunta sola al colgar. Desde el móvil, apúntala tú.
+                {movilApuntada === null
+                  ? 'Por Zadarma se apunta sola al colgar; desde el móvil, se apunta el intento.'
+                  : movilApuntada
+                    ? 'El intento desde el móvil queda apuntado en el historial.'
+                    : 'No se pudo apuntar en el historial — llama igual.'}
               </p>
             ) : (
               <p className={`text-xs text-center flex items-center justify-center gap-1.5 ${

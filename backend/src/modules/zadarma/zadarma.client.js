@@ -80,6 +80,17 @@ export function cadenaDelAviso(cuerpo) {
   }
 }
 
+/**
+ * La huella de lo que va firmado en un aviso: el evento y su cadena firmada, en
+ * sha256. Dos avisos con la misma huella son la misma llamada aunque cambie lo
+ * que Zadarma no firma (`pbx_call_id`, la duración…). null si no se atiende.
+ */
+export function huellaDelAviso(cuerpo) {
+  const cadena = cadenaDelAviso(cuerpo);
+  if (cadena == null) return null;
+  return crypto.createHash('sha256').update(`${cuerpo.event}|${cadena}`, 'utf8').digest('hex');
+}
+
 /** ¿Esta firma la ha hecho quien tiene este secreto? Comparación en tiempo constante. */
 export function firmaDelAvisoValida(cuerpo, firma, secreto) {
   const cadena = cadenaDelAviso(cuerpo);
