@@ -1,21 +1,17 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
-  Key, WarningCircle, Eye, EyeSlash, Plus,
+  Key, WarningCircle, Clock, ShieldCheck, Eye, EyeSlash, Plus,
   ClockCounterClockwise, MagnifyingGlass, EnvelopeSimple, CreditCard, PencilSimple, Trash,
   ChartBar, WhatsappLogo, Cloud, ShoppingBag, Robot, Lightning, Copy,
 } from '@phosphor-icons/react';
 import PageHeader from '@/shared/components/ui/PageHeader';
+import KpiCard from '@/shared/components/ui/KpiCard';
 import EmptyState from '@/shared/components/ui/EmptyState';
 import { toast } from '@/shared/hooks/useToast';
 import usePermission from '@/shared/hooks/usePermission';
 import { credencialesApi, type Credencial, type Hueco } from '../api/credenciales.api';
 import DialogoClave from '../components/DialogoClave';
 import RegistroClaves from '../components/RegistroClaves';
-import { Pantalla } from '@/shared/components/ui/Seccion';
-import { Button } from '@/shared/components/ui/button';
-import Chip from '@/shared/components/ui/Chip';
-import { Tabla, Th, Td, Fila } from '@/shared/components/ui/Tabla';
-import { FranjaCifras, CifraFranja } from '@/shared/components/ui/FranjaCifras';
 
 /**
  * Claves y variables, tarea #80.
@@ -145,9 +141,8 @@ Lo que la use dejara de funcionar en cuanto se despliegue. ¿Seguir?`)) return;
 
   const sinUsar = claves.filter((c) => olvidada(c.last_used_at)).length;
 
-  // Rediseño #1441: de borde a borde, sin tarjetas; las cifras en una franja y la tabla con las medidas de todas.
   return (
-    <Pantalla>
+    <div className="space-y-5 pb-8">
       <PageHeader
         title="Claves y variables"
         subtitle={puedeGuardar
@@ -155,34 +150,46 @@ Lo que la use dejara de funcionar en cuanto se despliegue. ¿Seguir?`)) return;
           : 'Qué hay puesto en tus campus y en cada entorno · guardar o ver una clave es de soporte'}
         actions={
           <>
-            <Button variant="ghost" onClick={() => setVerRegistro(true)}>
-              <ClockCounterClockwise size={14} weight="bold" aria-hidden="true" /> Registro
-            </Button>
-            {puedeGuardar && <Button onClick={() => setEditando(null)}>
-              <Plus size={14} weight="bold" aria-hidden="true" /> Añadir clave
-            </Button>}
+            <button
+              onClick={() => setVerRegistro(true)}
+              className="inline-flex items-center gap-1.5 h-9 px-3 rounded-md border border-border bg-card text-sm font-medium hover:bg-muted transition-colors focus:outline-none focus:ring-2 focus:ring-primary/40">
+              <ClockCounterClockwise size={14} weight="bold" /> Registro
+            </button>
+            {puedeGuardar && <button
+              onClick={() => setEditando(null)}
+              className="inline-flex items-center gap-1.5 h-9 px-3 rounded-md bg-primary text-primary-foreground text-sm font-semibold hover:bg-primary/90 transition-colors focus:outline-none focus:ring-2 focus:ring-primary/40">
+              <Plus size={14} weight="bold" /> Añadir clave
+            </button>}
           </>
         }
       />
 
-      <FranjaCifras etiqueta="Las cifras de las claves">
-        <CifraFranja titulo="Claves guardadas" cifra={claves.length} />
-        <CifraFranja titulo="Huecos entre entornos"
-          cifra={<span className={huecos.length > 0 ? 'text-destructive' : undefined}>{huecos.length}</span>} />
-        <CifraFranja titulo="Sin usarse en 90 días" cifra={sinUsar} />
-        <CifraFranja titulo="Proyectos cubiertos" cifra={new Set(claves.map((c) => c.project_id)).size} />
-      </FranjaCifras>
+      <div className="grid grid-cols-2 md:grid-cols-4 gap-3 sm:gap-4">
+        <KpiCard icon={Key} label="Claves guardadas" numericValue={claves.length} />
+        <KpiCard
+          icon={WarningCircle} iconBg="bg-destructive-soft text-destructive-soft-foreground"
+          label="Huecos entre entornos" numericValue={huecos.length}
+        />
+        <KpiCard
+          icon={Clock} iconBg="bg-warning-soft text-warning-soft-foreground"
+          label="Sin usarse en 90 días" numericValue={sinUsar}
+        />
+        <KpiCard
+          icon={ShieldCheck} iconBg="bg-success-soft text-success-soft-foreground"
+          label="Proyectos cubiertos" numericValue={new Set(claves.map((c) => c.project_id)).size}
+        />
+      </div>
 
       {/* El aviso que motivó el ticket: si esto hubiera existido, no se habría
           perdido la mañana buscando en el código por qué no salían los correos. */}
       {huecos.length > 0 && (
-        <div className="flex gap-2.5 border-b border-border bg-warning-soft px-4 py-2.5 text-[13px] text-warning-soft-foreground lg:px-6">
-          <WarningCircle size={16} weight="fill" className="mt-0.5 flex-shrink-0 text-warning" aria-hidden="true" />
+        <div className="flex gap-3 bg-warning-soft border border-warning/30 rounded-lg p-4">
+          <WarningCircle size={20} weight="fill" className="text-warning flex-shrink-0 mt-0.5" />
           <div className="min-w-0">
-            <p className="font-semibold">
+            <p className="font-semibold text-sm text-warning-soft-foreground">
               {huecos.length === 1 ? 'Falta una clave en un entorno' : `Faltan ${huecos.length} claves entre entornos`}
             </p>
-            <p className="mt-0.5 leading-relaxed">
+            <p className="text-sm text-warning-soft-foreground mt-0.5 leading-relaxed">
               {huecos.map((h, i) => (
                 <span key={`${h.service}-${h.project_id}`}>
                   {i > 0 && ' · '}
@@ -196,39 +203,46 @@ Lo que la use dejara de funcionar en cuanto se despliegue. ¿Seguir?`)) return;
         </div>
       )}
 
-      <div className="flex flex-wrap items-center gap-2 border-b border-border px-4 py-2.5 lg:px-6">
-        {(['produccion', 'pruebas', 'todos'] as const).map((e) => (
-          <Chip key={e} activo={entorno === e} aria-pressed={entorno === e} onClick={() => setEntorno(e)}>
-            {e === 'produccion' ? 'Producción' : e === 'pruebas' ? 'Pruebas' : 'Los dos'}
-          </Chip>
-        ))}
-        <div className="relative min-w-[180px] flex-1 sm:max-w-xs">
-          <MagnifyingGlass size={14} className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-tenue" aria-hidden="true" />
+      <div className="flex items-center gap-2 flex-wrap">
+        <div className="inline-flex bg-muted rounded-lg p-0.5 gap-0.5">
+          {(['produccion', 'pruebas', 'todos'] as const).map((e) => (
+            <button
+              key={e} onClick={() => setEntorno(e)}
+              className={`h-8 px-3 rounded-md text-[13px] font-semibold transition-colors ${
+                entorno === e ? 'bg-card text-foreground shadow-sm' : 'text-muted-foreground hover:text-foreground'}`}
+            >
+              {e === 'produccion' ? 'Producción' : e === 'pruebas' ? 'Pruebas' : 'Los dos'}
+            </button>
+          ))}
+        </div>
+        <div className="relative flex-1 min-w-[180px]">
+          <MagnifyingGlass size={16} className="absolute left-3 top-2.5 text-muted-foreground" />
           <input
             type="search" value={busca} onChange={(e) => setBusca(e.target.value)}
             placeholder="Buscar por servicio o proyecto…"
-            className="h-8 w-full rounded-[7px] border border-border bg-card pl-8 pr-2.5 text-[13px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/40"
+            className="w-full h-9 pl-9 pr-3 rounded-md border border-border bg-card text-sm
+                       focus:outline-none focus:ring-2 focus:ring-primary/40"
           />
         </div>
       </div>
 
-      <div className="border-b border-border bg-card">
+      <div className="bg-card border border-border rounded-lg overflow-hidden">
         {cargando ? (
           <p className="p-8 text-center text-sm text-muted-foreground">Cargando…</p>
         ) : !mostradas.length ? (
           <EmptyState icon={Key} title="Ninguna clave guardada aquí"
             description="Las que están en el .env de cada servidor no salen todavía en este panel." />
         ) : (
-          <Tabla>
-            <thead>
-              <tr>
-                <Th>Servicio</Th>
-                <Th>Proyecto</Th>
-                <Th>Entorno</Th>
-                <Th>Valor</Th>
-                <Th>Quién y cuándo</Th>
-                <Th>Último uso</Th>
-                <Th><span className="sr-only">Acciones</span></Th>
+          <table className="w-full text-sm">
+            <thead className="bg-muted/50">
+              <tr className="text-[11px] uppercase text-muted-foreground">
+                <th className="text-left font-bold px-4 py-2.5">Servicio</th>
+                <th className="text-left font-bold px-4 py-2.5">Proyecto</th>
+                <th className="text-left font-bold px-4 py-2.5">Entorno</th>
+                <th className="text-left font-bold px-4 py-2.5">Valor</th>
+                <th className="text-left font-bold px-4 py-2.5">Quién y cuándo</th>
+                <th className="text-left font-bold px-4 py-2.5">Último uso</th>
+                <th className="px-4 py-2.5"></th>
               </tr>
             </thead>
             <tbody>
@@ -236,80 +250,83 @@ Lo que la use dejara de funcionar en cuanto se despliegue. ¿Seguir?`)) return;
                 const { Icon, color, que } = deServicio(c.service);
                 const abierta = visible?.id === c.id;
                 return (
-                  <Fila key={c.id}>
-                    <Td className="h-12">
-                      <div className="flex min-w-0 items-center gap-2.5">
-                        <div className={`flex h-7 w-7 flex-shrink-0 items-center justify-center rounded-[7px] ${color}`}>
-                          <Icon size={15} weight="regular" aria-hidden="true" />
+                  <tr key={c.id} className="border-b border-border last:border-0 hover:bg-muted/30 transition-colors">
+                    <td className="px-4 py-3">
+                      <div className="flex items-center gap-3 min-w-0">
+                        <div className={`w-8 h-8 rounded-md flex items-center justify-center flex-shrink-0 ${color}`}>
+                          <Icon size={16} weight="regular" />
                         </div>
                         <div className="min-w-0">
-                          <p className="truncate font-medium">{NOMBRE[c.service] || c.service}</p>
-                          {que && <p className="truncate text-[12px] text-tenue">{que}</p>}
+                          <p className="font-semibold truncate">{NOMBRE[c.service] || c.service}</p>
+                          {que && <p className="text-xs text-muted-foreground truncate">{que}</p>}
                         </div>
                       </div>
-                    </Td>
-                    <Td>{c.project_nombre || <span className="text-tenue">— global</span>}</Td>
-                    <Td>
-                      <span className={`inline-flex h-[22px] items-center gap-1.5 rounded-[6px] px-2 text-[12px] font-medium ${
+                    </td>
+                    <td className="px-4 py-3">{c.project_nombre || <span className="text-muted-foreground">— global</span>}</td>
+                    <td className="px-4 py-3">
+                      <span className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-semibold ${
                         c.entorno === 'produccion'
                           ? 'bg-primary/10 text-primary'
                           : 'bg-secondary text-secondary-foreground'}`}>
                         {c.entorno === 'produccion' ? 'Producción' : 'Pruebas'}
                       </span>
-                    </Td>
-                    <Td className="whitespace-normal">
-                      <code className="break-all text-[13px] text-muted-foreground">
+                    </td>
+                    <td className="px-4 py-3">
+                      <code className="text-[13px] text-muted-foreground break-all">
                         {abierta ? visible.value : `••••${c.cola || '····'}`}
                       </code>
                       {abierta && (
                         <button
                           onClick={() => { navigator.clipboard?.writeText(visible.value); toast({ title: 'Copiada al portapapeles' }); }}
                           aria-label="Copiar la clave"
-                          className="ml-2 align-middle text-muted-foreground hover:text-foreground"
+                          className="ml-2 text-muted-foreground hover:text-foreground align-middle"
                         ><Copy size={14} weight="bold" /></button>
                       )}
-                    </Td>
-                    <Td>
+                    </td>
+                    <td className="px-4 py-3">
                       <p className="text-[13px]">{c.puesta_por || '—'}</p>
-                      <p className="text-[12px] text-tenue">{hace(c.updated_at)}</p>
-                    </Td>
-                    <Td className={`text-[12.5px] ${olvidada(c.last_used_at) ? 'font-medium text-warning' : 'text-muted-foreground'}`}>
+                      <p className="text-xs text-muted-foreground">{hace(c.updated_at)}</p>
+                    </td>
+                    <td className={`px-4 py-3 text-xs ${olvidada(c.last_used_at) ? 'text-warning font-semibold' : 'text-muted-foreground'}`}>
                       {hace(c.last_used_at)}
-                    </Td>
-                    <Td>
-                      <div className="flex justify-end gap-0.5">
-                        {puedeRevelar && <Button
-                          variant="ghost" size="sm"
+                    </td>
+                    <td className="px-4 py-3">
+                      <div className="flex justify-end">
+                        {puedeRevelar && <button
                           onClick={() => ver(c.id)}
                           aria-label={abierta ? 'Ocultar la clave' : 'Ver la clave entera'}
-                          className="text-primary hover:text-primary"
+                          className="inline-flex items-center gap-1.5 h-8 px-2.5 rounded-md border border-primary/20
+                                     bg-primary/5 text-primary text-xs font-semibold hover:bg-primary/10 transition-colors
+                                     focus:outline-none focus:ring-2 focus:ring-primary/40"
                         >
                           {abierta ? <EyeSlash size={14} weight="bold" /> : <Eye size={14} weight="bold" />}
                           {abierta ? 'Ocultar' : 'Ver'}
-                        </Button>}
-                        {puedeGuardar && <Button
-                          variant="ghost" size="icon"
+                        </button>}
+                        {puedeGuardar && <button
                           onClick={() => setEditando(c)}
                           aria-label={`Cambiar la clave de ${NOMBRE[c.service] || c.service}`}
-                          className="h-7 w-7"
-                        ><PencilSimple size={14} weight="bold" /></Button>}
-                        {puedeGuardar && <Button
-                          variant="ghost" size="icon"
+                          className="inline-flex items-center justify-center w-8 h-8 rounded-md border border-border
+                                     bg-card text-muted-foreground hover:text-foreground hover:bg-muted transition-colors
+                                     focus:outline-none focus:ring-2 focus:ring-primary/40"
+                        ><PencilSimple size={14} weight="bold" /></button>}
+                        {puedeGuardar && <button
                           onClick={() => borrar(c)}
                           aria-label={`Borrar la clave de ${NOMBRE[c.service] || c.service}`}
-                          className="h-7 w-7 hover:bg-destructive-soft hover:text-destructive"
-                        ><Trash size={14} weight="bold" /></Button>}
+                          className="inline-flex items-center justify-center w-8 h-8 rounded-md border border-border
+                                     bg-card text-muted-foreground hover:text-destructive hover:border-destructive/30
+                                     transition-colors focus:outline-none focus:ring-2 focus:ring-destructive/40"
+                        ><Trash size={14} weight="bold" /></button>}
                       </div>
-                    </Td>
-                  </Fila>
+                    </td>
+                  </tr>
                 );
               })}
             </tbody>
-          </Tabla>
+          </table>
         )}
       </div>
 
-      <p className="px-4 py-2.5 text-[12.5px] leading-relaxed text-muted-foreground lg:px-6">
+      <p className="text-xs text-muted-foreground leading-relaxed">
         El listado nunca trae el valor: solo los cuatro últimos caracteres. Pulsar <strong>Ver</strong> es
         otra llamada y <strong>queda registrada</strong> — quién lo miró y cuándo.
       </p>
@@ -322,6 +339,6 @@ Lo que la use dejara de funcionar en cuanto se despliegue. ¿Seguir?`)) return;
         />
       )}
       {verRegistro && <RegistroClaves onCerrar={() => setVerRegistro(false)} />}
-    </Pantalla>
+    </div>
   );
 }

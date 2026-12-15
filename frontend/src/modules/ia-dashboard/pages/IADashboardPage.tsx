@@ -3,17 +3,14 @@ import { useAuth } from '@/contexts/AuthContext';
 import { Link, Navigate } from 'react-router-dom';
 import PageHeader from '@/shared/components/ui/PageHeader';
 import EmptyState from '@/shared/components/ui/EmptyState';
-import { Pantalla, Seccion, SeccionesLadoALado } from '@/shared/components/ui/Seccion';
-import { FranjaCifras, CifraFranja } from '@/shared/components/ui/FranjaCifras';
-import { Button } from '@/shared/components/ui/button';
 import { useStripeMonitor } from '../hooks/useStripeMonitor';
 import MetricLabel from '@/shared/components/ui/MetricLabel';
 import PorQueSeVan from '../components/PorQueSeVan';
 import { PROYECTOS_IA } from '@/shared/lib/proyectosIA';
 import useCountUp from '@/shared/hooks/useCountUp';
 import {
-  ArrowUp, ArrowDown,
-  WarningCircle, CreditCard, Robot, ArrowRight,
+  CurrencyEur, Users, TrendDown, ArrowUp, ArrowDown,
+  WarningCircle, CreditCard, Robot, ArrowRight, type Icon,
 } from '@phosphor-icons/react';
 import {
   ResponsiveContainer, LineChart, Line, BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ReferenceLine,
@@ -53,21 +50,19 @@ export default function IADashboardPage() {
   const isIaProject = activeProject?.type === 'ia';
   const hasData = metrics && metrics.mrr > 0;
 
-  // Rediseño #1441: de borde a borde, sin tarjetas. Cifras en franja y gráficas en
-  // secciones, dos a dos en el PC.
   return (
-    <Pantalla>
+    <div className="space-y-6 pb-8">
       <PageHeader
         title="Dashboard IA"
         subtitle={activeProject ? `${activeProject.nombre} — Stripe SaaS Monitor` : 'Selecciona un proyecto IA'}
       />
 
       {!activeProject ? (
-        <div className="border-b border-border bg-card">
+        <div className="bg-card border border-border rounded-lg">
           <EmptyState icon={Robot} title="Sin proyecto" description="Elige un proyecto IA del selector lateral" />
         </div>
       ) : !isIaProject && !loading ? (
-        <div className="border-b border-border bg-card">
+        <div className="bg-card border border-border rounded-lg">
           <EmptyState
             icon={Robot}
             title="Proyecto no IA"
@@ -75,37 +70,38 @@ export default function IADashboardPage() {
           />
         </div>
       ) : error ? (
-        <div className="border-b border-border bg-card px-4 py-8 text-center text-sm lg:px-6">
-          <WarningCircle size={24} className="text-destructive mx-auto mb-2" weight="regular" aria-hidden="true" />
+        <div className="p-8 text-center text-sm bg-card border border-border rounded-lg">
+          <WarningCircle size={28} className="text-destructive mx-auto mb-2" weight="regular" />
           <p className="text-destructive font-semibold mb-1">No se pudieron cargar las metricas</p>
-          <p className="text-[12.5px] text-muted-foreground">{error}</p>
+          <p className="text-xs text-muted-foreground">{error}</p>
         </div>
       ) : loading ? (
-        <div className="grid grid-cols-2 border-b border-border md:grid-cols-4" aria-busy="true">
-          {[1, 2, 3, 4].map(i => <div key={i} className="h-[86px] animate-pulse border-r border-border/60 bg-muted/40 last:border-r-0" />)}
+        <div className="grid grid-cols-2 md:grid-cols-4 gap-3 sm:gap-4">
+          {[1, 2, 3, 4].map(i => <div key={i} className="h-32 bg-muted/50 rounded-lg animate-pulse" />)}
         </div>
       ) : !hasData ? (
         /* Dos razones distintas para no tener datos, y hasta ahora se decian
            igual: «no esta conectado todavia» y «esta conectado y no hay
            cobros». La primera tiene algo que hacer y la segunda no, asi que
            juntarlas dejaba al que mira sin saber si esperar o actuar. */
-        <div className="border-b border-border bg-card px-4 py-8 text-center lg:px-6">
-          <CreditCard size={28} className="mx-auto text-muted-foreground mb-3" weight="regular" aria-hidden="true" />
+        <div className="bg-card border border-border rounded-lg p-8 text-center">
+          <CreditCard size={32} className="mx-auto text-muted-foreground mb-3" weight="regular" />
           {metrics?.api_configured === false ? (
             <>
               <p className="font-semibold text-sm">{activeProject.nombre} todavía no está conectado a Stripe</p>
-              <p className="mx-auto mt-2 max-w-md text-[13px] text-muted-foreground">
+              <p className="mx-auto mt-2 max-w-md text-xs text-muted-foreground">
                 Falta su clave. Se pega en Integraciones con este proyecto elegido: al guardarla
                 solo se valida y se cifra, no se descarga nada todavía. Vale una clave
                 <strong> restringida</strong> de solo lectura — es mejor que la secreta, porque
                 con ella no se puede cobrar.
               </p>
-              <Button asChild className="mt-4">
-                <Link to="/finanzas/integraciones">
-                  Ir a Integraciones <ArrowRight size={14} weight="bold" aria-hidden="true" />
-                </Link>
-              </Button>
-              <p className="mt-3 text-[12px] text-muted-foreground">
+              <Link
+                to="/finanzas/integraciones"
+                className="mt-4 inline-flex h-9 items-center gap-1.5 rounded-md bg-primary px-3 text-sm font-semibold text-primary-foreground hover:bg-primary/90"
+              >
+                Ir a Integraciones <ArrowRight size={14} weight="bold" />
+              </Link>
+              <p className="mt-3 text-[11px] text-muted-foreground">
                 Antes de conectarlo, comprueba la <strong>fecha de corte</strong>: lo cobrado antes
                 de esa fecha no entra, y si no se pone, manda el día de alta del proyecto.
               </p>
@@ -113,13 +109,13 @@ export default function IADashboardPage() {
           ) : (
             <>
               <p className="font-semibold text-sm">Conectado, pero sin cobros todavía</p>
-              <p className="mx-auto mt-2 max-w-md text-[13px] text-muted-foreground">
+              <p className="mx-auto mt-2 max-w-md text-xs text-muted-foreground">
                 La clave de {activeProject.nombre} está guardada y responde. Aún no hay
                 suscripciones ni cobros posteriores a su fecha de corte — en cuanto entre el
                 primero, esto se llena solo.
               </p>
               {metrics?.warning && (
-                <p className="mx-auto mt-3 max-w-md rounded-[7px] bg-warning-soft px-2.5 py-2 text-[12.5px] text-warning-soft-foreground">
+                <p className="mx-auto mt-3 max-w-md rounded-md border border-warning/30 bg-warning-soft p-2 text-[11px] text-warning-soft-foreground">
                   {metrics.warning}
                 </p>
               )}
@@ -128,9 +124,10 @@ export default function IADashboardPage() {
         </div>
       ) : (
         <>
-          {/* Cifras principales */}
-          <FranjaCifras etiqueta="Las cifras de Stripe">
+          {/* KPI cards principales */}
+          <div className="grid grid-cols-2 md:grid-cols-4 gap-3 sm:gap-4">
             <KpiHero
+              icon={CurrencyEur}
               label="MRR actual"
               term="MRR"
               numericValue={metrics.mrr}
@@ -139,6 +136,7 @@ export default function IADashboardPage() {
               tone="primary"
             />
             <KpiHero
+              icon={Users}
               label="Suscripciones activas"
               numericValue={metrics.activeSubs}
               format={fmtNum}
@@ -146,6 +144,7 @@ export default function IADashboardPage() {
               tone="success"
             />
             <KpiHero
+              icon={TrendDown}
               label="Churn rate mensual"
               term="Churn"
               numericValue={metrics.churnRate}
@@ -154,37 +153,53 @@ export default function IADashboardPage() {
               tone={metrics.churnRate > 5 ? 'destructive' : 'default'}
             />
             <KpiHero
+              icon={WarningCircle}
               label="Cobros fallidos"
               numericValue={metrics.failedPayments}
               format={fmtNum}
               tone={metrics.failedPayments > 0 ? 'warning' : 'default'}
             />
-          </FranjaCifras>
+          </div>
 
-          {/* Movimientos del mes */}
-          <FranjaCifras etiqueta="Los movimientos del mes">
-            <CifraFranja
-              titulo={<span className="inline-flex items-center gap-1"><ArrowUp size={12} weight="bold" className="text-success" aria-hidden="true" />Nuevas suscripciones (mes)</span>}
-              cifra={<span className="text-success">+{metrics.newSubs}</span>}
-            />
-            <CifraFranja
-              titulo={<span className="inline-flex items-center gap-1"><ArrowDown size={12} weight="bold" className="text-destructive" aria-hidden="true" />Cancelaciones (mes)</span>}
-              cifra={<span className="text-destructive">−{metrics.cancelledSubs}</span>}
-            />
-          </FranjaCifras>
+          {/* Movimientos del mes (cards secundarias) */}
+          <div className="grid grid-cols-2 md:grid-cols-2 gap-3 sm:gap-4">
+            <div className="bg-card p-5 rounded-lg border border-border">
+              <div className="flex items-center gap-3 mb-2">
+                <div className="w-9 h-9 rounded-md bg-success-soft text-success-soft-foreground flex items-center justify-center">
+                  <ArrowUp size={18} weight="bold" />
+                </div>
+                <div>
+                  <p className="text-xs text-muted-foreground">Nuevas suscripciones (mes)</p>
+                  <p className="text-2xl font-semibold tabular-nums text-success">+{metrics.newSubs}</p>
+                </div>
+              </div>
+            </div>
+            <div className="bg-card p-5 rounded-lg border border-border">
+              <div className="flex items-center gap-3 mb-2">
+                <div className="w-9 h-9 rounded-md bg-destructive-soft text-destructive-soft-foreground flex items-center justify-center">
+                  <ArrowDown size={18} weight="bold" />
+                </div>
+                <div>
+                  <p className="text-xs text-muted-foreground">Cancelaciones (mes)</p>
+                  <p className="text-2xl font-semibold tabular-nums text-destructive">−{metrics.cancelledSubs}</p>
+                </div>
+              </div>
+            </div>
+          </div>
 
-          {/* Gráficas: MRR + Churn */}
-          <SeccionesLadoALado>
+          {/* Charts: MRR + Churn */}
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
             {/* MRR evolution */}
-            <Seccion
-              titulo="Evolucion MRR"
-              detalle="Últimos 12 meses"
-              accion={mrrDelta && (
-                <span className={`text-[12.5px] font-semibold ${mrrDelta.growing ? 'text-success' : 'text-destructive'}`}>
-                  {mrrDelta.growing ? '↑' : '↓'} {Math.abs(mrrDelta.pct)}% vs mes anterior
-                </span>
-              )}
-            >
+            <div className="bg-card border border-border rounded-lg p-5">
+              <div className="flex items-baseline justify-between mb-1 gap-3">
+                <h3 className="font-semibold">Evolucion MRR</h3>
+                {mrrDelta && (
+                  <span className={`text-xs font-semibold ${mrrDelta.growing ? 'text-success' : 'text-destructive'}`}>
+                    {mrrDelta.growing ? '↑' : '↓'} {Math.abs(mrrDelta.pct)}% vs mes anterior
+                  </span>
+                )}
+              </div>
+              <p className="text-xs text-muted-foreground mb-4">Últimos 12 meses</p>
               <ResponsiveContainer width="100%" height={220} minHeight={200}>
                 <LineChart data={metrics.evolution12Months} margin={{ top: 5, right: 12, left: 0, bottom: 5 }}>
                   <CartesianGrid strokeDasharray="2 4" stroke="#f3f4f6" />
@@ -198,18 +213,19 @@ export default function IADashboardPage() {
                   <Line type="monotone" dataKey="mrr" name="MRR" stroke="#3b82f6" strokeWidth={2} dot={{ fill: '#3b82f6', r: 3 }} activeDot={{ r: 5 }} />
                 </LineChart>
               </ResponsiveContainer>
-            </Seccion>
+            </div>
 
             {/* Churn rate evolution */}
-            <Seccion
-              titulo={<MetricLabel term="Churn">Churn rate mensual</MetricLabel>}
-              detalle="Tendencia de cancelaciones"
-              accion={churnTrend && (
-                <span className={`text-[12.5px] font-semibold ${churnTrend.improving ? 'text-success' : 'text-destructive'}`}>
-                  {churnTrend.improving ? '↓' : '↑'} {Math.abs(churnTrend.delta)} pp vs mes ant.
-                </span>
-              )}
-            >
+            <div className="bg-card border border-border rounded-lg p-5">
+              <div className="flex items-baseline justify-between mb-1 gap-3">
+                <h3 className="font-semibold"><MetricLabel term="Churn">Churn rate mensual</MetricLabel></h3>
+                {churnTrend && (
+                  <span className={`text-xs font-semibold ${churnTrend.improving ? 'text-success' : 'text-destructive'}`}>
+                    {churnTrend.improving ? '↓' : '↑'} {Math.abs(churnTrend.delta)} pp vs mes ant.
+                  </span>
+                )}
+              </div>
+              <p className="text-xs text-muted-foreground mb-4">Tendencia de cancelaciones</p>
               <ResponsiveContainer width="100%" height={220} minHeight={200}>
                 <BarChart data={metrics.evolution12Months} margin={{ top: 5, right: 12, left: 0, bottom: 5 }}>
                   <CartesianGrid strokeDasharray="2 4" stroke="#f3f4f6" />
@@ -225,11 +241,13 @@ export default function IADashboardPage() {
                   <Bar dataKey="churnRate" name="Churn" fill="#ef4444" radius={[3, 3, 0, 0]} maxBarSize={28} />
                 </BarChart>
               </ResponsiveContainer>
-            </Seccion>
-          </SeccionesLadoALado>
+            </div>
+          </div>
 
           {/* Chart Subs activas evolution */}
-          <Seccion titulo="Suscripciones activas" detalle="Acumulado mensual de subs activas">
+          <div className="bg-card border border-border rounded-lg p-5">
+            <h3 className="font-semibold mb-1">Suscripciones activas</h3>
+            <p className="text-xs text-muted-foreground mb-4">Acumulado mensual de subs activas</p>
             <ResponsiveContainer width="100%" height={200} minHeight={180}>
               <LineChart data={metrics.evolution12Months} margin={{ top: 5, right: 12, left: 0, bottom: 5 }}>
                 <CartesianGrid strokeDasharray="2 4" stroke="#f3f4f6" />
@@ -243,28 +261,24 @@ export default function IADashboardPage() {
                 <Line type="monotone" dataKey="activeSubs" name="Subs activas" stroke="#10b981" strokeWidth={2} dot={{ fill: '#10b981', r: 3 }} />
               </LineChart>
             </ResponsiveContainer>
-          </Seccion>
+          </div>
 
           {/* Por que se van (#44). Va al final y no arriba: primero se mira
               cuanto entra, y esto explica lo que se pierde. Solo en pruebas. */}
-          {PROYECTOS_IA && (
-            // Como en Contabilidad: el bloque con su relleno; sin bajas no pinta nada.
-            <div className="border-b border-border px-4 py-4 empty:hidden lg:px-6">
-              <PorQueSeVan
-                datos={metrics.porQueSeVan}
-                comentarios={metrics.comentariosDeBaja}
-              />
-            </div>
-          )}
+          {PROYECTOS_IA && <PorQueSeVan
+            datos={metrics.porQueSeVan}
+            comentarios={metrics.comentariosDeBaja}
+          />}
         </>
       )}
-    </Pantalla>
+    </div>
   );
 }
 
 type Tone = 'primary' | 'success' | 'warning' | 'destructive' | 'default';
 
 interface KpiHeroProps {
+  icon: Icon;
   label: string;
   term?: string;
   value?: string | number;
@@ -274,16 +288,14 @@ interface KpiHeroProps {
   tone?: Tone;
 }
 
-/** Una cifra de la franja, con su número animado y la variación del mes. */
-function KpiHero({ label, term, value, numericValue, format, delta, tone = 'default' }: KpiHeroProps) {
-  // Rediseño #1441: el tono ya no pinta un icono; colorea la cifra si es un aviso.
-  const colorCifra = {
-    primary: undefined,
-    success: undefined,
-    warning: 'text-warning',
-    destructive: 'text-destructive',
-    default: undefined,
-  }[tone];
+function KpiHero({ icon: Icon, label, term, value, numericValue, format, delta, tone = 'default' }: KpiHeroProps) {
+  const iconBg = {
+    primary: 'bg-primary/10 text-primary',
+    success: 'bg-success-soft text-success-soft-foreground',
+    warning: 'bg-warning-soft text-warning-soft-foreground',
+    destructive: 'bg-destructive-soft text-destructive-soft-foreground',
+    default: 'bg-muted text-muted-foreground',
+  }[tone] || 'bg-muted text-muted-foreground';
 
   const useAnimation = typeof numericValue === 'number' && Number.isFinite(numericValue);
   const animated = useCountUp(useAnimation ? numericValue : 0);
@@ -292,15 +304,22 @@ function KpiHero({ label, term, value, numericValue, format, delta, tone = 'defa
     : value;
 
   return (
-    <CifraFranja
-      titulo={term ? <MetricLabel term={term}>{label}</MetricLabel> : label}
-      cifra={<span className={colorCifra}>{display}</span>}
-      detalle={delta && (
-        <span className={`inline-flex items-center gap-0.5 font-medium ${delta.growing ? 'text-success' : 'text-destructive'}`}>
-          {delta.growing ? <ArrowUp size={11} weight="bold" aria-hidden="true" /> : <ArrowDown size={11} weight="bold" aria-hidden="true" />}
-          {Math.abs(delta.pct)}{delta.suffix || '%'}
-        </span>
-      )}
-    />
+    <div className="bg-card p-5 rounded-lg border border-border">
+      <div className="flex items-center justify-between mb-3">
+        <div className={`w-9 h-9 rounded-md flex items-center justify-center ${iconBg}`}>
+          <Icon size={18} weight="regular" />
+        </div>
+        {delta && (
+          <span className={`text-xs font-semibold inline-flex items-center gap-0.5 ${delta.growing ? 'text-success' : 'text-destructive'}`}> 
+            {delta.growing ? <ArrowUp size={11} weight="bold" /> : <ArrowDown size={11} weight="bold" />}
+            {Math.abs(delta.pct)}{delta.suffix || '%'}
+          </span>
+        )}
+      </div>
+      <p className="text-muted-foreground text-sm">
+        {term ? <MetricLabel term={term}>{label}</MetricLabel> : label}
+      </p>
+      <h3 className="text-2xl font-semibold mt-1 tabular-nums">{display}</h3>
+    </div>
   );
 }

@@ -2,7 +2,6 @@ import { useEffect, useState } from 'react';
 import { Trophy } from '@phosphor-icons/react';
 import client from '@/shared/api/client';
 import { nombreDelRango } from '@/shared/lib/rangosDeFecha';
-import { cn } from '@/shared/lib/utils';
 
 interface Row {
   product_id: number | null;
@@ -107,7 +106,7 @@ export default function TopProductsCard({ projectId, issuerId = null, responsabl
 
   return (
     // `data-recorrido`: el paso «Programas más vendidos» del recorrido de Ventas (#941).
-    <div data-recorrido="programas-mas-vendidos" className={cn('bg-card border border-border rounded-lg p-4', className)}>
+    <div data-recorrido="programas-mas-vendidos" className={`bg-card border border-border rounded-lg p-4 ${className}`}>
       <div className="flex items-center justify-between mb-3">
         <h3 className="text-sm font-semibold flex items-center gap-2">
           <Trophy size={16} weight="duotone" className="text-warning" />

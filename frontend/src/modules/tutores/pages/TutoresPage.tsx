@@ -6,7 +6,6 @@ import { useEscapeKey, useModalAccesible } from '@/shared/hooks/useDialogA11y';
 import { avisoDeLoQueFalta, numerosMalEscritos, type Falta } from '@/shared/lib/loQueFalta';
 import client from '@/shared/api/client';
 import PageHeader from '@/shared/components/ui/PageHeader';
-import { Pantalla } from '@/shared/components/ui/Seccion';
 // El recorrido guiado de la pantalla (#941, tanda F).
 import VerRecorrido from '@/shared/components/ui/VerRecorrido';
 import EmptyState from '@/shared/components/ui/EmptyState';
@@ -496,7 +495,7 @@ export default function TutoresPage() {
   const fila = (t: Tutor) => (
     <button key={t.id} type="button" onClick={() => elegir(t)}
       aria-current={t.id === elegido?.id ? 'true' : undefined}
-      className={`w-full text-left px-4 py-2.5 transition-colors border-l-2 ${
+      className={`w-full text-left px-3 py-2.5 transition-colors border-l-2 ${
         t.id === elegido?.id ? 'bg-primary/10 border-l-primary' : 'hover:bg-muted/50 border-l-transparent'
       }`}>
       <div className="flex items-center justify-between gap-2">
@@ -915,19 +914,16 @@ export default function TutoresPage() {
 
   if (!puede) {
     return (
-      <Pantalla>
-        <p className="px-4 py-10 text-center text-[13px] text-muted-foreground lg:px-6">
-          Esta pantalla es para administradores y gestores de colaboraciones.
-        </p>
-      </Pantalla>
+      <div className="bg-card border border-border rounded-lg p-6 text-center text-sm text-muted-foreground">
+        Esta pantalla es para administradores y gestores de colaboraciones.
+      </div>
     );
   }
 
   return (
     /* El margen de scroll de lo que señala el recorrido (#941, tanda F): que la
-       barra fija de arriba no tape el principio de lo señalado.
-       Rediseño #1441: de borde a borde, sin tarjetas; la lista y la ficha, separadas por una línea. */
-    <Pantalla className="max-sm:[&_[data-recorrido]]:scroll-mt-64">
+       barra fija de arriba no tape el principio de lo señalado. */
+    <div className="space-y-3 [&_[data-recorrido]]:scroll-mt-40 max-sm:[&_[data-recorrido]]:scroll-mt-64">
       <PageHeader
         title="Tutores"
         subtitle={cargando
@@ -940,7 +936,7 @@ export default function TutoresPage() {
             + ' · cobran un porcentaje de lo que se cobra de sus formaciones'
             + (puedeAlta ? '' : ' · no tienes ningún campus en el que dar de alta')}
         actions={(
-          <>
+          <div className="flex flex-wrap items-center gap-2">
             <VerRecorrido id="tutores" listo={!cargando} />
             {/* El campus, dentro de la empresa. Dar de alta o asignar un curso
                 necesita uno concreto —hay que saber en cuál entra y de qué
@@ -951,54 +947,51 @@ export default function TutoresPage() {
                 value={soloCampus ?? ''}
                 onChange={(e) => setSoloCampus(e.target.value ? Number(e.target.value) : null)}
                 aria-label={`Campus de ${activeIssuer.nombre}`}
-                className="h-8 rounded-[7px] border border-border bg-card px-2.5 text-[13px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/40">
+                className="h-9 px-2 rounded-md border border-border bg-card text-sm">
                 <option value="">Todos los campus</option>
                 {campus.map((c) => <option key={c.id} value={c.id}>{c.nombre}</option>)}
               </select>
             )}
             <Button data-recorrido="tutores-nuevo" onClick={abrirAlta} disabled={!puedeAlta}
               title={puedeAlta ? undefined : 'No tienes ningún campus en el que dar de alta'}>
-              <Plus size={15} weight="bold" aria-hidden="true" /> Nuevo tutor
+              <Plus size={15} weight="bold" className="mr-1.5" /> Nuevo tutor
             </Button>
-          </>
+          </div>
         )}
       />
 
-      <div className="grid grid-cols-1 items-stretch border-b border-border lg:grid-cols-[minmax(0,320px)_minmax(0,1fr)]">
-        <div className="border-b border-border bg-card lg:border-b-0 lg:border-r">
-          {/* El buscador, con las medidas del de Cobros. */}
-          <div data-recorrido="tutores-buscar" className="border-b border-border px-4 py-2.5">
-            <div className="relative">
-              <MagnifyingGlass size={16} aria-hidden="true" className="pointer-events-none absolute left-[9px] top-1/2 -translate-y-1/2 text-tenue" />
-              <input autoComplete="off"
-                value={busca}
-                onChange={(e) => setBusca(e.target.value)}
-                placeholder="Buscar tutor por nombre o correo…"
-                aria-label="Buscar tutor"
-                className="h-8 w-full rounded-[7px] border border-border bg-card pl-8 pr-8 text-[13px] placeholder:text-tenue focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/40"
-              />
-              {busca && (
-                <button type="button" onClick={() => setBusca('')} aria-label="Quitar la búsqueda"
-                  className="absolute right-2 top-1/2 -translate-y-1/2 text-tenue hover:text-foreground">
-                  <X size={13} weight="bold" />
-                </button>
-              )}
-            </div>
+      <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,320px)_minmax(0,1fr)] gap-3 items-start">
+        <div className="bg-card border border-border rounded-lg overflow-hidden">
+          <div data-recorrido="tutores-buscar" className="relative border-b border-border">
+            <MagnifyingGlass size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" />
+            <input autoComplete="off"
+              value={busca}
+              onChange={(e) => setBusca(e.target.value)}
+              placeholder="Buscar tutor por nombre o correo…"
+              aria-label="Buscar tutor"
+              className="w-full h-9 pl-9 pr-8 bg-transparent text-sm outline-none"
+            />
+            {busca && (
+              <button type="button" onClick={() => setBusca('')} aria-label="Quitar la búsqueda"
+                className="absolute right-2 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground">
+                <X size={13} weight="bold" />
+              </button>
+            )}
           </div>
-          <label className="flex cursor-pointer items-center gap-2 border-b border-border/60 px-4 py-2 text-[12.5px] text-muted-foreground">
+          <label className="flex items-center gap-2 px-3 py-2 border-b border-border text-xs text-muted-foreground cursor-pointer">
             <input type="checkbox" checked={verRetirados} className="accent-primary"
               onChange={(e) => { setVerRetirados(e.target.checked); setElegido(null); }} />
             Ver también los retirados
           </label>
-          <div data-recorrido="tutores-lista" className="max-h-[calc(100vh-220px)] overflow-y-auto divide-y divide-border/60">
+          <div data-recorrido="tutores-lista" className="max-h-[calc(100vh-268px)] overflow-y-auto divide-y divide-border">
             {falloLista && (
-              <div role="alert" className="space-y-2 bg-destructive-soft px-4 py-3 text-[13px]">
+              <div role="alert" className="px-3 py-3 text-sm space-y-2">
                 <p className="text-destructive font-medium">No se ha podido cargar la lista de tutores.</p>
                 <Button type="button" variant="outline" size="sm" onClick={() => cargar()}>Reintentar</Button>
               </div>
             )}
             {cargando && !falloLista && tutores.length === 0 && (
-              <p className="px-4 py-6 text-center text-[13px] text-muted-foreground">Cargando tutores…</p>
+              <p className="px-3 py-6 text-sm text-muted-foreground text-center">Cargando tutores…</p>
             )}
             {!cargando && !falloLista && tutores.length === 0 && (
               <EmptyState icon={GraduationCap} title="Sin tutores todavía"
@@ -1019,19 +1012,19 @@ export default function TutoresPage() {
                 <>
                   {/* Buscar algo que no está dejaba la lista en blanco. */}
                   {q && tutores.length > 0 && visibles.length === 0 && (
-                    <div className="space-y-2 px-4 py-4 text-[13px] text-muted-foreground">
+                    <div className="px-3 py-4 text-sm text-muted-foreground space-y-2">
                       <p>Ningún tutor coincide con «{busca.trim()}».</p>
                       <Button type="button" variant="outline" size="sm" onClick={() => setBusca('')}>Quitar la búsqueda</Button>
                     </div>
                   )}
                   {hermanos.length > 0 && deAqui.length > 0 && (
-                    <div className="bg-muted/40 px-4 py-1.5 text-xs text-tenue">
+                    <div className="px-3 py-1.5 text-[10px] font-bold uppercase tracking-wider text-muted-foreground bg-muted/40">
                       De este proyecto
                     </div>
                   )}
                   {deAqui.map(fila)}
                   {hermanos.length > 0 && (
-                    <div className="bg-muted/40 px-4 py-1.5 text-xs text-tenue">
+                    <div className="px-3 py-1.5 text-[10px] font-bold uppercase tracking-wider text-muted-foreground bg-muted/40">
                       Otras marcas de la misma sociedad
                     </div>
                   )}
@@ -1043,7 +1036,7 @@ export default function TutoresPage() {
           </div>
         </div>
 
-        <div data-recorrido="tutor-ficha" className="min-w-0 bg-card px-4 py-4 lg:px-6">
+        <div data-recorrido="tutor-ficha" className="bg-card border border-border rounded-lg p-4">
           {!elegido ? (
             <EmptyState icon={GraduationCap} title="Elige un tutor"
               description="Verás sus formaciones, con el porcentaje y desde cuándo cobra cada una." />
@@ -1051,7 +1044,7 @@ export default function TutoresPage() {
             <>
               <div className="flex flex-wrap items-center gap-2 mb-3">
                 <div className="min-w-0">
-                  <p className="truncate text-base font-semibold">{elegido.nombre}</p>
+                  <p className="font-bold truncate">{elegido.nombre}</p>
                   <p className="text-xs text-muted-foreground truncate">
                     {elegido.email}{elegido.dni_nif ? ` · ${elegido.dni_nif}` : ''}
                   </p>
@@ -1104,7 +1097,7 @@ export default function TutoresPage() {
               {/* Lo que señala «Sus formaciones» del recorrido: la tabla o, sin ninguna, el aviso. */}
               <div data-recorrido="tutor-formaciones">
               {estadoColabs === 'cargando' ? (
-                <p className="border-t border-border/60 py-6 text-center text-[13px] text-muted-foreground">Cargando sus formaciones…</p>
+                <p className="py-6 text-sm text-muted-foreground text-center border-t border-border">Cargando sus formaciones…</p>
               ) : estadoColabs === 'fallo' ? (
                 <div role="alert" className="py-4 text-sm space-y-2 border-t border-border">
                   <p className="text-destructive font-medium">No se han podido cargar sus formaciones.</p>
@@ -1115,7 +1108,7 @@ export default function TutoresPage() {
                   description="Mientras no tenga ninguna, no genera comisión."
                   action={<Button variant="outline" onClick={abrirColab}>Añadir la primera</Button>} />
               ) : (
-                <ul role="list" aria-label={`Formaciones de ${elegido.nombre}`} className="divide-y divide-border/60 border-t border-border/60">
+                <ul role="list" aria-label={`Formaciones de ${elegido.nombre}`} className="divide-y divide-border border-t border-border">
                   {/* Una lista y no una tabla (#1392): con ocho columnas no
                       cabía a 1280 px y había que desplazarla para llegar a
                       «Editar». Cada formación en tres renglones: qué es y qué
@@ -1381,7 +1374,7 @@ export default function TutoresPage() {
               )}
 
               <section className="space-y-3">
-                <h3 className="text-tabla text-muted-foreground">Quién es</h3>
+                <h3 className="text-tabla uppercase text-muted-foreground">Quién es</h3>
                 <FilaCampos>
                   <Field label="Nombre y apellidos" required htmlFor="alta-nombre" className="sm:col-span-2">
                     <input autoComplete="off" id="alta-nombre" name="nombre" required autoFocus className={inputClass} />
@@ -1434,7 +1427,7 @@ export default function TutoresPage() {
                   sigue en `marcas`, solo no se ofrece aquí. */}
               {campus.length > 1 && (
                 <section className="space-y-2 border-t border-border pt-4">
-                  <h3 className="text-tabla text-muted-foreground">
+                  <h3 className="text-tabla uppercase text-muted-foreground">
                     En qué marcas da clase
                   </h3>
                   <p className="px-1 text-secundario text-muted-foreground">
@@ -1461,7 +1454,7 @@ export default function TutoresPage() {
 
               <section className="space-y-2 border-t border-border pt-4">
                 <div className="flex items-baseline justify-between gap-2">
-                  <h3 className="text-tabla text-muted-foreground">Sus cursos</h3>
+                  <h3 className="text-tabla uppercase text-muted-foreground">Sus cursos</h3>
                   {cursosAlta.length > 0 && (
                     <span className="text-secundario text-muted-foreground tabular-nums">
                       {cursosAlta.length} {cursosAlta.length === 1 ? 'curso' : 'cursos'}
@@ -1719,6 +1712,6 @@ export default function TutoresPage() {
           </div>
         </div>
       )}
-    </Pantalla>
+    </div>
   );
 }

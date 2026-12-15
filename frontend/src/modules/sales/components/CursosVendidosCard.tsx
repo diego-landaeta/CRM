@@ -3,7 +3,6 @@ import { GraduationCap } from '@phosphor-icons/react';
 import client from '@/shared/api/client';
 import { useProjectContext } from '@/contexts/ProjectContext';
 import { etiquetaProducto } from '@/shared/lib/etiquetas';
-import { cn } from '@/shared/lib/utils';
 
 interface Row {
   product_id: number | null;
@@ -179,7 +178,7 @@ export default function CursosVendidosCard({ projectId, issuerId = null, respons
   const vacia = rows.length === 0 && !sinPrograma && !rectificativas;
 
   return (
-    <div className={cn('bg-card border border-border rounded-lg p-4', className)}>
+    <div className={`bg-card border border-border rounded-lg p-4 ${className}`}>
       <div className="flex items-center justify-between mb-3 gap-2 flex-wrap">
         <h3 className="text-sm font-semibold flex items-center gap-2">
           <GraduationCap size={16} weight="duotone" className="text-primary" />
@@ -264,7 +263,7 @@ export default function CursosVendidosCard({ projectId, issuerId = null, respons
                   {esFacturado ? `facturado ${fmt(r.facturado)}` : `cobrado ${fmt(r.cobrado || 0)}`}
                 </p>
               </div>
-              <span className="inline-flex items-center justify-center min-w-[2rem] h-6 px-2 rounded-full bg-primary/10 text-primary text-xs font-medium tabular-nums">
+              <span className="inline-flex items-center justify-center min-w-[2rem] h-6 px-2 rounded-full bg-primary/10 text-primary text-xs font-bold tabular-nums">
                 {fmtNum(r.ventas)}
               </span>
             </li>
@@ -287,7 +286,7 @@ export default function CursosVendidosCard({ projectId, issuerId = null, respons
                   {esFacturado ? 'facturado' : 'vendido'} {fmt(sinPrograma.facturado)} · hay que atarlas a una formación del catálogo
                 </p>
               </div>
-              <span className="inline-flex items-center justify-center min-w-[2rem] h-6 px-2 rounded-full bg-warning-soft text-warning-soft-foreground text-xs font-medium tabular-nums">
+              <span className="inline-flex items-center justify-center min-w-[2rem] h-6 px-2 rounded-full bg-warning-soft text-warning-soft-foreground text-xs font-bold tabular-nums">
                 {fmtNum(sinPrograma.ventas)}
               </span>
             </li>
@@ -303,7 +302,7 @@ export default function CursosVendidosCard({ projectId, issuerId = null, respons
                   {fmt(rectificativas.facturado)} · {rectificativas.productos.map((x) => x.producto).join(', ')}
                 </p>
               </div>
-              <span className="inline-flex items-center justify-center min-w-[2rem] h-6 px-2 rounded-full bg-muted text-muted-foreground text-xs font-medium tabular-nums"
+              <span className="inline-flex items-center justify-center min-w-[2rem] h-6 px-2 rounded-full bg-muted text-muted-foreground text-xs font-bold tabular-nums"
                 aria-label={`${fmtNum(rectificativas.ventas)} ventas con abono`}>
                 {fmtNum(rectificativas.ventas)}
               </span>

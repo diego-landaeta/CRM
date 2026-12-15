@@ -149,11 +149,11 @@ export default function EvolucionVentas({ projectId = null, issuerId = null, fro
   const tinta = oscuro ? '#9a9a9a' : '#6b6b6b';
 
   if (cargando) {
-    return <div className="h-[420px] animate-pulse border-b border-border bg-muted/40" />;
+    return <div className="bg-card border border-border rounded-lg p-6 h-[420px] animate-pulse" />;
   }
   if (error) {
     return (
-      <div className="border-b border-border bg-card px-4 py-4 text-[13px] text-destructive lg:px-6">
+      <div className="bg-card border border-border rounded-lg p-6 text-sm text-destructive">
         {error}
       </div>
     );
@@ -166,10 +166,10 @@ export default function EvolucionVentas({ projectId = null, issuerId = null, fro
   const sinNada = !t.ventas && !t.vendido && !t.leads;
 
   return (
-    <div className="border-b border-border bg-card px-4 py-4 lg:px-6">
+    <div className="bg-card border border-border rounded-lg p-4 sm:p-5">
       <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-3 mb-4">
         <div>
-          <h3 className="text-sm font-semibold">Evolución</h3>
+          <h3 className="text-base font-bold">Evolución</h3>
           <p className="text-xs text-muted-foreground mt-0.5">
             {datos.granularidad === 'mes' ? 'Por meses' : 'Por días'} · comparado con{' '}
             {datos.rangoAnterior?.from} → {datos.rangoAnterior?.to}
@@ -202,7 +202,7 @@ export default function EvolucionVentas({ projectId = null, issuerId = null, fro
               m.clave === medidaClave ? 'border-primary/50 bg-primary/5' : 'border-border hover:bg-muted/40'
             }`}
           >
-            <div className="text-[11px] text-muted-foreground font-medium">{m.etiqueta}</div>
+            <div className="text-[11px] uppercase tracking-wide text-muted-foreground font-semibold">{m.etiqueta}</div>
             <div className="text-lg font-bold tabular-nums mt-0.5">{m.fmt(t[m.clave])}</div>
             <div className="flex items-center gap-1.5 mt-0.5">
               {/* La tasa varía en puntos, no en porcentaje sobre porcentaje. */}
@@ -254,7 +254,7 @@ export default function EvolucionVentas({ projectId = null, issuerId = null, fro
 
           {meses.length > 1 && (
             <div className="mt-4 pt-4 border-t border-border">
-              <h4 className="text-xs font-medium text-muted-foreground mb-2">
+              <h4 className="text-xs font-bold uppercase tracking-wide text-muted-foreground mb-2">
                 Mes a mes · {medida.etiqueta}
               </h4>
               <div className="h-[132px] -ml-2">

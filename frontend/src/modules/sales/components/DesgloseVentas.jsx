@@ -45,14 +45,14 @@ function Tarta({ titulo, datos, colores, campoN }) {
   if (!datos.length || total === 0) {
     return (
       <div className="flex-1 min-w-[260px]">
-        <h4 className="text-xs font-medium text-muted-foreground mb-2">{titulo}</h4>
+        <h4 className="text-xs font-bold uppercase tracking-wide text-muted-foreground mb-2">{titulo}</h4>
         <p className="text-xs text-muted-foreground/70 py-8 text-center">Sin datos en este periodo.</p>
       </div>
     );
   }
   return (
     <div className="flex-1 min-w-[260px]">
-      <h4 className="text-xs font-medium text-muted-foreground mb-2">{titulo}</h4>
+      <h4 className="text-xs font-bold uppercase tracking-wide text-muted-foreground mb-2">{titulo}</h4>
       <div className="h-[168px]">
         <ResponsiveContainer width="100%" height="100%">
           <PieChart>
@@ -132,7 +132,7 @@ export default function DesgloseVentas({ projectId, issuerId = null, from, to, r
     () => (data?.porCobro || []).map((d) => ({ ...d, n: d.cobros })), [data]);
 
   return (
-    <div className="border-b border-border bg-card px-4 py-4 lg:px-6">
+    <div className="bg-card border border-border rounded-lg p-4">
       <div className="flex items-center justify-between gap-2 mb-3 flex-wrap">
         <h3 className="text-sm font-semibold flex items-center gap-2">
           <ChartPieSlice size={16} weight="duotone" className="text-primary" />

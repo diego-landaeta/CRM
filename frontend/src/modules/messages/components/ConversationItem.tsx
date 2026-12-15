@@ -29,14 +29,14 @@ export default function ConversationItem({ conversation: c, active, isOnline, on
   return (
     <button
       onClick={onClick}
-      className={`w-full flex items-center gap-3 px-4 py-2.5 text-left transition-colors border-b border-border/60 ${
+      className={`w-full flex items-center gap-3 px-4 py-3 text-left transition-colors border-b border-border/40 ${
         active
           ? 'bg-primary/8 border-l-2 border-l-primary'
           : 'hover:bg-muted/40'
       }`}
     >
       <div className="relative flex-shrink-0">
-        <div className="w-9 h-9 rounded-full bg-gradient-to-br from-muted to-muted/60 flex items-center justify-center overflow-hidden">
+        <div className="w-11 h-11 rounded-full bg-gradient-to-br from-muted to-muted/60 flex items-center justify-center overflow-hidden">
           {c.other_user?.avatar_url
             ? <img src={c.other_user.avatar_url} alt="" className="w-full h-full object-cover" />
             : <UserCircle size={28} weight="fill" className="text-muted-foreground/70" />
@@ -58,7 +58,7 @@ export default function ConversationItem({ conversation: c, active, isOnline, on
             {preview || 'Sin mensajes'}
           </p>
           {hasUnread && (
-          <span className="bg-success text-success-foreground text-[10px] font-medium min-w-[18px] h-[18px] px-1 rounded-full flex items-center justify-center flex-shrink-0">
+          <span className="bg-success text-success-foreground text-[10px] font-bold min-w-[18px] h-[18px] px-1 rounded-full flex items-center justify-center flex-shrink-0">
               {c.unread_count}
             </span>
           )}

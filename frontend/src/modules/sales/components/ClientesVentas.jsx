@@ -75,9 +75,9 @@ export default function ClientesVentas({ projectId = null, issuerId = null, from
     };
   }, [filas, vista]);
 
-  if (cargando) return <div className="h-[300px] animate-pulse border-b border-border bg-muted/40" />;
+  if (cargando) return <div className="bg-card border border-border rounded-lg p-6 h-[300px] animate-pulse" />;
   if (error) {
-    return <div className="border-b border-border bg-card px-4 py-4 text-[13px] text-destructive lg:px-6">{error}</div>;
+    return <div className="bg-card border border-border rounded-lg p-6 text-sm text-destructive">{error}</div>;
   }
   if (!filas.length) return null;
 
@@ -85,12 +85,12 @@ export default function ClientesVentas({ projectId = null, issuerId = null, from
   const conDeuda = vista === 'debe';
 
   return (
-    <div className="border-b border-border bg-card px-4 py-4 lg:px-6">
+    <div className="bg-card border border-border rounded-lg p-4 sm:p-5">
       <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-3 mb-4">
         <div className="flex items-center gap-2">
           <UserList size={18} weight="duotone" className="text-muted-foreground" />
           <div>
-            <h3 className="text-sm font-semibold">Clientes</h3>
+            <h3 className="text-base font-bold">Clientes</h3>
             <p className="text-xs text-muted-foreground mt-0.5">
               {num(total)} en el periodo · {num(cuantosDeben)} con saldo por {eur(deudaTotal)}
             </p>

@@ -2,8 +2,6 @@ import { Link } from 'react-router-dom';
 import { PlugsConnected, ChartLineUp } from '@phosphor-icons/react';
 import PageHeader from '@/shared/components/ui/PageHeader';
 import EmptyState from '@/shared/components/ui/EmptyState';
-import { Pantalla } from '@/shared/components/ui/Seccion';
-import { Button } from '@/shared/components/ui/button';
 
 /**
  * Lo que sale en las pantallas que todavía no tienen datos reales detrás:
@@ -17,23 +15,21 @@ import { Button } from '@/shared/components/ui/button';
  */
 export default function AunNoConectadoPage({ titulo }: { titulo: string }) {
   return (
-    // Rediseño #1441: de borde a borde, el aviso en su bloque.
-    <Pantalla>
+    <div className="space-y-5 pb-8">
       <PageHeader title={titulo} />
-      <div className="border-b border-border bg-card">
       <EmptyState
         icon={PlugsConnected}
         title="Aún no conectado"
         description="Esta pantalla todavía no tiene datos reales detrás. El gasto y los resultados de Meta están en Publicidad."
         action={(
-          <Button asChild variant="outline">
-            <Link to="/meta-ads">
-              <ChartLineUp size={14} weight="bold" aria-hidden="true" /> Ir a Publicidad › Meta Ads
-            </Link>
-          </Button>
+          <Link
+            to="/meta-ads"
+            className="inline-flex items-center gap-2 h-9 px-4 rounded-md border border-border bg-card text-sm font-medium hover:bg-muted transition-colors"
+          >
+            <ChartLineUp size={14} weight="bold" /> Ir a Publicidad › Meta Ads
+          </Link>
         )}
       />
-      </div>
-    </Pantalla>
+    </div>
   );
 }
