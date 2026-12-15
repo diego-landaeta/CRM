@@ -1,9 +1,10 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useState, useRef } from 'react';
+import { useModalAccesible } from '@/shared/hooks/useDialogA11y';
 import { CalendarBlank, WarningCircle } from '@phosphor-icons/react';
 import { invoicesApi } from '../api/invoices.api';
 import type { Invoice } from '../api/invoices.api';
 import { toast } from '@/shared/hooks/useToast';
-import AvisoFechaEnOrden, { motivoFueraDeOrden, type MargenFecha } from './AvisoFechaEnOrden';
+import AvisoFechaEnOrden, { motivoFueraDeOrden, sugerenciaDeFecha, type MargenFecha } from './AvisoFechaEnOrden';
 
 const d10 = (v?: string | null) => (v ? String(v).slice(0, 10) : '');
 const ddmmaaaa = (iso?: string | null) => {
@@ -49,8 +50,11 @@ export default function EditarFechasDialog({ invoice, onClose, onSaved }: { invo
 
   const cambiada = fechaEmision !== d10(invoice.fecha_emision);
   const motivo = cambiada ? motivoFueraDeOrden(margen, fechaEmision) : null;
+  const sugerencia = motivo ? sugerenciaDeFecha(margen, fechaEmision) : null;
   // Por detrás de la anterior se puede arreglar moviéndola; por delante de la siguiente, no.
-  const chocaConAnterior = !!(motivo && margen?.desde && fechaEmision < margen.desde.fecha);
+  // Pero si fue una errata de mes con una única fecha que sí cabe (CRM#1554), se
+  // ofrece corregirla en vez de la oferta de arrastre: es un arreglo más simple.
+  const chocaConAnterior = !!(motivo && !sugerencia && margen?.desde && fechaEmision < margen.desde.fecha);
   const bloqueada = !!motivo && !chocaConAnterior;
   const ofertaVigente = arrastre && arrastre.para === fechaEmision ? arrastre : null;
   const ajenas = ofertaVigente?.lista.filter((a) => !a.tuya) || [];
@@ -88,9 +92,14 @@ export default function EditarFechasDialog({ invoice, onClose, onSaved }: { invo
     } finally { setWorking(false); }
   }
 
+  // Teclado y lector de pantalla: el foco entra, Tab no se sale, Escape cierra
+  // y el foco vuelve al botón que la abrió (QA #1443).
+  const dlgRef = useRef<HTMLDivElement>(null);
+  useModalAccesible(dlgRef, { onClose, bloqueado: working });
+
   return (
     <div className="fixed inset-0 z-[80] bg-black/50 flex items-center justify-center p-4" onClick={onClose}>
-      <div role="dialog" aria-modal="true" aria-labelledby="cambiar-fecha-titulo"
+      <div ref={dlgRef} tabIndex={-1} role="dialog" aria-modal="true" aria-labelledby="cambiar-fecha-titulo"
         className="bg-card rounded-lg shadow-xl w-full max-w-md" onClick={(e) => e.stopPropagation()}>
         <div className="p-4 border-b border-border">
           <h3 id="cambiar-fecha-titulo" className="font-semibold text-base">Cambiar fecha — Factura Nº {invoice.codigo || ''}</h3>
@@ -102,7 +111,7 @@ export default function EditarFechasDialog({ invoice, onClose, onSaved }: { invo
             <input id="cambiar-fecha-emision" type="date" value={fechaEmision} onChange={(e) => { setFechaEmision(e.target.value); setError(null); }}
               className="w-full h-9 px-2 rounded border border-border bg-background text-sm" />
             {!chocaConAnterior && (
-              <div className="mt-1.5"><AvisoFechaEnOrden margen={margen} fecha={fechaEmision} original={d10(invoice.fecha_emision)} /></div>
+              <div className="mt-1.5"><AvisoFechaEnOrden margen={margen} fecha={fechaEmision} original={d10(invoice.fecha_emision)} onUsarFecha={setFechaEmision} /></div>
             )}
             {chocaConAnterior && !ofertaVigente && margen?.desde && (
               <p role="status" className="mt-1.5 rounded-md border border-warning/40 bg-warning-soft p-2 text-xs text-warning-soft-foreground">
