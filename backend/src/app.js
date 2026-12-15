@@ -114,13 +114,10 @@ import { startImpagoScheduler } from './jobs/impagoScheduler.js';
 import { startDocumentOrphanScheduler } from './jobs/documentOrphanScheduler.js';
 import { startGoogleAdsTokenScheduler } from './jobs/googleAdsTokenScheduler.js';
 import { startMetaAdsSyncScheduler } from './jobs/metaAdsSyncScheduler.js';
-<<<<<<< HEAD
 import { startGoogleAnalyticsSyncScheduler } from './jobs/googleAnalyticsSyncScheduler.js';
 import { startSearchConsoleSyncScheduler } from './jobs/searchConsoleSyncScheduler.js';
 import { startGoogleAdsSyncScheduler } from './jobs/googleAdsSyncScheduler.js';
-=======
 import { startMetaPortfolioSyncScheduler } from './jobs/metaPortfolioSyncScheduler.js';
->>>>>>> 479b5b84 (feat(meta-ads): scheduler, frontend y tests del portfolio de Meta (#212))
 import { startMetaTokensScheduler } from './jobs/metaTokensScheduler.js';
 import { startTutorCommissionsScheduler } from './jobs/tutorCommissionsScheduler.js';
 import { startTutoresCampusScheduler } from './jobs/tutoresCampusScheduler.js';
@@ -600,18 +597,14 @@ if (process.env.NODE_ENV !== 'test') {
     startDocumentOrphanScheduler();
     startGoogleAdsTokenScheduler();
     startMetaAdsSyncScheduler();
-<<<<<<< HEAD
     // Sincronización de Google Analytics 4 (CRM#55): solo los campus encendidos en su tarjeta (CRM#1210).
     startGoogleAnalyticsSyncScheduler();
     // Sincronización de Search Console (CRM#36): solo los campus encendidos en su tarjeta (CRM#1210).
     startSearchConsoleSyncScheduler();
     // Sincronización de Google Ads (CRM#54). Se enciende por campus en su tarjeta de Integraciones; GOOGLE_ADS_SYNC_ACTIVO es solo la reserva.
     startGoogleAdsSyncScheduler();
-    // Renovación diaria de tokens de Meta e Instagram (#471). Se enciende en Meta Ads › Configuración › App de Meta (#1209).
-=======
     startMetaPortfolioSyncScheduler();
-    // Renovación diaria de tokens de Meta e Instagram (#471). Apagada sin META_TOKENS_RENOVACION_ACTIVA=1.
->>>>>>> 479b5b84 (feat(meta-ads): scheduler, frontend y tests del portfolio de Meta (#212))
+    // Renovación diaria de tokens de Meta e Instagram (#471). Se enciende en Meta Ads › Configuración › App de Meta (#1209).
     startMetaTokensScheduler();
     startTutorCommissionsScheduler();
     startTutoresCampusScheduler();

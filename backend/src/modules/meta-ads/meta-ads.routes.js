@@ -90,8 +90,11 @@ router.get('/portfolios', [conectarPortfolio, soloVeTodoElCrm], portfolioCtrl.li
 router.delete('/portfolios/:portfolioId', [conectarPortfolio, soloVeTodoElCrm], portfolioCtrl.disconnect);
 router.post('/portfolios/:portfolioId/sync', [conectarPortfolio, soloVeTodoElCrm], portfolioCtrl.sync);
 router.get('/portfolios/:portfolioId/discovered', [conectarPortfolio, soloVeTodoElCrm], portfolioCtrl.listDiscovered);
-// Asignar sí mira el campus: el project_id del body tiene que ser uno de los suyos.
-router.post('/portfolios/discovered/:discoveredId/assign', [conectarPortfolio, deSusCampus], portfolioCtrl.assign);
+// El portfolio es del negocio entero (#212, revisión molinangel 15/12): asignar
+// una cuenta también es solo de quien ve todo el CRM, no de quien «mira el campus»
+// (con deSusCampus, cualquier admin con campus propio podía asignarse una cuenta
+// ajena poniendo su propio project_id y el id correlativo que quisiera).
+router.post('/portfolios/discovered/:discoveredId/assign', [conectarPortfolio, soloVeTodoElCrm], portfolioCtrl.assign);
 router.post('/portfolios/discovered/:discoveredId/ignore', [conectarPortfolio, soloVeTodoElCrm], portfolioCtrl.ignore);
 
 export default router;
