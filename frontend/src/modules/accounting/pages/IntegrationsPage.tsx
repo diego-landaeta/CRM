@@ -268,7 +268,7 @@ export default function IntegrationsPage() {
               debajo, la app de Google del CRM (#1273), a quien tiene `google_ads.app`. */}
           <div id="integracion-google-ads" className={anillo('google-ads')}><GoogleAdsCard key={`gads-${pid}`} projectId={pid} /></div>
           {/* La centralita (#137): llamar desde el CRM y el registro de llamadas. */}
-          <div id="integracion-zadarma" className={anillo('zadarma')}><ZadarmaCard key={`zadarma-${pid}`} projectId={pid} /></div>
+          <div id="integracion-zadarma" className="scroll-mt-4 rounded-lg"><ZadarmaCard key={`zadarma-${pid}`} projectId={pid} /></div>
         </div>
       )}
     </div>

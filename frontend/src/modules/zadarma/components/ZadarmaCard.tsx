@@ -1,9 +1,10 @@
 import { useCallback, useEffect, useState } from 'react';
 import {
-  Headset, CheckCircle, WarningCircle, Eye, EyeSlash, FloppyDisk, PlugsConnected, Trash, Copy, Check,
+  Headset, CheckCircle, WarningCircle, Eye, EyeSlash, FloppyDisk, PlugsConnected, Trash, Copy, Check, Question,
 } from '@phosphor-icons/react';
 import client, { API_BASE_URL } from '@/shared/api/client';
 import { toast } from '@/shared/hooks/useToast';
+import ConfirmDialog from '@/shared/components/ui/ConfirmDialog';
 import { getEstado, getExtensiones, guardarExtensiones, type ExtensionDePersona } from '../api/zadarma.api';
 
 /**
@@ -15,6 +16,10 @@ import { getEstado, getExtensiones, guardarExtensiones, type ExtensionDePersona 
  * pegar en el panel de Zadarma (avisos de fin de llamada) y la extensión de
  * cada persona del campus. Sin extensión, esa persona ve el botón pero no puede
  * llamar (y se le dice).
+ *
+ * Todo se configura aquí, sin tocar el servidor (norma de Diego, revisión del
+ * 01/12): clave y secreto, zona horaria, la URL del aviso y las extensiones, con
+ * su paso a paso a la vista mientras el campus no está conectado.
  */
 
 interface EstadoIntegracion {
@@ -183,6 +188,10 @@ export default function ZadarmaCard({ projectId }: { projectId: number }) {
   const [guardando, setGuardando] = useState(false);
   const [probando, setProbando] = useState(false);
   const [copiado, setCopiado] = useState(false);
+  const [quitarAbierto, setQuitarAbierto] = useState(false);
+  // El paso a paso: abierto mientras no esté conectado; luego, a mano.
+  const [verPasos, setVerPasos] = useState<boolean | null>(null);
+  const pasos = verPasos ?? data?.last_test_status !== 'success';
 
   const cargar = useCallback(async () => {
     setCargando(true);
@@ -232,7 +241,7 @@ export default function ZadarmaCard({ projectId }: { projectId: number }) {
   }
 
   async function borrar() {
-    if (!window.confirm('¿Quitar Zadarma de este campus? Dejará de verse el botón de llamar.')) return;
+    setQuitarAbierto(false);
     try {
       await client.delete(`/integrations/zadarma?projectId=${projectId}`);
       setData(null); setClave(''); setSecreto('');
@@ -264,6 +273,28 @@ export default function ZadarmaCard({ projectId }: { projectId: number }) {
       </div>
 
       <div className="p-5 space-y-4">
+        <div>
+          <button type="button" onClick={() => setVerPasos(!pasos)} aria-expanded={pasos}
+            className="inline-flex items-center gap-1.5 text-xs text-primary hover:underline">
+            <Question size={12} weight="bold" aria-hidden="true" /> {pasos ? 'Ocultar los pasos' : 'Cómo conectarlo, paso a paso'}
+          </button>
+          {pasos && (
+            <ol data-testid="zadarma-pasos" className="list-decimal list-inside space-y-1.5 mt-2 rounded-md border border-border bg-muted/30 p-3 text-xs text-muted-foreground">
+              <li>En el panel de <a href="https://my.zadarma.com" target="_blank" rel="noopener noreferrer" className="text-primary hover:underline">Zadarma</a>,
+                entra en <strong className="text-foreground">Ajustes › Integraciones y API</strong> y copia la <strong className="text-foreground">Key</strong> y
+                el <strong className="text-foreground">Secret</strong> de la API.</li>
+              <li>Pégalos aquí abajo, revisa la <strong className="text-foreground">zona horaria</strong> de la cuenta (la que tenga puesta en Zadarma) y pulsa
+                <strong className="text-foreground"> «Guardar»</strong>.</li>
+              <li>Pulsa <strong className="text-foreground">«Probar conexión»</strong>: el CRM lee el saldo, que no cambia nada en Zadarma.</li>
+              <li>Copia la <strong className="text-foreground">dirección de los avisos</strong> que sale al guardar y pégala en Zadarma, en
+                <strong className="text-foreground"> Integraciones y API › Notificaciones</strong>, con el fin de llamada entrante (NOTIFY_END) y saliente (NOTIFY_OUT_END).</li>
+              <li>Pon la <strong className="text-foreground">extensión</strong> de cada persona que vaya a llamar (la de su usuario en la centralita de Zadarma) y pulsa
+                <strong className="text-foreground"> «Guardar extensiones»</strong>.</li>
+              <li>Listo: sale «Zadarma» en la ficha del prospecto y «Llamar con Zadarma» en el chat, y las llamadas, en
+                <strong className="text-foreground"> Reportes › Llamadas por Zadarma</strong>.</li>
+            </ol>
+          )}
+        </div>
         <p className="text-xs text-muted-foreground">
           La clave y el secreto están en el panel de Zadarma, en <strong className="text-foreground">Ajustes › Integraciones y API</strong>.
           Se guardan cifrados; aquí solo se ve el principio y el final.
@@ -299,7 +330,7 @@ export default function ZadarmaCard({ projectId }: { projectId: number }) {
             <PlugsConnected size={14} weight="bold" aria-hidden="true" /> {probando ? 'Probando…' : 'Probar conexión'}
           </button>
           {data?.has_secret && (
-            <button type="button" onClick={borrar}
+            <button type="button" onClick={() => setQuitarAbierto(true)}
               className="inline-flex items-center gap-1.5 h-9 px-3 rounded-md border border-destructive/30 bg-card text-sm font-semibold text-destructive hover:bg-destructive-soft sm:ml-auto">
               <Trash size={14} weight="bold" aria-hidden="true" /> Quitar
             </button>
@@ -329,6 +360,15 @@ export default function ZadarmaCard({ projectId }: { projectId: number }) {
         )}
       </div>
       {cargando && <div className="px-5 py-3 text-xs text-muted-foreground border-t border-border">Cargando…</div>}
+      <ConfirmDialog
+        open={quitarAbierto}
+        title="Quitar Zadarma de este campus"
+        message="Dejará de verse el botón de llamar y no entrarán más llamadas. Las ya apuntadas se quedan."
+        tone="destructive"
+        confirmLabel="Quitar"
+        onConfirm={borrar}
+        onCancel={() => setQuitarAbierto(false)}
+      />
     </div>
   );
 }
