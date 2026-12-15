@@ -299,7 +299,7 @@ describe('acceso por HTTP: quien puede tocar el portfolio (#212, revision Diego)
     expect(JSON.stringify(res.body)).not.toMatch(/token-http-test|access_token_enc/i);
   });
 
-  it('un admin de otro campus no puede asignar la cuenta descubierta a un campus que no es suyo', async () => {
+   it('un admin de otro campus no puede asignar la cuenta descubierta a un campus que no es suyo', async () => {
     const res = await request(app)
       .post(`/api/meta-ads/portfolios/discovered/${DISCOVERED_ID}/assign`)
       .set(como(AD2))
@@ -307,10 +307,30 @@ describe('acceso por HTTP: quien puede tocar el portfolio (#212, revision Diego)
     expect(res.status).toBe(403);
   });
 
-  it('project_id invalido ("5abc") no cuela como 5: 400, no 200', async () => {
+  // Revision molinangel 15/12: antes de soloVeTodoElCrm, deSusCampus solo miraba
+  // que el project_id del body fuera de quien llama — AD2 podia poner su PROPIO
+  // campus (P2) y el id correlativo de una cuenta sugerida para P1, y se la
+  // llevaba. Hoy ni con su propio campus puede: assign es solo de quien ve todo el CRM.
+  it('un admin no puede asignar a su PROPIO campus una cuenta sugerida para otro campus', async () => {
+    const res = await request(app)
+      .post(`/api/meta-ads/portfolios/discovered/${DISCOVERED_ID}/assign`)
+      .set(como(AD2))
+      .send({ project_id: P2 });
+    expect(res.status).toBe(403);
+  });
+
+  it('un admin tampoco puede asignar, aunque mande un project_id invalido ("5abc"): 403, no 400', async () => {
     const res = await request(app)
       .post(`/api/meta-ads/portfolios/discovered/${DISCOVERED_ID}/assign`)
       .set(como(AD1))
+      .send({ project_id: '5abc' });
+    expect(res.status).toBe(403);
+  });
+
+  it('superadmin si puede asignar, y project_id invalido ("5abc") no cuela como 5: 400, no 200', async () => {
+    const res = await request(app)
+      .post(`/api/meta-ads/portfolios/discovered/${DISCOVERED_ID}/assign`)
+      .set(como(SA))
       .send({ project_id: '5abc' });
     expect(res.status).toBe(400);
   });
