@@ -74,13 +74,18 @@ export function ProjectAvatar({ project, size = 'md', soloIniciales = false }) {
   }
 
   const src = resolverLogoSrc(project, theme);
+  // La variante para el tema oscuro del catálogo local (la de Psiko es blanca) ya
+  // está hecha para ir sobre oscuro: con el fondo blanco de abajo no se veía
+  // (#1441, cabecera del menú en oscuro).
+  const varianteOscura = !project?.logo_url && theme === 'dark'
+    && getLocalLogo(project?.slug, 'dark') !== getLocalLogo(project?.slug, 'light');
 
   if (src && !falloImagen) {
     return (
       // Fondo claro SIEMPRE, también en modo oscuro: estos logos vienen de las
       // webs y muchos son de tinta oscura sobre transparente. Sin el fondo
       // desaparecen en el panel oscuro y queda un cuadro vacío.
-      <span className={`${dim} rounded-lg bg-white ring-1 ring-black/5 dark:ring-white/10 flex items-center justify-center overflow-hidden flex-shrink-0`}>
+      <span className={`${dim} rounded-lg ${varianteOscura ? 'bg-transparent' : 'bg-white'} ring-1 ring-black/5 dark:ring-white/10 flex items-center justify-center overflow-hidden flex-shrink-0`}>
         <img
           src={src}
           alt=""
