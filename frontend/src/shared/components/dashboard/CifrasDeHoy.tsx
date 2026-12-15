@@ -51,7 +51,8 @@ function Tarjeta({ titulo, cifra, detalle, ayuda }: { titulo: string; cifra: str
     <div className="min-w-0 px-4 py-3.5 lg:px-6" title={ayuda}>
       <p className="truncate text-[12.5px] text-muted-foreground">{titulo}</p>
       <p className="mt-0.5 text-xl font-semibold tabular-nums leading-tight tracking-[-0.01em]">{cifra}</p>
-      <div className="truncate text-xs text-tenue">{detalle}</div>
+      {/* Un texto se corta con «…»; las alertas de Prospectos bajan de línea (QA a 375 px, #1441). */}
+      <div className={`text-xs text-tenue ${typeof detalle === 'string' ? 'truncate' : ''}`}>{detalle}</div>
     </div>
   );
 }
@@ -163,7 +164,7 @@ export default function CifrasDeHoy({ stats, today, enPanel = false }: CifrasDeH
           detalle={(
             <span className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5">
               <span>este mes · {numero(today.nuevos_hoy || 0)} hoy</span>
-              <span data-recorrido="hoy-alertas" className="inline-flex items-center gap-1.5">
+              <span data-recorrido="hoy-alertas" className="inline-flex flex-wrap items-center gap-x-1.5 gap-y-0.5">
                 {stats && (
                   <Alerta
                     icono={UserMinus}
