@@ -154,32 +154,50 @@ export default function CifrasDeHoy({ stats, today, enPanel = false }: CifrasDeH
           ayuda="Lo que ya venció y no se ha cobrado: cuotas y pagos únicos, como en «Cuentas por cobrar»."
         />
       )}
-      <Tarjeta
-        titulo="Prospectos nuevos"
-        cifra={numero(today?.nuevos_mes || 0)}
-        detalle={(
-          <span className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5">
-            <span>este mes · {numero(today?.nuevos_hoy || 0)} hoy</span>
-            <span data-recorrido="hoy-alertas" className="inline-flex items-center gap-1.5">
-              <Alerta
-                icono={UserMinus}
-                cifra={Number(stats?.sin_asignar || 0)}
-                texto="sin gestora"
-                ayuda="Prospectos abiertos que no lleva nadie. Abre la lista con ellos."
-                onClick={() => navigate('/prospectos?qf=sin-gestora')}
-              />
-              <Alerta
-                icono={ClockCountdown}
-                cifra={Number(today?.inactivos || 0)}
-                texto="sin actividad"
-                ayuda="Prospectos abiertos sin moverse más días que la alerta de su campus. Abre la lista con ellos."
-                onClick={() => navigate('/prospectos?qf=sin-actividad')}
-              />
+      {/* Como las de dinero: sin su dato, la cifra no sale (un 0 inventado se lee
+          como un dato). CRM#1422. Las alertas van dentro de la tarjeta (#1441). */}
+      {today && (
+        <Tarjeta
+          titulo="Prospectos nuevos"
+          cifra={numero(today.nuevos_mes || 0)}
+          detalle={(
+            <span className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5">
+              <span>este mes · {numero(today.nuevos_hoy || 0)} hoy</span>
+              <span data-recorrido="hoy-alertas" className="inline-flex items-center gap-1.5">
+                {stats && (
+                  <Alerta
+                    icono={UserMinus}
+                    cifra={Number(stats.sin_asignar || 0)}
+                    texto="sin gestora"
+                    ayuda="Prospectos abiertos que no lleva nadie. Abre la lista con ellos."
+                    onClick={() => navigate('/prospectos?qf=sin-gestora')}
+                  />
+                )}
+                <Alerta
+                  icono={ClockCountdown}
+                  cifra={Number(today.inactivos || 0)}
+                  texto="sin actividad"
+                  ayuda="Prospectos abiertos sin moverse más días que la alerta de su campus. Abre la lista con ellos."
+                  onClick={() => navigate('/prospectos?qf=sin-actividad')}
+                />
+              </span>
             </span>
-          </span>
-        )}
-        ayuda="Prospectos entrados este mes, por su fecha de solicitud."
-      />
+          )}
+          ayuda="Prospectos entrados este mes, por su fecha de solicitud."
+        />
+      )}
+      {/* Sin la cifra de hoy, la alerta de «sin gestora» sale sola: es un dato aparte. */}
+      {!today && stats && (
+        <div data-recorrido="hoy-alertas" className="flex items-center">
+          <Alerta
+            icono={UserMinus}
+            cifra={Number(stats.sin_asignar || 0)}
+            texto="sin gestora"
+            ayuda="Prospectos abiertos que no lleva nadie. Abre la lista con ellos."
+            onClick={() => navigate('/prospectos?qf=sin-gestora')}
+          />
+        </div>
+      )}
       {mes && (
         <Tarjeta
           titulo="Ventas nuevas"

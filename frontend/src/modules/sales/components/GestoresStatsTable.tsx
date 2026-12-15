@@ -3,7 +3,6 @@ import { Users, PencilSimple, X, Check } from '@phosphor-icons/react';
 import client from '@/shared/api/client';
 import { toast } from '@/shared/hooks/useToast';
 import { formatDate } from '@/shared/lib/format';
-import { cn } from '@/shared/lib/utils';
 
 interface GestorRow {
   user_id: number;
@@ -122,8 +121,8 @@ export default function GestoresStatsTable({ projectId, issuerId = null, classNa
   }
 
   return (
-    <div className={cn('bg-card border border-border rounded-lg p-4', className)}>
-      <div className="flex items-center justify-between mb-3">
+    <div className={`bg-card border border-border rounded-lg p-4 ${className}`}>
+      <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 mb-3">
         <h3 className="text-sm font-semibold flex items-center gap-2">
           <Users size={16} weight="duotone" className="text-info" />
           {/* El titulo dice lo que de verdad se esta contando. Decia el mes
@@ -132,7 +131,7 @@ export default function GestoresStatsTable({ projectId, issuerId = null, classNa
             ? (from === to ? formatDate(from) : `${formatDate(from)} a ${formatDate(to)}`)
             : periodo === 'all' ? 'histórico' : periodo}
         </h3>
-        <span className="text-[11px] text-muted-foreground">{rows.length} {rows.length === 1 ? 'gestor' : 'gestores'}</span>
+        <span className="text-[11px] text-muted-foreground whitespace-nowrap">{rows.length} {rows.length === 1 ? 'gestor' : 'gestores'}</span>
       </div>
       {loading ? (
         <div className="space-y-2">

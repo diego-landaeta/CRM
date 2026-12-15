@@ -1,6 +1,7 @@
 import { lazy, Suspense, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { useProjectContext } from '@/contexts/ProjectContext';
+import { useAuth } from '@/contexts/AuthContext';
 import { useDashboard } from '@/shared/hooks/useDashboard';
 import { useIdsDelAmbito } from '@/shared/hooks/useAmbito';
 import ResumenDeAyerYHoy from '@/shared/components/dashboard/ResumenDeAyerYHoy';
@@ -15,6 +16,7 @@ import ColaDeHoy from '@/shared/components/dashboard/ColaDeHoy';
 import SelectorProyecto from '@/shared/components/layout/SelectorProyecto';
 import PersonaDeHoy from '@/shared/components/dashboard/PersonaDeHoy';
 import usePermission from '@/shared/hooks/usePermission';
+import TuDiaDeHoy from '@/shared/components/dashboard/TuDiaDeHoy';
 import BloquePlegable from '@/shared/components/ui/BloquePlegable';
 import VerRecorrido from '@/shared/components/ui/VerRecorrido';
 import { useStripeMonitor } from '@/modules/ia-dashboard/hooks/useStripeMonitor';
@@ -186,6 +188,16 @@ export default function DashboardPage() {
   const [resumenCola, setResumenCola] = useState(null);
   // La fila elegida de la cola, que se ve entera a la derecha en el PC (#1441).
   const [elegida, setElegida] = useState(null);
+  // Los bloques que cada uno se queda en Preferencias › Mi vista (#1420). Sin
+  // vista todavía (cargando), todos: lo de siempre.
+  const { view } = useAuth();
+  const muestra = (bloque) => !view?.dashboard_widgets?.length || view.dashboard_widgets.includes(bloque);
+  // El recorrido de «Hoy» señala el primer plegado que se vea (QA de #1420):
+  // antes iba siempre en «Productos vendidos», y sin él se perdía el paso.
+  const primerPlegado = ['productos_vendidos', 'embudo', 'ayer_hoy', 'prospectos_recientes'].find(muestra);
+  const quitados = view?.dashboard_widgets?.length && view?.del_rol?.dashboard_widgets?.length
+    ? view.del_rol.dashboard_widgets.filter((b) => !view.dashboard_widgets.includes(b)).length
+    : 0;
 
   if (loading) {
     return (
@@ -298,23 +310,25 @@ export default function DashboardPage() {
         <>
           {/* LAS CIFRAS DE HOY (#534, parte 5): cuatro cifras con su nombre y su
               recuento, y las dos alertas, que llevan a Prospectos ya filtrado. */}
-          <CifrasDeHoy stats={stats} today={today} />
+          {muestra('cifras_hoy') && <CifrasDeHoy stats={stats} today={today} />}
 
           {/* Debajo, dos columnas: a la izquierda lo que espera a alguien y lo que
               toca de la cola (#130); a la derecha, 380 px con el equipo y «Cómo voy». */}
           <div className="grid lg:grid-cols-[minmax(0,1fr)_380px]">
             <div className="min-w-0">
               <NecesitaTuAtencion />
-              <ParaHoyYManana projectId={proyectoReal} projectIds={campusCsv} />
+              {muestra('para_hoy') && <ParaHoyYManana projectId={proyectoReal} projectIds={campusCsv} />}
             </div>
             <aside aria-label="El equipo" className="min-w-0 border-border max-lg:border-t lg:border-l">
               <EquipoHoy projectId={proyectoReal} projectIds={campusCsv} />
               {/* CÓMO VOY, ARRIBA Y A LA VISTA (Diego, 24/11/2026: «no pueden ver su posición de
                   ranking como estaba en la versión anterior; eso no se tocaba»). Su puesto (y, a
                   quien dirige, el podio y el ranking de gestoras), por lo cobrado (Diego, 12/11). */}
-              <div className={COMO_VOY_EN_COLUMNA}>
-                <ComoVoy />
-              </div>
+              {muestra('como_voy') && (
+                <div className={COMO_VOY_EN_COLUMNA}>
+                  <ComoVoy />
+                </div>
+              )}
             </aside>
           </div>
         </>
@@ -334,11 +348,13 @@ export default function DashboardPage() {
             <div className="max-lg:hidden">
               <PersonaDeHoy tarea={elegida} />
             </div>
-            <div className={COMO_VOY_EN_COLUMNA}>
-              <ComoVoy />
-            </div>
-            <CifrasDeHoy stats={stats} today={today} enPanel />
-            <ParaHoyYManana projectId={proyectoReal} projectIds={campusCsv} enPanel />
+            {muestra('como_voy') && (
+              <div className={COMO_VOY_EN_COLUMNA}>
+                <ComoVoy />
+              </div>
+            )}
+            {muestra('cifras_hoy') && <CifrasDeHoy stats={stats} today={today} enPanel />}
+            {muestra('para_hoy') && <ParaHoyYManana projectId={proyectoReal} projectIds={campusCsv} enPanel />}
             <EquipoHoy projectId={proyectoReal} projectIds={campusCsv} />
           </aside>
           )}
@@ -353,7 +369,8 @@ export default function DashboardPage() {
           El recorrido (#928) señala el primero y cuenta los demás. */}
       <div className="space-y-6 border-t border-border bg-background p-4 lg:p-6">
 
-      <div data-recorrido="hoy-plegados">
+      {muestra('productos_vendidos') && (
+      <div data-recorrido={primerPlegado === 'productos_vendidos' ? 'hoy-plegados' : undefined}>
         <BloquePlegable clave="dashboard-productos" titulo="Productos vendidos" resumen="Top 10 del mes">
           <div className="space-y-6">
             {/* Cursos vendidos (hoy / semana / mes / personalizado) + Programas más vendidos.
@@ -371,7 +388,10 @@ export default function DashboardPage() {
           </div>
         </BloquePlegable>
       </div>
+      )}
 
+      {muestra('embudo') && (
+      <div data-recorrido={primerPlegado === 'embudo' ? 'hoy-plegados' : undefined}>
       <BloquePlegable clave="dashboard-embudo" titulo="Embudo y orígenes" resumen="Prospectos por estado y por canal">
         <div className="space-y-6">
           {/* Top KPI row */}
@@ -472,7 +492,11 @@ export default function DashboardPage() {
           </div>
         </div>
       </BloquePlegable>
+      </div>
+      )}
 
+      {muestra('ayer_hoy') && (
+      <div data-recorrido={primerPlegado === 'ayer_hoy' ? 'hoy-plegados' : undefined}>
       <BloquePlegable clave="dashboard-ayer-hoy" titulo="Ayer y hoy" resumen="Resumen, actividad y seguimientos">
         <div className="space-y-6">
           {/* Ayer y hoy, con datos (#130). El recorte por rol lo hace el servidor. */}
@@ -486,92 +510,17 @@ export default function DashboardPage() {
           <ActividadDeHoy projectId={proyectoReal} issuerId={activeIssuerId} mostrarProyecto={!proyectoReal} />
 
           {/* SECCION HOY */}
-          {today && (
-            <div className="bg-primary/5 border border-border rounded-lg p-4">
-              <div className="flex items-center justify-between mb-3">
-                <div>
-                  <h2 className="font-semibold text-base">Tu día de hoy</h2>
-                  <p className="text-xs text-muted-foreground">Seguimientos pendientes y actividad del día</p>
-                </div>
-              </div>
-
-              <div className="grid grid-cols-2 md:grid-cols-5 gap-2 mb-3">
-                <button onClick={() => navigate('/prospectos?qf=urgent')}
-                  className="bg-card rounded-md p-3 border border-border text-left hover:border-warning/40 hover:bg-warning-soft/30 transition-colors">
-                  <p className="text-xs font-medium text-muted-foreground">Pendientes</p>
-                  <p className="text-2xl font-semibold tabular-nums text-warning">{today.reminders_pendientes?.length || 0}</p>
-                  <p className="text-[10px] text-muted-foreground">recordatorios hoy</p>
-                </button>
-                <button onClick={() => navigate('/prospectos')}
-                  className="bg-card rounded-md p-3 border border-border text-left hover:border-info/40 hover:bg-info-soft/30 transition-colors">
-                  <p className="text-xs font-medium text-muted-foreground">Nuevos</p>
-                  <p className="text-2xl font-semibold tabular-nums text-info">{today.nuevos_hoy || 0}</p>
-                  <p className="text-[10px] text-muted-foreground">hoy ({today.nuevos_semana || 0} semana)</p>
-                </button>
-                <button onClick={() => navigate('/prospectos?qf=no-contact')}
-                  className="bg-card rounded-md p-3 border border-border text-left hover:border-warning/40 hover:bg-warning-soft/30 transition-colors">
-                  <p className="text-xs font-medium text-muted-foreground">Inactivos</p>
-                  <p className="text-2xl font-semibold tabular-nums text-warning">{today.inactivos || 0}</p>
-                  <p className="text-[10px] text-muted-foreground">prospectos sin actividad</p>
-                </button>
-                <button onClick={() => navigate('/finanzas/por-cobrar')}
-                  className="bg-card rounded-md p-3 border border-border text-left hover:border-destructive/40 hover:bg-destructive-soft/30 dark:hover:bg-destructive-soft/40 transition-colors">
-                  <p className="text-xs font-medium text-muted-foreground">Cobros vencidos</p>
-                  <p className="text-2xl font-semibold tabular-nums text-destructive">{today.cobros_vencidos || 0}</p>
-                  <p className="text-[10px] text-muted-foreground" title="Cuenta ventas con saldo pendiente y fecha de pago ya pasada. «Cuentas por cobrar» (Finanzas) cuenta cuotas e importes; son dos cifras distintas.">ventas con la fecha de pago pasada</p>
-                </button>
-                <button onClick={() => navigate('/finanzas/ingresos')}
-                  className="bg-card rounded-md p-3 border border-border text-left hover:border-success/40 hover:bg-success-soft/30 transition-colors">
-                  <p className="text-xs font-medium text-muted-foreground">Ingresos hoy</p>
-                  <p className="text-2xl font-semibold tabular-nums text-success">{new Intl.NumberFormat('es-ES', { style: 'currency', currency: 'EUR', maximumFractionDigits: 0 }).format(today.ingresos_hoy || 0)}</p>
-                  <p className="text-[10px] text-muted-foreground">cobrado hoy</p>
-                </button>
-              </div>
-
-              {/* Reminders pendientes */}
-              {today.reminders_pendientes && today.reminders_pendientes.length > 0 ? (
-                <div>
-                  <h3 className="text-xs font-medium text-muted-foreground mb-2">Seguimientos pendientes</h3>
-                  <div className="space-y-2">
-                    {today.reminders_pendientes.slice(0, 5).map((r) => (
-                      <button
-                        key={r.id}
-                        onClick={() => setDrawerLeadId(r.lead_id)}
-                        className="w-full text-left bg-card border border-border rounded-md p-3 hover:bg-muted/30 transition-colors flex items-center gap-3"
-                      >
-                        <div className={`w-2 h-10 rounded-full ${r.vencido ? 'bg-destructive' : 'bg-warning'}`} />
-                        <div className="flex-1 min-w-0">
-                          <div className="flex items-center gap-2">
-                            <span className="font-semibold text-sm truncate">{r.lead_nombre}</span>
-                            {r.vencido && <span className="text-[9px] font-bold bg-destructive-soft text-destructive-soft-foreground px-1.5 py-0.5 rounded">VENCIDO</span>}
-                          </div>
-                          <p className="text-xs text-muted-foreground truncate">{r.nota || 'Sin nota'}</p>
-                        </div>
-                        <ArrowRight size={14} className="text-muted-foreground flex-shrink-0" />
-                      </button>
-                    ))}
-                    {today.reminders_pendientes.length > 5 && (
-                      <p className="text-xs text-center text-muted-foreground pt-1">
-                        + {today.reminders_pendientes.length - 5} más pendientes
-                      </p>
-                    )}
-                  </div>
-                </div>
-              ) : (
-                <div className="bg-card border border-border rounded-lg p-4 text-center">
-                  <CheckCircle size={20} className="text-success mx-auto mb-1" weight="regular" />
-                  <p className="text-sm font-semibold">Nada pendiente para hoy</p>
-                  <p className="text-xs text-muted-foreground">Al día con los seguimientos</p>
-                </div>
-              )}
-            </div>
-          )}
+          {today && <TuDiaDeHoy today={today} onAbrirLead={setDrawerLeadId} />}
         </div>
       </BloquePlegable>
+      </div>
+      )}
 
       {/* Monitor SaaS — solo proyectos IA */}
       {activeProject?.type === 'ia' && <SaasMonitor projectId={activeProject.id} />}
 
+      {muestra('prospectos_recientes') && (
+      <div data-recorrido={primerPlegado === 'prospectos_recientes' ? 'hoy-plegados' : undefined}>
       <BloquePlegable clave="dashboard-recientes" titulo="Prospectos recientes" resumen="Los últimos registrados">
         <div className="space-y-6">
           {/* Recent Leads */}
@@ -658,6 +607,16 @@ export default function DashboardPage() {
         </div>
       </BloquePlegable>
       </div>
+      )}
+
+      {/* Si se ha quitado algún bloque, se dice y se dice dónde volver a ponerlo
+          (QA de #1420): si no, quien no se acuerde cree que han desaparecido. */}
+      {quitados > 0 && (
+        <p className="text-xs text-muted-foreground text-center">
+          {quitados === 1 ? 'Tienes 1 bloque quitado' : `Tienes ${quitados} bloques quitados`} del Dashboard.{' '}
+          <Link to="/preferencias" className="font-medium text-primary hover:underline">Ponerlos en Mis preferencias</Link>
+        </p>
+      )}
 
       <Suspense fallback={null}>
         <LeadDrawer

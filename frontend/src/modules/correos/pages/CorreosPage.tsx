@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   EnvelopeSimple, MagnifyingGlass, X, ArrowClockwise, Warning, PaperPlaneTilt, Prohibit,
   TrayArrowDown, GearSix,
@@ -11,8 +11,6 @@ import RangoRapido from '@/shared/components/ui/RangoRapido';
 import usePermission from '@/shared/hooks/usePermission';
 // El recorrido guiado de la pantalla (#941, tanda E).
 import VerRecorrido from '@/shared/components/ui/VerRecorrido';
-import Chip from '@/shared/components/ui/Chip';
-import { Pantalla } from '@/shared/components/ui/Seccion';
 import { correosApi, type CorreoEnLista, type CorreoCompleto, type Buzon } from '../api/correos.api';
 import BuzonesDialog from '../components/BuzonesDialog';
 
@@ -74,6 +72,83 @@ const cuando = (iso: string) => {
     + `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
 };
 
+/**
+ * El documento que va en el marco. Cada enlace sale con `target="_blank"`: el
+ * `<base target>` de serie no basta, porque un enlace con su propio `target`
+ * (`_self`, `_top`…) cambiaba el marco por otra página y el correo desaparecía.
+ * DOMParser no ejecuta nada ni carga imágenes: solo lee.
+ */
+function documentoDelCorreo(html: string): string {
+  const crudo = '<!doctype html><html><head><meta charset="utf-8"><base target="_blank">'
+    + '<style>body{margin:0;padding:16px;font:14px/1.5 system-ui,sans-serif;color:#18181b;background:#fff;'
+    + 'overflow-wrap:anywhere}img{max-width:100%;height:auto}table{max-width:100%}</style></head><body>'
+    + html + '</body></html>';
+  const doc = new DOMParser().parseFromString(crudo, 'text/html');
+  doc.querySelectorAll('a[href], area[href]').forEach((a) => {
+    a.setAttribute('target', '_blank');
+    a.setAttribute('rel', 'noopener noreferrer');
+  });
+  return '<!doctype html>' + doc.documentElement.outerHTML;
+}
+
+/**
+ * El texto del correo, AISLADO. Lo que llega a un buzón no lo escribimos
+ * nosotros: puede traer cualquier HTML. Pintado dentro de la página, sus
+ * atributos (`onerror`, `onload`…) se ejecutaban como si fueran del CRM. Va en
+ * un iframe con `sandbox` SIN `allow-scripts`, así que nada del correo se
+ * ejecuta ni toca el CRM; igual que en CRM-ISEIE. `allow-same-origin` solo
+ * sirve para medir su alto desde fuera; los enlaces se abren en otra pestaña.
+ * Sobre BLANCO aunque el CRM esté oscuro: así se vio en la bandeja de quien lo
+ * recibió, que es lo que se viene a mirar.
+ */
+function CuerpoDelCorreo({ html, onEscape }: { html: string; onEscape?: () => void }) {
+  const ref = useRef<HTMLIFrameElement>(null);
+  const [alto, setAlto] = useState(240);
+  const documento = useMemo(() => documentoDelCorreo(html), [html]);
+  const alEscape = useRef(onEscape);
+  alEscape.current = onEscape;
+  // El marco mide lo que su texto MÁS su propio borde (si no, sobraban 2 px y
+  // salía una barra dentro), y se vuelve a medir cuando cambia de ancho (girar
+  // el móvil, estrechar la ventana): el texto ocupa entonces más líneas.
+  const medir = () => {
+    try {
+      const marco = ref.current;
+      const doc = marco?.contentDocument;
+      if (!marco || !doc?.body) return;
+      const cuerpo = doc.body.getBoundingClientRect().height;
+      const estilo = doc.defaultView?.getComputedStyle(doc.body);
+      const margen = estilo ? parseFloat(estilo.marginTop) + parseFloat(estilo.marginBottom) : 0;
+      const bordes = marco.offsetHeight - marco.clientHeight;
+      const h = Math.ceil(cuerpo + margen + bordes);
+      if (h > bordes) setAlto(Math.min(Math.max(h, 120), 4000));
+    } catch { /* sin acceso, se queda el alto de serie */ }
+  };
+  const alCargar = () => {
+    medir();
+    try {
+      const doc = ref.current?.contentDocument;
+      // El texto es otro documento: Escape pulsado dentro no llega a la página.
+      doc?.addEventListener('keydown', (e) => { if (e.key === 'Escape') alEscape.current?.(); });
+      let ancho = doc?.documentElement.clientWidth;
+      ref.current?.contentWindow?.addEventListener('resize', () => {
+        const ahora = ref.current?.contentDocument?.documentElement.clientWidth;
+        if (ahora !== ancho) { ancho = ahora; medir(); }
+      });
+    } catch { /* sin acceso */ }
+  };
+  return (
+    <iframe
+      ref={ref}
+      title="Texto del correo"
+      sandbox="allow-same-origin allow-popups allow-popups-to-escape-sandbox"
+      srcDoc={documento}
+      onLoad={alCargar}
+      style={{ height: alto, colorScheme: 'light' }}
+      className="w-full border border-border rounded-md bg-white"
+    />
+  );
+}
+
 export default function CorreosPage() {
   const [filas, setFilas] = useState<CorreoEnLista[]>([]);
   const [total, setTotal] = useState(0);
@@ -84,6 +159,27 @@ export default function CorreosPage() {
   const [rango, setRango] = useState({ from: '', to: '' });
   const [abierto, setAbierto] = useState<CorreoCompleto | null>(null);
   const [abriendo, setAbriendo] = useState<number | null>(null);
+  // La ventana del correo se porta como las demás del CRM: al abrirse el foco
+  // entra en ella, Escape la cierra y el foco vuelve al correo que se abrió.
+  // Mientras está abierta, el foco no sale de ella hacia la página de detrás.
+  const cerrarRef = useRef<HTMLButtonElement>(null);
+  const ventanaRef = useRef<HTMLDivElement>(null);
+  const volverA = useRef<HTMLElement | null>(null);
+  useEffect(() => {
+    if (!abierto) return undefined;
+    cerrarRef.current?.focus();
+    const tecla = (e: KeyboardEvent) => { if (e.key === 'Escape') setAbierto(null); };
+    const foco = (e: FocusEvent) => {
+      if (ventanaRef.current && !ventanaRef.current.contains(e.target as Node)) cerrarRef.current?.focus();
+    };
+    document.addEventListener('keydown', tecla);
+    document.addEventListener('focusin', foco);
+    return () => {
+      document.removeEventListener('keydown', tecla);
+      document.removeEventListener('focusin', foco);
+      volverA.current?.focus();
+    };
+  }, [abierto]);
   const [buzones, setBuzones] = useState<Buzon[]>([]);
   // '' = todos los buzones; si no, el id del elegido.
   const [buzon, setBuzon] = useState<string>('');
@@ -160,6 +256,7 @@ export default function CorreosPage() {
   }, [cargar, busca]);
 
   async function abrir(c: CorreoEnLista) {
+    volverA.current = document.activeElement as HTMLElement | null;
     setAbriendo(c.id);
     try {
       const r = await correosApi.uno(c.id);
@@ -168,9 +265,9 @@ export default function CorreosPage() {
   }
 
   return (
-    // Rediseño #1441: de borde a borde. Filtros en una barra y la lista en filas.
-    // El margen de scroll del recorrido (#941) lo pone Pantalla; en el móvil, más.
-    <Pantalla className="max-sm:[&_[data-recorrido]]:scroll-mt-64">
+    // El margen de scroll de lo que señala el recorrido (#941): la barra fija de
+    // arriba no le tapa el principio.
+    <div className="space-y-4 [&_[data-recorrido]]:scroll-mt-40 max-sm:[&_[data-recorrido]]:scroll-mt-64">
       <PageHeader
         title="Correos"
         subtitle="Lo que manda el CRM y lo que llega al buzón, con su texto"
@@ -178,28 +275,32 @@ export default function CorreosPage() {
       />
 
       {/* Filtros */}
-      <div className="flex flex-wrap items-center gap-2 border-b border-border px-4 py-2.5 lg:px-6">
-        <div data-recorrido="correos-pestanas" className="flex flex-wrap items-center gap-1.5">
+      <div className="flex flex-wrap items-center gap-2">
+        <div data-recorrido="correos-pestanas" className="flex flex-wrap items-center gap-1">
           {PESTANAS.map(({ clave, rotulo, icono: Icono }) => (
-            <Chip
+            <button
               key={clave}
+              type="button"
               aria-pressed={pestana === clave}
-              activo={pestana === clave}
               onClick={() => setPestana(clave)}
-              icono={<Icono size={13} weight="bold" aria-hidden="true" />}
+              className={`h-8 px-3 rounded-md border text-xs font-medium inline-flex items-center gap-1.5 transition-colors ${
+                pestana === clave
+                  ? 'border-primary bg-primary text-primary-foreground'
+                  : 'border-border bg-card text-muted-foreground hover:bg-muted/60'
+              }`}
             >
-              {rotulo}
-            </Chip>
+              <Icono size={13} weight="bold" /> {rotulo}
+            </button>
           ))}
         </div>
 
-        <div data-recorrido="correos-buscar" className="flex h-8 min-w-[15rem] items-center gap-2 rounded-[7px] border border-border bg-card px-2.5 focus-within:border-primary">
-          <MagnifyingGlass size={14} className="text-muted-foreground shrink-0" />
+        <div data-recorrido="correos-buscar" className="flex items-center gap-2 h-8 px-2.5 rounded-md border border-border bg-card min-w-[15rem]">
+          <MagnifyingGlass size={13} className="text-muted-foreground shrink-0" />
           <input
             value={busca}
             onChange={(e) => setBusca(e.target.value)}
             placeholder="Buscar por remitente, destinatario o asunto…"
-            className="min-w-0 flex-1 bg-transparent text-[13px] outline-none"
+            className="flex-1 bg-transparent text-sm outline-none min-w-0"
           />
           {busca && (
             <button type="button" onClick={() => setBusca('')} aria-label="Limpiar"
@@ -218,7 +319,7 @@ export default function CorreosPage() {
             value={buzon}
             onChange={(e) => setBuzon(e.target.value)}
             aria-label="Buzón"
-            className="h-8 max-w-[14rem] rounded-[7px] border border-border bg-card px-2.5 text-[13px]"
+            className="h-8 px-2 rounded-md border border-border bg-card text-xs font-medium max-w-[14rem]"
           >
             <option value="">Todos los buzones</option>
             {buzones.map((b) => <option key={b.id} value={b.id}>{b.nombre}</option>)}
@@ -227,24 +328,24 @@ export default function CorreosPage() {
 
         <div data-recorrido="correos-buzon" className="ml-auto flex flex-wrap items-center gap-2">
           {puedeConectar && (
-            <Button variant="outline" onClick={() => setGestionando(true)}>
+            <Button variant="outline" size="sm" onClick={() => setGestionando(true)}>
               <GearSix size={13} weight="bold" className="mr-1.5" />
               Buzones{buzones.length ? ` (${buzones.length})` : ''}
             </Button>
           )}
-          <Button variant="outline" onClick={traerDelBuzon} disabled={trayendo}>
+          <Button variant="outline" size="sm" onClick={traerDelBuzon} disabled={trayendo}>
             <TrayArrowDown size={13} weight="bold" className="mr-1.5" />
             {trayendo ? 'Leyendo el buzón…' : 'Traer del buzón'}
           </Button>
-          <Button variant="outline" onClick={cargar} disabled={cargando}>
+          <Button variant="outline" size="sm" onClick={cargar} disabled={cargando}>
             <ArrowClockwise size={13} weight="bold" className="mr-1.5" />
             {cargando ? 'Cargando…' : 'Actualizar'}
           </Button>
         </div>
       </div>
 
-      <div data-recorrido="correos-lista" className="border-b border-border bg-card">
-        <div className="border-b border-border/60 px-4 py-2 text-[12.5px] text-muted-foreground lg:px-6">
+      <div data-recorrido="correos-lista" className="bg-card border border-border rounded-lg overflow-hidden">
+        <div className="px-4 py-2.5 border-b border-border text-sm text-muted-foreground">
           {total} {total === 1 ? 'correo' : 'correos'}
         </div>
 
@@ -255,19 +356,19 @@ export default function CorreosPage() {
             description="Aquí aparece lo que el CRM manda —avisos, recordatorios, plantillas— y lo que llega al buzón."
           />
         ) : (
-          <div className="divide-y divide-border/60">
+          <div className="divide-y divide-border">
             {filas.map((c) => (
               <button
                 key={c.id}
                 type="button"
                 onClick={() => abrir(c)}
                 disabled={abriendo === c.id}
-                className="flex w-full flex-wrap items-center gap-x-3 gap-y-1 px-4 py-2.5 text-left transition-colors hover:bg-muted/40 lg:px-6"
+                className="w-full text-left px-4 py-2.5 flex flex-wrap items-center gap-x-3 gap-y-1 hover:bg-muted/40 transition-colors"
               >
-                <span className={`text-[12.5px] font-medium shrink-0 w-20 ${COLOR[c.estado] || ''}`}>
+                <span className={`text-xs font-semibold shrink-0 w-20 ${COLOR[c.estado] || ''}`}>
                   {ROTULO[c.estado] || c.estado}
                 </span>
-                <span className="text-[12.5px] text-muted-foreground tabular-nums shrink-0 w-24">
+                <span className="text-xs text-muted-foreground tabular-nums shrink-0 w-24">
                   {cuando(c.cuando)}
                 </span>
                 {/* En lo que ENTRA el destinatario somos siempre nosotros, así
@@ -286,19 +387,19 @@ export default function CorreosPage() {
                 </span>
                 {/* El buzón por el que entró, cuando hay varios (#1032). */}
                 {c.buzon_nombre && (
-                  <span className="inline-flex h-[20px] shrink-0 items-center rounded-[6px] bg-info-soft px-1.5 text-[12px] font-medium text-info-soft-foreground"
+                  <span className="text-[11px] px-1.5 py-0.5 rounded bg-info-soft text-info-soft-foreground font-semibold shrink-0"
                     title={c.buzon_direccion || undefined}>
                     {c.buzon_nombre}
                   </span>
                 )}
                 {c.campus && (
-                  <span className="text-[12px] font-medium text-muted-foreground shrink-0">{c.campus}</span>
+                  <span className="text-[11px] font-semibold text-muted-foreground shrink-0">{c.campus}</span>
                 )}
                 {c.intentos > 1 && (
-                  <span className="text-[12px] text-muted-foreground shrink-0">{c.intentos} intentos</span>
+                  <span className="text-[11px] text-muted-foreground shrink-0">{c.intentos} intentos</span>
                 )}
                 {!c.tiene_cuerpo && (
-                  <span className="text-[12px] text-tenue italic shrink-0" title="Anterior a que se guardara el texto">
+                  <span className="text-[11px] text-muted-foreground italic shrink-0" title="Anterior a que se guardara el texto">
                     sin texto
                   </span>
                 )}
@@ -309,11 +410,11 @@ export default function CorreosPage() {
       </div>
 
       {/* El correo, tal y como salió.
-          `!m-0` en la capa no es adorno: si su padre lleva `space-y`, este le
-          mete `margin-top` a todo hijo que no sea el primero. Con `fixed inset-0`
-          ese margen la baja y deja una franja sin cubrir arriba del todo — la
-          barra blanca que no se oscurecía. `ConfirmDialog` y `PromptDialog` ya
-          lo llevan por esto. */}
+          `!m-0` en la capa no es adorno: es hija del `space-y-4` de arriba, y
+          `space-y` le mete `margin-top: 1rem` a todo hijo que no sea el
+          primero. Con `fixed inset-0` ese margen la baja 16 px y deja una
+          franja sin cubrir arriba del todo — la barra blanca que no se
+          oscurecía. `ConfirmDialog` y `PromptDialog` ya lo llevan por esto. */}
       {gestionando && (
         <BuzonesDialog
           onCerrar={() => setGestionando(false)}
@@ -324,12 +425,12 @@ export default function CorreosPage() {
       {abierto && (
         <div className="fixed inset-0 !m-0 z-50 flex items-center justify-center p-4 bg-black/50"
           onClick={() => setAbierto(null)}>
-          <div onClick={(e) => e.stopPropagation()}
-            className="w-full max-w-2xl max-h-[85vh] overflow-y-auto rounded-[10px] border border-border bg-card shadow-2xl">
+          <div ref={ventanaRef} onClick={(e) => e.stopPropagation()} role="dialog" aria-modal="true" aria-label={abierto.asunto}
+            className="bg-card border border-border rounded-lg shadow-2xl w-full max-w-2xl max-h-[85vh] overflow-y-auto">
             <div className="flex items-start justify-between gap-3 p-4 border-b border-border">
               <div className="min-w-0">
-                <h2 className="truncate text-[15px] font-semibold">{abierto.asunto}</h2>
-                <p className="truncate text-[12.5px] text-muted-foreground">
+                <h2 className="font-bold truncate">{abierto.asunto}</h2>
+                <p className="text-xs text-muted-foreground truncate">
                   {abierto.remitente ? `${conNombre(abierto.de_quien, abierto.remitente)} → ` : ''}
                   {conNombre(abierto.para_quien, abierto.destinatarios)}
                   {abierto.buzon_nombre ? ` · ${abierto.buzon_nombre}` : ''}
@@ -337,7 +438,7 @@ export default function CorreosPage() {
                   {' · '}{cuando(abierto.cuando)}
                 </p>
               </div>
-              <button type="button" onClick={() => setAbierto(null)}
+              <button ref={cerrarRef} type="button" onClick={() => setAbierto(null)} aria-label="Cerrar"
                 className="text-muted-foreground hover:text-foreground shrink-0">
                 <X size={16} weight="bold" />
               </button>
@@ -349,13 +450,7 @@ export default function CorreosPage() {
               )}
 
               {abierto.cuerpo_html ? (
-                /* Sobre BLANCO aunque el CRM esté oscuro: así se vio en la
-                   bandeja de quien lo recibió, que es lo que se viene a mirar. */
-                <div
-                  className="border border-border rounded-md p-4 text-sm overflow-x-auto"
-                  style={{ background: '#ffffff', color: '#18181b', colorScheme: 'light' }}
-                  dangerouslySetInnerHTML={{ __html: abierto.cuerpo_html }}
-                />
+                <CuerpoDelCorreo html={abierto.cuerpo_html} onEscape={() => setAbierto(null)} />
               ) : (
                 <p className="text-sm text-muted-foreground italic">
                   De este correo no se guardó el texto: es anterior a que el CRM empezara a hacerlo.
@@ -365,7 +460,7 @@ export default function CorreosPage() {
               {abierto.etiquetas?.length ? (
                 <div className="flex flex-wrap gap-1">
                   {abierto.etiquetas.map((e) => (
-                    <span key={e} className="inline-flex h-[20px] items-center rounded-[6px] bg-muted px-1.5 text-[12px] text-muted-foreground">
+                    <span key={e} className="text-[10px] px-1.5 py-0.5 rounded bg-muted text-muted-foreground">
                       {e}
                     </span>
                   ))}
@@ -375,6 +470,6 @@ export default function CorreosPage() {
           </div>
         </div>
       )}
-    </Pantalla>
+    </div>
   );
 }

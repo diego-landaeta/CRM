@@ -18,8 +18,6 @@ import ComoVoy from '@/modules/reports/components/ComoVoy';
 import EmptyState from '@/shared/components/ui/EmptyState';
 import { Button } from '@/shared/components/ui/button';
 import SkeletonTable from '@/shared/components/ui/SkeletonTable';
-import { Pantalla } from '@/shared/components/ui/Seccion';
-import { Tabla, Th, Td, Fila } from '@/shared/components/ui/Tabla';
 import { diaParaCsv } from '../lib/csvClientes';
 import ClientsFiltersBar, { ESTADO_PAGO_LABELS, ESTADO_CUOTAS_LABELS } from '../components/ClientsFiltersBar';
 import BarraFiltros from '@/shared/components/ui/BarraFiltros';
@@ -30,7 +28,7 @@ import AccesosClave from '@/shared/components/ui/AccesosClave';
 import useCobrosClientes from '../hooks/useCobrosClientes';
 import {
   UserCheck, EnvelopeSimple, WhatsappLogo, ShoppingCart, DownloadSimple, Trash, Plus,
-  GraduationCap, Wallet, Receipt, ChartLineUp,
+  GraduationCap, Wallet, Receipt, ChartLineUp, Prohibit,
 } from '@phosphor-icons/react';
 
 const RegisterSaleDialog = lazy(() => import('@/modules/sales/components/RegisterSaleDialog'));
@@ -39,6 +37,7 @@ import { useAuth } from '@/contexts/AuthContext';
 import { ROLES_DE_GESTORA } from '@/shared/lib/roles';
 import usePermission from '@/shared/hooks/usePermission';
 import { etiquetaProducto, ofreceMatriculas } from '@/shared/lib/etiquetas';
+import { useSuspensionesMoodleEncendidas } from '@/shared/lib/suspensionesMoodle';
 
 function exportCSV(clients: Client[], filename: string, etiquetaPlural: string): void {
   const fmtNum = (n: number | string) => Number(n || 0).toFixed(2);
@@ -100,10 +99,10 @@ function CeldaCuotas({ client: c }: { client: Client }) {
   if (total === 0) return <span className="text-xs text-muted-foreground/60">Sin plan</span>;
   return (
     <div className="min-w-[145px]">
-      <span className="inline-flex h-[20px] items-center rounded-[6px] bg-primary/10 px-1.5 text-[12px] font-medium text-primary">
+      <span className="inline-flex px-2 py-0.5 rounded bg-primary/10 text-primary text-xs font-semibold">
         {total} {total === 1 ? 'cuota' : 'cuotas'}
       </span>
-      <div className="mt-1 text-[12px] text-muted-foreground whitespace-nowrap">
+      <div className="mt-1 text-[10px] text-muted-foreground whitespace-nowrap">
         <span className="text-success-soft-foreground">{pagadas} pagadas</span>
         <span> · </span>
         <span className={pendientes > 0 ? 'text-warning-soft-foreground' : ''}>
@@ -183,6 +182,16 @@ function QuickActions({ client: c, onUpsell, onDelete }: QuickActionsProps) {
   );
 }
 
+/** En la fila: sigue con una suspensión en Moodle (CRM#531), sin género (QA del 25/11/2026:
+ * «Suspendido en Moodle» lo decía en masculino a todas). El motivo, en su ficha. */
+function SuspendidoEnMoodle() {
+  return (
+    <span className="mt-0.5 inline-flex items-center gap-1 whitespace-nowrap rounded-full bg-destructive-soft px-1.5 py-0.5 text-[10px] font-semibold text-destructive-soft-foreground">
+      <Prohibit size={10} weight="bold" aria-hidden /> Suspensión en Moodle
+    </span>
+  );
+}
+
 export default function ClientsPage() {
   const navigate = useNavigate();
   const location = useLocation();
@@ -207,14 +216,20 @@ export default function ClientsPage() {
     prod: '',
     estado_pago: '',
     cuotas: '',
+    // CRM#531: 'suspendidos' = solo los que siguen suspendidos en Moodle (en el servidor).
+    moodle: '',
     from: '',
     to: '',
     sort: 'recent',
     page: 1,
   });
-  const { q: search, resp: filterResp, prod: filterProducto, estado_pago: estadoPagoUrl, cuotas: cuotasUrl, from: fromUrl, to: toUrl, sort: sortBy, page } = urlFilters as {
-    q: string; resp: string; prod: string; estado_pago: string; cuotas: string; from: string; to: string; sort: string; page: number;
+  const { q: search, resp: filterResp, prod: filterProducto, estado_pago: estadoPagoUrl, cuotas: cuotasUrl, moodle: filtroMoodle, from: fromUrl, to: toUrl, sort: sortBy, page } = urlFilters as {
+    q: string; resp: string; prod: string; estado_pago: string; cuotas: string; moodle: string; from: string; to: string; sort: string; page: number;
   };
+  // Con SUSPENSIONES_MOODLE_EN_PRODUCCION apagado, el filtro ni sale ni se manda.
+  // Como los demás, un valor que no es del filtro (`?moodle=x`) se ignora.
+  const conSuspensiones = useSuspensionesMoodleEncendidas();
+  const filterMoodle = conSuspensiones && filtroMoodle === 'suspendidos' ? filtroMoodle : '';
   // Un enlace viejo o escrito a mano (`?cuotas=vencidas`) se mandaba tal cual: el
   // servidor respondía 400 y la lista se quedaba vacía con el error en inglés. Lo
   // que no es una de las opciones del filtro se ignora.
@@ -228,6 +243,7 @@ export default function ClientsPage() {
   const setFilterProducto = useCallback((v: string) => setUrlFilters({ prod: v, page: 1 }), [setUrlFilters]);
   const setFilterEstadoPago = useCallback((v: string) => setUrlFilters({ estado_pago: v, page: 1 }), [setUrlFilters]);
   const setFilterCuotas = useCallback((v: string) => setUrlFilters({ cuotas: v, page: 1 }), [setUrlFilters]);
+  const setFilterMoodle = useCallback((v: string) => setUrlFilters({ moodle: v, page: 1 }), [setUrlFilters]);
   const setDateFrom = useCallback((v: string) => setUrlFilters({ from: v, page: 1 }), [setUrlFilters]);
   const setDateTo = useCallback((v: string) => setUrlFilters({ to: v, page: 1 }), [setUrlFilters]);
   const setSortBy = useCallback((v: string) => setUrlFilters({ sort: v, page: 1 }), [setUrlFilters]);
@@ -313,6 +329,7 @@ export default function ClientsPage() {
       if (filterCuotas) params.set('installmentStatus', filterCuotas);
       if (dateFrom) params.set('dateFrom', dateFrom);
       if (dateTo) params.set('dateTo', dateTo);
+      if (filterMoodle === 'suspendidos') params.set('suspendidoMoodle', 'true');
       const res = await client.get(`/leads?${params.toString()}`, { signal: controller.signal });
       if (controller.signal.aborted) return;
       if (res.success) {
@@ -327,7 +344,7 @@ export default function ClientsPage() {
     } finally {
       if (!controller.signal.aborted) setLoading(false);
     }
-  }, [activeProject?.id, isAllProjects, projects, page, debouncedSearch, filterResp, filterProducto, filterEstadoPago, filterCuotas, dateFrom, dateTo, reloadKey]);
+  }, [activeProject?.id, isAllProjects, projects, page, debouncedSearch, filterResp, filterProducto, filterEstadoPago, filterCuotas, filterMoodle, dateFrom, dateTo, reloadKey]);
 
   useEffect(() => { fetchClients(); }, [fetchClients]);
 
@@ -342,7 +359,7 @@ export default function ClientsPage() {
     return ub - ua;
   });
 
-  const hasActiveFilters = !!(search.trim() || filterResp || filterProducto || filterEstadoPago || filterCuotas || dateFrom || dateTo);
+  const hasActiveFilters = !!(search.trim() || filterResp || filterProducto || filterEstadoPago || filterCuotas || filterMoodle || dateFrom || dateTo);
   const clearAllFilters = useCallback(() => {
     (setUrlFilters as unknown as { reset: () => void }).reset();
   }, [setUrlFilters]);
@@ -386,10 +403,9 @@ export default function ClientsPage() {
   }
 
   return (
-    /* Rediseño #1441: de borde a borde. Las cifras en franja, el ranking y los
-       cobros en su zona, los filtros en una barra y la lista en una tabla.
-       El margen de scroll del recorrido (#941) lo pone Pantalla; en el móvil, más. */
-    <Pantalla className="max-sm:[&_[data-recorrido]]:scroll-mt-64">
+    /* El margen de scroll de lo que señala el recorrido (#941): que la barra
+       fija de arriba no tape el principio de lo señalado. */
+    <div className="space-y-5 pb-8 [&_[data-recorrido]]:scroll-mt-40 max-sm:[&_[data-recorrido]]:scroll-mt-64">
       {/* La accion principal va DENTRO de la cabecera, como «Nuevo prospecto» en
           Prospectos. Estaba al lado y por fuera: desde el marco del #33 la
           cabecera sube a la barra de arriba y el boton se quedaba solo en medio
@@ -401,20 +417,24 @@ export default function ClientsPage() {
           <>
             <VerRecorrido id="clientes" listo={!loading} />
             {activeProject?.id && !isAllProjects && can('clients.create') && (
-              <Button
+              <button
                 type="button"
                 data-recorrido="clientes-nueva"
                 onClick={() => setSaleOpen(true)}
-                className="whitespace-nowrap"
+                className="h-9 inline-flex items-center gap-1.5 px-3 rounded-md bg-primary text-primary-foreground text-xs sm:text-sm font-semibold hover:bg-primary/90 transition-colors whitespace-nowrap focus:outline-none focus:ring-2 focus:ring-primary/40 focus:ring-offset-2"
               >
                 <Plus size={14} weight="bold" />
                 <span className="hidden sm:inline">Registrar venta</span>
                 <span className="sm:hidden">Vender</span>
-              </Button>
+              </button>
             )}
           </>
         )}
       />
+
+      {/* La misma tarjeta que en Prospectos: aquí se mira lo que ya se cerró,
+          y el porcentaje de cierre es justo lo que explica esta lista. */}
+      <ComoVoy compacto />
 
       <Suspense fallback={null}>
         <RegisterSaleDialog
@@ -433,12 +453,6 @@ export default function ClientsPage() {
         cobrado={totalCobrado}
         pendiente={totalPendiente}
       />
-
-      {/* El ranking y los cobros, en su zona (como «Equipo» de Prospectos). */}
-      <div className="space-y-4 border-b border-border px-4 py-4 lg:px-6 lg:py-5">
-      {/* La misma tarjeta que en Prospectos: aquí se mira lo que ya se cerró,
-          y el porcentaje de cierre es justo lo que explica esta lista. */}
-      <ComoVoy compacto />
 
       {/* Las tres columnas, con las proporciones de Prospectos: el reparto del
           cobro manda porque es lo que más se mira, y los accesos son la columna
@@ -473,7 +487,6 @@ export default function ClientsPage() {
           ]}
         />
       </section>
-      </div>
 
       {/* Barra de filtros FUERA del card de la tabla: el card lleva overflow-hidden
           (para recortar las esquinas de la tabla) y eso recortaba el popover de
@@ -484,7 +497,7 @@ export default function ClientsPage() {
           15/09, rescatado de la PR #153 de Fabián). Ahora van solo dentro, y lo que
           esté puesto lo cantan el número del botón y las píldoras de al lado. */}
       {/* El buscador, los filtros y el CSV: un solo paso del recorrido (#941). */}
-      <div data-recorrido="clientes-filtros" className="space-y-2 border-b border-border px-4 py-2.5 lg:px-6">
+      <div data-recorrido="clientes-filtros" className="space-y-5">
       <BarraFiltros
         busqueda={search}
         onBusqueda={setSearch}
@@ -511,12 +524,14 @@ export default function ClientsPage() {
           productos={productos}
           totalBackend={totalBackend}
           filteredCount={filtered.length}
+          filterMoodle={filterMoodle}
+          setFilterMoodle={conSuspensiones ? setFilterMoodle : undefined}
         />
         {filtered.length > 0 && can('clients.export') && (
           <button
             onClick={() => exportCSV(filtered, `clientes-${activeProject?.nombre || 'crm'}-${hoyEnMadrid()}.csv`, etiqueta.plural)}
             title="Exportar CSV"
-            className="flex h-8 items-center gap-1.5 rounded-[7px] border border-border bg-card px-2.5 text-[13px] font-medium text-foreground hover:bg-muted"
+            className="h-9 px-3 rounded-md border border-border bg-card hover:bg-muted text-muted-foreground hover:text-foreground flex items-center gap-1.5 text-xs font-medium"
           >
             <DownloadSimple size={14} weight="bold" /> <span className="hidden sm:inline">CSV</span>
           </button>
@@ -524,9 +539,9 @@ export default function ClientsPage() {
       </div>
       </div>
 
-      <div data-recorrido="clientes-lista" className="border-b border-border bg-card">
+      <div data-recorrido="clientes-lista" className="bg-card border border-border rounded-lg overflow-hidden">
         {loading ? (
-          <div className="px-4 py-4 lg:px-6"><SkeletonTable rows={5} columns={6} className="border-0 rounded-none" /></div>
+          <SkeletonTable rows={5} columns={6} className="border-0 rounded-none" />
         ) : errorCarga ? (
           <div role="alert" className="flex flex-col items-center gap-3 px-6 py-12 text-center">
             <p className="font-semibold text-foreground">No se han podido cargar los clientes</p>
@@ -542,89 +557,91 @@ export default function ClientsPage() {
         ) : (
           <>
             {/* Desktop table */}
-            <div className="hidden md:block">
-              <Tabla>
-                <thead>
+            <div className="hidden md:block overflow-x-auto">
+              <table className="w-full text-sm">
+                <thead className="bg-muted/50 text-[11px] text-muted-foreground">
                   <tr>
-                    <Th>Cliente</Th>
-                    <Th>Email</Th>
-                    <Th>Teléfono</Th>
-                    <Th>{etiqueta.plural}</Th>
-                    <Th>Gestora</Th>
+                    <th className="text-left px-4 py-2.5 font-bold">Cliente</th>
+                    <th className="text-left px-4 py-2.5 font-bold">Email</th>
+                    <th className="text-left px-4 py-2.5 font-bold">Teléfono</th>
+                    <th className="text-left px-4 py-2.5 font-bold">{etiqueta.plural}</th>
+                    <th className="text-left px-4 py-2.5 font-bold">Gestora</th>
                     {/* Con varios campus a la vez, de cuál es cada cliente (QA de la #1406, como Prospectos). */}
-                    {isAllProjects && <Th>Campus</Th>}
-                    <Th>Cuotas</Th>
-                    <Th numero>Facturado</Th>
-                    <Th numero>Pendiente</Th>
-                    <Th>Próximo vencimiento</Th>
-                    <Th>Último contacto</Th>
-                    <Th className="text-right">Acciones</Th>
+                    {isAllProjects && <th className="text-left px-4 py-2.5 font-bold">Campus</th>}
+                    <th className="text-left px-4 py-2.5 font-bold">Cuotas</th>
+                    <th className="text-right px-4 py-2.5 font-bold">Facturado</th>
+                    <th className="text-right px-4 py-2.5 font-bold">Pendiente</th>
+                    <th className="text-left px-4 py-2.5 font-bold">Próximo vencimiento</th>
+                    <th className="text-left px-4 py-2.5 font-bold">Último contacto</th>
+                    <th className="text-right px-4 py-2.5 font-bold pr-3">Acciones</th>
                   </tr>
                 </thead>
                 <tbody>
                   {filtered.map((c) => (
-                    <Fila key={c.id} className="cursor-pointer" onClick={() => abrirFicha(c.id)}>
-                      <Td className="h-12">
+                    <tr key={c.id} className="border-b last:border-0 hover:bg-muted/30 cursor-pointer" onClick={() => abrirFicha(c.id)}>
+                      <td className="px-4 py-3">
                         {/* Ancho mínimo y correo cortado: un correo muy largo se llevaba
                             la tabla y el nombre bajaba a siete líneas (QA de la #1406). */}
-                        <div className="font-medium min-w-[10rem]">{c.nombre}</div>
-                      </Td>
-                      <Td className="text-muted-foreground">
+                        <div className="font-semibold min-w-[10rem]">{c.nombre}</div>
+                        {c.suspendido_moodle && <SuspendidoEnMoodle />}
+                      </td>
+                      <td className="px-4 py-3 text-muted-foreground">
                         {c.email && <div className="truncate max-w-[16rem]" title={c.email}>{c.email}</div>}
-                      </Td>
-                      <Td className="text-muted-foreground tabular-nums">{c.telefono || '—'}</Td>
-                      <Td>
+                      </td>
+                      <td className="px-4 py-3 text-muted-foreground text-xs tabular-nums whitespace-nowrap">{c.telefono || '—'}</td>
+                      <td className="px-4 py-3">
                         {(() => {
                           // El programa contratado; si no hay venta todavía, el que pidió.
                           const progs = (c.programas && c.programas.length ? c.programas : c.cursos) || [];
                           return progs.length > 0 ? (
                             <div className="flex flex-col gap-0.5 max-w-[220px]">
-                              <span className="text-[13px] font-medium text-foreground truncate" title={progs.join(' · ')}>{progs[0]}</span>
+                              <span className="text-xs font-medium text-foreground truncate" title={progs.join(' · ')}>{progs[0]}</span>
                               {progs.length > 1 && (
-                                <span className="text-[12px] text-muted-foreground">+{progs.length - 1} más</span>
+                                <span className="text-[10px] text-muted-foreground">+{progs.length - 1} más</span>
                               )}
                             </div>
-                          ) : <span className="text-tenue">—</span>;
+                          ) : <span className="text-xs text-muted-foreground/60">—</span>;
                         })()}
-                      </Td>
-                      <Td className="text-muted-foreground">{c.responsable_nombre || '—'}</Td>
-                      {isAllProjects && <Td className="text-muted-foreground">{c.proyecto_nombre || '—'}</Td>}
+                      </td>
+                      <td className="px-4 py-3 text-xs text-muted-foreground whitespace-nowrap">{c.responsable_nombre || '—'}</td>
+                      {isAllProjects && <td className="px-4 py-3 text-xs text-muted-foreground">{c.proyecto_nombre || '—'}</td>}
                       {/* Sin la columna «Compras» (#1388): el número de ventas ya lo
                           dicen «Facturado» y «Cuotas», y está en la ficha. */}
-                      <Td><CeldaCuotas client={c} /></Td>
-                      <Td numero className="font-medium">{fmt(c.total_compras)}</Td>
-                      <Td numero className={`font-medium ${Number(c.pendiente) > 0 ? 'text-warning' : 'text-muted-foreground'}`}>
+                      <td className="px-4 py-3"><CeldaCuotas client={c} /></td>
+                      <td className="px-4 py-3 text-right tabular-nums font-semibold">{fmt(c.total_compras)}</td>
+                      <td className={`px-4 py-3 text-right tabular-nums font-semibold ${Number(c.pendiente) > 0 ? 'text-warning' : 'text-muted-foreground'}`}>
                         {fmt(c.pendiente)}
-                      </Td>
-                      <Td className="text-muted-foreground">
+                      </td>
+                      <td className="px-4 py-3 text-xs text-muted-foreground whitespace-nowrap">
                         <ProximoVencimiento fecha={c.proximo_vencimiento} />
-                      </Td>
-                      <Td className="text-muted-foreground">
+                      </td>
+                      <td className="px-4 py-3 text-xs text-muted-foreground">
                         {c.last_interaction_at ? fmtFecha(c.last_interaction_at) : <span className="text-muted-foreground">Sin contacto</span>}
-                      </Td>
-                      <Td className="text-right">
+                      </td>
+                      <td className="px-4 py-3 text-right pr-3">
                         <QuickActions client={c} onUpsell={can('clients.create') ? handleUpsell : undefined} onDelete={can('clients.delete') ? handleDelete : undefined} />
-                      </Td>
-                    </Fila>
+                      </td>
+                    </tr>
                   ))}
                 </tbody>
-              </Tabla>
+              </table>
             </div>
 
-            {/* Móvil: una fila por cliente, de borde a borde */}
-            <div className="md:hidden">
+            {/* Mobile cards */}
+            <div className="md:hidden divide-y divide-border">
               {filtered.map((c) => (
                 <div
                   key={c.id}
                   onClick={() => abrirFicha(c.id)}
-                  className="cursor-pointer space-y-2 border-b border-border/60 px-4 py-3 transition-colors last:border-b-0 active:bg-muted/40"
+                  className="p-4 space-y-2 cursor-pointer active:bg-muted/40 transition-colors"
                 >
                   <div className="min-w-0">
-                    <div className="truncate text-sm font-medium">{c.nombre}</div>
-                    <div className="truncate text-[12.5px] text-muted-foreground">{c.email}</div>
+                    <div className="font-semibold truncate">{c.nombre}</div>
+                    {c.suspendido_moodle && <SuspendidoEnMoodle />}
+                    <div className="text-xs text-muted-foreground truncate">{c.email}</div>
                   </div>
                   {c.cursos && c.cursos.length > 0 && (
-                    <div className="text-[12.5px] text-foreground">
+                    <div className="text-xs text-foreground">
                       <span className="text-muted-foreground">{etiqueta.singular}: </span>
                       {c.cursos[0]}{c.cursos.length > 1 ? ` +${c.cursos.length - 1}` : ''}
                     </div>
@@ -634,16 +651,16 @@ export default function ClientsPage() {
                   <CeldaCuotas client={c} />
                   <div className="grid grid-cols-2 gap-2 text-sm">
                     <div>
-                      <div className="text-[12px] text-muted-foreground">Facturado</div>
-                      <div className="tabular-nums font-medium">{fmt(c.total_compras)}</div>
+                      <div className="text-xs text-muted-foreground">Facturado</div>
+                      <div className="tabular-nums font-semibold">{fmt(c.total_compras)}</div>
                     </div>
                     <div>
-                      <div className="text-[12px] text-muted-foreground">Pendiente</div>
-                      <div className={`tabular-nums font-medium ${Number(c.pendiente) > 0 ? 'text-warning' : 'text-muted-foreground'}`}>{fmt(c.pendiente)}</div>
+                      <div className="text-xs text-muted-foreground">Pendiente</div>
+                      <div className={`tabular-nums font-semibold ${Number(c.pendiente) > 0 ? 'text-warning' : 'text-muted-foreground'}`}>{fmt(c.pendiente)}</div>
                     </div>
                   </div>
                   <div className="flex items-center justify-between pt-1 border-t border-border/60">
-                    <div className="flex flex-col gap-0.5 text-[12px]">
+                    <div className="flex flex-col gap-0.5 text-[11px]">
                       {isAllProjects && c.proyecto_nombre && <span className="text-muted-foreground">Campus: <span className="text-foreground">{c.proyecto_nombre}</span></span>}
                       {c.proximo_vencimiento && <span className="text-muted-foreground">Próxima cuota: <ProximoVencimiento fecha={c.proximo_vencimiento} /></span>}
                       {c.last_interaction_at &&<span className="text-muted-foreground">Contacto: <span className="text-foreground">{fmtFecha(c.last_interaction_at)}</span></span>}
@@ -658,27 +675,25 @@ export default function ClientsPage() {
 
         {/* Paginación server-side */}
         {totalBackend > PAGE_SIZE && (
-          <div className="flex items-center justify-between gap-2 border-t border-border px-4 py-3 text-[13px] lg:px-6">
+          <div className="flex items-center justify-between gap-2 px-4 py-3 border-t border-border text-xs">
             <span className="text-muted-foreground">
               Página <strong className="text-foreground">{page}</strong> de <strong className="text-foreground">{totalPages}</strong> · {totalBackend} {totalBackend === 1 ? 'cliente' : 'clientes'} en total
             </span>
             <div className="flex items-center gap-1">
-              <Button
-                size="sm"
-                variant="outline"
+              <button
                 onClick={() => setPage(Math.max(1, page - 1))}
                 disabled={page <= 1 || loading}
+                className="h-8 px-3 rounded-md border border-border bg-card hover:bg-muted disabled:opacity-40 disabled:cursor-not-allowed font-semibold"
               >
                 ← Anterior
-              </Button>
-              <Button
-                size="sm"
-                variant="outline"
+              </button>
+              <button
                 onClick={() => setPage(Math.min(totalPages, page + 1))}
                 disabled={page >= totalPages || loading}
+                className="h-8 px-3 rounded-md border border-border bg-card hover:bg-muted disabled:opacity-40 disabled:cursor-not-allowed font-semibold"
               >
                 Siguiente →
-              </Button>
+              </button>
             </div>
           </div>
         )}
@@ -708,6 +723,6 @@ export default function ClientsPage() {
           }}
         />
       </Suspense>
-    </Pantalla>
+    </div>
   );
 }
