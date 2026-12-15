@@ -2,7 +2,8 @@ import { useCallback, useEffect, useState } from 'react';
 import {
   Headset, CheckCircle, WarningCircle, Eye, EyeSlash, FloppyDisk, PlugsConnected, Trash, Copy, Check, Question,
 } from '@phosphor-icons/react';
-import client, { API_BASE_URL } from '@/shared/api/client';
+import client from '@/shared/api/client';
+import { apiPublicUrl } from '@/shared/lib/direccionesPublicas';
 import { toast } from '@/shared/hooks/useToast';
 import ConfirmDialog from '@/shared/components/ui/ConfirmDialog';
 import { getEstado, getExtensiones, guardarExtensiones, type ExtensionDePersona } from '../api/zadarma.api';
@@ -31,7 +32,7 @@ interface EstadoIntegracion {
   last_test_at: string | null;
 }
 
-const urlDelAviso = () => `${window.location.origin}${API_BASE_URL}/zadarma/webhook`;
+const urlDelAviso = () => apiPublicUrl('/zadarma/webhook');
 
 const ROL: Record<string, string> = {
   gestor: 'Gestora', admin: 'Admin', project_manager: 'Project manager', soporte: 'Soporte', superadmin: 'Superadmin',
