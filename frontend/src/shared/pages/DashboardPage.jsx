@@ -608,6 +608,8 @@ export default function DashboardPage() {
       </BloquePlegable>
       </div>
       )}
+      {/* Cierra la caja de «lo demás, plegado» (#1441). */}
+      </div>
 
       {/* Si se ha quitado algún bloque, se dice y se dice dónde volver a ponerlo
           (QA de #1420): si no, quien no se acuerde cree que han desaparecido. */}
