@@ -1,4 +1,4 @@
--- Migración 359: cómo va la lectura de cada buzón de correo (CRM#1261).
+-- Migración 380: cómo va la lectura de cada buzón de correo (CRM#1261).
 -- En CRM-ISEIE es la 366 (CRM-ISEIE#879).
 --
 -- Si cambia la contraseña de un buzón de Hostinger o su servidor no contesta,

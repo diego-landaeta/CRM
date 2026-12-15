@@ -9,7 +9,7 @@
 
     · APUNTAR: cada lectura deja en `correo_buzones` cómo fue: la última buena, desde cuándo
       falla, cuántas veces seguidas y por qué (`clave`: usuario o contraseña rechazados;
-      `conexion`: servidor caído, no encontrado, TLS…). Migración 359 (ISEIE: 366).
+      `conexion`: servidor caído, no encontrado, TLS…). Migración 380 (ISEIE: 366).
     · AVISAR: a los FALLOS_PARA_AVISAR fallos seguidos (uno solo puede ser un tropiezo), por la
       campana a quien gestiona los buzones de ese campus (`correos.buzones` y `correos.view`, en
       su alcance), con el buzón, el motivo y qué hacer. Uno y solo uno: no se repite mientras
