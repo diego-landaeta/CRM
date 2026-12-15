@@ -125,7 +125,7 @@ const PANTALLAS = {
   productos: { pintar: () => <ProductsPage />, cargada: 'Máster en Psicología Clínica' },
   'cursos-pendientes': { pintar: () => <CoursesPendingPage />, cargada: 'Curso de Mindfulness' },
   // «Cada campus» solo está con una empresa o «Todos» arriba (y entonces, nada más).
-  woocommerce: { pintar: () => <WooCommercePage />, cargada: 'Fetched', fuera: ['Cada campus'] },
+  woocommerce: { pintar: () => <WooCommercePage />, cargada: 'Traídos', fuera: ['Cada campus'] },
   'productos-por-categoria': { pintar: () => <ProductsTreePage />, cargada: 'MPC-1' },
   'arbol-categorias': { pintar: () => <CategoriesTreePage />, cargada: 'Psicología', fuera: ['Cada campus'] },
   'sin-tutor': { pintar: () => <FormacionesSinTutorPage />, cargada: 'Diplomado en Neuropsicología' },
