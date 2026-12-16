@@ -25,9 +25,6 @@ const LeadDrawer = lazy(() => import('@/modules/leads/components/LeadDrawer'));
 import AvisoHuecosFacturas from '@/modules/invoices/components/AvisoHuecosFacturas';
 import {
   Users,
-  Sparkle,
-  CheckCircle,
-  ChartLineUp,
   ArrowRight,
   WarningCircle,
   ArrowClockwise,
@@ -46,7 +43,6 @@ import {
 import StatusBadge from '@/shared/components/ui/StatusBadge';
 import ChannelBadge, { CHANNEL_LABELS } from '@/shared/components/ui/ChannelBadge';
 import EmptyState from '@/shared/components/ui/EmptyState';
-import KpiCard from '@/shared/components/ui/KpiCard';
 import PageHeader from '@/shared/components/ui/PageHeader';
 import ComoVoy from '@/modules/reports/components/ComoVoy';
 import SkeletonTable, { SkeletonCard } from '@/shared/components/ui/SkeletonTable';
@@ -398,37 +394,21 @@ export default function DashboardPage() {
       <div data-recorrido={primerPlegado === 'embudo' ? 'hoy-plegados' : undefined}>
       <BloquePlegable clave="dashboard-embudo" titulo="Embudo y orígenes" resumen="Prospectos por estado y por canal">
         <div className="space-y-6">
-          {/* Top KPI row */}
-          <div className="grid grid-cols-2 md:grid-cols-2 lg:grid-cols-4 gap-3">
-            <KpiCard
-              icon={Users}
-              iconBg="bg-info-soft text-info-soft-foreground"
-              label="Total prospectos"
-              numericValue={Number(total) || 0}
-            />
-            <KpiCard
-              icon={Sparkle}
-              iconBg="bg-warning-soft text-warning-soft-foreground"
-              label="Nuevos"
-              numericValue={Number(nuevos) || 0}
-            />
-            <KpiCard
-              icon={CheckCircle}
-              iconBg="bg-primary/10 text-primary"
-              label="Convertidos"
-              numericValue={Number(convertidos) || 0}
-              badge={`${tasa}%`}
-              badgeColor="bg-primary/10 text-primary"
-              trend="up"
-            />
-            <KpiCard
-              icon={ChartLineUp}
-              iconBg="bg-success-soft text-success-soft-foreground"
-              label="Tasa conversión"
-              numericValue={Number(tasa) || 0}
-              format={(n) => `${Math.round(n)}%`}
-            />
-          </div>
+          {/* Las cuatro cifras del embudo en una franja, sin cajas ni iconos de
+              colores: la tasa ya tiene su sitio y no se repite junto a «Convertidos». */}
+          <dl className="grid grid-cols-2 gap-x-8 gap-y-4 lg:grid-cols-4">
+            {[
+              ['Total prospectos', Number(total) || 0],
+              ['Nuevos', Number(nuevos) || 0],
+              ['Convertidos', Number(convertidos) || 0],
+              ['Tasa conversión', `${Math.round(Number(tasa) || 0)}%`],
+            ].map(([etiqueta, valor]) => (
+              <div key={etiqueta} className="min-w-0">
+                <dt className="truncate text-xs text-muted-foreground">{etiqueta}</dt>
+                <dd className="text-xl font-semibold tabular-nums">{valor}</dd>
+              </div>
+            ))}
+          </dl>
 
           {/* Charts row */}
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-3">
