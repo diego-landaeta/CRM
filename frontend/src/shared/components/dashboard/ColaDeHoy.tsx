@@ -31,9 +31,10 @@ import { diaYMes, euros } from '@/modules/leads/components/lead-detail/fechasDeL
  * con el mismo permiso. «Hechas» es `personas` de la actividad de hoy, la misma cifra
  * que «El equipo hoy».
  *
- * En el PC, la fila elegida se ve a la derecha (`onElegir`, «La persona»). Marcar
- * hecho o posponer desde aquí no existe: el paso se cierra solo con el contacto
- * apuntado, como en la cola del día.
+ * En el PC, la fila elegida se ve a la derecha (`onElegir`, «La persona»). Desde
+ * ahí, una llamada, un WhatsApp o una nota avisan con `onContactado` y la cola se
+ * vuelve a pedir: el servidor cierra el paso que tocaba (`PASO_CERRADO`). «Hecho» y
+ * «Posponer» apartan la fila al momento y guardan después.
  */
 
 export type TipoDeTarea = 'llamada' | 'cobro' | 'mensaje';
