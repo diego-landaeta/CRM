@@ -296,6 +296,8 @@ export default function LeadsPage() {
       const next = new URLSearchParams(prev);
       if (v) next.set('qf', v); else next.delete('qf');
       if (clearEstado) next.delete('estado');
+      // Otro tramo, otra lista: a la página 1, como cualquier otro filtro (CRM#1523).
+      next.delete('page');
       return next;
     }, { replace: true, preventScrollReset: true });
     if (clearEstado) {
