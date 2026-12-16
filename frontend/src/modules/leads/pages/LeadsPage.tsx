@@ -143,6 +143,7 @@ export default function LeadsPage() {
     filterDup, setFilterDup,
     filterReincidente, setFilterReincidente,
     loading, error, refetch,
+    setFilterEstadoSinRapido, quitarFiltros,
   } = useLeads();
 
   const { activeProject, projects, activeIssuerId } = useProjectContext();
@@ -301,12 +302,15 @@ export default function LeadsPage() {
   }
 
   // Al fijar "Estado" con un filtro rápido incompatible activo → se apaga el rápido y se avisa.
+  // En UN cambio de la dirección: quitar `qf` y luego poner el estado, en dos,
+  // devolvía el `qf` (el segundo partía de la dirección de antes; CRM#1523).
   function setFilterEstadoSafe(v) {
     if (v && QF_INCOMPATIBLE_ESTADO[quickFilter]) {
       const label = QF_INCOMPATIBLE_ESTADO[quickFilter];
       setQuickFilterState('');
-      setSearchParams((prev) => { const n = new URLSearchParams(prev); n.delete('qf'); return n; }, { replace: true, preventScrollReset: true });
+      setFilterEstadoSinRapido(v);
       toast({ title: `Filtro rápido "${label}" desactivado`, description: 'No puede estar activo junto al filtro "Estado".' });
+      return;
     }
     setFilterEstado(v);
   }
@@ -952,6 +956,7 @@ export default function LeadsPage() {
         sortMode={sortMode} setSortMode={setSortMode}
         sortDir={sortDir} setSortDir={setSortDir}
         quickFilter={quickFilter} setQuickFilter={setQuickFilter}
+        quitarTodos={() => { setQuickFilterState(''); quitarFiltros(); }}
         quickCounts={quickCounts}
         filterDup={filterDup} setFilterDup={setFilterDup}
         filterReincidente={filterReincidente} setFilterReincidente={setFilterReincidente}
