@@ -14,6 +14,8 @@ const CAMPOS = `
   b.empresa_id, i.razon_social AS empresa_nombre,
   (COALESCE(TRIM(i.email), '') = '') AS empresa_sin_correo,
   (b.cifrado IS NOT NULL AND b.cifrado <> '') AS configurada,
+  (b.smtp_cifrado IS NOT NULL AND b.smtp_cifrado <> '') AS smtp_configurado,
+  b.copiar_en_enviados,
   b.activo, b.ultima_lectura_at, b.ultimo_resultado, b.ultimo_error,
   b.ultima_lectura_ok_at, b.falla_desde, b.fallos_seguidos, b.tipo_fallo, b.proximo_intento_at,
   b.created_at, b.updated_at,
@@ -42,27 +44,47 @@ export async function uno(id) {
   return rows[0] || null;
 }
 
-/** La fila con la conexión cifrada. Solo para el servidor: nunca va a una respuesta. */
+/** La fila con las conexiones cifradas (lectura y salida). Solo para el servidor: nunca va a una respuesta. */
 export async function conexionCifrada(id) {
   const { rows } = await query(
-    `SELECT id, direccion, project_id, cifrado, iv, auth_tag
+    `SELECT id, direccion, project_id, cifrado, iv, auth_tag,
+            smtp_cifrado, smtp_iv, smtp_auth_tag, copiar_en_enviados
        FROM correo_buzones WHERE id = $1 AND activo`, [Number(id)]);
   return rows[0] || null;
 }
 
-export async function crear({ nombre, direccion, projectId, empresaId, cifrado, userId }) {
+/**
+ * El buzón activo que manda/archiva como esta dirección (CRM#1274): su
+ * conexión de lectura (para la copia en Enviados) y la de salida, si la tiene.
+ * Para mandar o archivar, nunca para la pantalla.
+ */
+export async function porDireccion(direccion) {
+  const { rows } = await query(
+    `SELECT id, direccion, project_id, cifrado, iv, auth_tag,
+            smtp_cifrado, smtp_iv, smtp_auth_tag, copiar_en_enviados
+       FROM correo_buzones WHERE lower(direccion) = lower($1) AND activo`, [direccion]);
+  return rows[0] || null;
+}
+export async function crear({
+  nombre, direccion, projectId, empresaId, cifrado, smtpCifrado, copiarEnEnviados, userId,
+}) {
   const { rows } = await query(
     `INSERT INTO correo_buzones
-       (nombre, direccion, project_id, empresa_id, cifrado, iv, auth_tag, created_by, updated_by)
-     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $8)
+       (nombre, direccion, project_id, empresa_id, cifrado, iv, auth_tag,
+        smtp_cifrado, smtp_iv, smtp_auth_tag, copiar_en_enviados, created_by, updated_by)
+     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $12)
      RETURNING id`,
     [nombre, direccion, projectId ?? null, empresaId ?? null,
-      cifrado.cifrado, cifrado.iv, cifrado.auth_tag, userId ?? null]);
+      cifrado.cifrado, cifrado.iv, cifrado.auth_tag,
+      smtpCifrado?.cifrado ?? null, smtpCifrado?.iv ?? null, smtpCifrado?.auth_tag ?? null,
+      Boolean(copiarEnEnviados), userId ?? null]);
   return uno(rows[0].id);
 }
 
-/** Cambio parcial: solo lo que viene. `cifrado`, si cambió la conexión. */
-export async function cambiar(id, { nombre, direccion, projectId, empresaId, cifrado, userId }) {
+/** Cambio parcial: solo lo que viene. `cifrado`/`smtpCifrado`, si cambió esa conexión. */
+export async function cambiar(id, {
+  nombre, direccion, projectId, empresaId, cifrado, smtpCifrado, quitarSmtp, copiarEnEnviados, userId,
+}) {
   const sets = [];
   const par = [Number(id)];
   const pon = (col, v) => { par.push(v); sets.push(`${col} = $${par.length}`); };
@@ -79,6 +101,16 @@ export async function cambiar(id, { nombre, direccion, projectId, empresaId, cif
     // buena, el aviso se retira en ese pase.
     sets.push('ultimo_resultado = NULL', 'ultimo_error = NULL', 'proximo_intento_at = NULL');
   }
+  if (smtpCifrado) {
+    pon('smtp_cifrado', smtpCifrado.cifrado);
+    pon('smtp_iv', smtpCifrado.iv);
+    pon('smtp_auth_tag', smtpCifrado.auth_tag);
+  } else if (quitarSmtp) {
+    pon('smtp_cifrado', null);
+    pon('smtp_iv', null);
+    pon('smtp_auth_tag', null);
+  }
+  if (copiarEnEnviados !== undefined) pon('copiar_en_enviados', Boolean(copiarEnEnviados));
   pon('updated_by', userId ?? null);
   sets.push('updated_at = NOW()');
   await query(`UPDATE correo_buzones SET ${sets.join(', ')} WHERE id = $1 AND activo`, par);
@@ -94,6 +126,7 @@ export async function quitar(id, userId) {
   const { rowCount } = await query(
     `UPDATE correo_buzones
         SET activo = false, cifrado = '', iv = '', auth_tag = '',
+            smtp_cifrado = NULL, smtp_iv = NULL, smtp_auth_tag = NULL, copiar_en_enviados = false,
             updated_by = $2, updated_at = NOW()
       WHERE id = $1 AND activo`, [Number(id), userId ?? null]);
   return rowCount > 0;

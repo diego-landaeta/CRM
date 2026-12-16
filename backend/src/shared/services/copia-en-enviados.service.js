@@ -1,5 +1,7 @@
 import { ImapFlow } from 'imapflow';
 import { logger } from '../utils/logger.js';
+import { descifrarConexion } from './correo-entrante.service.js';
+import { porDireccion } from '../../modules/correos/buzones.model.js';
 
 /**
  * Dejar una copia del correo en la carpeta «Enviados» del buzón de verdad.
@@ -26,16 +28,47 @@ import { logger } from '../utils/logger.js';
  * Y si falla —buzón lleno, contraseña cambiada, Hostinger caído— se anota y ya:
  * el correo YA SE MANDÓ. Tirar un envío porque no se pudo archivar la copia
  * sería romper lo importante por lo accesorio.
+ *
+ * ─────────────────────────────────────────────────────────────────────────────
+ * POR BUZÓN, CON SU CASILLA (CRM#1274)
+ *
+ * Cada buzón de `correo_buzones` decide con `copiar_en_enviados` si quiere la
+ * copia, y usa SU PROPIA conexión de lectura (la misma que ya lee el buzón,
+ * no una nueva): un buzón es una sola cuenta, y la de leer y la de archivar
+ * son la misma. Sin fila en la base para la dirección que manda, se sigue el
+ * comportamiento de siempre: el `.env`, sin mirar si la dirección coincide
+ * (así era antes de la #1032, con un solo buzón posible).
  */
 
-const HOST = process.env.IMAP_HOST || 'imap.hostinger.com';
-const PUERTO = Number(process.env.IMAP_PORT || 993);
-const USUARIO = process.env.IMAP_USER || '';
-const CLAVE = process.env.IMAP_PASSWORD || '';
+/**
+ * La conexión IMAP para archivar lo que manda ESTA dirección: la del buzón de
+ * la base si existe y tiene la casilla marcada, o la del `.env` si no hay fila
+ * para esa dirección (compatibilidad, sin mirar si coincide). `null` si no hay
+ * dónde archivar.
+ */
+async function conexionParaCopiar(remitente) {
+  const direccion = String(remitente || '').trim().toLowerCase();
+  if (direccion) {
+    const fila = await porDireccion(direccion);
+    if (fila) {
+      if (!fila.copiar_en_enviados) return null;
+      return descifrarConexion({ cifrado: fila.cifrado, iv: fila.iv, auth_tag: fila.auth_tag });
+    }
+  }
+  const usuario = process.env.IMAP_USER || '';
+  const clave = process.env.IMAP_PASSWORD || '';
+  if (!usuario || !clave) return null;
+  return {
+    host: process.env.IMAP_HOST || 'imap.hostinger.com',
+    puerto: Number(process.env.IMAP_PORT || 993),
+    usuario,
+    clave,
+  };
+}
 
-/** ¿Está configurado? Sin esto, ni se intenta. */
-export function hayBuzon() {
-  return Boolean(USUARIO && CLAVE);
+/** ¿Se guardaría copia para ESTE remitente? */
+export async function hayBuzon(remitente) {
+  return Boolean(await conexionParaCopiar(remitente));
 }
 
 /**
@@ -95,13 +128,14 @@ function comoMensaje({ de, deNombre, para, asunto, html, fecha, messageId }) {
  * quien llama ya ha mandado el correo y no puede deshacerlo.
  */
 export async function guardarEnEnviados({ de, deNombre, para, asunto, html, fecha, messageId } = {}) {
-  if (!hayBuzon()) return false;
+  const conexion = await conexionParaCopiar(de);
+  if (!conexion) return false;
 
   let cliente;
   try {
     cliente = new ImapFlow({
-      host: HOST, port: PUERTO, secure: true,
-      auth: { user: USUARIO, pass: CLAVE },
+      host: conexion.host, port: conexion.puerto, secure: true,
+      auth: { user: conexion.usuario, pass: conexion.clave },
       logger: false,
     });
 
@@ -113,14 +147,14 @@ export async function guardarEnEnviados({ de, deNombre, para, asunto, html, fech
     // Enviados es lo accesorio de mandar un correo: que falle no puede costar
     // la API.
     cliente.on('error', (err) => {
-      logger.warn({ err: err?.message, host: HOST }, 'Copia en Enviados: la conexion IMAP se corto');
+      logger.warn({ err: err?.message, host: conexion.host }, 'Copia en Enviados: la conexion IMAP se corto');
     });
 
     await cliente.connect();
 
     const carpeta = await carpetaDeEnviados(cliente);
     if (!carpeta) {
-      logger.warn({ host: HOST }, 'Copia en Enviados: el buzón no dice cuál es su carpeta de enviados');
+      logger.warn({ host: conexion.host }, 'Copia en Enviados: el buzón no dice cuál es su carpeta de enviados');
       return false;
     }
 
@@ -139,7 +173,7 @@ export async function guardarEnEnviados({ de, deNombre, para, asunto, html, fech
     );
     return true;
   } catch (err) {
-    logger.warn({ err: err.message, host: HOST }, 'Copia en Enviados: no se pudo guardar');
+    logger.warn({ err: err.message, host: conexion.host }, 'Copia en Enviados: no se pudo guardar');
     return false;
   } finally {
     try { await cliente?.logout(); } catch { /* da igual: la copia es lo accesorio */ }

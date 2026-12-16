@@ -4663,6 +4663,28 @@
   "puertas": []
  },
  {
+  "id": "POST /api/correos/buzones/:id/probar-envio",
+  "tipo": "ruta",
+  "modulo": "correos",
+  "metodo": "POST",
+  "ruta": "/api/correos/buzones/:id/probar-envio",
+  "relativa": "POST /buzones/:id/probar-envio",
+  "controlador": "probarEnvio",
+  "publica": false,
+  "guardias": [
+   {
+    "tipo": "token"
+   },
+   {
+    "tipo": "puede",
+    "claves": [
+     "correos.buzones"
+    ]
+   }
+  ],
+  "puertas": []
+ },
+ {
   "id": "POST /api/correos/buzones/:id/correo-de-empresa",
   "tipo": "ruta",
   "modulo": "correos",
