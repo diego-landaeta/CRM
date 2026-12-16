@@ -303,8 +303,10 @@ export default function ColaDeHoy({ projectId = null, projectIds = null, onAbrir
     // abajo del móvil (#1441): sin volver a pedírselo al servidor.
     publicarCuenta('hoy', total);
     // `onResumen` lo pasa el padre en cada render; lo que importa son los números.
+    // Con el campus o la empresa: al cambiar, la sesión borra la cuenta del menú y,
+    // si Hoy está abierto, se vuelve a dar aquí (y otra vez al llegar la cola nueva).
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [cola, total, hechas]);
+  }, [cola, total, hechas, activeProject?.id, activeIssuerId]);
 
   const cuentas = useMemo(() => ({
     llamadas: todas.filter((t) => t.tipo === 'llamada').length,
