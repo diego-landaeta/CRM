@@ -5,7 +5,7 @@ import { veTodoElCrm, campusDeLaPersona, campusParaRecortar } from '../../shared
 import { AppError } from '../../shared/utils/AppError.js';
 import { saveLocal, getLocal, deleteLocal } from '../../shared/services/localStorage.service.js';
 import crypto from 'crypto';
-import { tienePermiso } from '../../shared/middleware/permissions.js';
+import { tienePermiso, cargarPermisos } from '../../shared/middleware/permissions.js';
 import { alcanceDeLider, tieneRol, ROLES_DE_TUTOR } from '../../shared/utils/roles.js';
 
 /**
@@ -393,9 +393,11 @@ const AVISOS = [
     detalle: 'Cuando cambia de estado una tarea que llevas, supervisas o creaste (si se mueve varias veces seguidas, un solo correo).' },
   { aviso: 'tareas_resumen', titulo: 'Tu resumen de tareas',
     detalle: 'De lunes a viernes por la tarde: lo que hiciste hoy en el tablero y lo que te falta.' },
-  // Supervisión de tutores (#1259), en tutores/tutor.supervisionResumen.js. Solo a quien supervisa.
-  { aviso: 'resumen_supervision', titulo: 'Resumen semanal de tutores (supervisión)', permiso: 'tutores.supervisar',
-    detalle: 'Los lunes por la mañana: lo atrasado de cada tutor de tus campus. Apágalo si no quieres el resumen.' },
+  // Supervisión de tutores (#1259), en tutores/tutor.supervisionResumen.js. Solo a quien le
+  // llega: «Supervisar tutores» por su rol o por excepción; al superadmin, no por serlo.
+  { aviso: 'resumen_supervision', titulo: 'Resumen semanal de tutores (supervisión)',
+    soloSi: async (req) => (await import('../tutores/tutor.supervisionResumen.js')).loRecibeDeSerie(await cargarPermisos(req)),
+    detalle: 'Los lunes por la mañana: lo atrasado de cada tutor de tus campus. Te llega porque tienes «Supervisar tutores». Apágalo si no quieres el resumen.' },
   // Consultas de alumnos (#769), en consultas.plazos.js. Solo administración.
   { aviso: 'consulta_fuera_de_plazo', titulo: 'Consulta fuera de plazo',
     detalle: 'Cuando la consulta de un alumno de tus campus pasa el plazo sin respuesta del tutor. Solo administración.' },
@@ -410,10 +412,11 @@ export async function misAvisos(req, res, next) {
     const { rows } = await query(
       'SELECT aviso FROM avisos_apagados WHERE user_id = $1', [req.user.userId]);
     const apagados = new Set(rows.map((r) => r.aviso));
-    // Los que son de un permiso (el resumen de supervisión), solo a quien lo tiene.
+    // Los que no son de todos (el resumen de supervisión), solo a quien le llegan.
     const visibles = [];
-    for (const { permiso, ...a } of AVISOS) {
+    for (const { permiso, soloSi, ...a } of AVISOS) {
       if (permiso && !(await tienePermiso(req, permiso))) continue;
+      if (soloSi && !(await soloSi(req))) continue;
       visibles.push({ ...a, encendido: !apagados.has(a.aviso) });
     }
     res.json({ success: true, data: visibles });

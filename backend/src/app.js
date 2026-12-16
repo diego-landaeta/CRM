@@ -614,7 +614,7 @@ if (process.env.NODE_ENV !== 'test') {
     startMoodleSincronizacionScheduler();
     startConsultasAlumnosScheduler();
     startConsultasResumenScheduler();
-    // El resumen de los lunes al supervisor de tutores (#1259). El correo, solo con SUPERVISION_RESUMEN_CORREOS_ACTIVOS.
+    // El resumen de los lunes al supervisor de tutores (#1259). El correo, solo con su interruptor (Módulos y tareas programadas).
     startSupervisionResumenScheduler();
     // El seguimiento de WhatsApp de cada mañana (CRM#1572).
     startWhatsappSeguimientoScheduler();
