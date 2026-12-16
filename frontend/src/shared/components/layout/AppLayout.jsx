@@ -15,6 +15,7 @@ import { LockKey, Key } from '@phosphor-icons/react';
 import usePermission from '@/shared/hooks/usePermission';
 import { rutaPermitida, permisoQueFalta } from './Sidebar';
 import { abrirPedirAcceso } from '@/modules/soporte/lib/accesos';
+import { EsqueletoDePantalla } from '@/shared/components/ui/EsqueletoDePantalla';
 
 // Rutas que SÍ funcionan en modo "Todos los proyectos" (vista global).
 // El resto requiere un proyecto concreto (catálogo, settings, finanzas, etc.).
@@ -749,11 +750,7 @@ export default function AppLayout() {
         <Suspense fallback={null}>
           <AvisoFacturacionPausada />
         </Suspense>
-        <Suspense fallback={
-          <div className="flex items-center justify-center py-20">
-            <div className="w-8 h-8 border-4 border-primary/30 border-t-primary rounded-full animate-spin" />
-          </div>
-        }>
+        <Suspense fallback={<EsqueletoDePantalla />}>
           {/* Fade-in suave en cada cambio de ruta — key={pathname} fuerza remount */}
           <div key={pathname} className="animate-in fade-in duration-200">
             {/* Una pantalla que revienta no se lleva el menú, y al cambiar de
