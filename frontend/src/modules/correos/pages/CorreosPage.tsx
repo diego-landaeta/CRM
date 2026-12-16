@@ -187,6 +187,8 @@ export default function CorreosPage() {
   const [gestionando, setGestionando] = useState(false);
   const { can } = usePermission();
   const puedeConectar = can('correos.buzones');
+  // Traer del buzón pide su permiso en el servidor: sin él, el botón no sale.
+  const puedeTraer = can('correos.sincronizar');
   // El aviso de un buzón que no se lee (CRM#1261) trae aquí con `?buzones=<id>`:
   // se abre «Buzones» con ese buzón señalado, donde están «Probar» y «Cambiar».
   const [params, setParams] = useSearchParams();
@@ -224,6 +226,9 @@ export default function CorreosPage() {
         buzon: buzon ? Number(buzon) : null,
       });
       if (r.success) { setFilas(r.data.filas); setTotal(r.data.total); }
+    } catch (e) {
+      // Antes fallaba callado: la lista se quedaba como estaba (CRM#1421).
+      toast({ title: 'No se pudo cargar la Bandeja', description: (e as Error).message, variant: 'destructive' });
     } finally { setCargando(false); }
   }, [pestana, busca, rango.from, rango.to, buzon]);
 
@@ -275,6 +280,8 @@ export default function CorreosPage() {
     try {
       const r = await correosApi.uno(c.id);
       if (r.success) setAbierto(r.data);
+    } catch (e) {
+      toast({ title: 'No se pudo abrir el correo', description: (e as Error).message, variant: 'destructive' });
     } finally { setAbriendo(null); }
   }
 
@@ -313,6 +320,7 @@ export default function CorreosPage() {
           <input
             value={busca}
             onChange={(e) => setBusca(e.target.value)}
+            aria-label="Buscar"
             placeholder="Buscar por remitente, destinatario o asunto…"
             className="flex-1 bg-transparent text-sm outline-none min-w-0"
           />
@@ -353,10 +361,12 @@ export default function CorreosPage() {
               )}
             </Button>
           )}
-          <Button variant="outline" size="sm" onClick={traerDelBuzon} disabled={trayendo}>
-            <TrayArrowDown size={13} weight="bold" className="mr-1.5" />
-            {trayendo ? 'Leyendo el buzón…' : 'Traer del buzón'}
-          </Button>
+          {puedeTraer && (
+            <Button variant="outline" size="sm" onClick={traerDelBuzon} disabled={trayendo}>
+              <TrayArrowDown size={13} weight="bold" className="mr-1.5" />
+              {trayendo ? 'Leyendo el buzón…' : 'Traer del buzón'}
+            </Button>
+          )}
           <Button variant="outline" size="sm" onClick={cargar} disabled={cargando}>
             <ArrowClockwise size={13} weight="bold" className="mr-1.5" />
             {cargando ? 'Cargando…' : 'Actualizar'}
