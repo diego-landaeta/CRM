@@ -2,6 +2,8 @@ import { useMemo } from 'react';
 import { Link } from 'react-router-dom';
 import { useProjectContext } from '@/contexts/ProjectContext';
 import PageHeader from '@/shared/components/ui/PageHeader';
+// El recorrido guiado de la pantalla (#941, tanda M).
+import VerRecorrido from '@/shared/components/ui/VerRecorrido';
 import EmptyState from '@/shared/components/ui/EmptyState';
 import { Sparkle, ChartBar } from '@phosphor-icons/react';
 import ReportsIAView from '../components/ReportsIAView';
@@ -31,7 +33,8 @@ export default function ReportsIAPage() {
   );
 
   return (
-    <div className="space-y-5 pb-8">
+    /* El margen de scroll de lo que señala el recorrido (#941, tanda M). */
+    <div className="space-y-5 pb-8 [&_[data-recorrido]]:scroll-mt-40 max-sm:[&_[data-recorrido]]:scroll-mt-64">
       <PageHeader
         title="Análisis IA"
         subtitle={
@@ -41,6 +44,7 @@ export default function ReportsIAPage() {
             ? `Reportes generados con Claude AI · ${activeProject.nombre}`
             : 'Reportes generados con Claude AI'
         }
+        actions={<VerRecorrido id="analisis-ia" />}
       />
 
       {!activeProject ? (
