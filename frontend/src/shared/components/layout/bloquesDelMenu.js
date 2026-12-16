@@ -183,6 +183,9 @@ export const NOMBRES_DE_REPARTOS_ANTERIORES = [
   ['Moodle › Mi campus', 'Alumnos y campus › Mi campus › Mi campus'],
   ['Moodle › Cursos de Moodle', 'Alumnos y campus › Cursos de Moodle › Cursos de Moodle'],
   ['Moodle › Subir al campus', 'Alumnos y campus › Mi campus › Subir al campus'],
+  // «Productos para todos» (Diego, 23/11) se aprobó con los nombres del reparto de #534.
+  ['Académico › Productos por categoría', 'Más › Productos › Productos por categoría'],
+  ['Académico › Productos', 'Más › Productos › Productos'],
 ];
 
 /** El orden de los bloques. Los que no estén aquí van al final, en su orden. */
