@@ -341,11 +341,16 @@ export function crearPrecioDeCuota(apiKey, { importe, moneda, nombre, dias, meta
  * Las fases para Stripe: una por cuota, de su fecha a la de la siguiente, con su
  * precio y su marca. La primera factura de cada fase sale al empezar
  * (`billing_cycle_anchor: phase_start`) y nunca se prorratea.
+ *
+ * `start_date` de la primera fase solo va al CAMBIAR un calendario. Al crearlo,
+ * Stripe lo quiere arriba (`start_date` del calendario) y rechaza
+ * `phases[0][start_date]` con «Received unknown parameter»: así falló la venta
+ * 728 cada hora desde el 28/11 y su calendario no llegó a crearse.
  */
-export function fasesParaStripe(fases) {
+export function fasesParaStripe(fases, { conInicio = true } = {}) {
   return fases.map((f, i) => ({
     items: [{ price: f.priceId, quantity: 1 }],
-    ...(i === 0 && f.inicio ? { start_date: f.inicio } : {}),
+    ...(conInicio && i === 0 && f.inicio ? { start_date: f.inicio } : {}),
     end_date: f.fin,
     billing_cycle_anchor: 'phase_start',
     proration_behavior: 'none',
@@ -366,7 +371,7 @@ export function crearCalendario(apiKey, { customerId, paymentMethodId, fases, me
         collection_method: 'charge_automatically',
       },
       metadata,
-      phases: fasesParaStripe(fases),
+      phases: fasesParaStripe(fases, { conInicio: false }),
     },
   });
 }
