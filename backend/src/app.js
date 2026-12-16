@@ -125,6 +125,7 @@ import { startMoodleSincronizacionScheduler } from './jobs/moodleSincronizacionS
 import { startConsultasAlumnosScheduler } from './jobs/consultasAlumnosScheduler.js';
 import { startConsultasResumenScheduler } from './jobs/consultasResumenScheduler.js';
 import { startSupervisionResumenScheduler } from './jobs/supervisionResumenScheduler.js';
+import { startWhatsappSeguimientoScheduler } from './jobs/whatsappSeguimientoScheduler.js';
 import { startConsultasPlazoScheduler } from './jobs/consultasPlazoScheduler.js';
 import { startConsultasCargaScheduler } from './jobs/consultasCargaScheduler.js';
 import { startCertifexReversionesScheduler } from './jobs/certifexReversionesScheduler.js';
@@ -615,6 +616,8 @@ if (process.env.NODE_ENV !== 'test') {
     startConsultasResumenScheduler();
     // El resumen de los lunes al supervisor de tutores (#1259). El correo, solo con SUPERVISION_RESUMEN_CORREOS_ACTIVOS.
     startSupervisionResumenScheduler();
+    // El seguimiento de WhatsApp de cada mañana (CRM#1572).
+    startWhatsappSeguimientoScheduler();
     startConsultasPlazoScheduler();
     startConsultasCargaScheduler();
     // Diplomas revertidos que el CRM no llegó a apuntar (#624).
