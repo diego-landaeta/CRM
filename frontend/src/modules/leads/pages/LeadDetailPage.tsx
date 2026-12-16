@@ -11,7 +11,7 @@ import { ArrowClockwise, WarningCircle } from '@phosphor-icons/react';
 import EmptyState from '@/shared/components/ui/EmptyState';
 import FichaCabecera from '../components/lead-detail/FichaCabecera';
 import FichaEtapas from '../components/lead-detail/FichaEtapas';
-import FichaActividad, { type PestanaFicha } from '../components/lead-detail/FichaActividad';
+import FichaActividad, { type PestanaFicha, type QuePosponer } from '../components/lead-detail/FichaActividad';
 import FichaColumnaDatos, { SinMarco } from '../components/lead-detail/FichaColumnaDatos';
 import FichaMovil, { type PestanaMovil } from '../components/lead-detail/FichaMovil';
 import useEsMovil from '@/shared/hooks/useEsMovil';
@@ -113,6 +113,18 @@ export default function LeadDetailPage() {
     setParams(resto, { replace: true });
   }, [params, setParams, can]);
   const [reminderOpen, setReminderOpen] = useState(false);
+  // Lo que se pospone desde «Pendiente» (CLICK-PATH-002): con qué nota se abre el
+  // recordatorio y cuál se da por hecho al guardarlo. Null: «Programar recordatorio».
+  const [posponiendo, setPosponiendo] = useState<QuePosponer | null>(null);
+  function posponer(que: QuePosponer) { setPosponiendo(que); setReminderOpen(true); }
+  async function guardarRecordatorio(fecha: string, nota: string) {
+    const que = posponiendo;
+    // El de una cuota lleva su nota delante, aunque se haya cambiado: es lo que la aparta del bloque.
+    const texto = que?.cuota && !nota.startsWith(que.cuota) ? `${que.cuota}${nota.trim() ? ` · ${nota.trim()}` : ''}` : nota;
+    const res = await addReminder(fecha, texto);
+    if (res?.success === false) throw new Error(res?.error || 'No se pudo programar el recordatorio');
+    if (que?.recordatorioId) await completeReminder(que.recordatorioId);
+  }
   const [reassignOpen, setReassignOpen] = useState(false);
   const [mergeOpen, setMergeOpen] = useState(false);
   const [emailOpen, setEmailOpen] = useState(false);
@@ -123,7 +135,9 @@ export default function LeadDetailPage() {
   // Las secciones de abajo salen si tienen algo: cuántos programas y correos hay al cargar.
   const [cuentaInteres, setCuentaInteres] = useState<number | null>(null);
   const [cuentaCorreos, setCuentaCorreos] = useState<number | null>(null);
-  const [verInteres, setVerInteres] = useState(false);
+  // Cuántas veces se ha pedido desde el «⋮»: cada vez abre la sección otra vez, aunque
+  // se haya plegado entre medias (antes, la segunda vez no hacía nada).
+  const [verInteres, setVerInteres] = useState(0);
   // Desde el «⋮»: abre la sección y la trae a la vista, que está al final de la columna.
   useEffect(() => {
     if (verInteres) document.getElementById('ficha-interes')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
@@ -149,7 +163,10 @@ export default function LeadDetailPage() {
     toast({ title: 'Registra la compra', description: 'En «Pagos», registra la venta con su importe y la forma de pago.' });
   }
 
-  if (loading) return <LoadingSkeleton />;
+  // El esqueleto solo mientras no hay persona (CLICK-PATH-006): cada nota, llamada,
+  // recordatorio o cambio de estado vuelve a pedir la ficha, y con el esqueleto se
+  // desmontaba entera (se plegaban las secciones y se volvía arriba).
+  if (loading && !lead) return <LoadingSkeleton />;
 
   if (error || !lead) {
     // Un 403 es que el prospecto es de otra gestora: «Reintentar» no lo cambia
@@ -191,7 +208,7 @@ export default function LeadDetailPage() {
       {/* Montadas siempre (cargan solas), pero solo se ven si tienen algo. Añadir un
           programa se pide desde el «⋮» de la cabecera; un correo, desde «Enviar correo». */}
       <div id="ficha-interes" className={cuentaInteres || verInteres ? 'scroll-mt-40' : 'hidden'}>
-        <SeccionPlegable key={verInteres ? 'interes-abierto' : 'interes'} titulo="Interés y becas" abierta={verInteres}>
+        <SeccionPlegable key={`interes-${verInteres}`} titulo="Interés y becas" abierta={verInteres > 0}>
           <SinMarco><LeadProductsCard leadId={lead.id} projectId={lead.project_id} isAdmin={isAdmin} alCargar={setCuentaInteres} /></SinMarco>
         </SeccionPlegable>
       </div>
@@ -223,10 +240,12 @@ export default function LeadDetailPage() {
           canManage={gestionaVentas}
           porQueNoBorrar={porQueNoDe('conversions.delete', 'borrar ventas')}
           porQueNo={gestionaVentas ? null : (porQueNoDe('conversions.edit', 'editar ventas') || 'Es una venta de otra gestora: la gestiona ella o un admin de su campus. Si hay que cambiar algo, pídeselo.')}
+          // Lo que se cobra o se borra aquí, a la cabecera y a la columna (CLICK-PATH-005).
+          alCambiar={resumen.recargar}
         />
       </div>
       <LinksDePagoCard projectId={lead.project_id} leadId={lead.id} productoId={lead.producto_interes_id} />
-      <ImpagoFichaCard leadId={lead.id} />
+      <ImpagoFichaCard leadId={lead.id} alCambiar={resumen.recargar} />
       <OtrosPagadoresCard leadId={lead.id} emailDeLaFicha={lead.email} />
       <ConvocatoriasDelProspecto leadId={lead.id} projectId={lead.project_id} />
     </>
@@ -280,8 +299,9 @@ export default function LeadDetailPage() {
       />
       <ReminderDialog
         open={reminderOpen}
-        onClose={() => setReminderOpen(false)}
-        onSubmit={addReminder}
+        onClose={() => { setReminderOpen(false); setPosponiendo(null); }}
+        onSubmit={guardarRecordatorio}
+        notaInicial={posponiendo?.nota}
       />
       <LeadReassignDialog
         open={reassignOpen}
@@ -316,7 +336,7 @@ export default function LeadDetailPage() {
         onCorreo={() => setEmailOpen(true)}
         onReasignar={() => setReassignOpen(true)}
         onFusionar={() => setMergeOpen(true)}
-        onInteres={() => { setVerInteres(true); setPestanaMovil('resumen'); }}
+        onInteres={() => { setVerInteres((n) => n + 1); setPestanaMovil('resumen'); }}
         // Lo que hay que resolver ya sale en la píldora, en vez del estado.
         aviso={resumen.cuotas.some((c) => cuotaVencida(c)) ? { texto: 'Cuota vencida', clase: 'bg-destructive-soft text-destructive-soft-foreground' } : null}
         onLlamada={(nota) => addInteraction('llamada', nota)}
@@ -337,7 +357,7 @@ export default function LeadDetailPage() {
           onEstadoCambiado={() => refetch?.()}
           onConvertir={irARegistrarVenta}
           onNota={() => setInteractionOpen(true)}
-          onPosponer={() => setReminderOpen(true)}
+          onPosponer={posponer}
           onRecordatorioHecho={completeReminder}
           onFusionar={() => setMergeOpen(true)}
           onLlamada={(nota) => addInteraction('llamada', nota)}
@@ -384,7 +404,7 @@ export default function LeadDetailPage() {
             pagos={pagos}
             campus={campus}
             onNuevaInteraccion={() => setInteractionOpen(true)}
-            onPosponer={() => setReminderOpen(true)}
+            onPosponer={posponer}
             onRecordatorioHecho={completeReminder}
           />
         </div>
