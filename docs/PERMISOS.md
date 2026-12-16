@@ -5,7 +5,7 @@
 > y de las comprobaciones a mano apuntadas en `inventario/manuales.js`. Una prueba
 > falla si el código cambia y esto no.
 
-1118 rutas en 80 módulos, y 31 acciones con condición dentro de una ruta.
+1121 rutas en 80 módulos, y 32 acciones con condición dentro de una ruta.
 Ningún guardia sin clasificar.
 
 **Cómo leerlo.** «Qué la protegía» es lo que había en el código antes de #423 (congelado en `inventario/antes-423.json`): `roleGuard` dejaba pasar
@@ -433,6 +433,7 @@ alcance —qué campus, qué prospectos— no cambia quién entra y va al final.
 | create | `POST /api/email-templates/` | sesión · roleGuard(admin, superadmin) +superadmin +soporte por el atajo · projectAccess (campus) | superadmin, admin, soporte | `email_templates.create` |
 | update | `PATCH /api/email-templates/:id` | sesión · roleGuard(admin, superadmin) +superadmin +soporte por el atajo · projectAccess (campus) | superadmin, admin, soporte | `email_templates.edit` |
 | remove | `DELETE /api/email-templates/:id` | sesión · roleGuard(admin, superadmin) +superadmin +soporte por el atajo · projectAccess (campus) | superadmin, admin, soporte | `email_templates.delete` |
+| update · guardar o desactivar una plantilla «De la casa», común a todos los campus | `PATCH /api/email-templates/:id` | (no existía) | (ruta nueva) | `email_templates.comunes` |
 
 ## expenses
 
@@ -1079,6 +1080,9 @@ alcance —qué campus, qué prospectos— no cambia quién entra y va al final.
 | guardarFormacion | `PUT /api/products/:id/formacion` | (no existía) | (ruta nueva) | `products.edit` |
 | verMoodle | `GET /api/products/:id/formacion/moodle` | (no existía) | (ruta nueva) | `moodle.crear_cursos` |
 | llevarAMoodle | `POST /api/products/:id/formacion/moodle` | (no existía) | (ruta nueva) | `moodle.crear_cursos` |
+| comprobarDesbloqueoMoodle | `POST /api/products/:id/formacion/moodle/desbloqueo` | (no existía) | (ruta nueva) | `moodle.crear_cursos` |
+| traerDesbloqueoMoodle | `POST /api/products/:id/formacion/moodle/desbloqueo/traer` | (no existía) | (ruta nueva) | `products.edit` |
+| diferenciasDesbloqueoDelCampus | `GET /api/products/formaciones/desbloqueo` | (no existía) | (ruta nueva) | `moodle.crear_cursos` |
 | verFueraDeOrden | `GET /api/products/formaciones/orden-modulos` | (no existía) | (ruta nueva) | `products.ordenar_modulos` |
 | ordenarModulos | `POST /api/products/formaciones/orden-modulos` | (no existía) | (ruta nueva) | `products.ordenar_modulos` |
 | resumenDelCampus | `GET /api/products/formaciones/alumnos` | (no existía) | (ruta nueva) | `products.alumnos` |
@@ -1674,6 +1678,7 @@ lo que pide para tener sentido (editar pide ver).
 | Crear plantillas | `email_templates.create` | Una plantilla nueva. | Admin, Soporte | `email_templates.view` |
 | Editar plantillas | `email_templates.edit` | Cambiar el texto de una plantilla. | Admin, Soporte | `email_templates.view` |
 | Borrar plantillas | `email_templates.delete` | Quitar una plantilla. | Admin, Soporte | `email_templates.view` |
+| Editar las plantillas comunes | `email_templates.comunes` | Cambiar o desactivar una plantilla «De la casa», la que comparten todos los campus: lo que se guarde sale en todos. | solo superadmin | `email_templates.edit`, `email_templates.view` |
 
 ### Formularios
 
