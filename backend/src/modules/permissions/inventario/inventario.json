@@ -16356,6 +16356,84 @@
   "puertas": []
  },
  {
+  "id": "POST /api/products/:id/formacion/moodle/desbloqueo",
+  "tipo": "ruta",
+  "modulo": "products",
+  "metodo": "POST",
+  "ruta": "/api/products/:id/formacion/moodle/desbloqueo",
+  "relativa": "POST /:id/formacion/moodle/desbloqueo",
+  "controlador": "comprobarDesbloqueoMoodle",
+  "publica": false,
+  "guardias": [
+   {
+    "tipo": "token"
+   },
+   {
+    "tipo": "puede",
+    "claves": [
+     "moodle.crear_cursos"
+    ]
+   },
+   {
+    "tipo": "alcance",
+    "nombre": "projectAccess"
+   }
+  ],
+  "puertas": []
+ },
+ {
+  "id": "POST /api/products/:id/formacion/moodle/desbloqueo/traer",
+  "tipo": "ruta",
+  "modulo": "products",
+  "metodo": "POST",
+  "ruta": "/api/products/:id/formacion/moodle/desbloqueo/traer",
+  "relativa": "POST /:id/formacion/moodle/desbloqueo/traer",
+  "controlador": "traerDesbloqueoMoodle",
+  "publica": false,
+  "guardias": [
+   {
+    "tipo": "token"
+   },
+   {
+    "tipo": "puede",
+    "claves": [
+     "products.edit"
+    ]
+   },
+   {
+    "tipo": "alcance",
+    "nombre": "projectAccess"
+   }
+  ],
+  "puertas": []
+ },
+ {
+  "id": "GET /api/products/formaciones/desbloqueo",
+  "tipo": "ruta",
+  "modulo": "products",
+  "metodo": "GET",
+  "ruta": "/api/products/formaciones/desbloqueo",
+  "relativa": "GET /formaciones/desbloqueo",
+  "controlador": "diferenciasDesbloqueoDelCampus",
+  "publica": false,
+  "guardias": [
+   {
+    "tipo": "token"
+   },
+   {
+    "tipo": "puede",
+    "claves": [
+     "moodle.crear_cursos"
+    ]
+   },
+   {
+    "tipo": "alcance",
+    "nombre": "projectAccess"
+   }
+  ],
+  "puertas": []
+ },
+ {
   "id": "GET /api/products/formaciones/orden-modulos",
   "tipo": "ruta",
   "modulo": "products",
@@ -22000,6 +22078,22 @@
   "puertas": []
  },
  {
+  "id": "GET /api/users/ya-no-trabajan",
+  "tipo": "ruta",
+  "modulo": "users",
+  "metodo": "GET",
+  "ruta": "/api/users/ya-no-trabajan",
+  "relativa": "GET /ya-no-trabajan",
+  "controlador": "listYaNoTrabajan",
+  "publica": false,
+  "guardias": [
+   {
+    "tipo": "token"
+   }
+  ],
+  "puertas": []
+ },
+ {
   "id": "GET /api/users/:id",
   "tipo": "ruta",
   "modulo": "users",
@@ -22229,6 +22323,28 @@
   "ruta": "/api/users/:id/availability",
   "relativa": "PATCH /:id/availability",
   "controlador": "setAvailability",
+  "publica": false,
+  "guardias": [
+   {
+    "tipo": "token"
+   },
+   {
+    "tipo": "puede",
+    "claves": [
+     "users.edit"
+    ]
+   }
+  ],
+  "puertas": []
+ },
+ {
+  "id": "PATCH /api/users/:id/ya-no-trabaja",
+  "tipo": "ruta",
+  "modulo": "users",
+  "metodo": "PATCH",
+  "ruta": "/api/users/:id/ya-no-trabaja",
+  "relativa": "PATCH /:id/ya-no-trabaja",
+  "controlador": "setYaNoTrabaja",
   "publica": false,
   "guardias": [
    {
@@ -23098,6 +23214,29 @@
   "puertas": [
    "whatsapp.usar"
   ]
+ },
+ {
+  "id": "GET /api/whatsapp/seguimiento",
+  "tipo": "ruta",
+  "modulo": "whatsapp",
+  "metodo": "GET",
+  "ruta": "/api/whatsapp/seguimiento",
+  "relativa": "GET /seguimiento",
+  "controlador": "seguimiento",
+  "publica": false,
+  "guardias": [
+   {
+    "tipo": "token"
+   },
+   {
+    "tipo": "puede",
+    "claves": [
+     "whatsapp.usar",
+     "whatsapp.supervisar"
+    ]
+   }
+  ],
+  "puertas": []
  },
  {
   "id": "GET /api/whatsapp/chats",
@@ -24579,6 +24718,18 @@
   "condicion": "registrar una venta que no es de nadie («sin gestora»)",
   "regla": "ventaSinGestora",
   "puerta": "sales.sin_gestora"
+ },
+ {
+  "id": "PATCH /api/email-templates/:id · email-templates.comunes",
+  "tipo": "condicion",
+  "modulo": "email-templates",
+  "metodo": "PATCH",
+  "ruta": "/api/email-templates/:id",
+  "controlador": "update",
+  "publica": false,
+  "condicion": "guardar o desactivar una plantilla «De la casa», común a todos los campus",
+  "regla": "soloSuperadmin",
+  "puerta": "email-templates.comunes"
  },
  {
   "id": "POST /api/connectors/ · connectors.sistema",

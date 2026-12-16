@@ -142,7 +142,7 @@ export default function ShortcutsFAB() {
         className={`fixed bottom-4 max-lg:bottom-20 right-20 z-[57] w-11 h-11 rounded-full shadow-popover transition-all flex items-center justify-center
           ${open
             ? 'bg-card border border-border text-foreground hover:bg-muted'
-            : 'bg-primary text-primary-foreground hover:scale-110'
+            : 'bg-card border border-border text-muted-foreground hover:text-foreground hover:bg-muted'
           }`}
       >
         {open ? <X size={18} weight="bold" /> : <Lightning size={18} weight="duotone" />}

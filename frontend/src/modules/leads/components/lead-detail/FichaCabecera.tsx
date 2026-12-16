@@ -11,7 +11,8 @@ import VerRecorrido from '@/shared/components/ui/VerRecorrido';
 import AccionNoPermitida from '@/shared/components/ui/AccionNoPermitida';
 import usePermission from '@/shared/hooks/usePermission';
 import { usePorQueNo } from '@/shared/lib/faltaPermiso';
-import { etiquetaCampusPais } from '@/shared/lib/paises';
+import { hostDeEntrada } from '@/shared/lib/entrada';
+import NombreGestora from '@/modules/users/components/NombreGestora';
 import type { Lead } from '@/shared/types';
 import QuickStatusChange from '../QuickStatusChange';
 import { getInitials } from './InfoField';
@@ -72,8 +73,14 @@ export default function FichaCabecera({
     return () => marcarOcupado(false);
   }, [marcarOcupado]);
 
-  const campus = lead.proyecto_nombre ? etiquetaCampusPais(lead.proyecto_nombre, lead.pais_origen) : null;
+  // El campus y la web por la que entró, no el país: ese ya lo dice el teléfono (Diego, 15/12/2026, #1564).
+  const campus = lead.proyecto_nombre || null;
+  const entrada = hostDeEntrada(lead.landing_url, lead.utms?.landing_url);
   const responsable = lead.responsable_nombre ? `asignado a ${lead.responsable_nombre}` : 'sin asignar';
+  // En gris y con «Ya no trabaja aquí» al pasar el ratón si ya no está (#1502).
+  const responsableVisible = lead.responsable_nombre ? (
+    <>asignado a <NombreGestora id={lead.responsable_id} nombre={lead.responsable_nombre} /></>
+  ) : 'sin asignar';
 
   const volver = (
     <button
@@ -144,12 +151,13 @@ export default function FichaCabecera({
       </span>
       <span className="hidden min-w-0 truncate text-[13px] text-tenue md:inline">
         {campus}{campus && ' · '}
+        {entrada && <>entró por <span className="font-medium text-muted-foreground" data-testid="entrada-del-prospecto">{entrada}</span> · </>}
         {reasigna ? (
           <button type="button" onClick={onReasignar} aria-label={`Reasignar (${responsable})`} title="Reasignar a otra gestora"
             className="rounded hover:text-foreground hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
-            {responsable}
+            {responsableVisible}
           </button>
-        ) : responsable}
+        ) : responsableVisible}
       </span>
       <span className="flex-1" />
       <div className="flex flex-none items-center gap-2">

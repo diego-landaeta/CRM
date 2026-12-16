@@ -16,6 +16,7 @@ import { useAuth } from '@/contexts/AuthContext';
 import { useProjectContext } from '@/contexts/ProjectContext';
 import { useProducts } from '@/modules/products/hooks/useProducts';
 import client from '@/shared/api/client';
+import NombreGestora from '@/modules/users/components/NombreGestora';
 import {
   MagnifyingGlass,
   Plus,
@@ -142,6 +143,7 @@ export default function LeadsPage() {
     filterDup, setFilterDup,
     filterReincidente, setFilterReincidente,
     loading, error, refetch,
+    setFilterEstadoSinRapido, quitarFiltros,
   } = useLeads();
 
   const { activeProject, projects, activeIssuerId } = useProjectContext();
@@ -275,7 +277,10 @@ export default function LeadsPage() {
   const [searchParams, setSearchParams] = useSearchParams();
   const huecoPestanas = useContext(HuecoPestanas);
   const esMovil = useEsMovil();
-  const [quickFilter, setQuickFilterState] = useState(searchParams.get('qf') || ''); // '' | 'urgent' | 'overdue' | 'today' | 'no-contact'
+  // Se lee de la dirección, sin copia en un useState: volver a Prospectos desde el
+  // menú cambia solo la búsqueda (la pantalla no se monta otra vez) y la copia
+  // dejaba el chip marcado con la lista sin filtrar (CRM#1523, QA ronda 1).
+  const quickFilter = searchParams.get('qf') || ''; // '' | 'urgent' | 'overdue' | 'today' | 'no-contact'
 
   // Filtros rápidos que YA filtran por estado internamente → no se combinan
   // con el filtro "Estado" (se desactiva el otro y se avisa).
@@ -285,13 +290,14 @@ export default function LeadsPage() {
   // BUGFIX: antes hacía setSearchParams({qf}) y BORRABA el resto de filtros de
   // la URL (estado, gestor, fechas, búsqueda...) — por eso "se mezclaban".
   function setQuickFilter(v) {
-    setQuickFilterState(v);
     setSelectedIds([]);
     const clearEstado = !!(v && QF_INCOMPATIBLE_ESTADO[v] && filterEstado);
     setSearchParams((prev) => {
       const next = new URLSearchParams(prev);
       if (v) next.set('qf', v); else next.delete('qf');
       if (clearEstado) next.delete('estado');
+      // Otro tramo, otra lista: a la página 1, como cualquier otro filtro (CRM#1523).
+      next.delete('page');
       return next;
     }, { replace: true, preventScrollReset: true });
     if (clearEstado) {
@@ -300,15 +306,28 @@ export default function LeadsPage() {
   }
 
   // Al fijar "Estado" con un filtro rápido incompatible activo → se apaga el rápido y se avisa.
+  // En UN cambio de la dirección: quitar `qf` y luego poner el estado, en dos,
+  // devolvía el `qf` (el segundo partía de la dirección de antes; CRM#1523).
   function setFilterEstadoSafe(v) {
     if (v && QF_INCOMPATIBLE_ESTADO[quickFilter]) {
       const label = QF_INCOMPATIBLE_ESTADO[quickFilter];
-      setQuickFilterState('');
-      setSearchParams((prev) => { const n = new URLSearchParams(prev); n.delete('qf'); return n; }, { replace: true, preventScrollReset: true });
+      setFilterEstadoSinRapido(v);
       toast({ title: `Filtro rápido "${label}" desactivado`, description: 'No puede estar activo junto al filtro "Estado".' });
+      return;
     }
     setFilterEstado(v);
   }
+
+  // LA SELECCIÓN ES DE LO QUE SE VE (CRM#1523, QA ronda 1). Sobrevivía a cambiar
+  // de página, de filtro o de campus, y «Cambiar estado» o «Reasignar» en bloque
+  // tocaban filas que ya no estaban en pantalla. Cualquier cambio de lo que
+  // trae la lista la vacía.
+  const claveDeLaLista = [
+    page, search, filterEstado, filterSeguimiento, filterPaso, filterOrigen, filterPais,
+    filterResponsable, filterProducto, selectedProjectIds.join(','), dateFrom, dateTo,
+    sortMode, sortDir, filterDup, filterReincidente, quickFilter, activeProject?.id, activeIssuerId,
+  ].join('|');
+  useEffect(() => { setSelectedIds([]); }, [claveDeLaLista]);
 
   // PROSPECTOS ABRE CON LA LISTA (#534, parte 4). Manuel, 29/10: antes de llegar
   // a la lista salían el último lead de cada gestora, el ranking, «Lo que toca»
@@ -319,11 +338,9 @@ export default function LeadsPage() {
   // (una cifra de «Equipo» filtra Y cambia de pestaña). Por eso la vista se
   // escribe partiendo de la dirección real (`window.location`), que ya lleva
   // lo que acaba de escribir el filtro, y no del `prev` del router, que aún no.
-  const [vista, setVistaState] = useState<'lista' | 'equipo'>(
-    searchParams.get('vista') === 'equipo' ? 'equipo' : 'lista',
-  );
+  // También de la dirección, sin useState, por lo mismo que el filtro rápido.
+  const vista: 'lista' | 'equipo' = searchParams.get('vista') === 'equipo' ? 'equipo' : 'lista';
   function setVista(v: 'lista' | 'equipo') {
-    setVistaState(v);
     setSearchParams(() => {
       const n = new URLSearchParams(window.location.search);
       if (v === 'equipo') n.set('vista', 'equipo'); else n.delete('vista');
@@ -437,7 +454,7 @@ export default function LeadsPage() {
     setSelectedIds(prev => prev.includes(id) ? prev.filter(x => x !== id) : [...prev, id]);
   }
   function toggleSelectAll() {
-    if (selectedIds.length === filteredLeads.length && filteredLeads.length > 0) setSelectedIds([]);
+    if (filteredLeads.length > 0 && filteredLeads.every((l) => selectedIds.includes(l.id))) setSelectedIds([]);
     else setSelectedIds(filteredLeads.map(l => l.id));
   }
   function clearSelection() {
@@ -697,7 +714,8 @@ export default function LeadsPage() {
   // El rango de la página que se ve: «1–20 de 46».
   const desde = Math.min((page - 1) * 20 + 1, total);
   const hasta = Math.min(page * 20, total);
-  const todosMarcados = filteredLeads.length > 0 && selectedIds.length === filteredLeads.length;
+  // Por las filas, no por la cuenta: dos marcadas de otra página no son «todas» las de esta.
+  const todosMarcados = filteredLeads.length > 0 && filteredLeads.every((l) => selectedIds.includes(l.id));
   const algunoMarcado = selectedIds.length > 0 && !todosMarcados;
   // Las columnas de la tabla, para que el estado vacío ocupe la fila entera.
   // Casilla, seis de datos y «⋮»; las tres de pantalla ancha; campus y gestora si salen.
@@ -951,6 +969,7 @@ export default function LeadsPage() {
         sortMode={sortMode} setSortMode={setSortMode}
         sortDir={sortDir} setSortDir={setSortDir}
         quickFilter={quickFilter} setQuickFilter={setQuickFilter}
+        quitarTodos={quitarFiltros}
         quickCounts={quickCounts}
         filterDup={filterDup} setFilterDup={setFilterDup}
         filterReincidente={filterReincidente} setFilterReincidente={setFilterReincidente}
@@ -1142,7 +1161,7 @@ export default function LeadsPage() {
                     {lead.last_interaction_at ? formatFecha(lead.last_interaction_at) : <span className="text-tenue">Sin contacto</span>}
                   </Td>
                   {veGestoras && (
-                    <Td className="text-muted-foreground">{lead.responsable_nombre || lead.gestor || 'Sin asignar'}</Td>
+                    <Td className="text-muted-foreground">{lead.responsable_id ? <NombreGestora id={lead.responsable_id} nombre={lead.responsable_nombre || lead.gestor || 'Sin asignar'} /> : (lead.responsable_nombre || lead.gestor || 'Sin asignar')}</Td>
                   )}
                   <Td className="pr-5 text-right">
                     <QuickActions comoMenu lead={lead} onFichaRapida={() => setDrawerLeadId(lead.id)} onMarkContacted={handleMarkContacted} onConvert={handleConvert} onLogInteraction={handleLogInteraction} onCreateReminder={handleCreateReminder} onEnrollSequence={(l) => setEnrollLeadId(l.id)} onSoftDelete={puedeEliminar(lead) ? (l) => setDeletingLead(l) : undefined} motivoNoEliminar={puedeEliminar(lead) ? undefined : (lead.motivo_no_eliminar || porQueNo('leads.delete', 'borrar prospectos') || undefined)} onReportSpam={(user?.role === 'superadmin' || user?.role === 'admin') ? (l) => setReportingSpamLead(l) : undefined} templates={waTemplates} projectName={activeProject?.nombre} onEditTemplates={() => navigate('/whatsapp/plantillas')} />

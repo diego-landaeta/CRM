@@ -150,6 +150,12 @@ export const TIPOS = {
     clase: ACCION, etiqueta: 'Caída en Google', agrupa: false,
     descripcion: 'Los lunes, si los clics o las impresiones de una web caen más del umbral contra la semana anterior',
   },
+  // El seguimiento de WhatsApp (CRM#1572): cada mañana, a quién contestar y a
+  // quién volver a escribir. Uno al día por persona, solo si hay algo.
+  whatsapp_seguimiento: {
+    clase: ACCION, etiqueta: 'Seguimientos de WhatsApp', agrupa: true,
+    descripcion: 'Cada mañana, los chats con prospectos que esperan respuesta o piden volver a escribir',
+  },
   task_asignada: {
     clase: ACCION, etiqueta: 'Tarea asignada', agrupa: false,
     descripcion: 'Cuando te asignan una tarea del equipo',
@@ -286,6 +292,13 @@ export const TIPOS = {
   moodle_token_rechazado: {
     clase: ACCION, etiqueta: 'Token de Moodle rechazado', agrupa: false,
     descripcion: 'El Moodle de un campus ya no acepta el token del CRM y hay que renovarlo en Integraciones',
+  },
+  // CRM#1261: un buzón de correo conectado deja de leerse (contraseña cambiada o servidor caído).
+  // A quien gestiona los buzones de su campus (`correos.buzones`), a los dos fallos seguidos y una
+  // sola vez; se retira solo cuando el buzón vuelve a leerse.
+  buzon_sin_leer: {
+    clase: ACCION, etiqueta: 'Buzón de correo sin leer', agrupa: false,
+    descripcion: 'Un buzón de correo conectado no se puede leer (contraseña cambiada o servidor caído)',
   },
   // Campus-Moodle#24: el Moodle de un campus se ha quedado con una actualización pendiente
   // («Comprobación de plugins») y puede no dejar entrar. A los super admin, una vez por vez.

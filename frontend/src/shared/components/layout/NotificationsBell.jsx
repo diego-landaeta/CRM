@@ -203,17 +203,22 @@ export default function NotificationsBell({ collapsed = false, className = '', e
     };
   }, [open]);
 
+  // Sin leer: solo los avisos de verdad (con `notifId`), los únicos que se pueden
+  // marcar como leídos. Lo de «Equipo» (recordatorios vencidos, cobros, prospectos
+  // por contactar) es un resumen del proyecto que no se lee: contado aquí, «Marcar
+  // todo como leído» nunca dejaba la campana a cero (CLICK-PATH-011).
+  //
   // La cuenta de «Avisos» en el «Más» del móvil (#1441): la da la campana de la
   // cabecera del móvil, que está siempre montada; así no se pide dos veces.
-  const sinLeer = items.filter((it) => (it.notifId ? !it.isRead : true)).length;
+  const sinLeer = items.filter((it) => it.notifId && !it.isRead).length;
   useEffect(() => { if (enMovil) publicarCuenta('avisos', canSee ? sinLeer : null); }, [enMovil, canSee, sinLeer]);
 
   if (!canSee) return null;
 
   // Solo lo que sigue sin atender. Antes era `items.length`, o sea que
   // contaba tambien lo ya leido: el globo nunca bajaba y por eso acababa
-  // ignorandose (#111).
-  const unread = items.filter((it) => (it.notifId ? !it.isRead : true)).length;
+  // ignorandose (#111). El globo, el «Más» y «Para mí» cuentan lo mismo.
+  const unread = sinLeer;
   const Icon = unread > 0 ? BellRinging : Bell;
 
   const mios = items.filter((it) => !it.equipo);
