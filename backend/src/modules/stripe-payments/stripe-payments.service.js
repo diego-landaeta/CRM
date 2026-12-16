@@ -655,7 +655,8 @@ export async function syncStripePayments(projectId, opciones = {}) {
 
 async function sincroniza(projectId, { fullHistory = false, retryPending = false, desdeElPrincipio = false } = {}) {
   const apiKey = await getStripeKey(projectId);
-  if (!apiKey) throw new Error('Stripe API key no configurada para este proyecto');
+  // Como en las disputas: falta configurar, 409 con el texto tal cual (16/12/2026).
+  if (!apiKey) throw new AppError('Stripe API key no configurada para este proyecto', 409, 'STRIPE_SIN_CLAVE');
 
   const state = await model.getSyncState(projectId);
   let createdGte = null;
