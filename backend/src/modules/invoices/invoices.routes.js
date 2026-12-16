@@ -76,6 +76,8 @@ router.patch('/:id/entregada',        puede('facturas.completar'), facturaDeSuCa
 router.patch('/:id/asociar',          puede('facturas.gestionar'), facturaDeSuCampus, ctrl.asociarVenta);
 router.get('/:id/pdf',                puede('facturas.view'), facturaDeSuCampus, ctrl.pdf);
 router.post('/:id/send',              puede('facturas.enviar'), facturaDeSuCampus, ctrl.send);
+// «Por enviar» › «Enviar por WhatsApp» (25/11): solo la marca de enviada.
+router.post('/:id/enviada-whatsapp',  puede('facturas.envio_auto'), facturaDeSuCampus, ctrl.enviadaPorWhatsapp);
 router.post('/:id/mark-paid',         puede('facturas.cobrar'), facturaDeSuCampus, ctrl.markPaid);
 // «Cobrada» en una proforma: apunta el cobro y la pasa a factura. El servicio
 // deja solo a quien lleva la facturacion, y a una gestora, con las suyas.
@@ -85,9 +87,16 @@ router.post('/:id/cancel',            puede('facturas.anular'), facturaDeSuCampu
 // ANULAR una emitida (CRM#793): con su motivo; queda quién y por qué, y sale su
 // rectificativa. Como abonar: admin, o gestora con el permiso y solo las suyas.
 router.post('/:id/anular',            puede('facturas.gestionar'), facturaDeSuCampus, ctrl.anular);
-// Eliminar factura + liberar número: admin/superadmin o gestora factura_manager
-// (el controller valida que la factura sea suya).
+// Eliminar un borrador o una proforma (una emitida da 409: se anula).
+// El controller valida que la factura sea suya.
 router.delete('/:id',                 puede('facturas.gestionar'), facturaDeSuCampus, ctrl.destroy);
+// Eliminar una EMITIDA por error (CRM#1034): con su motivo, sin enviar, sin
+// cobro y la última de su serie. Queda en el Registro.
+router.post('/:id/eliminar-por-error', puede('facturas.eliminar_por_error'), facturaDeSuCampus, ctrl.eliminarPorError);
+// «Devolver a la cola de facturación» (CRM#1301): una mal emitida y SIN ENVIAR,
+// la última de su serie, se borra con su motivo y su cobro vuelve a la cola. La
+// gestora, solo las de sus ventas (lo mira el controlador).
+router.post('/:id/devolver-a-cola',   puede('facturas.devolver_a_cola'), facturaDeSuCampus, ctrl.devolverACola);
 // Emitir factura de abono (rectificativa): admin/superadmin o gestora factura_manager
 // (el controller valida que la base sea suya).
 router.post('/:id/rectificar',        puede('facturas.gestionar'), facturaDeSuCampus, ctrl.rectificar);

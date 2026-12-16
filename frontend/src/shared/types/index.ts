@@ -76,6 +76,9 @@ export interface User {
 
 export interface Lead {
   id: number;
+  /** CRM#1220: si quien pide la lista puede eliminarlo. CRM#1341: y si no, por qué. */
+  puede_eliminar?: boolean;
+  motivo_no_eliminar?: string;
   project_id: number;
   proyecto_nombre?: string;
   nombre: string;
@@ -88,6 +91,9 @@ export interface Lead {
   origen?: LeadOrigen | null;
   canal?: LeadOrigen | string | null;
   canal_detectado?: LeadOrigen | null;
+  /** El clic de Google Ads y el de TikTok Ads con el que entró (#1271). Llegan en el listado. */
+  gclid?: string | null;
+  ttclid?: string | null;
   producto_interes?: string | null;
   producto_interes_id?: number | null;
   producto_nombre?: string | null;
@@ -170,6 +176,8 @@ export interface Client {
   telefono?: string | null;
   responsable_id?: number | null;
   responsable_nombre?: string | null;
+  // El nombre del campus, para la columna «Campus» con varios a la vez (#1388).
+  proyecto_nombre?: string | null;
   conversiones: number;
   total_compras: number | string;
   total_pagado: number | string;
@@ -186,6 +194,8 @@ export interface Client {
   cuotas_pendientes?: number;
   total_pagos?: number;
   proximo_vencimiento?: string | null;
+  // Sigue suspendido en Moodle (CRM#531). Solo viene con las suspensiones encendidas.
+  suspendido_moodle?: boolean;
 }
 
 export type ConversionEstado = 'pagado' | 'pendiente' | 'parcial' | 'reembolsado';
@@ -237,6 +247,13 @@ export interface Utms {
   utm_term?: string | null;
   canal_detectado?: LeadOrigen | null;
   landing_url?: string | null;
+  /** De dónde venía la persona (document.referrer), #48: chatgpt.com, perplexity.ai, google.com… */
+  referrer?: string | null;
+  /** Identificador de clic de Google Ads (#48). */
+  gclid?: string | null;
+  ttclid?: string | null;
+  /** Clic de Meta en formato fbc (fb.1.<hora>.<fbclid>), #474. */
+  fbc?: string | null;
 }
 
 /**

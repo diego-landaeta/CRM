@@ -1,4 +1,5 @@
 import client, { getAccessToken } from '@/shared/api/client';
+import { motivoNifNoValido, nifEstrictoPara } from '@/shared/lib/nifCliente';
 
 export interface InvoiceItem {
   descripcion: string;
@@ -91,10 +92,15 @@ export interface Invoice {
   numero: number | null;
   fecha_emision: string;
   fecha_pago: string | null;
+  /** Entre qué fechas puede ir la de emisión (la serie va en orden). Solo en GET /invoices/:id. */
+  margen_fecha?: import('../components/AvisoFechaEnOrden').MargenFecha;
+  huecos_serie?: import('../components/AvisoFechaEnOrden').HuecoSerie[];
   cliente_nombre: string;
   /** 'empresa' o 'particular'. Decide el rótulo del cliente en el PDF. */
   cliente_tipo?: string | null;
   cliente_nif: string;
+  /** Para saber si es «nueva» y su NIF tiene que valer (CRM#1396). */
+  created_at?: string | null;
   cliente_direccion?: string;
   cliente_ciudad?: string;
   cliente_cp?: string;
@@ -110,6 +116,8 @@ export interface Invoice {
   /** Solo en GET /:id de un borrador: qué falta para poder emitir. */
   faltantes?: string[];
   sent_at: string | null;
+  /** La factura salió sola sin mandarse: «No se envía automáticamente: la envía la gestora» (#764). */
+  envio_nota?: string | null;
   notas?: string | null;
   leyenda_iva?: string | null;
   items?: InvoiceItem[];
@@ -146,6 +154,12 @@ export interface Invoice {
   motivo_anulacion?: string | null;
   anulada_por_nombre?: string | null;
   anulada_abono_codigo?: string | null;
+  /** CRM#1301: es la última de su serie (solo esa vuelve a la cola sin dejar hueco). */
+  es_ultima_de_serie?: boolean;
+  /** CRM#1301: tiene una rectificativa que la abona. */
+  tiene_abono?: boolean;
+  /** CRM#1301: es de una venta de quien mira (la gestora, las suyas; la líder, las de su equipo). */
+  en_mi_alcance?: boolean;
 }
 
 /**
@@ -244,7 +258,8 @@ export interface VentaSinFactura {
 }
 
 export const invoicesApi = {
-  list: (params: { projectId?: number; issuerId?: number; estado?: string; search?: string; from?: string; to?: string; tipo?: string; page?: number; limit?: number }) => {
+  /** `faltanDatos`: solo las que piden «Completar datos» (CRM#1396). */
+  list: (params: { projectId?: number; issuerId?: number; estado?: string; search?: string; from?: string; to?: string; tipo?: string; faltanDatos?: 1; page?: number; limit?: number }) => {
     const qs = new URLSearchParams();
     Object.entries(params).forEach(([k, v]) => v != null && v !== '' && qs.set(k, String(v)));
     return client.get<Invoice[]>(`/invoices?${qs}`);
@@ -331,6 +346,8 @@ export const invoicesApi = {
     setTimeout(() => { a.remove(); URL.revokeObjectURL(url); }, 60000);
   },
   send: (id: number, email?: string) => client.post(`/invoices/${id}/send`, email ? { email } : {}),
+  /** «Por enviar» › «Enviar por WhatsApp» (25/11): marca la factura como enviada por WhatsApp. */
+  enviadaPorWhatsapp: (id: number) => client.post(`/invoices/${id}/enviada-whatsapp`, {}),
   markPaid: (id: number, fechaPago?: string) => client.post(`/invoices/${id}/mark-paid`, fechaPago ? { fechaPago } : {}),
   // «Cobrada» en una proforma: apunta el cobro en la venta y la proforma pasa a factura.
   cobrarProforma: (id: number, body: { importe: number; fecha: string; metodo?: string | null; notas?: string | null; referencia?: string | null }) =>
@@ -340,14 +357,25 @@ export const invoicesApi = {
   // Anular una factura EMITIDA (CRM#793): con su motivo; sale su abono.
   anular: (id: number, motivo: string) =>
     client.post<{ factura: Invoice; abono: Invoice | null }>(`/invoices/${id}/anular`, { motivo }),
-  // Eliminar factura + liberar su número (errores de carga) — admin/superadmin.
+  // Eliminar un borrador o una proforma. Una emitida da 409: se anula.
   remove: (id: number) => client.delete<{ id: number; codigo: string | null }>(`/invoices/${id}`),
+  // Eliminar una EMITIDA por error (CRM#1034): con su motivo; sin enviar, sin
+  // cobro y la última de su serie. Si no, 409 NO_SE_PUEDE_ELIMINAR.
+  eliminarPorError: (id: number, motivo: string) =>
+    client.post<{ id: number; codigo: string | null }>(`/invoices/${id}/eliminar-por-error`, { motivo }),
+  // «Devolver a la cola de facturación» (CRM#1301): una mal emitida y sin enviar,
+  // la última de su serie; su cobro vuelve a la cola. Si no, 409 NO_SE_PUEDE_DEVOLVER.
+  devolverACola: (id: number, motivo: string) =>
+    client.post<{ id: number; codigo: string | null; numero: number | null; payment_id: number | null; conversion_id: number | null; factura_automatica_en_pausa: boolean }>(
+      `/invoices/${id}/devolver-a-cola`, { motivo }),
   rectificar: (id: number, body: { motivo: string; parcial?: number | null; issuerId?: number }) => client.post<Invoice>(`/invoices/${id}/rectificar`, body),
   // Corregir una factura ya emitida/pagada (IVA, datos, concepto) — admin only.
   corregir: (id: number, body: {
     // El numero se puede cambiar desde la pantalla de edicion: el servidor
     // comprueba que este libre y dice quien lo tiene si no lo esta.
     numero?: number;
+    // Con el número, la fecha: pasar una factura a un hueco de la serie (15/12/2026).
+    fechaEmision?: string;
     exento?: boolean; ivaPct?: number; ivaIncluido?: boolean;
     items?: InvoiceItem[];
     clienteNombre?: string; clienteNif?: string; clienteDireccion?: string;
@@ -355,12 +383,15 @@ export const invoicesApi = {
     clienteEmail?: string; clienteTelefono?: string;
   }) => client.patch<Invoice>(`/invoices/${id}/corregir`, body),
   /** Cambiar SOLO las fechas (emisión y/o pago) de una factura — admin o permiso editar_fechas_factura. */
-  updateFechas: (id: number, body: { fechaEmision?: string; fechaPago?: string }) => client.patch<Invoice>(`/invoices/${id}/fechas`, body),
+  // `arrastrarAnteriores` (09/12/2026): mover también a esa fecha las anteriores de la serie que lo impiden.
+  updateFechas: (id: number, body: { fechaEmision?: string; fechaPago?: string; arrastrarAnteriores?: boolean }) =>
+    client.patch<Invoice & { arrastradas?: Array<{ id: number; codigo: string; fechaAntes: string }> }>(`/invoices/${id}/fechas`, body),
   /** Asociar una factura existente a una venta (conversión) del cliente — Opción B. */
   asociarVenta: (id: number, conversionId: number) => client.patch<Invoice>(`/invoices/${id}/asociar`, { conversionId }),
   /** Validar y emitir un borrador (opcionalmente completando datos del cliente). */
   emitir: (id: number, patch?: Partial<{ clienteNombre: string; clienteNif: string; clienteDireccion: string; clienteCiudad: string; clienteCp: string; clientePais: string; clienteEmail: string | null; clienteTelefono: string | null; permitirMasDeLoCobrado: boolean; confirmar_duplicada: boolean }>) => client.post<Invoice>(`/invoices/${id}/emitir`, patch || {}),
-  getOne: (id: number) => client.get<Invoice>(`/invoices/${id}`),
+  // `numero`: el margen de fechas de ese otro número (al cambiarlo en la edición).
+  getOne: (id: number, numero?: number) => client.get<Invoice>(`/invoices/${id}${numero ? `?numero=${numero}` : ''}`),
   /** Completar datos fiscales del cliente en una factura YA emitida (auto-emitida al pagar). */
   completarDatos: (id: number, patch: Partial<{ clienteNombre: string; clienteNif: string; clienteDireccion: string; clienteCiudad: string; clienteCp: string; clientePais: string; clienteEmail: string | null; clienteTelefono: string | null }>) => client.post<Invoice>(`/invoices/${id}/completar-datos`, patch),
   listIssuers: (projectId?: number) => client.get<Issuer[]>(`/invoices/issuers${projectId ? `?projectId=${projectId}` : ''}`),
@@ -398,13 +429,32 @@ export const invoicesApi = {
   setSequence: (body: { projectId: number; ano: number; serie: string; ultimoNumero: number }) => client.post('/invoices/sequences', body),
 };
 
+/*
+  Sin DNI se trabaja; sin DNI no sale (Diego, 09/12/2026). La misma regla que
+  `backend/src/modules/invoices/nif-para-salir.js`: el DNI/NIF no impide emitir,
+  editar ni cambiar fechas, solo descargar el PDF definitivo o enviarla.
+*/
+export const AVISO_FALTAN_DATOS_FISCALES = 'Faltan los datos fiscales del cliente (DNI/NIF): complétalos para descargarla o enviarla.';
+
+/** ¿Le falta el DNI/NIF del cliente para poder salir? Vacío siempre; en las nuevas, también uno que no vale. */
+export function faltaNifCliente(inv: Partial<Invoice>): boolean {
+  const nif = String(inv.cliente_nif ?? '').trim();
+  if (!nif || nif === '—') return true;
+  return nifEstrictoPara(inv) && motivoNifNoValido(inv.cliente_nif, inv.cliente_pais) !== null;
+}
+
 // Helper (frontend): campos fiscales del cliente que faltan en una factura.
-// Espeja invoiceFaltantes del backend ('—' = placeholder de vacio).
+// Espeja invoiceFaltantes del backend ('—' = placeholder de vacio). En las
+// facturas nuevas el NIF, además, tiene que valer (CRM#1396, Diego 08/12).
 export function invoiceFaltantes(inv: Partial<Invoice>): string[] {
   const vacio = (v?: string | null) => !v || String(v).trim() === '' || String(v).trim() === '—';
   const faltan: string[] = [];
   if (vacio(inv.cliente_nombre)) faltan.push('nombre');
   if (vacio(inv.cliente_nif)) faltan.push('NIF/DNI');
+  else if (nifEstrictoPara(inv)) {
+    const motivo = motivoNifNoValido(inv.cliente_nif, inv.cliente_pais);
+    if (motivo) faltan.push(`NIF/DNI válido (el que tiene ${motivo})`);
+  }
   if (vacio(inv.cliente_direccion)) faltan.push('dirección');
   if (vacio(inv.cliente_ciudad)) faltan.push('ciudad');
   if (vacio(inv.cliente_cp)) faltan.push('código postal');

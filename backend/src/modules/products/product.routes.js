@@ -5,6 +5,9 @@ import { projectAccess } from '../../shared/middleware/projectAccess.js';
 import { uploadImage } from '../../shared/middleware/upload.js';
 import * as ProductController from './product.controller.js';
 import * as ModulesController from './product-modules.controller.js';
+import * as FormacionController from './formacion.controller.js';
+import * as AlumnosController from './formacion-alumnos.controller.js';
+import * as OrdenController from './formacion-orden.controller.js';
 import { AppError } from '../../shared/utils/AppError.js';
 
 const router = Router();
@@ -83,5 +86,30 @@ router.post('/:id/modules', puede('products.edit'), projectAccess, ModulesContro
 router.patch('/:id/modules/:moduleId', puede('products.edit'), projectAccess, ModulesController.updateModule);
 router.delete('/:id/modules/:moduleId', puede('products.edit'), projectAccess, ModulesController.deleteModule);
 router.post('/:id/modules/reorder', puede('products.edit'), projectAccess, ModulesController.reorderModules);
+
+// Productos › Formaciones (CRM#1113): la formación entera —datos y módulos— de una vez.
+// Leer, crear y editar con los permisos del catálogo; solo en sus campus (`projectAccess`),
+// también para leer: es la pantalla de editar, y enseña las tutoras de la formación.
+router.get('/:id/formacion', puede('products.view'), projectAccess, FormacionController.verFormacion);
+router.post('/formacion', puede('products.create'), projectAccess, FormacionController.crearFormacion);
+router.put('/:id/formacion', puede('products.edit'), projectAccess, FormacionController.guardarFormacion);
+// Fase 2: crear o actualizar su curso de Moodle (POST, escribe en el Moodle del campus) y, antes,
+// ver qué se va a crear (GET, solo lee). Apagado en producción hasta
+// FORMACIONES_MOODLE_EN_PRODUCCION=1; permiso propio, `moodle.crear_cursos`.
+router.get('/:id/formacion/moodle', puede('moodle.crear_cursos'), projectAccess, FormacionController.verMoodle);
+router.post('/:id/formacion/moodle', puede('moodle.crear_cursos'), projectAccess, FormacionController.llevarAMoodle);
+
+// CRM#1258: las formaciones con los módulos fuera de 1…n (las guardadas antes de CRM#1215) y
+// «Ordenar 1…n», que las renumera conservando su orden. Permiso propio; el alcance (sus campus,
+// o todos para super admin y soporte) lo pone el controlador con `campusParaRecortar`.
+router.get('/formaciones/orden-modulos', puede('products.ordenar_modulos'), OrdenController.verFueraDeOrden);
+router.post('/formaciones/orden-modulos', puede('products.ordenar_modulos'), OrdenController.ordenarModulos);
+
+// Alumnos de cada formación (CRM#1113): activos, terminados y cómo van de pagos. Permiso propio
+// (`products.alumnos`: son ventas y cobros); solo en sus campus y, dentro, el alcance de Ventas.
+router.get('/formaciones/alumnos', puede('products.alumnos'), projectAccess, AlumnosController.resumenDelCampus);
+router.get('/:id/formacion/alumnos', puede('products.alumnos'), projectAccess, AlumnosController.alumnosDeFormacion);
+// La regla de acceso del campus (meses por tipo), para las formaciones sin fecha de fin ni duración.
+router.put('/formaciones/acceso', puede('products.edit'), projectAccess, AlumnosController.guardarReglaDeAcceso);
 
 export default router;

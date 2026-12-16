@@ -6,8 +6,10 @@ import { exigirFechaSiTieneCurso } from '../conversions/fecha-inicio.js';
 import { AppError } from '../../shared/utils/AppError.js';
 import { proyectosDelAmbito } from '../../shared/utils/ambito.js';
 import { tienePermiso } from '../../shared/middleware/permissions.js';
+import { exigirNifEscrito } from '../../shared/utils/nifCliente.js';
 import { alcanceComercial, alcanceDeLider, acotarAlAlcance } from '../../shared/utils/roles.js';
 import { leerFiltroPais } from '../leads/pais.js';
+import { leerCompartidas } from '../conversions/compartidas.js';
 
 export async function create(req, res, next) {
   try {
@@ -15,6 +17,9 @@ export async function create(req, res, next) {
     if (!parsed.success) {
       throw new AppError(parsed.error.errors[0].message, 400, 'VALIDATION_ERROR');
     }
+    // «Enviar factura automáticamente»: solo quien tiene `facturas.envio_auto` (25/11).
+    const { quitarSiNoPuede } = await import('../factura-automatica/factura-automatica.envio.js');
+    await quitarSiNoPuede(req, parsed.data);
     // LA FECHA DE INICIO DEL CURSO, OBLIGATORIA AL CERRAR LA VENTA DE UN
     // PRODUCTO CON CURSO DE MOODLE (#767, #1036). Esta ruta es la del
     // formulario «Registrar venta». Conciliación, la compra directa y los links
@@ -35,6 +40,10 @@ export async function create(req, res, next) {
         throw new AppError('No tienes permiso para registrar una venta sin gestora', 403, 'FORBIDDEN');
       }
     }
+    // El NIF que escribe la gestora al registrar la venta (CRM#1396): ni de
+    // relleno ni con la letra mal. Vacío sí: la factura pedirá «Completar datos».
+    exigirNifEscrito(parsed.data.identificacion_fiscal, undefined, parsed.data.datos_fiscales?.pais);
+    exigirNifEscrito(parsed.data.datos_fiscales?.nif, undefined, parsed.data.datos_fiscales?.pais);
     const result = await salesService.createSale(parsed.data, req.user);
     res.status(201).json({ success: true, data: result });
   } catch (err) { next(err); }
@@ -55,6 +64,7 @@ export async function topProducts(req, res, next) {
     responsableId = acotarAlAlcance(responsableId, await alcanceComercial(req.user));
     const result = await salesService.getTopProducts({
       projectId, projectIds, limit, days, from, to, responsableId, paisEntrada: leerFiltroPais(req.query.paisEntrada),
+      compartidas: leerCompartidas(req.query.compartidas),
     });
     // `data` sigue siendo la lista, como siempre: el panel de inicio la lee así
     // y no tiene por qué enterarse. Lo que no es un programa va aparte, y los
@@ -89,6 +99,7 @@ export async function facturado(req, res, next) {
       to: parsed.data.to ?? null,
       responsableId,
       paisEntrada: leerFiltroPais(req.query.paisEntrada),
+      compartidas: leerCompartidas(parsed.data.compartidas),
     });
     res.json({ success: true, data });
   } catch (err) { next(err); }
@@ -169,8 +180,8 @@ async function filtrosDeQuery(req) {
     // País de entrada del prospecto de cada venta (#221): un código o `sin_pais`.
     paisEntrada: leerFiltroPais(req.query.paisEntrada),
     search: (req.query.search || '').trim() || null,
-    // Todas · Solo compartidas · Solo enteras (#163).
-    compartidas: req.query.compartidas || null,
+    // Todas · Solo compartidas · Solo enteras (#163), validado con Zod (#186).
+    compartidas: leerCompartidas(req.query.compartidas),
     page: req.query.page,
     limit: req.query.limit,
   };
@@ -237,6 +248,7 @@ export async function desglose(req, res, next) {
         req.query.responsableId ? parseInt(req.query.responsableId) : null,
         await alcanceComercial(req.user)),
       paisEntrada: leerFiltroPais(req.query.paisEntrada),
+      compartidas: leerCompartidas(req.query.compartidas),
     });
     res.json({ success: true, data });
   } catch (err) { next(err); }
@@ -256,6 +268,7 @@ export async function paises(req, res, next) {
       to: f.to || hoy,
       asesoraId: f.responsableId,
       paisEntrada: f.paisEntrada,
+      compartidas: f.compartidas,
     });
     res.json({ success: true, data });
   } catch (err) { next(err); }

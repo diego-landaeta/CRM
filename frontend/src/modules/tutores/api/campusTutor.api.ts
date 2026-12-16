@@ -28,6 +28,25 @@ export interface CampusDelTutor {
    * otra empresa llega sin su error.
    */
   gestionable?: boolean;
+  /**
+   * Enlazada con la cuenta de administración del sitio, como excepción confirmada (24/11):
+   * en ese campus responde y corrige desde Moodle.
+   */
+  admin_sitio_excepcion?: boolean;
+  admin_sitio_excepcion_at?: string | null;
+  /**
+   * Con la excepción: el campus (plugin 1.11.7, #1118) la tiene en «Administradoras que dan
+   * clase», así que responde y corrige desde el CRM. Lo de la última comprobación.
+   */
+  admin_sitio_permitida?: boolean;
+  /**
+   * En cuántos cursos tiene un rol de tutora y en cuántos está, de la última vez que se
+   * contaron (#1394). null = no se sabe.
+   */
+  cursos_tutora?: number | null;
+  cursos_matriculada?: number | null;
+  /** La cuenta está y no está suspendida, pero no da clase en ningún curso: «Sin cursos». */
+  sin_cursos?: boolean;
 }
 
 /** Una cuenta de Moodle encontrada al vincular a mano. */
@@ -64,9 +83,13 @@ export const campusTutorApi = {
   /** Buscar su cuenta de Moodle por su correo de Moodle (cuando no es el mismo que el del CRM). */
   buscarCuenta: (tutorId: number, projectId: number, q: string) =>
     client.get(`/tutores/${tutorId}/campus/${projectId}/buscar-cuenta?q=${encodeURIComponent(q)}`) as Promise<ApiResponse<CuentaMoodle | null>>,
-  /** Vincularla a mano: desde entonces la comprobación de cada hora mira esa cuenta. */
-  vincular: (tutorId: number, projectId: number, moodleUserId: number) =>
-    client.post(`/tutores/${tutorId}/campus/${projectId}/vincular`, { moodleUserId }) as Promise<ApiResponse<PanelCampusTutor>>,
+  /**
+   * Vincularla a mano: desde entonces la comprobación de cada hora mira esa cuenta. Con
+   * `excepcionAdminDelSitio`, la cuenta de administración del sitio, confirmada en la ficha.
+   */
+  vincular: (tutorId: number, projectId: number, moodleUserId: number, excepcionAdminDelSitio = false) =>
+    client.post(`/tutores/${tutorId}/campus/${projectId}/vincular`,
+      excepcionAdminDelSitio ? { moodleUserId, excepcionAdminDelSitio: true } : { moodleUserId }) as Promise<ApiResponse<PanelCampusTutor>>,
   /** Su cuenta de Moodle cambió de verdad: olvidar la vinculada y buscarla por su correo. */
   vincularDeNuevo: (tutorId: number, projectId: number) =>
     client.post(`/tutores/${tutorId}/campus/${projectId}/desvincular`, {}) as Promise<ApiResponse<PanelCampusTutor>>,
@@ -128,4 +151,7 @@ export const redaccionMoodleApi = {
   /** La propia redactora, en «Mi campus»: el servidor usa el id de su sesión. */
   mia: () =>
     client.get('/tutores/mi-campus/redaccion-moodle') as Promise<ApiResponse<RedaccionEnMoodle>>,
+  /** Supervisión de tutores (26/11/2026): lo que redacta una tutora de sus campus, sin tocar nada. */
+  supervisada: (tutorId: number) =>
+    client.get(`/tutores/supervision/${tutorId}/redaccion-moodle`) as Promise<ApiResponse<RedaccionEnMoodle>>,
 };

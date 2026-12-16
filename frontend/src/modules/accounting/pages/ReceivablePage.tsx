@@ -5,6 +5,7 @@ import { ambitoComoObjeto } from '@/shared/lib/ambitoInforme';
 import { useProjectContext } from '@/contexts/ProjectContext';
 import { useAuth } from '@/contexts/AuthContext';
 import PageHeader from '@/shared/components/ui/PageHeader';
+import NombreGestora from '@/modules/users/components/NombreGestora';
 // El recorrido guiado de la pantalla (#941): señala, paso a paso, cada parte.
 import VerRecorrido from '@/shared/components/ui/VerRecorrido';
 import KpiCard from '@/shared/components/ui/KpiCard';
@@ -34,6 +35,19 @@ interface Row {
   project_id: number; proyecto_nombre: string;
   responsable_id: number | null; gestora_nombre: string | null;
   cuota_numero: number | null; importe: number; vence: string | null; vencido: boolean;
+  /** CRM#1103: Stripe ya no la cobrará sola (sigue pendiente). Opcionales: un servidor anterior no los manda. */
+  cobro_auto_cancelado_el?: string | null; cobro_auto_cancelado_motivo?: string | null;
+}
+
+/** «Cobro auto. cancelado»: la cuota ya no la cobra Stripe sola (CRM#1103). */
+function MarcaCancelada({ r }: { r: Row }) {
+  if (!r.cobro_auto_cancelado_el) return null;
+  return (
+    <span title={r.cobro_auto_cancelado_motivo || 'Stripe canceló su cobro automático'}
+      className="ml-1.5 text-[10px] font-bold px-1.5 py-0.5 rounded-full bg-destructive/10 text-destructive whitespace-nowrap">
+      Cobro auto. cancelado
+    </span>
+  );
 }
 
 export default function ReceivablePage() {
@@ -239,7 +253,7 @@ export default function ReceivablePage() {
                       <button onClick={() => navigate(`/prospectos/${r.lead_id}`)} className="w-full text-left flex items-center justify-between gap-2 rounded-md border border-border px-3 py-2 hover:bg-muted/40">
                         <div className="min-w-0">
                           <div className="text-sm font-semibold truncate">{r.cliente} {r.cuota_numero ? <span className="text-[10px] font-bold text-primary">· Cuota {r.cuota_numero}</span> : ''}</div>
-                          <div className="text-[11px] text-muted-foreground truncate">{r.producto} · {r.proyecto_nombre}{r.gestora_nombre ? ` · ${r.gestora_nombre}` : ''}</div>
+                          <div className="text-[11px] text-muted-foreground truncate">{r.producto} · {r.proyecto_nombre}{r.gestora_nombre ? <> · <NombreGestora id={r.responsable_id} nombre={r.gestora_nombre} /></> : ''}</div>
                         </div>
                         <span className={`tabular-nums font-bold text-sm ${r.vencido ? 'text-destructive' : 'text-warning'}`}>{fmt(r.importe)}</span>
                       </button>
@@ -278,9 +292,10 @@ export default function ReceivablePage() {
                     <td className="px-4 py-3">
                       {r.producto}
                       {r.cuota_numero ? <span className="ml-1.5 text-[10px] font-bold px-1.5 py-0.5 rounded-full bg-primary/10 text-primary">Cuota {r.cuota_numero}</span> : null}
+                      <MarcaCancelada r={r} />
                     </td>
                     <td className="px-4 py-3 text-muted-foreground">{r.proyecto_nombre}</td>
-                    <td className="px-4 py-3 text-muted-foreground">{r.gestora_nombre || '—'}</td>
+                    <td className="px-4 py-3 text-muted-foreground">{r.responsable_id ? <NombreGestora id={r.responsable_id} nombre={r.gestora_nombre || '—'} /> : (r.gestora_nombre || '—')}</td>
                     <td className="px-4 py-3 text-right tabular-nums font-bold text-warning">{fmt(r.importe)}</td>
                     <td className="px-4 py-3">
                       {r.vence ? (
@@ -302,13 +317,13 @@ export default function ReceivablePage() {
               <button key={`${r.tipo}-${r.ref_id}`} type="button" onClick={() => navigate(`/prospectos/${r.lead_id}`)} className="w-full text-left p-4 space-y-1.5 hover:bg-muted/30">
                 <div className="flex items-start justify-between gap-3">
                   <div className="min-w-0">
-                    <div className="font-semibold truncate">{r.cliente} {r.cuota_numero ? <span className="text-[10px] font-bold text-primary">· Cuota {r.cuota_numero}</span> : ''}</div>
+                    <div className="font-semibold truncate">{r.cliente} {r.cuota_numero ? <span className="text-[10px] font-bold text-primary">· Cuota {r.cuota_numero}</span> : ''}<MarcaCancelada r={r} /></div>
                     <div className="text-xs text-muted-foreground truncate">{r.producto} · {r.proyecto_nombre}</div>
                   </div>
                   <span className="tabular-nums font-bold text-warning flex-shrink-0">{fmt(r.importe)}</span>
                 </div>
                 <div className="flex items-center justify-between text-xs">
-                  <span className="text-muted-foreground">{r.gestora_nombre || '—'}</span>
+                  <span className="text-muted-foreground">{r.responsable_id ? <NombreGestora id={r.responsable_id} nombre={r.gestora_nombre || '—'} /> : (r.gestora_nombre || '—')}</span>
                   {r.vence ? (
                     <span className={r.vencido ? 'text-destructive font-semibold' : 'text-muted-foreground'}>
                       {r.vencido && <WarningCircle size={11} weight="fill" className="inline mr-0.5" />}Vence {formatDate(r.vence)}

@@ -6,6 +6,10 @@ import { duenoDeLaCuenta, prestadoDe } from '../stripe-payments/stripe-prestado.
 import { decrypt } from '../../shared/utils/crypto.js';
 import { AppError } from '../../shared/utils/AppError.js';
 import { logger } from '../../shared/utils/logger.js';
+import { textoFaltaPermiso, nombreDelPermiso } from '../../shared/utils/faltaPermiso.js';
+
+/** Quien lo tiene no tiene tope de descuento ni necesita precio con que comparar (`esAdmin`). */
+export const PERMISO_SIN_TOPE = 'links_pago.configurar';
 
 /*
   LINKS DE PAGO, FASE 2 (#680): crear, anular y caducar un link de pago único, y
@@ -208,16 +212,18 @@ export function comprobarReglas({ cfg, prod, importe, moneda, caducidadDias, mod
   const descuento = referencia == null ? null : descuentoSobre(referencia, importe);
   if (referencia == null && !esAdmin) {
     let motivo;
+    // Quién puede, con el nombre del permiso (CRM#1341): no «un admin» a secas.
+    const quien = textoFaltaPermiso(PERMISO_SIN_TOPE, { para: 'crearlo' });
     if (desdeVenta) {
       motivo = mon !== 'EUR'
-        ? `Lo pendiente de la venta está en EUR: un link en ${mon} lo tiene que crear un admin.`
-        : 'Esta venta no tiene nada pendiente de cobro: el link lo tiene que crear un admin.';
+        ? `Lo pendiente de la venta está en EUR y no hay con qué comparar un link en ${mon}. ${quien}`
+        : `Esta venta no tiene nada pendiente de cobro, así que no hay con qué comparar el importe. ${quien}`;
     } else {
       motivo = mismaMoneda
-        ? 'Este curso no tiene precio en el catálogo: el link lo tiene que crear un admin.'
-        : `El precio del catálogo está en ${String(prod.moneda).toUpperCase()}: un link en ${mon} lo tiene que crear un admin.`;
+        ? `Este curso no tiene precio en el catálogo, así que no hay con qué comparar el importe. ${quien}`
+        : `El precio del catálogo está en ${String(prod.moneda).toUpperCase()} y no hay con qué comparar un link en ${mon}. ${quien}`;
     }
-    throw new AppError(motivo, 403, 'SIN_PRECIO_COMPARABLE');
+    throw new AppError(motivo, 403, 'SIN_PRECIO_COMPARABLE', { permisos: [{ clave: PERMISO_SIN_TOPE, nombre: nombreDelPermiso(PERMISO_SIN_TOPE) }] });
   }
   if (referencia != null && !esAdmin) {
     // En céntimos y con enteros: 899,99 sobre 1000 es un 10,001 % y, redondeado,
@@ -225,11 +231,12 @@ export function comprobarReglas({ cfg, prod, importe, moneda, caducidadDias, mod
     const minimo = importeMinimo(referencia, cfg.descuento_max_pct);
     if (Math.round(Number(importe) * 100) < Math.round(minimo * 100)) {
       const sobre = desdeVenta ? `lo pendiente de la venta (${referencia.toFixed(2)} ${mon})` : 'el precio del catálogo';
+      // Antes: «solo el admin puede hacer descuento». Ahora, qué permiso hace falta y quién lo da (CRM#1341).
       throw new AppError(
         cfg.descuento_max_pct > 0
-          ? `El descuento máximo en este campus es un ${cfg.descuento_max_pct} % sobre ${sobre}: el importe no puede bajar de ${minimo.toFixed(2)} ${mon}.`
-          : `En este campus solo el admin puede hacer descuento sobre ${sobre}.`,
-        403, 'DESCUENTO_MAXIMO');
+          ? `El descuento máximo en este campus es un ${cfg.descuento_max_pct} % sobre ${sobre}: el importe no puede bajar de ${minimo.toFixed(2)} ${mon}. ${textoFaltaPermiso(PERMISO_SIN_TOPE, { para: 'descontar más' })}`
+          : `En este campus no se hace descuento sobre ${sobre}. ${textoFaltaPermiso(PERMISO_SIN_TOPE, { para: 'hacer un descuento' })}`,
+        403, 'DESCUENTO_MAXIMO', { permisos: [{ clave: PERMISO_SIN_TOPE, nombre: nombreDelPermiso(PERMISO_SIN_TOPE) }] });
     }
   }
   return {
@@ -591,6 +598,8 @@ export async function anular(link, { userId, motivo }) {
   if (!hecho) throw new AppError('El link ha cambiado mientras tanto (pagado o caducado). Recarga.', 409, 'NO_ANULABLE');
   await model.anotarEvento(link.id, 'anulado', { por: userId, motivo });
   logger.info({ linkId: link.id, userId }, 'Links de pago: link anulado');
+  // CRM#1107: si el link traía su venta, sigue pendiente y se avisa a quien lo creó.
+  await (await import('./links-pago.venta.js')).avisarSinPagar(link.id, 'anulado');
   return model.porId(link.id);
 }
 
@@ -617,6 +626,8 @@ export async function caducarVencidos({ lote = 50 } = {}) {
       if (await model.marcarCaducado(l.id)) {
         await model.anotarEvento(l.id, 'caducado', { por: 'cron' });
         res.caducados += 1;
+        // CRM#1107: si el link traía su venta, sigue pendiente y se avisa a quien lo creó.
+        await (await import('./links-pago.venta.js')).avisarSinPagar(l.id, 'caducado');
       }
     } catch (err) {
       logger.warn({ err: err.message, linkId: l.id }, 'Links de pago: no se pudo caducar; se reintenta en la siguiente vuelta');
@@ -644,6 +655,13 @@ export const EVENTOS_DE_LOS_LINKS = [
   'invoice.paid',
   'invoice.payment_failed',
   'customer.subscription.deleted',
+  // CRM#1103: Stripe deja de cobrar una cuota (suscripción cancelada o impagada,
+  // calendario cancelado, factura anulada o incobrable). Ver cobro-cancelado.service.js.
+  'customer.subscription.updated',
+  'subscription_schedule.canceled',
+  'subscription_schedule.aborted',
+  'invoice.voided',
+  'invoice.marked_uncollectible',
   // Los links creados directamente en Stripe (CRM#1019): que salgan en Links de pago al momento.
   'payment_link.created',
   'payment_link.updated',

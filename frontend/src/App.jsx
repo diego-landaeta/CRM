@@ -83,6 +83,8 @@ const CoursesPendingPage = lazy(() => import('./modules/products/pages/CoursesPe
 const IADashboardPage = lazy(() => import('./modules/ia-dashboard/pages/IADashboardPage'));
 const RevenuePage = lazy(() => import('./modules/revenue/pages/RevenuePage'));
 const SoportePage = lazy(() => import('./modules/soporte/pages/SoportePage'));
+// La ficha de un ticket (CRM#1307): adonde lleva el aviso de «han respondido a tu ticket».
+const TicketPage = lazy(() => import('./modules/soporte/pages/TicketPage'));
 const IncidenciasPage = lazy(() => import('./modules/incidencias/pages/IncidenciasPage'));
 const StatusPage = lazy(() => import('./modules/status/pages/StatusPage'));
 const RegistroPage = lazy(() => import('./modules/registro/pages/RegistroPage'));
@@ -98,6 +100,8 @@ const PreguntarPage = lazy(() => import('./modules/ia-analisis/pages/PreguntarPa
 const FeedbackEncuestaPage = lazy(() => import('./modules/feedback/pages/FeedbackEncuestaPage'));
 // El formulario de datos fiscales de la factura automática (#764): sin sesión, desde el correo.
 const DatosFiscalesPage = lazy(() => import('./modules/factura-automatica/pages/DatosFiscalesPage'));
+// Facturas › Facturación automática (#764, 24/11): formularios, facturas solas y la auditoría.
+const FacturacionAutomaticaPage = lazy(() => import('./modules/factura-automatica/pages/FacturacionAutomaticaPage'));
 // La confirmación de los datos del diploma (#768): sin sesión, desde el correo.
 const ConfirmarDiplomaPage = lazy(() => import('./modules/diploma-confirmacion/pages/ConfirmarDiplomaPage'));
 const FeedbackPanelPage = lazy(() => import('./modules/feedback/pages/FeedbackPanelPage'));
@@ -112,6 +116,8 @@ const PendienteFacturarPage = lazy(() => import('./modules/accounting/pages/Pend
 const StripePaymentsPage = lazy(() => import('./modules/accounting/pages/StripePaymentsPage'));
 // Cobros de PayPal y extractos del banco (#766).
 const CobrosExternosPage = lazy(() => import('./modules/accounting/pages/CobrosExternosPage'));
+// Impagos y suspensiones (CRM#1439): aviso del vencimiento, suspensión en Moodle y reactivación.
+const ImpagosPage = lazy(() => import('./modules/impagos/pages/ImpagosPage'));
 // Equipo › Actividad (#236): lo que registra Monitask y el cotejo con las facturas.
 const MonitaskActividadPage = lazy(() => import('./modules/monitask/pages/MonitaskActividadPage'));
 const DisputasStripePage = lazy(() => import('./modules/accounting/pages/DisputasStripePage'));
@@ -158,6 +164,8 @@ const ClientsPage = lazy(() => import('./modules/clients/pages/ClientsPage'));
 const ClientDetailPage = lazy(() => import('./modules/clients/pages/ClientDetailPage'));
 const CommissionsPage = lazy(() => import('./modules/commissions/pages/CommissionsPage'));
 const MatriculasPage = lazy(() => import('./modules/matriculas/pages/MatriculasPage'));
+// Clientes › Apostillas de La Haya (CRM#1130).
+const ApostillasPage = lazy(() => import('./modules/apostillas/pages/ApostillasPage'));
 const SalesAnalysisPage = lazy(() => import('./modules/sales/pages/SalesAnalysisPage'));
 const VentasSinFormacionPage = lazy(() => import('./modules/sales/pages/VentasSinFormacionPage'));
 const SaleDetailPage = lazy(() => import('./modules/sales/pages/SaleDetailPage'));
@@ -167,6 +175,9 @@ const LinksDePagoPage = lazy(() => import('./modules/links-pago/pages/LinksDePag
 const MetaAdsPage = lazy(() => import('./modules/meta-ads/pages/MetaAdsPage'));
 // Google Analytics 4 (CRM#55): lo que pasa antes del lead.
 const GoogleAnalyticsPage = lazy(() => import('./modules/google-analytics/pages/GoogleAnalyticsPage'));
+const SeoPage = lazy(() => import('./modules/seo/pages/SeoPage'));
+// Google Ads (CRM#54): campañas y gasto, con el coste por venta.
+const GoogleAdsPage = lazy(() => import('./modules/google-ads/pages/GoogleAdsPage'));
 const ChangeRequestsPage = lazy(() => import('./modules/change-requests/pages/ChangeRequestsPage'));
 const ChangeRequestDetailPage = lazy(() => import('./modules/change-requests/pages/ChangeRequestDetailPage'));
 const DupReviewQueuePage = lazy(() => import('./modules/leads/pages/DupReviewQueuePage'));
@@ -187,11 +198,17 @@ const WebhooksLayout = lazy(() => import('./modules/webhooks/pages/WebhooksLayou
 const WebhooksResumenPage = lazy(() => import('./modules/webhooks/pages/WebhooksResumenPage'));
 const FieldDefinitionsPage = lazy(() => import('./modules/field-definitions/pages/FieldDefinitionsPage'));
 const ClavesPage = lazy(() => import('./modules/settings/pages/ClavesPage'));
+const TareasProgramadasPage = lazy(() => import('./modules/tareas-programadas/pages/TareasProgramadasPage'));
 const McpPage = lazy(() => import('./modules/mcp/pages/McpPage'));
 const MoodlePage = lazy(() => import('./modules/moodle/pages/MoodlePage'));
 const MoodleCampusPage = lazy(() => import('./modules/moodle/pages/MoodleCampusPage'));
 // CRM#957: qué curso de Moodle es cada producto (lo lee la matrícula automática).
 const CursosDeProductosPage = lazy(() => import('./modules/moodle/pages/CursosDeProductosPage'));
+// Subir al campus (tutoras redactoras; Diego, 11/12): archivos, vídeos, tareas… a cada módulo.
+const SubirContenidoPage = lazy(() => import('./modules/moodle/pages/SubirContenidoPage'));
+// CRM#1113: crear y editar una formación con sus módulos (Productos › Formaciones).
+const FormacionesPage = lazy(() => import('./modules/products/pages/FormacionesPage'));
+const FormacionEditorPage = lazy(() => import('./modules/products/pages/FormacionEditorPage'));
 const RolesPage = lazy(() => import('./modules/permissions/pages/RolesPage'));
 const CategoriesTreePage = lazy(() => import('./modules/product-categories/pages/CategoriesTreePage'));
 const ChannelsConfigPage = lazy(() => import('./modules/settings/pages/ChannelsConfigPage'));
@@ -297,10 +314,15 @@ function App() {
             <Route path="matriculas/certificaciones" element={<MatriculasPage />} />
             {/* Diplomas (#272): las solicitudes desde Moodle y los diplomas emitidos. */}
             <Route path="matriculas/diplomas" element={<MatriculasPage />} />
+            {/* Apostillas de La Haya (CRM#1130): el trámite de cada apostilla vendida. */}
+            <Route path="apostillas" element={<ConPermiso permiso="apostillas.view" a="/clientes"><ApostillasPage /></ConPermiso>} />
           </Route>
           <Route path="/ventas" element={<SalesPage />} />
           <Route path="/meta-ads" element={<MetaAdsPage />} />
           <Route path="/google-analytics" element={<GoogleAnalyticsPage />} />
+          {/* CRM#36: Search Console de cada campus. */}
+          <Route path="/trafico-organico" element={<SeoPage />} />
+          <Route path="/google-ads" element={<GoogleAdsPage />} />
           <Route path="/prospectos/revision-duplicados" element={<DupReviewQueuePage />} />
           <Route path="/prospectos/duplicados" element={<DuplicatesPage />} />
           <Route path="/clientes/:id" element={<ClientDetailPage />} />
@@ -345,8 +367,8 @@ function App() {
           <Route path="/campanas" element={<CampanasLayout />}>
             <Route index element={<AunNoConectadoPage titulo="Campañas" />} />
             <Route path="meta" element={<Navigate to="/meta-ads" replace />} />
-            <Route path="google" element={<AunNoConectadoPage titulo="Google Ads" />} />
-            <Route path="seo" element={<AunNoConectadoPage titulo="Tráfico orgánico" />} />
+            <Route path="google" element={<Navigate to="/google-ads" replace />} />
+            <Route path="seo" element={<Navigate to="/trafico-organico" replace />} />
           </Route>
 
           {/* Productos — tabs */}
@@ -362,6 +384,8 @@ function App() {
             <Route path="pendientes" element={<CoursesPendingPage />} />
             <Route path="woocommerce" element={<WooCommercePage />} />
             <Route path="cursos-moodle" element={<CursosDeProductosPage />} />
+            <Route path="formaciones" element={<FormacionesPage />} />
+            <Route path="formaciones/:id" element={<FormacionEditorPage />} />
           </Route>
           <Route path="/productos/:id" element={<ProductDetailPage />} />
 
@@ -376,6 +400,7 @@ function App() {
             <Route path="conversiones" element={<RevenuePage />} />
             <Route path="egresos" element={<ExpensesPage />} />
             <Route path="por-cobrar" element={<ReceivablePage />} />
+            <Route path="impagos" element={<ImpagosPage />} />
             <Route path="por-pagar" element={<AccountsPayablePage />} />
             <Route path="comisiones" element={<CommissionsPage />} />
             <Route path="nominas" element={<PayrollPage />} />
@@ -395,6 +420,7 @@ function App() {
             </Route>
             <Route path="facturas" element={<InvoicesPage />} />
             <Route path="facturas/nueva" element={<InvoiceCreatePage />} />
+            <Route path="facturas/automatica" element={<FacturacionAutomaticaPage />} />
             <Route path="facturas/configuracion" element={<InvoicingConfigPage />} />
             <Route path="facturas/plantillas" element={<InvoiceTemplateEditorPage />} />
             {/* #202: en evaluación, solo en /testeo y en local, como el tablero (#210). */}
@@ -407,11 +433,17 @@ function App() {
           {/* Claves y variables (#80). El recorte de rol lo hace el servidor con
               `soloRoles`; aqui solo se sirve la pantalla. */}
           <Route path="/configuracion/claves" element={<ClavesPage />} />
+          {/* Módulos y tareas programadas (#1276): solo super admin; lo corta el servidor. */}
+          <Route path="/configuracion/tareas-programadas" element={<TareasProgramadasPage />} />
           {/* Conexión → MCP. Quién puede usarlo lo decide el servidor; la página lo dice. */}
           <Route path="/conexion/mcp" element={<McpPage />} />
           {/* Conexión → Moodle (#335): cursos, alumnos y recursos de cada campus. Solo super admin y admin: lo corta el servidor. */}
           <Route path="/conexion/moodle" element={<MoodlePage />} />
           <Route path="/conexion/moodle/:campusId" element={<MoodleCampusPage />} />
+          {/* Moodle › Conexión del campus (apartado Moodle, Diego 25/11): la tarjeta Moodle de Integraciones. */}
+          <Route path="/moodle/conexion" element={<Navigate to="/finanzas/integraciones?seccion=moodle" replace />} />
+          {/* Subir al campus (plugin local_crm 1.19.0): quien tiene «Subir contenido a los módulos». */}
+          <Route path="/moodle/subir" element={<ConPermiso permiso="moodle.subir_contenido"><SubirContenidoPage /></ConPermiso>} />
           {/* Conexión → Conectores (WordPress, tiendas, APIs). Estaba en Captación
               hasta el 29/09; la dirección vieja lleva a la nueva. */}
           <Route path="/conexion/conectores" element={<ConnectorsPage />} />
@@ -444,6 +476,7 @@ function App() {
           <Route path="/informes/feedback" element={<FeedbackPanelPage />} />
           <Route path="/chat-ia" element={PANTALLAS_IA ? <AIChatPage /> : <Navigate to="/" replace />} />
           <Route path="/soporte" element={<SoportePage />} />
+          <Route path="/soporte/:id" element={<TicketPage />} />
           {/* Incidencias (#253), al lado de Soporte. */}
           <Route path="/incidencias" element={<IncidenciasPage />} />
           {/* Las direcciones de antes (avisos ya enviados, marcadores): a Certificaciones. */}

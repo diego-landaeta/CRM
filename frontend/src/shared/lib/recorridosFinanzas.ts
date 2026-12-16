@@ -324,32 +324,27 @@ export const RECORRIDOS_FINANZAS: Record<IdRecorridoFinanzas, RecorridoFinanzas>
       {
         donde: anclaje('comisiones-periodo'),
         titulo: 'El periodo',
-        texto: 'Un mes concreto o todo el histórico. «Mes anterior» y «Mes actual» te llevan de un clic. A la derecha, cuántas comisiones hay en ese periodo.',
+        texto: 'Un mes concreto o todo el histórico. «Mes anterior» y «Mes actual» te llevan de un clic. La lista y las tarjetas cuentan lo de ese periodo; a la derecha, cuántas comisiones hay.',
       },
       {
         donde: anclaje('comisiones-tarjetas'),
         titulo: 'Las tarjetas',
-        texto: 'Lo generado, lo pagado y lo pendiente, y cuántas comisiones son.',
+        texto: 'Lo que queda por pagar, lo pagado, cuántas comisiones son y lo que sale de media por comisión.',
       },
       {
         donde: anclaje('comisiones-estado'),
         titulo: 'Estado y gestor',
-        texto: 'Todas, pendientes o pagadas y, si llevas el equipo, las de un gestor.',
+        texto: 'Todas, pendientes, pagadas o canceladas y, si llevas el equipo, las de un gestor.',
       },
       {
         donde: anclaje('comisiones-lista'),
         titulo: 'La lista',
-        texto: 'Cada comisión: fecha, gestor, cliente y programa, lo cobrado (base), el porcentaje y la comisión. «Pagar» la marca pagada con la fecha de hoy; con las casillas marcas varias a la vez. «Exportar», arriba, las descarga en Excel, CSV o JSON.',
-      },
-      {
-        donde: anclaje('comisiones-cerrar-mes'),
-        titulo: 'Cerrar mes',
-        texto: 'Deja fijas las comisiones del mes elegido: ya no se pueden añadir, cambiar ni borrar. No se puede deshacer.',
+        texto: 'Cada comisión: la fecha de la venta, el gestor y el cliente, el producto, la base, el porcentaje y la comisión. «Pagar» la marca pagada con la fecha de hoy; con las casillas marcas varias a la vez. «Exportar», arriba, las descarga en Excel, CSV o JSON.',
       },
       {
         donde: anclaje('comisiones-reglas'),
         titulo: 'Reglas',
-        texto: 'El porcentaje de cada gestor, con el que se calculan sus comisiones.',
+        texto: 'El porcentaje de cada gestor, con el que se calculan sus comisiones. Al lado, cómo funciona en tres pasos.',
         permiso: 'commissions.reglas',
       },
       { titulo: 'Y listo', texto: FINAL },
@@ -396,7 +391,7 @@ export const RECORRIDOS_FINANZAS: Record<IdRecorridoFinanzas, RecorridoFinanzas>
       {
         donde: anclaje('comtutores-fila'),
         titulo: 'Pagar y avisar',
-        texto: '«Marcar pagado» apunta como pagado lo de ese mes. «Avisar tutor» te enseña antes el correo con su cuenta, y puedes retocarlo antes de mandarlo.',
+        texto: '«Marcar pagado» apunta como pagado lo de ese mes. «Avisar al tutor» te enseña antes el correo con lo que se le debe y lo que tiene que facturar; puedes cambiar el asunto y añadirle una nota. Si ya se le mandó el de ese mes, te dice quién y cuándo.',
         permiso: ['tutores.liquidar', 'tutores.avisar'],
       },
       { titulo: 'Y listo', texto: FINAL },
@@ -526,7 +521,7 @@ export const RECORRIDOS_FINANZAS: Record<IdRecorridoFinanzas, RecorridoFinanzas>
       {
         donde: anclaje('analisis-filtros'),
         titulo: 'Los filtros',
-        texto: 'Valen para las tres vistas: fechas (con atajos como «Este mes»), ventas compartidas o enteras, y una búsqueda por cliente, email o programa. «Quitar filtros» los quita todos.',
+        texto: 'Valen para las tres vistas: fechas (con atajos como «Este mes»), ventas compartidas o de una sola gestora, y una búsqueda por cliente, email o programa. «Quitar filtros» los quita todos.',
       },
       {
         donde: anclaje('analisis-vistas'),

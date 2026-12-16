@@ -1,14 +1,18 @@
 import { query, getClient } from '../../shared/config/db.js';
+import { lineasDeLaFactura, lineasDeLaVentaEntera } from '../conversions/adicionales.js';
 import { AppError } from '../../shared/utils/AppError.js';
 import { issuerFiscalStatus } from '../../shared/utils/spanishTaxId.js';
+import { motivoNifNoValido, nifEstrictoPara, NIF_ESTRICTO_DESDE, exigirNifEscrito } from '../../shared/utils/nifCliente.js';
 import { resolveRegimenClave } from './fiscal-engine.js';
 import { comoLista } from '../../shared/utils/ambito.js';
 import { comoIds } from '../../shared/utils/roles.js';
 import { alcanceDeFacturas } from './invoices.alcance.js';
 import { CLASE_FACTURA, SOSPECHA_DUPLICADA } from './clase.sql.js';
 import { recalcularCobrado } from '../conversions/cobrado.js';
+import { esDeLaGestora } from '../conversions/parteDeGestora.js';
 import { frenarSiPosibleDuplicada, vieneConfirmada, normalizarNif } from './posible-duplicada.js';
 import { logger } from '../../shared/utils/logger.js';
+import { hoyEnMadrid, anoEnMadrid, DIA_DE_HOY_SQL } from '../../shared/utils/diaDeMadrid.js';
 // Los datos fiscales que dio el alumno (#764): la fuente de toda factura de su venta.
 import { datosParaFacturar } from '../factura-automatica/factura-automatica.model.js';
 // La pausa de la auditoria de facturacion (#765). Apagada, no hace nada.
@@ -16,7 +20,7 @@ import { exigirFacturacionActiva } from '../facturacion-auditoria/facturacion-au
 // Lo emitido no se borra ni se cambia (CRM#793): se anula con su motivo.
 import { esFacturaEmitida, exigirNoEmitida } from './invoices.inmutable.js';
 // La fecha va en el orden del número dentro de la serie (CRM#764, 24/11).
-import { exigirFechaEnOrden, fechaParaNumeroNuevo } from './fecha-en-orden.js';
+import { exigirFechaEnOrden, fechaParaNumeroNuevo, fechaQueCabe } from './fecha-en-orden.js';
 import { phoneToCountryName } from '../../shared/utils/countryPrefix.js';
 
 /**
@@ -48,6 +52,9 @@ async function issuerOfProject(exec, projectId) {
 // de una misma sociedad comparten contador por serie+año, aunque sean de proyectos
 // distintos. Si el proyecto no tiene sociedad (issuerId null) cae al contador por
 // proyecto (legacy). Atómico dentro de la transacción vía FOR UPDATE / índice único.
+/** Cuántos números se pueden dejar libres, como mucho, al elegir uno a mano. */
+export const HUECO_MAXIMO = 20;
+
 /**
  * Reservar un numero ELEGIDO A MANO.
  *
@@ -71,9 +78,15 @@ export async function reservarNumero(client, projectId, issuerId, ano, serie, nu
        FROM invoices WHERE ano = $1 AND serie = $2 AND numero = $3 LIMIT 1`,
     [ano, serie, n]
   );
-  // Sin saltos (Diego, 19/11/2026: «tiene que seguir el número de las facturas»).
-  // Un 27500 escrito por error dejó el contador de CEDIA ahí y la siguiente iba a
-  // salir con ese número. Vale el siguiente o un hueco de antes, nunca saltar.
+  // Sin saltos grandes (Diego, 19/11/2026: «tiene que seguir el número de las
+  // facturas»). Un 27500 escrito por error dejó el contador de CEDIA ahí y la
+  // siguiente iba a salir con ese número.
+  //
+  // Pero un salto CORTO sí (Diego, 14/12/2026): «es para abrir los huecos y poner
+  // las que me faltan ahí». La última factura de la serie se adelanta unos
+  // números para meter detrás las que faltan con su fecha. Hasta
+  // HUECO_MAXIMO números libres; más que eso es un error de tecleo. Los huecos
+  // que queden se ven en Facturas («Falta la 2026/0358 en la serie…»).
   const { rows: [tope] } = await client.query(
     `SELECT GREATEST(
               COALESCE((SELECT MAX(ultimo_numero) FROM invoice_sequences WHERE ano = $1 AND serie = $2), 0),
@@ -81,10 +94,11 @@ export async function reservarNumero(client, projectId, issuerId, ano, serie, nu
             ) AS usado`,
     [ano, serie]);
   const siguiente = Number(tope?.usado || 0) + 1;
-  if (n > siguiente) {
+  if (n > siguiente + HUECO_MAXIMO) {
     throw new AppError(
       `El siguiente número de la serie ${serie} es el ${ano}/${String(siguiente).padStart(4, '0')}: `
-      + 'una serie fiscal no se salta números.', 400, 'NUMERO_SALTA');
+      + `para abrir huecos se pueden dejar como mucho ${HUECO_MAXIMO} números libres `
+      + `(hasta el ${ano}/${String(siguiente + HUECO_MAXIMO).padStart(4, '0')}).`, 400, 'NUMERO_SALTA');
   }
   if (ocupado) {
     throw new AppError(
@@ -166,11 +180,58 @@ export async function nextNumero(client, projectId, issuerId, ano, serie) {
   return n;
 }
 
+/*
+  LA FACTURA HECHA A MANO, CON SU COBRO (25/11).
+
+  El 23/11 Ana registró dos ventas con su cobro (999: 395 € de la venta 720;
+  1000: 380 € de la 721) y en el mismo minuto les hizo la factura desde
+  Finanzas › Ventas (`POST /invoices`, botón «Factura»): la 2026/0311 y la
+  0312. Ese camino no lleva `paymentId`, así que las dos quedaron con
+  `payment_id` vacío. La cola solo las reconoce por la regla de la huérfana
+  (mismo importe, fecha más cercana); con dos cobros iguales en la venta 720
+  (999 y el de Stripe 1006) uno de los dos se quedaba «sin facturar», y cuenta
+  en el turno de su campus (`hayPendientesAnteriores`).
+
+  Ahora, al emitir a mano la factura normal de una venta sin decir de qué cobro
+  es, va con el cobro de esa venta que aún no tiene factura y es del MISMO
+  importe (en euros), el de fecha más cercana a la de la factura; a igual
+  distancia, el más antiguo. Es la misma elección que la huérfana, pero queda
+  escrita. Sin ninguno que case, como hasta hoy: sin cobro. Nada se emite solo.
+*/
+export async function cobroQueFactura(db, { conversionId, total, fecha = null }) {
+  if (!conversionId || !Number.isFinite(Number(total))) return null;
+  const { rows } = await db.query(
+    `SELECT cp.id
+       FROM conversion_payments cp
+      WHERE cp.conversion_id = $1
+        AND ABS(cp.importe - $2::numeric) < 0.01
+        AND NOT EXISTS (SELECT 1 FROM invoices i
+                         WHERE i.payment_id = cp.id AND i.estado <> 'cancelada')
+      ORDER BY ABS(cp.fecha - COALESCE($3::date, CURRENT_DATE)), cp.id
+      LIMIT 1`,
+    [conversionId, Number(total), fecha]);
+  return rows[0]?.id || null;
+}
+
+/**
+ * El aviso cuando la factura de un cobro no puede llevar la fecha del pago
+ * (09/12/2026). `fecha` es la que lleva: la de la última de la serie, o null
+ * (no cabía ninguna: la de hoy). null si lleva la del pago.
+ */
+export function avisoDeFechaMovida(fechaPago, fecha) {
+  const dm = (f) => { const [, m, d] = String(f).slice(0, 10).split('-'); return `${d}/${m}`; };
+  const pago = String(fechaPago || '').slice(0, 10);
+  if (!pago || (fecha && String(fecha).slice(0, 10) === pago)) return null;
+  return fecha
+    ? `El pago es del ${dm(pago)}, pero la última factura de la serie es del ${dm(fecha)}: sale con fecha ${dm(fecha)}.`
+    : `El pago es del ${dm(pago)}, pero esa fecha no cabe en el orden de la serie: sale con la fecha de hoy.`;
+}
+
 export async function create(data, userId) {
   const client = await getClient();
   try {
     await client.query('BEGIN');
-    const ano = data.ano || new Date().getFullYear();
+    const ano = data.ano || anoEnMadrid();
 
     // Resolver emisor (multi-empresa) ANTES de la serie: cada empresa lleva su
     // propia serie/correlativo. Si no se eligió, usa el default del proyecto.
@@ -278,6 +339,15 @@ export async function create(data, userId) {
         409, 'EMISOR_SIN_CIF');
     }
 
+    // La factura hecha a mano de una venta va con SU cobro (25/11). Ver
+    // `cobroQueFactura`: sin esto quedaba con payment_id vacío y el cobro, en la
+    // cola, como si nadie lo hubiera facturado.
+    if (!isBorrador && !isProforma && !data.paymentId && data.conversionId) {
+      data = { ...data, paymentId: await cobroQueFactura(client, {
+        conversionId: data.conversionId, total: data.total, fecha: data.fechaEmision || null,
+      }) };
+    }
+
     // Con la facturacion pausada por la auditoria (#765) no se gasta ningun
     // numero nuevo. Un borrador si se guarda: no es documento fiscal.
     if (!isBorrador) await exigirFacturacionActiva({ paymentId: data.paymentId || null });
@@ -289,6 +359,18 @@ export async function create(data, userId) {
           ? await reservarNumero(client, data.projectId, iss?.id || null, ano, serie, data.numero)
           : await nextNumero(client, data.projectId, iss?.id || null, ano, serie));
     const codigo = isBorrador ? null : `${ano}/${String(numero).padStart(4, '0')}`;
+
+    // La factura de un cobro lleva la fecha del cobro si cabe en la serie
+    // (09/12/2026, `fechaQueCabe`); si no cabe, la de hoy, como siempre.
+    // Si la serie obliga a otra fecha, se dice sin bloquear (Diego, 09/12/2026):
+    // «El pago es del 06/12, pero la última factura de la serie es del 07/12:
+    // sale con fecha 07/12».
+    let avisoFecha = null;
+    if (!isBorrador && !data.fechaEmision && data.fechaSiCabe) {
+      const fecha = await fechaQueCabe(client, { ano, serie, numero, fecha: data.fechaSiCabe });
+      if (fecha) data = { ...data, fechaEmision: fecha };
+      avisoFecha = avisoDeFechaMovida(data.fechaSiCabe, fecha);
+    }
 
     // Y su fecha, en el orden del número (CRM#764): ni por detrás de la anterior
     // de la serie ni por delante de la siguiente, si se rellena un hueco.
@@ -350,7 +432,7 @@ export async function create(data, userId) {
     }
 
     await client.query('COMMIT');
-    return rows[0];
+    return avisoFecha ? { ...rows[0], aviso_fecha: avisoFecha } : rows[0];
   } catch (e) {
     await client.query('ROLLBACK');
     throw e;
@@ -388,7 +470,7 @@ export async function createRectificativa(originalId, { motivo, userId, parcial 
     // Una anulada ya tiene su abono: otro la dejaría en negativo.
     if (orig.anulada_at) throw new AppError(`La factura ${orig.codigo || ''} está anulada y ya tiene su abono.`, 409, 'YA_ANULADA');
 
-    const ano = new Date().getFullYear();
+    const ano = anoEnMadrid();
     // La serie del abono se CONTINUA, no se estrena.
     //
     // Antes se derivaba de la original: serie 'A' -> abonos 'RA'. En ISEIE ya
@@ -465,7 +547,7 @@ export async function createRectificativa(originalId, { motivo, userId, parcial 
          -- La moneda viaja con el abono. Sin esto, el de una factura en dolares
          -- salia como si fuera en euros y la linea no cuadraba con el total.
          moneda, total_divisa, tipo_cambio
-       ) VALUES ($1,$2,$3,$4,$5,$6,$7,CURRENT_DATE,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,
+       ) VALUES ($1,$2,$3,$4,$5,$6,$7,${DIA_DE_HOY_SQL},$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,
          'emitida',$22,$23,$24,$25,$26,'rectificativa',$27,$28,$29,
          $30,$31,$32,$33,$34,$35,$36,$37,$38,$39,$40,$41,$42,$43,$44) RETURNING *`,
       [
@@ -647,7 +729,7 @@ export const FACTURA_DE = (param) => `(i.created_by = ANY(${param}::int[])
         AND EXISTS (SELECT 1 FROM user_projects up
                      WHERE up.user_id = ANY(${param}::int[]) AND up.project_id = i.project_id AND up.active)))`;
 
-export async function list({ projectId, projectIds, issuerId, estado, search, from, to, tipo, responsableId, page = 1, limit = 50 }) {
+export async function list({ projectId, projectIds, issuerId, estado, search, from, to, tipo, responsableId, miAlcance = null, faltanDatos = false, page = 1, limit = 50 }) {
   const conds = [];
   const params = [];
   let idx = 1;
@@ -666,6 +748,7 @@ export async function list({ projectId, projectIds, issuerId, estado, search, fr
   else if (tipo === 'normal') conds.push(`i.tipo IN ('normal', 'proforma')`);  // pestaña Facturas
   else conds.push(`i.tipo <> 'rectificativa'`);                                // compat
   if (estado) { conds.push(`i.estado = $${idx++}`); params.push(estado); }
+  if (faltanDatos) { conds.push(SQL_FALTAN_DATOS(`$${idx++}`)); params.push(NIF_ESTRICTO_DESDE); }
   // Busca por nombre, NIF, codigo y tambien por NUMERO de factura (escribir "641").
   // Recortado: un espacio pegado al nombre dejaba el buscador a cero.
   const termino = typeof search === 'string' ? search.trim() : '';
@@ -678,11 +761,23 @@ export async function list({ projectId, projectIds, issuerId, estado, search, fr
   if (to)   { conds.push(`i.fecha_emision <= $${idx++}`); params.push(to); }
   const where = conds.length ? 'WHERE ' + conds.join(' AND ') : '';
   const offset = (page - 1) * limit;
+  // «Devolver a la cola de facturación» (CRM#1301): la gestora, solo sobre las
+  // facturas de SUS ventas (alcance comercial), aunque vea todas las del campus.
+  // `miAlcance` es ese alcance (null = sin recorte); va aparte de `params`
+  // porque el recuento de abajo no lo usa. Con COALESCE: sin `created_by`, la
+  // condición da NULL en vez de false, y la pantalla ofrecía el botón.
+  const paramsLista = [...params];
+  let enMiAlcance = 'TRUE';
+  if (Array.isArray(miAlcance)) { paramsLista.push(comoIds(miAlcance)); enMiAlcance = `COALESCE(${FACTURA_DE(`$${paramsLista.length}`)}, false)`; }
   const { rows } = await query(
     `SELECT i.id, i.codigo, i.ano, i.numero, i.fecha_emision, i.fecha_pago,
             i.cliente_nombre, i.cliente_nif, i.cliente_direccion, i.cliente_ciudad, i.cliente_cp, i.cliente_pais,
             i.cliente_email, i.total, i.iva_pct, i.estado, i.sent_at, i.tipo,
+            -- Para saber si es «nueva» y su NIF tiene que valer (CRM#1396).
+            i.created_at,
             i.lead_id, i.conversion_id,
+            -- «No se envía automáticamente: la envía la gestora» (#764, 24/11).
+            i.envio_nota, i.datos_fiscales_id,
             i.project_id, p.nombre AS proyecto_nombre,
             i.issuer_id, i.issuer_razon_social,
             i.metodo_pago, i.moneda, i.total_divisa,
@@ -696,7 +791,14 @@ export async function list({ projectId, projectIds, issuerId, estado, search, fr
             cv.fecha_conversion AS fecha_de_la_venta,
             -- Lo que falta por cobrar de la venta: el importe que propone «Cobrada».
             (cv.importe_total - COALESCE(cv.importe_pagado, 0)) AS pendiente_de_la_venta,
-            ${SOSPECHA_DUPLICADA} AS sospecha_duplicada
+            ${SOSPECHA_DUPLICADA} AS sospecha_duplicada,
+            -- CRM#1301: si es la última de su serie (solo esa vuelve a la cola sin
+            -- dejar hueco), si tiene abono y si es de una venta de quien mira.
+            (i.numero IS NOT NULL AND i.serie IS NOT NULL AND NOT EXISTS (
+              SELECT 1 FROM invoices sig WHERE sig.ano = i.ano AND sig.serie = i.serie AND sig.numero > i.numero
+            )) AS es_ultima_de_serie,
+            EXISTS (SELECT 1 FROM invoices rab WHERE rab.rectifica_id = i.id) AS tiene_abono,
+            ${enMiAlcance} AS en_mi_alcance
      FROM invoices i
      LEFT JOIN projects p ON p.id = i.project_id
      -- La gestora sale de la VENTA. invoices.lead_id esta vacio en toda la carga
@@ -713,7 +815,7 @@ export async function list({ projectId, projectIds, issuerId, estado, search, fr
      LEFT JOIN invoices ab ON ab.id = i.anulada_abono_id
      ${where}
      ORDER BY i.ano DESC, i.numero DESC LIMIT ${limit} OFFSET ${offset}`,
-    params
+    paramsLista
   );
   const { rows: c } = await query(
     `SELECT COUNT(*)::int AS total FROM invoices i
@@ -769,8 +871,24 @@ export async function getStats({ projectId, projectIds, issuerId, from, to, esta
 export async function markPaid(id, fechaPago) {
   await query(
     `UPDATE invoices SET estado = 'pagada', fecha_pago = $2, updated_at = NOW() WHERE id = $1`,
-    [id, fechaPago || new Date().toISOString().slice(0, 10)]
+    [id, fechaPago || hoyEnMadrid()]
   );
+}
+
+/**
+ * «Enviar por WhatsApp» desde «Por enviar» (Diego, 25/11): quien la manda se
+ * descarga el PDF y la factura queda enviada, por WhatsApp, con quién y cuándo.
+ */
+export const NOTA_ENVIADA_WHATSAPP = 'Enviada por WhatsApp';
+export async function markSentWhatsapp(id, quien) {
+  const { rows } = await query(
+    `UPDATE invoices SET estado = CASE WHEN estado = 'emitida' THEN 'enviada' ELSE estado END,
+       sent_at = NOW(), sent_to_email = NULL,
+       envio_nota = $2, updated_at = NOW()
+     WHERE id = $1 AND sent_at IS NULL
+     RETURNING id, sent_at, envio_nota`,
+    [id, `${NOTA_ENVIADA_WHATSAPP}${quien ? ` (por ${quien})` : ''}`]);
+  return rows[0] || null;
 }
 
 export async function markSent(id, email) {
@@ -804,18 +922,17 @@ export async function cancel(id, { motivo = null, userId = null } = {}) {
 // serie al mayor número restante, de modo que si se borran los últimos (errores) el
 // siguiente vuelve a reutilizarlos sin dejar huecos. Solo admin/superadmin.
 // No toca la conversión ni sus pagos (la venta sigue; se podrá re-facturar).
-export async function deleteInvoice(id, { permitirEmitida = false } = {}) {
+export async function deleteInvoice(id) {
   const client = await getClient();
   try {
     await client.query('BEGIN');
     const { rows: sel } = await client.query(`SELECT * FROM invoices WHERE id = $1 FOR UPDATE`, [id]);
     const inv = sel[0];
     if (!inv) { await client.query('ROLLBACK'); return null; }
-    // Una emitida no se borra (CRM#793): su número no puede quedar libre.
-    // Salvo desde la pantalla (Diego, 19/11/2026), por quien tiene «Anular y abonar»:
-    // una factura emitida por error. Lo normal sigue siendo anularla (su abono).
-    // El abono (rectificativa) emitido, nunca: deshace otra factura.
-    if (!permitirEmitida || inv.tipo === 'rectificativa') exigirNoEmitida(inv, 'borrar');
+    // Una emitida no se borra por aquí (CRM#793): se anula con su abono. Si se
+    // emitió por error, va por `eliminarEmitidaPorError` (CRM#1034), con su
+    // permiso, su motivo y sus condiciones.
+    exigirNoEmitida(inv, 'borrar');
     await client.query(`DELETE FROM invoices WHERE id = $1`, [id]);
     // Reajusta el correlativo al máximo restante de la SERIE Y AÑO, en todas sus
     // filas: es como numera `nextNumero`, que coge el mayor de todas.
@@ -838,6 +955,159 @@ export async function deleteInvoice(id, { permitirEmitida = false } = {}) {
     }
     await client.query('COMMIT');
     return inv;
+  } catch (e) {
+    await client.query('ROLLBACK');
+    throw e;
+  } finally {
+    client.release();
+  }
+}
+
+/**
+ * Por qué una factura emitida NO se puede eliminar por error (CRM#1034), o null.
+ *
+ * Norma de Diego (19/11/2026): anular una factura es su abono; borrarla, solo
+ * si se emitió por error. Y para que el borrado no deje rastro raro en la serie:
+ * que nadie la haya recibido, que no tenga cobro y que sea la última de su serie
+ * (si no, su número quedaría como un hueco). En cualquier otro caso, se anula.
+ *
+ * `devolverACola` (CRM#1301, Diego 30/11/2026: «que las gestoras puedan
+ * eliminarla y que la devuelvan a cola de facturación»): la misma regla, pero
+ * el cobro NO es una pega, es justo el caso. Mar emitió la 2026/0325 de CEDIA con
+ * los datos del cliente a «000000», sin enviar, y nadie podía deshacerla: aquí
+ * tenía un cobro, el borrado de administración no toca emitidas y anularla saca
+ * un abono sin devolver el cobro a la cola. Ha de ser de tipo normal, sin
+ * enviar, sin abono y la última de su serie; si no, que la anule administración.
+ *
+ * Separada de la consulta para poder probarla sola: es la parte que decide.
+ * `ultimoDeLaSerie`: el número más alto de su serie y año (todas sus filas).
+ * `tieneAbono`: hay una rectificativa que la abona.
+ */
+export function motivoParaNoEliminarPorError(inv, { ultimoDeLaSerie, tieneAbono = false, devolverACola = false } = {}) {
+  const anula = devolverACola
+    ? 'Pide a administración que la anule: saldrá su abono.'
+    : 'Anúlala con su motivo y saldrá su abono.';
+  const cual = `La ${inv?.codigo || 'factura'}`;
+  if (!esFacturaEmitida(inv)) {
+    return devolverACola
+      ? 'No es una factura emitida: solo vuelve a la cola una factura con número.'
+      : 'No es una factura emitida: un borrador o una proforma se borran desde la papelera.';
+  }
+  if (inv.tipo === 'rectificativa') return `${cual} es un abono: deshace otra factura y no se borra.`;
+  if (devolverACola && inv.tipo !== 'normal') return `${cual} no es una factura normal: no vuelve a la cola.`;
+  if (inv.anulada_at || tieneAbono || (devolverACola && inv.estado === 'cancelada')) {
+    return `${cual} ya tiene su abono: no se puede ${devolverACola ? 'devolver a la cola' : 'eliminar'}.`;
+  }
+  if (inv.sent_at || inv.estado === 'enviada') return `${cual} ya se envió al cliente. ${anula}`;
+  // El cobro solo frena al borrado de administración: devolverla a la cola es
+  // precisamente que ese cobro vuelva a esperar su factura.
+  if (!devolverACola && (inv.estado === 'pagada' || inv.fecha_pago || inv.payment_id)) return `${cual} tiene un cobro. ${anula}`;
+  if (ultimoDeLaSerie != null && Number(inv.numero) !== Number(ultimoDeLaSerie)) {
+    return devolverACola
+      ? `${cual} no es la última de su serie: devolverla a la cola dejaría un hueco en la numeración. ${anula}`
+      : `${cual} no es la última de su serie: borrarla dejaría un hueco en la numeración. ${anula}`;
+  }
+  return null;
+}
+
+/**
+ * Elimina una factura EMITIDA por error (CRM#1034), con su motivo.
+ *
+ * Solo si `motivoParaNoEliminarPorError` no pone pegas; si las pone, 409
+ * NO_SE_PUEDE_ELIMINAR con la explicación. El bloqueo de la serie se coge ANTES
+ * de mirar si es la última, el mismo que `nextNumero`: así no puede salir otra
+ * factura de la serie entre la comprobación y el borrado.
+ *
+ * Deja el apunte en `user_activity_log` (`factura.eliminar_por_error`), que el
+ * Registro ya enseña: quién, cuándo, el número y el motivo.
+ *
+ * `devolverACola` (CRM#1301): «Devolver a la cola de facturación». El mismo
+ * camino, con la regla de arriba en su modo (el cobro no frena), 409
+ * NO_SE_PUEDE_DEVOLVER y el apunte `factura.devolver_a_cola`, que lleva además
+ * el importe, la venta y el cobro. La venta y el cobro NO se tocan: sin factura,
+ * el cobro vuelve solo a «Pendientes de facturar» (la cola mira si tiene una
+ * factura que no esté cancelada) y, como el contador baja, la buena sale con el
+ * mismo número.
+ */
+export async function eliminarEmitidaPorError(id, { motivo, userId, ip = null, devolverACola = false }) {
+  const client = await getClient();
+  try {
+    await client.query('BEGIN');
+    const { rows: sel } = await client.query(`SELECT * FROM invoices WHERE id = $1 FOR UPDATE`, [id]);
+    const inv = sel[0];
+    if (!inv) { await client.query('ROLLBACK'); return null; }
+
+    let ultimoDeLaSerie = null;
+    if (esFacturaEmitida(inv) && inv.serie != null) {
+      await client.query('SELECT pg_advisory_xact_lock(hashtext($1))', [`invoice_serie:${inv.ano}:${inv.serie}`]);
+      const { rows: mx } = await client.query(
+        `SELECT MAX(numero) AS m FROM invoices WHERE ano = $1 AND serie = $2`, [inv.ano, inv.serie]);
+      ultimoDeLaSerie = mx[0].m;
+    }
+    const { rows: ab } = await client.query(
+      `SELECT EXISTS (SELECT 1 FROM invoices WHERE rectifica_id = $1) AS hay`, [id]);
+    const pega = motivoParaNoEliminarPorError(inv, { ultimoDeLaSerie, tieneAbono: ab[0].hay, devolverACola });
+    if (pega) throw new AppError(pega, 409, devolverACola ? 'NO_SE_PUEDE_DEVOLVER' : 'NO_SE_PUEDE_ELIMINAR');
+
+    // El cobro que vuelve a la cola, para el Registro (antes de borrar nada).
+    let cobro = null;
+    if (devolverACola && inv.payment_id) {
+      const { rows: cp } = await client.query(
+        `SELECT id, conversion_id, importe, fecha::text AS fecha FROM conversion_payments WHERE id = $1`, [inv.payment_id]);
+      cobro = cp[0] || null;
+    }
+
+    // Y LA FACTURA AUTOMÁTICA, EN PAUSA para esa venta (Diego, 30/11/2026). La
+    // primera 2026/0325 devuelta a la cola la volvió a emitir la automática a los
+    // dos minutos, con los mismos datos vacíos: los de la venta seguían mal. Con
+    // los datos fiscales de la venta en «revisión» la automática no la toca (la
+    // vuelta y el cobro nuevo solo emiten con 'respondido' o 'ficha') hasta que
+    // alguien corrija los datos en la venta (`datosDeLaGestora`) o quite la pausa
+    // desde la cola (`quitarPausa`). El código `[DEVUELTA_A_COLA]` es lo que la
+    // cola lee para decir «En pausa: corrige los datos y emítela». En la misma
+    // transacción que el borrado: entre una cosa y otra no cabe una vuelta.
+    let enPausa = false;
+    const ventaId = inv.conversion_id ?? cobro?.conversion_id ?? null;
+    if (devolverACola && ventaId) {
+      const { rowCount } = await client.query(
+        `UPDATE factura_datos_fiscales
+            SET estado = 'revision', token_hash = NULL, motivo_revision = $2, ultimo_error = $3, updated_at = NOW()
+          WHERE conversion_id = $1 AND estado IN ('respondido', 'ficha')`,
+        [ventaId,
+          `Devuelta a la cola de facturación: la ${inv.codigo || 'factura'} se emitió mal (${motivo}). `
+            + 'Corrige los datos fiscales en la venta y la factura sale sola con el mismo número, o quita la pausa desde la cola.',
+          `[DEVUELTA_A_COLA] La ${inv.codigo || 'factura'} se devolvió a la cola: en pausa hasta que se corrijan los datos.`]);
+      enPausa = rowCount > 0;
+    }
+
+    await client.query(`DELETE FROM invoices WHERE id = $1`, [id]);
+    // Era la última: el contador vuelve al número más alto que queda.
+    const { rows: mx } = await client.query(
+      `SELECT COALESCE(MAX(numero), 0) AS m FROM invoices WHERE ano = $1 AND serie = $2`, [inv.ano, inv.serie]);
+    await client.query(
+      `UPDATE invoice_sequences SET ultimo_numero = $1
+        WHERE ano = $2 AND serie = $3 AND ultimo_numero > $1`,
+      [mx[0].m, inv.ano, inv.serie]);
+
+    const detalles = {
+      project_id: inv.project_id, invoice_id: inv.id, codigo: inv.codigo,
+      ano: inv.ano, serie: inv.serie, numero: inv.numero,
+      cliente: inv.cliente_nombre, total: inv.total, motivo,
+    };
+    if (devolverACola) {
+      Object.assign(detalles, {
+        conversion_id: inv.conversion_id ?? cobro?.conversion_id ?? null,
+        payment_id: inv.payment_id ?? null,
+        cobro: cobro ? { id: cobro.id, importe: cobro.importe, fecha: cobro.fecha } : null,
+        factura_automatica_en_pausa: enPausa,
+      });
+    }
+    await client.query(
+      `INSERT INTO user_activity_log (user_id, action, details, ip_address)
+       VALUES ($1, $2, $3::jsonb, $4)`,
+      [userId, devolverACola ? 'factura.devolver_a_cola' : 'factura.eliminar_por_error', JSON.stringify(detalles), ip]);
+    await client.query('COMMIT');
+    return devolverACola ? { ...inv, factura_automatica_en_pausa: enPausa } : inv;
   } catch (e) {
     await client.query('ROLLBACK');
     throw e;
@@ -971,8 +1241,100 @@ export async function esFacturaQueGestiona(userId, role, invoiceId) {
   return rows.length > 0;
 }
 
+/**
+ * Las facturas ANTERIORES de la serie de `id` (con número) cuya fecha de emisión
+ * es posterior a `fechaEmision`: las que impiden ponerle esa fecha y que «Cambiar
+ * fecha» puede mover con ella (09/12/2026). De la más cercana a la más lejana,
+ * con quién lleva cada una, para decir quién puede cambiarla si no es tuya.
+ */
+export async function anterioresQueArrastra(id, fechaEmision, exec = { query }) {
+  const { rows } = await exec.query(
+    `SELECT a.id, a.codigo, a.numero, a.project_id, a.fecha_emision::date::text AS fecha,
+            u.nombre AS gestora
+       FROM invoices i
+       JOIN invoices a ON a.ano = i.ano AND a.serie = i.serie AND a.numero IS NOT NULL
+                      AND a.numero < i.numero AND a.fecha_emision::date > $2::date
+       LEFT JOIN conversions cv ON cv.id = a.conversion_id
+       LEFT JOIN leads l ON l.id = COALESCE(a.lead_id, cv.lead_id)
+       LEFT JOIN users u ON u.id = COALESCE(cv.vendedora_id, l.responsable_id, a.created_by)
+      WHERE i.id = $1 AND i.numero IS NOT NULL
+      ORDER BY a.numero DESC`,
+    [id, fechaEmision]);
+  return rows;
+}
+
+/**
+ * «Cambiar fecha» arrastrando las anteriores (09/12/2026). La gestora no podía
+ * corregir la fecha de su factura porque la anterior de la serie también había
+ * salido con la fecha del día, y esa no era suya. Ahora, si quien la cambia
+ * puede con todas (lo mira el controlador), en UNA transacción:
+ *   1. las anteriores con fecha posterior a la nueva pasan a la nueva;
+ *   2. cada una se comprueba en su sitio de la serie;
+ *   3. y después la suya, con la misma regla de siempre.
+ * El orden de la serie no se salta nunca: si algo no cabe, no cambia nada.
+ *
+ * `permitidas`: los ids que el controlador comprobó. Si entre tanto apareció
+ * otra, 409 y se vuelve a intentar.
+ */
+async function updateFechasArrastrando(id, { fechaEmision, fechaPago, permitidas }) {
+  const client = await getClient();
+  try {
+    await client.query('BEGIN');
+    const { rows: [inv] } = await client.query(
+      'SELECT id, ano, serie, numero FROM invoices WHERE id = $1 FOR UPDATE', [id]);
+    if (!inv) throw new AppError('Factura no encontrada', 404, 'NOT_FOUND');
+    let arrastradas = [];
+    if (inv.numero != null) {
+      // Se bloquean las anteriores de la serie mientras se mueven.
+      await client.query(
+        `SELECT id FROM invoices WHERE ano = $1 AND serie = $2 AND numero IS NOT NULL AND numero < $3
+          ORDER BY numero FOR UPDATE`, [inv.ano, inv.serie, inv.numero]);
+      arrastradas = await anterioresQueArrastra(id, fechaEmision, client);
+      if (Array.isArray(permitidas)
+          && arrastradas.some((a) => !permitidas.map(Number).includes(Number(a.id)))) {
+        throw new AppError('Mientras tanto ha cambiado la serie: vuelve a intentarlo.', 409, 'SERIE_CAMBIADA');
+      }
+      // Primero las anteriores…
+      if (arrastradas.length) {
+        await client.query(
+          `UPDATE invoices SET fecha_emision = $2::date, pdf_path = NULL, updated_at = NOW()
+            WHERE id = ANY($1::int[])`,
+          [arrastradas.map((a) => a.id), fechaEmision]);
+      }
+    }
+    // …después la suya…
+    const { rows: [row] } = await client.query(
+      `UPDATE invoices
+          SET fecha_emision = COALESCE($2::date, fecha_emision),
+              fecha_pago    = COALESCE($3::date, fecha_pago),
+              pdf_path = NULL, updated_at = NOW()
+        WHERE id = $1
+        RETURNING *`,
+      [id, fechaEmision || null, fechaPago || null]);
+    // …y todas, cada una en su sitio de la serie, ya con las fechas nuevas. Una
+    // serie que ya venía descolocada no se tapa: si algo no cabe, no cambia nada.
+    if (inv.numero != null) {
+      for (const f of [...arrastradas, inv]) {
+        await exigirFechaEnOrden(client, {
+          ano: inv.ano, serie: inv.serie, numero: f.numero, fecha: fechaEmision, excluirId: f.id,
+        });
+      }
+    }
+    await client.query('COMMIT');
+    return { ...row, arrastradas: arrastradas.map((a) => ({ id: a.id, codigo: a.codigo, fechaAntes: a.fecha })) };
+  } catch (err) {
+    await client.query('ROLLBACK').catch(() => {});
+    throw err;
+  } finally {
+    client.release();
+  }
+}
+
 // Actualiza SOLO fecha_emision y/o fecha_pago. Regenera el PDF (pdf_path=NULL).
-export async function updateFechas(id, { fechaEmision, fechaPago }) {
+export async function updateFechas(id, { fechaEmision, fechaPago, arrastrarAnteriores = false, permitidas = null }) {
+  if (arrastrarAnteriores && fechaEmision) {
+    return updateFechasArrastrando(id, { fechaEmision, fechaPago, permitidas });
+  }
   // Diego, 19/11/2026: quien tiene «Cambiar fechas» (admin y superadmin) corrige
   // las fechas también de una emitida. La ruta ya exige el permiso.
   // Pero la de emisión, en el orden del número (CRM#764, 24/11): una corrección
@@ -1031,11 +1393,33 @@ export async function proformaActivaDeConversion(conversionId) {
 // Qué le falta a una factura (borrador) para poder emitirse. Los campos
 // cliente_* NOT NULL usan '—' como placeholder → cuenta como "falta".
 const vacio = (v) => !v || String(v).trim() === '' || String(v).trim() === '—';
-export function invoiceFaltantes(inv) {
+
+/*
+  Lo mismo que `invoiceFaltantes`, en SQL, para el filtro «Faltan datos» de
+  Facturas (CRM#1396): emitidas (no borrador, no anulada, no proforma) a las que
+  les falta algo, o, si son nuevas (`corte` = NIF_ESTRICTO_DESDE), con un NIF que
+  no vale (`nif_cliente_valido`, migración 359).
+*/
+const SQL_VACIO = (c) => `COALESCE(btrim(${c}), '') IN ('', '—')`;
+export const SQL_FALTAN_DATOS = (corte) => `(i.tipo <> 'proforma' AND i.estado NOT IN ('borrador', 'cancelada') AND (
+    ${SQL_VACIO('i.cliente_nombre')} OR ${SQL_VACIO('i.cliente_nif')} OR ${SQL_VACIO('i.cliente_direccion')}
+    OR ${SQL_VACIO('i.cliente_ciudad')} OR ${SQL_VACIO('i.cliente_pais')}
+    OR (btrim(COALESCE(i.cliente_pais, '')) ~* '(españa|espana|spain|^es$)' AND ${SQL_VACIO('i.cliente_cp')})
+    OR jsonb_array_length(COALESCE(i.items, '[]'::jsonb)) = 0
+    OR (i.created_at >= ${corte} AND NOT nif_cliente_valido(i.cliente_nif, i.cliente_pais))))`;
+
+// `estricto`: el NIF tiene que valer, no basta con que no esté vacío (CRM#1396).
+// Por defecto, solo en las facturas nuevas (Diego, 08/12: «para las nuevas, no
+// las viejas»); al emitir un borrador se pide siempre, porque sale una nueva.
+export function invoiceFaltantes(inv, { estricto = nifEstrictoPara(inv) } = {}) {
   const faltan = [];
   const esEspana = /españa|espana|spain|^es$/i.test(String(inv.cliente_pais || '').trim());
   if (vacio(inv.cliente_nombre)) faltan.push('nombre del cliente');
   if (vacio(inv.cliente_nif)) faltan.push('NIF/DNI del cliente');
+  else if (estricto) {
+    const motivo = motivoNifNoValido(inv.cliente_nif, inv.cliente_pais);
+    if (motivo) faltan.push(`NIF/DNI del cliente válido (el que tiene ${motivo})`);
+  }
   if (vacio(inv.cliente_direccion)) faltan.push('dirección fiscal');
   if (vacio(inv.cliente_ciudad)) faltan.push('ciudad');
   // El código postal solo se exige a clientes de España (los extranjeros no usan
@@ -1057,13 +1441,13 @@ async function numerarBorrador(invoiceId) {
     const inv = sel[0];
     if (!inv || inv.estado !== 'borrador') { await client.query('COMMIT'); return inv || null; }
     await exigirFacturacionActiva({ paymentId: inv.payment_id || null });
-    const ano = new Date().getFullYear();
+    const ano = anoEnMadrid();
     const serie = (inv.serie && inv.serie.trim()) || 'A';
     const numero = await nextNumero(client, inv.project_id, inv.issuer_id || null, ano, serie);
     const codigo = `${ano}/${String(numero).padStart(4, '0')}`;
     const { rows } = await client.query(
       `UPDATE invoices SET ano = $2, numero = $3, codigo = $4,
-         fecha_emision = CURRENT_DATE, estado = 'emitida', updated_at = NOW()
+         fecha_emision = ${DIA_DE_HOY_SQL}, estado = 'emitida', updated_at = NOW()
        WHERE id = $1 RETURNING *`,
       [invoiceId, ano, numero, codigo]
     );
@@ -1203,7 +1587,8 @@ async function _convertirProformaEnFactura(prof, conv, paymentId, fechaPago, df 
   // El ítem lleva el precio BRUTO (con IVA incluido); el PDF ya lo pasa a neto para
   // que la línea cuadre con la base imponible (antes se guardaba el neto y el PDF lo
   // volvía a dividir → subtotal ≠ base imponible).
-  const items = JSON.stringify([{ descripcion: concepto, cantidad: 1, precio_unitario: total }]);
+  // Con adicionales (la apostilla, CRM#1298), cada uno en su línea.
+  const items = JSON.stringify(await lineasDeLaVentaEntera({ conversionId: conv.id, total, conceptoFormacion: concepto }));
   const { rows } = await query(
     `UPDATE invoices SET
        tipo = 'normal', estado = $2::text,
@@ -1261,7 +1646,7 @@ export async function motivoParaNoCobrarProforma(prof, { importe, fecha }) {
   const { rows: huerfana } = await query(
     `SELECT codigo FROM invoices
       WHERE conversion_id = $1 AND payment_id IS NULL
-        AND tipo = 'normal' AND estado <> 'cancelada'
+        AND tipo = 'normal' AND estado <> 'cancelada' AND anulada_at IS NULL
         AND ABS(total - $2::numeric) < 0.01
       LIMIT 1`,
     [prof.conversion_id, importe]);
@@ -1277,7 +1662,7 @@ export async function motivoParaNoCobrarProforma(prof, { importe, fecha }) {
          AND f.tipo <> 'proforma' AND f.numero IS NOT NULL
       WHERE pr.id = $1
       GROUP BY pr.id
-     HAVING COALESCE($2::date, CURRENT_DATE) < MIN(f.fecha_emision)`,
+     HAVING COALESCE($2::date, ${DIA_DE_HOY_SQL}) < MIN(f.fecha_emision)`,
     [prof.project_id, fecha || null]);
   if (antes[0]) {
     return { code: 'ANTES_DEL_ARRANQUE',
@@ -1310,7 +1695,7 @@ export async function esProformaDe(userId, invoiceId) {
 // sola la factura automatica. Con ella, los datos del cliente son los que dio el
 // alumno (o los de su ficha ya validados) y la factura queda marcada con
 // `datos_fiscales_id`. Sin ella, todo como siempre.
-export async function emitirFacturaDePago(conversionId, { paymentId, importe, saltarTotal = false, numero = null, datosFiscales = null, confirmarDuplicada = false }, userId = null) {
+export async function emitirFacturaDePago(conversionId, { paymentId, importe, saltarTotal = false, numero = null, datosFiscales = null, confirmarDuplicada = false, fechaDelCobro = true }, userId = null) {
   if (!conversionId || !paymentId) return null;
   const monto = Number(importe) || 0;
   if (monto <= 0) return null;
@@ -1327,11 +1712,15 @@ export async function emitirFacturaDePago(conversionId, { paymentId, importe, sa
   // Pero solo si ESTE cobro es el suyo (13/10, ver HUERFANA_ES_DE): una venta a
   // plazos tiene varios cobros del mismo importe, y la factura del pago inicial no
   // puede quedarse con la cuota de la semana siguiente.
+  //
+  // Y nunca una ANULADA (CRM#1230): al borrar el cobro de una factura anulada
+  // esta se queda sin cobro, pero ya no respalda ningun dinero; engancharle el
+  // cobro siguiente lo dejaria con una factura a cero.
   const { rows: huerfana } = await query(
     `SELECT h.* FROM invoices h
        JOIN conversion_payments cp ON cp.id = $3
       WHERE h.conversion_id = $1 AND h.payment_id IS NULL
-        AND h.tipo = 'normal' AND h.estado <> 'cancelada'
+        AND h.tipo = 'normal' AND h.estado <> 'cancelada' AND h.anulada_at IS NULL
         AND ABS(h.total - $2::numeric) < 0.01
         AND ${HUERFANA_ES_DE('h', 'cp')}
       ORDER BY h.id LIMIT 1`,
@@ -1409,8 +1798,14 @@ export async function emitirFacturaDePago(conversionId, { paymentId, importe, sa
 
   // ¿Ya hay una factura por el TOTAL de la conversión (ex-proforma o completa)?
   // No se crea otra por pago: solo se marca pagada cuando la venta queda saldada.
+  //
+  // Una ANULADA no cubre nada (CRM#1230): tras anular la factura del total y
+  // borrar su cobro, el cobro bueno se quedaba sin factura y «Generar factura»
+  // (o la factura automática) devolvía la anulada. Lo mismo en las tres
+  // consultas de abajo y en VENTA_YA_FACTURADA_LO_CUBRE.
   const { rows: facTot } = await query(
     `SELECT id, numero, estado FROM invoices WHERE conversion_id = $1 AND tipo = 'normal' AND estado <> 'cancelada'
+       AND anulada_at IS NULL
        AND total >= (SELECT importe_total FROM conversions WHERE id = $1) - 0.01 ORDER BY id DESC LIMIT 1`,
     [conversionId]);
   // Salvo que la venta ya se facture COBRO A COBRO (Diego, 20/11/2026): si alguna
@@ -1420,6 +1815,7 @@ export async function emitirFacturaDePago(conversionId, { paymentId, importe, sa
   // cuota 2, cobrada por Stripe, se quedaba sin factura y fuera de la cola.
   const { rows: porCobro } = facTot[0] ? await query(
     `SELECT 1 FROM invoices WHERE conversion_id = $1 AND tipo = 'normal' AND estado <> 'cancelada'
+       AND anulada_at IS NULL
        AND payment_id IS NOT NULL AND total < (SELECT importe_total FROM conversions WHERE id = $1) - 0.01 LIMIT 1`,
     [conversionId]) : { rows: [] };
   if (facTot[0] && !porCobro.length) {
@@ -1432,7 +1828,8 @@ export async function emitirFacturaDePago(conversionId, { paymentId, importe, sa
     // no existe.
     const { rows: [cuadre] } = await query(
       `SELECT (SELECT COALESCE(sum(total), 0) FROM invoices
-                WHERE conversion_id = $1 AND tipo = 'normal' AND estado <> 'cancelada') AS facturado,
+                WHERE conversion_id = $1 AND tipo = 'normal' AND estado <> 'cancelada'
+                  AND anulada_at IS NULL) AS facturado,
               (SELECT COALESCE(sum(importe), 0) FROM conversion_payments
                 WHERE conversion_id = $1) AS cobrado`,
       [conversionId]);
@@ -1483,9 +1880,17 @@ export async function emitirFacturaDePago(conversionId, { paymentId, importe, sa
     // que no emite y el cobro se queda en la cola con ese motivo.
     confirmarDuplicada,
     leadId: conv.lead_id,
+    // Fecha de emisión = la del COBRO (Diego, 09/12/2026), salga sola (Stripe,
+    // factura automática, cola de la pausa) o la emita una persona desde la
+    // cola, aunque el pago se registre días después. Si es anterior a la última
+    // de la serie, la de esa última, y se avisa (`aviso_fecha`). La proforma no
+    // pasa por aquí: lleva la fecha del día en que se hace.
+    fechaSiCabe: fechaDelCobro ? fechaPago : null,
     ...clienteDeLaFactura(conv, datosCliente),
     clienteTelefono: telefonoClienteFactura(conv),
-    items: [{ descripcion: concepto, cantidad: 1, precio_unitario: base }],
+    // Con adicionales (la apostilla, CRM#1298) el cobro sale desglosado en sus
+    // líneas; el IVA, uno solo para toda la factura, como siempre.
+    items: await lineasDeLaFactura({ conversionId, monto: base, conceptoFormacion: concepto, paymentId }),
     baseImponible: base,
     ivaPct,
     ivaImporte,
@@ -1567,6 +1972,7 @@ export async function completarDatosCliente(id, patch = {}) {
   const inv = await findById(id);
   if (!inv) throw new AppError('Factura no encontrada', 404, 'INVOICE_NOT_FOUND');
   if (inv.estado === 'cancelada') throw new AppError('La factura está cancelada', 400, 'INVOICE_CANCELLED');
+  exigirNifEscrito(patch.clienteNif, inv.cliente_nif, patch.clientePais ?? inv.cliente_pais);
   // Emitida (CRM#793): se rellena lo que le falta —la auto-emitida al cobrar sale
   // sin NIF ni dirección—, pero lo que ya tiene no se cambia.
   if (esFacturaEmitida(inv)) {
@@ -1575,8 +1981,12 @@ export async function completarDatosCliente(id, patch = {}) {
       clienteCiudad: 'cliente_ciudad', clienteCp: 'cliente_cp', clientePais: 'cliente_pais',
       clienteEmail: 'cliente_email', clienteTelefono: 'cliente_telefono',
     };
+    // Un NIF de relleno («0000», «00000000T») o que no vale cuenta como que
+    // falta (CRM#1396): si no, la factura no se podría ni enviar ni arreglar.
+    const leFalta = (col) => vacio(inv[col])
+      || (col === 'cliente_nif' && motivoNifNoValido(inv.cliente_nif, inv.cliente_pais) !== null);
     const cambia = Object.entries(COLS).filter(([k, col]) => patch[k] !== undefined
-      && !vacio(inv[col]) && String(patch[k] ?? '').trim() !== String(inv[col]).trim());
+      && !leFalta(col) && String(patch[k] ?? '').trim() !== String(inv[col]).trim());
     if (cambia.length) {
       throw new AppError(
         `La factura ${inv.codigo || ''} ya está emitida: se pueden rellenar los datos que le faltan, `
@@ -1640,7 +2050,14 @@ export async function emitirBorrador(id, patch = {}) {
       cliente_email: patch.clienteEmail ?? inv.cliente_email,
       cliente_telefono: patch.clienteTelefono ?? inv.cliente_telefono,
     };
-    const faltan = invoiceFaltantes({ ...inv, ...merged });
+    // Sin DNI/NIF se emite (Diego, 09/12/2026): no bloquea el trabajo, solo que
+    // la factura salga hacia el cliente (nif-para-salir.js). Uno mal escrito
+    // ahora sí se rechaza, como en cualquier formulario (CRM#1396, punto 2).
+    exigirNifEscrito(patch.clienteNif, inv.cliente_nif, merged.cliente_pais);
+    // Ni el DNI ni la dirección paran la emisión (Diego, 09/12/2026): solo el
+    // nombre y los conceptos. Lo demás bloquea descargarla o enviarla.
+    const faltan = invoiceFaltantes({ ...inv, ...merged }, { estricto: true })
+      .filter((f) => f === 'nombre del cliente' || f === 'conceptos');
     if (faltan.length > 0) {
       throw new AppError(`No se puede emitir. Falta: ${faltan.join(', ')}.`, 400, 'DRAFT_INCOMPLETE');
     }
@@ -1685,7 +2102,7 @@ export async function emitirBorrador(id, patch = {}) {
     // Numeración fiscal AHORA (el borrador nunca consumió número).
     // Respeta un número YA reservado (borrador con hueco reservado, p.ej. 0612);
     // si no tenía, asigna el siguiente de la secuencia.
-    const ano = inv.numero != null ? inv.ano : new Date().getFullYear();
+    const ano = inv.numero != null ? inv.ano : anoEnMadrid();
     const serie = (inv.serie && inv.serie.trim()) || 'A';
     const numero = inv.numero != null ? inv.numero : await nextNumero(client, inv.project_id, inv.issuer_id || null, ano, serie);
     const codigo = inv.codigo || `${ano}/${String(numero).padStart(4, '0')}`;
@@ -1772,6 +2189,7 @@ export async function updateBorrador(id, data, { soloBorrador = true } = {}) {
     const { rows: sel } = await client.query(`SELECT * FROM invoices WHERE id = $1 FOR UPDATE`, [id]);
     const inv = sel[0];
     if (!inv) throw new AppError('Factura no encontrada', 404, 'INVOICE_NOT_FOUND');
+    exigirNifEscrito(data.clienteNif, inv.cliente_nif, data.clientePais ?? inv.cliente_pais);
     // Ni el importe, ni el número, ni el cliente, ni la fecha de una emitida
     // (CRM#793, Diego 18/11/2026). Borradores y proformas, como siempre.
     // Diego, 19/11/2026: «editar las facturas en general» para admin y superadmin.
@@ -1808,6 +2226,26 @@ export async function updateBorrador(id, data, { soloBorrador = true } = {}) {
       codigoFinal = prefijo + inv.ano + '/' + String(numeroFinal).padStart(4, '0');
     }
 
+    // Y LA FECHA, EN SU SITIO (Diego, 14/12/2026: subirla de número para abrir
+    // huecos, sí, «mientras cumplan las fechas y numeración»). Si cambia el
+    // número o la fecha de una factura numerada, la fecha tiene que caber entre
+    // la anterior y la siguiente de la serie: la misma regla de «Cambiar fecha».
+    // Antes solo lo avisaba la pantalla; el servidor guardaba lo que le llegara.
+    // Si no cambia ninguna de las dos, no se mira: corregir el NIF de una factura
+    // vieja no puede fallar por cómo estén las de alrededor.
+    if (inv.numero != null && (numeroFinal !== inv.numero || data.fechaEmision)) {
+      const { rows: [hoyEs] } = await client.query(
+        'SELECT fecha_emision::date::text AS f FROM invoices WHERE id = $1', [id]);
+      const fechaNueva = data.fechaEmision ? String(data.fechaEmision).slice(0, 10) : null;
+      const cambiaFecha = !!fechaNueva && fechaNueva !== hoyEs?.f;
+      if (numeroFinal !== inv.numero || cambiaFecha) {
+        await exigirFechaEnOrden(client, {
+          ano: inv.ano, serie: inv.serie, numero: numeroFinal,
+          fecha: fechaNueva || hoyEs?.f || null, excluirId: id,
+        });
+      }
+    }
+
     // Snapshot del emisor si cambia; si no, conserva el actual.
     let iss = { id: inv.issuer_id, razon_social: inv.issuer_razon_social, nif: inv.issuer_nif, direccion: inv.issuer_direccion, ciudad: inv.issuer_ciudad, cp: inv.issuer_cp, pais: inv.issuer_pais };
     if (data.issuerId && data.issuerId !== inv.issuer_id) {
@@ -1840,6 +2278,17 @@ export async function updateBorrador(id, data, { soloBorrador = true } = {}) {
        g('projectId', inv.project_id),
        g('totalDivisa', inv.total_divisa),
        g('clienteTipo', inv.cliente_tipo), numeroFinal, codigoFinal]);
+    // Movida a otro número (un hueco): si era la última, el contador vuelve al
+    // más alto que queda, o la siguiente se saltaba su número (09/12/2026: la
+    // 0351 pasó a la 0348 y el contador se quedó en 351).
+    if (numeroFinal !== inv.numero) {
+      const { rows: mx } = await client.query(
+        `SELECT COALESCE(MAX(numero), 0) AS m FROM invoices WHERE ano = $1 AND serie = $2`, [inv.ano, inv.serie]);
+      await client.query(
+        `UPDATE invoice_sequences SET ultimo_numero = $1
+          WHERE ano = $2 AND serie = $3 AND ultimo_numero > $1`,
+        [mx[0].m, inv.ano, inv.serie]);
+    }
     // Corrección de una emitida: invalida el PDF cacheado para que se regenere
     // con los datos nuevos la próxima vez que se descargue.
     if (!soloBorrador) {
@@ -2174,9 +2623,7 @@ export async function listVentasSinFactura({ projectId = null, projectIds = null
         AND ($3::date IS NULL OR c.fecha_conversion::date <= $3::date)
         -- Una gestora o un equipo comercial (QA del 09/11/2026): solo las
         -- suyas, con la regla de Ventas (conversion_reparto).
-        AND ($4::int[] IS NULL OR EXISTS (
-              SELECT 1 FROM conversion_reparto r
-               WHERE r.conversion_id = c.id AND r.vendedora_id = ANY($4::int[])))
+        AND ($4::int[] IS NULL OR ${esDeLaGestora('c', '$4')})
       ORDER BY c.fecha_conversion DESC NULLS LAST`,
     [lista, from || null, to || null,
       Array.isArray(personas) && personas.length ? personas.map(Number) : null]
@@ -2360,6 +2807,8 @@ const FACTURA_HUERFANA_LO_CUBRE = `AND NOT EXISTS (
            AND h.payment_id IS NULL
            AND h.tipo = 'normal'
            AND h.estado <> 'cancelada'
+           -- Una anulada no cubre ningun cobro (CRM#1230).
+           AND h.anulada_at IS NULL
            AND ABS(h.total - cp.importe) < 0.01
            AND ${HUERFANA_ES_DE('h', 'cp')})`;
 
@@ -2379,19 +2828,40 @@ export const VENTA_YA_FACTURADA_LO_CUBRE = `AND NOT (
         NOT EXISTS (SELECT 1 FROM invoices pc
                      WHERE pc.conversion_id = cp.conversion_id
                        AND pc.tipo = 'normal' AND pc.estado <> 'cancelada'
+                       AND pc.anulada_at IS NULL
                        AND pc.payment_id IS NOT NULL
                        AND pc.total < (SELECT v2.importe_total FROM conversions v2
                                         WHERE v2.id = cp.conversion_id) - 0.01)
         AND EXISTS (SELECT 1 FROM invoices t
                  WHERE t.conversion_id = cp.conversion_id
                    AND t.tipo = 'normal' AND t.estado <> 'cancelada'
+                   -- Una anulada no cubre la venta (CRM#1230).
+                   AND t.anulada_at IS NULL
                    AND t.total >= (SELECT v.importe_total FROM conversions v
                                     WHERE v.id = cp.conversion_id) - 0.01)
         AND (SELECT COALESCE(SUM(s.total), 0) FROM invoices s
               WHERE s.conversion_id = cp.conversion_id
-                AND s.tipo = 'normal' AND s.estado <> 'cancelada') + 0.01
+                AND s.tipo = 'normal' AND s.estado <> 'cancelada'
+                AND s.anulada_at IS NULL) + 0.01
             >= (SELECT COALESCE(SUM(p.importe), 0) FROM conversion_payments p
                  WHERE p.conversion_id = cp.conversion_id))`;
+
+/*
+  EL MOMENTO DE UN COBRO (CRM#1450 / CRM-ISEIE#1061, 07/12/2026).
+
+  La cola ordenaba los cobros de un mismo día por su id, es decir, por cuándo se
+  apuntaron en el CRM. Un cargo de Stripe que no se asoció solo (ficha sin
+  correo, tarjeta de otra persona) entraba más tarde, con un id mayor, y se
+  quedaba detrás de cobros que en Stripe fueron posteriores: el de las 7 detrás
+  del de las 11, y el CRM obligaba a facturar primero el de las 11. En
+  producción, el 05/12: el cargo de las 12:17 llevó la 340 y el de las 18:14 la 339.
+
+  El momento es la hora del cargo en Stripe y, si el cobro no viene de Stripe,
+  la hora en que se apuntó. A igual día manda el momento; el id solo desempata.
+*/
+export const MOMENTO_DEL_COBRO = (cp) => `COALESCE(
+      (SELECT MIN(sp.stripe_created_at) FROM stripe_payments sp WHERE sp.conversion_payment_id = ${cp}.id),
+      ${cp}.created_at)`;
 
 // Cobros que estan esperando factura. Si se pasa hasta, solo los que ya entran
 // dentro del corte; sin hasta, todos los que no tienen factura.
@@ -2402,15 +2872,18 @@ export async function listPagosSinFactura(projectId, hasta = null) {
   // Los cobros anteriores al ejercicio que se esta facturando no entran en la
   // cola: son de la facturacion anterior y aqui no van a llevar factura nunca.
   const desdeEjercicio = `AND cp.fecha >= make_date(
-      (SELECT COALESCE(MAX(sq.ano), EXTRACT(YEAR FROM CURRENT_DATE)::int)
+      (SELECT COALESCE(MAX(sq.ano), EXTRACT(YEAR FROM ${DIA_DE_HOY_SQL})::int)
          FROM invoice_sequences sq WHERE sq.project_id = $1), 1, 1)`;
   // Y tampoco los que ya estan facturados fuera del CRM: al_dia_hasta marca
   // hasta donde esta hecho el trabajo.
   const yaHecho = `AND cp.fecha > COALESCE(
       (SELECT st.al_dia_hasta FROM invoicing_status st WHERE st.project_id = $1),
       DATE '1900-01-01')`;
+  // La cola se calcula primero, igual que antes (MATERIALIZED), y el momento
+  // después, solo sobre sus cobros.
   const { rows } = await query(
-    `SELECT cp.id AS payment_id, cp.conversion_id, cp.importe, cp.fecha,
+    `WITH cola AS MATERIALIZED (
+     SELECT cp.id AS payment_id, cp.conversion_id, cp.importe, cp.fecha,
             cp.notas,
             l.nombre AS cliente, c.producto_contratado,
             COALESCE(uv.nombre, u.nombre) AS gestora,
@@ -2418,7 +2891,8 @@ export async function listPagosSinFactura(projectId, hasta = null) {
             -- la cola a una líder de equipo comercial.
             COALESCE(c.vendedora_id, l.responsable_id) AS gestora_id,
             EXISTS (SELECT 1 FROM stripe_payments sp
-                     WHERE sp.conversion_payment_id = cp.id) AS de_stripe
+                     WHERE sp.conversion_payment_id = cp.id) AS de_stripe,
+            cp.created_at AS apuntado_at
        FROM conversion_payments cp
        JOIN conversions c ON c.id = cp.conversion_id
        LEFT JOIN leads l ON l.id = c.lead_id
@@ -2432,10 +2906,57 @@ export async function listPagosSinFactura(projectId, hasta = null) {
                          WHERE i.payment_id = cp.id AND i.estado <> 'cancelada')
         ${FACTURA_HUERFANA_LO_CUBRE}
         ${VENTA_YA_FACTURADA_LO_CUBRE}
-      ORDER BY cp.fecha ASC, cp.id ASC`,
+      -- Este orden se queda aunque el final sea otro: sin él, Postgres elige un
+      -- plan diez veces más lento (12 → 120 ms en producción).
+      ORDER BY cp.fecha ASC, cp.id ASC
+     ),
+     con_momento AS (
+       SELECT cola.*,
+              COALESCE((SELECT MIN(sp.stripe_created_at) FROM stripe_payments sp
+                         WHERE sp.conversion_payment_id = cola.payment_id),
+                       cola.apuntado_at) AS momento
+         FROM cola
+     )
+     SELECT * FROM con_momento
+      ORDER BY fecha ASC, momento ASC, payment_id ASC`,
     params
   );
-  return rows;
+  if (!rows.length) return rows;
+  // «Llegó tarde» aparte, en una consulta pequeña: dentro de la cola subía el
+  // coste estimado por encima del umbral del JIT de Postgres, y la cola pasaba
+  // de 9 a 160 ms en producción solo por compilarla.
+  const desde = rows.reduce((m, r) => (String(r.fecha) < m ? String(r.fecha) : m), String(rows[0].fecha));
+  const { rows: facturas } = await query(
+    `SELECT COALESCE(i.codigo, i.numero::text) AS numero, i.created_at, cp.fecha,
+            ${MOMENTO_DEL_COBRO('cp')} AS momento
+       FROM invoices i
+       JOIN conversion_payments cp ON cp.id = i.payment_id
+       JOIN conversions c ON c.id = cp.conversion_id
+      WHERE c.project_id = $1
+        AND i.tipo = 'normal' AND i.estado <> 'cancelada'
+        AND cp.fecha >= $2::date`,
+    [projectId, desde]
+  );
+  return rows.map((r) => ({ ...r, factura_posterior: facturaPosterior(r, facturas) }));
+}
+
+/**
+ * «Llegó tarde» (CRM#1450): la primera factura emitida de un cobro POSTERIOR a
+ * `cobro` que ya existía cuando `cobro` se apuntó en el CRM. Esa factura no se
+ * renumera; este cobro sale con el número siguiente y la cola lo avisa. Null si
+ * no la hay.
+ */
+export function facturaPosterior(cobro, facturas) {
+  const ms = (x) => new Date(x).getTime();
+  const dia = String(cobro.fecha).slice(0, 10);
+  const candidatas = (facturas || []).filter((f) => {
+    if (!(ms(f.created_at) < ms(cobro.apuntado_at))) return false;
+    const d = String(f.fecha).slice(0, 10);
+    return d > dia || (d === dia && ms(f.momento) > ms(cobro.momento));
+  });
+  if (!candidatas.length) return null;
+  candidatas.sort((a, b) => ms(a.created_at) - ms(b.created_at));
+  return candidatas[0].numero;
 }
 
 // ¿Queda algun cobro pendiente de facturar ANTERIOR a este? Si lo hay, este no
@@ -2461,12 +2982,16 @@ export async function hayPendientesAnteriores(projectId, fecha, paymentId, { sal
          JOIN conversions c ON c.id = cp.conversion_id
         WHERE c.project_id = $1
           AND cp.id <> $3
-          AND (cp.fecha < $2::date OR (cp.fecha = $2::date AND cp.id < $3))
+          -- A igual día, por el momento del cobro (CRM#1450); el id solo desempata.
+          AND (cp.fecha < $2::date
+               OR (cp.fecha = $2::date
+                   AND (${MOMENTO_DEL_COBRO('cp')}, cp.id)
+                     < (SELECT ${MOMENTO_DEL_COBRO('yo')}, yo.id FROM conversion_payments yo WHERE yo.id = $3)))
           AND cp.fecha > COALESCE(
                 (SELECT st.al_dia_hasta FROM invoicing_status st WHERE st.project_id = $1),
                 DATE '1900-01-01')
           AND cp.fecha >= make_date(
-                (SELECT COALESCE(MAX(sq.ano), EXTRACT(YEAR FROM CURRENT_DATE)::int)
+                (SELECT COALESCE(MAX(sq.ano), EXTRACT(YEAR FROM ${DIA_DE_HOY_SQL})::int)
                    FROM invoice_sequences sq WHERE sq.project_id = $1), 1, 1)
           AND NOT EXISTS (SELECT 1 FROM invoices i
                            WHERE i.payment_id = cp.id AND i.estado <> 'cancelada')
@@ -2521,7 +3046,7 @@ export async function marcarEntregada(id, { entregada, userId }) {
  * comprobacion de verdad vive en `reservarNumero`, no aqui--.
  */
 export async function siguienteLibre({ projectId, issuerId = null, ano = null }) {
-  const y = ano || new Date().getFullYear();
+  const y = ano || anoEnMadrid();
   const { rows: [cfg] } = await query(
     // La columna es `factura_serie_default`, NO `serie_factura`. Con el nombre
     // mal la consulta fallaba, el catch se lo tragaba y devolvia 'FAC': la

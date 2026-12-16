@@ -3,6 +3,8 @@ import { verifyToken } from '../../shared/middleware/auth.js';
 import { puede } from '../../shared/middleware/permissions.js';
 import { pluginMoodleActivo, redactorasMoodleActivo } from '../../shared/config/soloEnPruebas.js';
 import * as ctrl from './tutor.controller.js';
+import * as cursosMoodle from './tutor.cursosMoodle.controller.js';
+import { soloConModulo } from '../../shared/middleware/soloConModulo.js';
 
 const router = Router();
 router.use(verifyToken);
@@ -45,25 +47,40 @@ router.get('/anuncios', puede('tutores.gestionar'), ctrl.anunciosDeTutores);
 // La ficha del curso que imparte, sin poder tocarla.
 router.get('/curso/:productId', puede('tutores.mis_cursos', 'tutores.gestionar'), ctrl.cursoDetalle);
 // «Mi campus» (#681): sus cursos de Moodle con alumnos, dudas y tareas por corregir. Solo lo suyo.
-router.get('/mi-campus', puede('tutores.mis_cursos'), ctrl.miCampus);
+// Con «Mi campus de administración» también: quien revisa el campus y además da clase con su
+// cuenta enlazada ve y corrige lo suyo como cualquier tutora. Lo de dentro solo es SUYO
+// (tutor_campus de quien pide y, para corregir, profesora del curso en Moodle).
+const MIS_CURSOS = ['tutores.mis_cursos', 'tutores.campus_administracion'];
+router.get('/mi-campus', puede(...MIS_CURSOS), ctrl.miCampus);
+// «Mi campus» de administración (25/11): todo el campus con el token del campus, solo lectura.
+router.get('/mi-campus/administracion', puede('tutores.campus_administracion'), ctrl.campusAdministracion);
+router.get('/mi-campus/administracion/cursos/:projectId/:cursoId', puede('tutores.campus_administracion'), ctrl.cursoAdministracion);
 // Corregir desde el CRM (#681): la tarea con sus entregas, un archivo entregado y la nota.
-router.get('/mi-campus/tareas/:projectId/:cursoId/:tareaId/archivo', puede('tutores.mis_cursos'), ctrl.archivoEntregado);
-router.get('/mi-campus/tareas/:projectId/:cursoId/:tareaId', puede('tutores.mis_cursos'), ctrl.verTarea);
+router.get('/mi-campus/tareas/:projectId/:cursoId/:tareaId/archivo', puede(...MIS_CURSOS), ctrl.archivoEntregado);
+router.get('/mi-campus/tareas/:projectId/:cursoId/:tareaId', puede(...MIS_CURSOS), ctrl.verTarea);
 // El curso entero, como en Moodle: temas y todas sus actividades.
-router.get('/mi-campus/cursos/:projectId/:cursoId', puede('tutores.mis_cursos'), ctrl.verCurso);
+router.get('/mi-campus/cursos/:projectId/:cursoId', puede(...MIS_CURSOS), ctrl.verCurso);
 // La redactora ve lo suyo (#1026): su cuenta y su rol en los cursos que redacta, con el id
 // del token (sin `:id`: no puede pedir el de otra). Antes que `/:id/...`. Aún sin aprobar.
-if (redactorasMoodleActivo()) {
-  router.get('/mi-campus/redaccion-moodle', puede('tutores.mis_cursos'), ctrl.miRedaccionMoodle);
-}
+// Siempre montadas; con redactorasMoodleActivo() apagado, 404 en cada petición (CRM#1276).
+router.get('/mi-campus/redaccion-moodle', soloConModulo(redactorasMoodleActivo), puede('tutores.mis_cursos'), ctrl.miRedaccionMoodle);
 // Poner la nota ESCRIBE en el Moodle del alumno (por el plugin, `local_crm_calificar`):
 // con NODE_ENV=production no se monta —404— salvo en /testeo o con
 // PLUGIN_MOODLE_EN_PRODUCCION=1, como las rutas del plugin en consultas.routes.js.
 // Leer (Mi campus, la tarea, el curso, los archivos) sí va siempre: no cambia nada.
-if (pluginMoodleActivo()) {
-  router.post('/mi-campus/tareas/:projectId/:cursoId/:tareaId/calificar', puede('tutores.mis_cursos'), ctrl.calificar);
-}
+// Siempre montadas; con pluginMoodleActivo() apagado, 404 en cada petición (CRM#1276).
+router.post('/mi-campus/tareas/:projectId/:cursoId/:tareaId/calificar', soloConModulo(pluginMoodleActivo), puede(...MIS_CURSOS), ctrl.calificar);
 router.get('/curso/:productId/brochure', puede('tutores.mis_cursos', 'tutores.gestionar'), ctrl.brochureDelCurso);
+
+// Supervisión de tutores (la dirección, 26/11/2026): los tutores de sus campus, su «Mi campus», lo
+// que redactan en Moodle y sus tareas. SOLO LEE: aquí no hay ninguna ruta que escriba. Antes
+// que `/:id`, o «supervision» se leería como un id.
+router.get('/supervision', puede('tutores.supervisar'), ctrl.supervisionLista);
+router.get('/supervision/:id/mi-campus', puede('tutores.supervisar'), ctrl.supervisionMiCampus);
+router.get('/supervision/:id/tareas', puede('tutores.supervisar'), ctrl.supervisionTareas);
+// Lo que redacta en Moodle (CRM#1026): con la misma condición que la ficha, aún sin aprobar.
+// Siempre montadas; con redactorasMoodleActivo() apagado, 404 en cada petición (CRM#1276).
+router.get('/supervision/:id/redaccion-moodle', soloConModulo(redactorasMoodleActivo), puede('tutores.supervisar'), ctrl.supervisionRedaccion);
 
 // El buscador (Ctrl K, #591). Antes que `/:id`, o «buscar» se leería como un id.
 router.get('/buscar', puede('tutores.gestionar'), ctrl.buscar);
@@ -89,11 +106,13 @@ router.post('/:id/campus/:projectId/desvincular', puede('tutores.gestionar'), ct
 // Su correo del CRM no es el de Moodle: buscar su cuenta y vincularla a mano.
 router.get('/:id/campus/:projectId/buscar-cuenta', puede('tutores.gestionar'), ctrl.buscarCuentaMoodle);
 router.post('/:id/campus/:projectId/vincular', puede('tutores.gestionar'), ctrl.vincularCuentaMoodle);
+// Sus cursos de Moodle, campus a campus, con su rol y si cuenta como tutora (#1426). Solo LEE.
+router.get('/:id/cursos-moodle', puede('tutores.cursos_moodle'), cursosMoodle.campusConCursos);
+router.get('/:id/campus/:projectId/cursos-moodle', puede('tutores.cursos_moodle'), cursosMoodle.cursosDelCampus);
 // La redactora en Moodle (#1026): su cuenta y su rol en los cursos que redacta. Solo LEE,
 // pero aún sin aprobar: en producción, 404 salvo REDACTORAS_MOODLE_EN_PRODUCCION=1.
-if (redactorasMoodleActivo()) {
-  router.get('/:id/redaccion-moodle', puede('tutores.gestionar'), ctrl.redaccionMoodle);
-}
+// Siempre montadas; con redactorasMoodleActivo() apagado, 404 en cada petición (CRM#1276).
+router.get('/:id/redaccion-moodle', soloConModulo(redactorasMoodleActivo), puede('tutores.gestionar'), ctrl.redaccionMoodle);
 router.post('/:id/empresas', puede('tutores.gestionar'), ctrl.asignarEmpresa);
 router.delete('/:id/empresas/:issuerId', puede('tutores.gestionar'), ctrl.quitarEmpresa);
 router.patch('/:id/disponible', puede('tutores.gestionar'), ctrl.cambiarDisponible);

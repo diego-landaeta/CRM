@@ -16,6 +16,7 @@ import { toast } from '@/shared/hooks/useToast';
 import { avisoDeLoQueFalta, numerosMalEscritos, type Falta } from '@/shared/lib/loQueFalta';
 import { useEscapeKey } from '@/shared/hooks/useDialogA11y';
 import VentaYaExisteAviso, { ventaYaExistente, type VentaExistente } from './VentaYaExisteAviso';
+import LinkDePagoUsado from './LinkDePagoUsado';
 import usePermission from '@/shared/hooks/usePermission';
 import { useLinksPagoEncendidos } from '@/shared/lib/linksPago';
 import { crearLink, generarPlan } from '@/modules/links-pago/api/linksPago.api';
@@ -25,6 +26,13 @@ import AvisoComoSeCobra from '@/modules/links-pago/components/AvisoComoSeCobra';
 import type { DatosDelAviso } from '@/modules/links-pago/lib/avisoCuotas';
 import { useRecordatoriosLinks } from '@/shared/lib/recordatoriosLinks';
 import EmitirFacturaCobro, { AvisoCobroEnCola, QueEsCadaUna } from '@/modules/invoices/components/EmitirFacturaCobro';
+// «Enviar factura automáticamente: Sí / No» y «Enviar a este correo» (#764, 24/11).
+import EnvioFacturaCampos from '@/modules/factura-automatica/components/EnvioFacturaCampos';
+import { useEnvioFacturaAlta } from '@/modules/factura-automatica/hooks/useEnvioFacturaAlta';
+import DatosFiscalesVenta, { DATOS_FISCALES_VACIOS, aDatosFiscales, deLaFicha as fiscalesDeLaFicha, errorDelNif, type DatosFiscalesEnVenta } from '@/modules/factura-automatica/components/DatosFiscalesVenta';
+import { useModoPorEnviar } from '@/modules/factura-automatica/hooks/useFacturaAutomatica';
+import { useFacturaAutomaticaActiva } from '@/modules/factura-automatica/hooks/useFacturaAutomatica';
+import { NUMERO_LO_DA_EL_CRM } from '@/modules/invoices/lib/numeroLoDaElCrm';
 
 const FiscalDataDialog = lazy(() => import('@/modules/invoices/components/FiscalDataDialog'));
 const EmitirBorradorDialog = lazy(() => import('@/modules/invoices/components/EmitirBorradorDialog'));
@@ -268,6 +276,20 @@ function FormularioConversion({ open, onClose, lead, projectId, onCreated, produ
   useEffect(() => () => {
     if (copiedTimeoutRef.current) clearTimeout(copiedTimeoutRef.current);
   }, []);
+  // El correo de la ficha, para «Enviar a este correo» (#764, 24/11). Solo con
+  // la factura automática encendida: apagada, no se pregunta nada.
+  const facturaAuto = useFacturaAutomaticaActiva();
+  const [emailFicha, setEmailFicha] = useState<string | null | undefined>(undefined);
+  // Los datos de la persona para la factura (25/11): de la ficha, o los carga la gestora.
+  const porEnviar = useModoPorEnviar();
+  const [fiscales, setFiscales] = useState<DatosFiscalesEnVenta>(DATOS_FISCALES_VACIOS);
+  useEffect(() => {
+    if (facturaAuto !== true || !lead?.id) return;
+    client.get<{ email?: string | null } & Record<string, unknown>>(`/leads/${lead.id}`)
+      .then((r) => { setEmailFicha(r?.data?.email || null); setFiscales(fiscalesDeLaFicha(r?.data)); })
+      .catch(() => setEmailFicha(null));
+  }, [facturaAuto, lead?.id]);
+  const envioFactura = useEnvioFacturaAlta(emailFicha, { sinCorreoVale: true });
   // Al cerrar, resetea el paso de documento para que una próxima apertura arranque limpia.
   useEffect(() => {
     if (!open) { setDocPhase('idle'); setCreated(null); setEmitInv(null); setVentaExistente(null); setIntentado(false); notifiedRef.current = false; }
@@ -294,32 +316,46 @@ function FormularioConversion({ open, onClose, lead, projectId, onCreated, produ
   // Del catálogo o escrito a mano: si el nombre es el de un producto, se enlaza
   // y se trae su precio (antes lo hacía la lista del navegador, #106).
   const elegirProducto = (idx: number, v: string) => {
-    const matched = products.find((p: any) => p.nombre === v);
+    const matched = formaciones.find((p: any) => p.nombre === v);
     setItems(items.map((x, i) => i === idx ? { ...x, descripcion: v, product_id: matched?.id || null, precio_unitario: matched?.precio ? String(matched.precio) : x.precio_unitario } : x));
   };
   const useMultiItem = items.length > 0;
+
+  // ADICIONALES (CRM#1298, Diego 30/11): la Apostilla de La Haya, si el campus
+  // la tiene en su catálogo. Es otro ítem de la venta: suma al total, sin el
+  // descuento de la formación, y sale como línea aparte en la factura. Su
+  // precio por defecto es el del catálogo (Productos) y aquí se puede cambiar.
+  // No es una formación: no sale en los desplegables del curso.
+  const productoApostilla = useMemo(() => products.find((p: any) => p.servicio === 'apostilla') as any, [products]);
+  const formaciones = useMemo(() => products.filter((p: any) => !p.servicio), [products]);
+  const [apostilla, setApostilla] = useState<{ on: boolean; precio: string }>({ on: false, precio: '' });
+  const importeApostilla = apostilla.on && productoApostilla ? Number(apostilla.precio || 0) : 0;
 
   // Desglose central: subtotal bruto → descuento → base → IVA → total.
   // En modo simple el bruto es form.importe_total (lo que ingresa el usuario);
   // en multi-item es la suma de los items.
   const calc = useMemo(() => {
-    const bruto = useMultiItem
+    const brutoFormacion = useMultiItem
       ? items.reduce((s, it) => s + Number(it.cantidad || 1) * Number(it.precio_unitario || 0), 0)
       : Number(form.importe_total || 0);
+    // El descuento, solo sobre la formación; el adicional va entero (como el servidor).
     let desc = 0;
-    if (form.descuento_tipo === 'pct') desc = bruto * Number(form.descuento_valor || 0) / 100;
-    else if (form.descuento_tipo === 'monto') desc = Math.min(Number(form.descuento_valor || 0), bruto);
-    const neto = Math.max(0, bruto - desc);
+    if (form.descuento_tipo === 'pct') desc = brutoFormacion * Number(form.descuento_valor || 0) / 100;
+    else if (form.descuento_tipo === 'monto') desc = Math.min(Number(form.descuento_valor || 0), brutoFormacion);
+    const bruto = brutoFormacion + importeApostilla;
+    const neto = Math.max(0, brutoFormacion - desc) + importeApostilla;
     const ivaPct = Number(form.iva_pct || 0);
     let base: number, iva: number, total: number;
     if (form.iva_exento) { base = neto; iva = 0; total = neto; }
     else if (form.iva_incluido) { total = neto; base = neto / (1 + ivaPct / 100); iva = total - base; }
     else { base = neto; iva = base * ivaPct / 100; total = base + iva; }
     return {
-      bruto: Number(bruto.toFixed(2)), desc: Number(desc.toFixed(2)), neto: Number(neto.toFixed(2)),
+      bruto: Number(bruto.toFixed(2)), brutoFormacion: Number(brutoFormacion.toFixed(2)),
+      adicional: Number(importeApostilla.toFixed(2)),
+      desc: Number(desc.toFixed(2)), neto: Number(neto.toFixed(2)),
       base: Number(base.toFixed(2)), iva: Number(iva.toFixed(2)), total: Number(total.toFixed(2)),
     };
-  }, [useMultiItem, items, form.importe_total, form.descuento_tipo, form.descuento_valor, form.iva_pct, form.iva_incluido, form.iva_exento]);
+  }, [useMultiItem, items, form.importe_total, form.descuento_tipo, form.descuento_valor, form.iva_pct, form.iva_incluido, form.iva_exento, importeApostilla]);
 
   // Producto seleccionado por nombre exacto (CRM-140) — para mostrar sus enlaces de pago
   const selectedProduct = useMemo(
@@ -579,6 +615,10 @@ function FormularioConversion({ open, onClose, lead, projectId, onCreated, produ
       }
       const d = dinero(form.importe_total, 'Precio base (EUR)'); if (d) return d;
     }
+    if (apostilla.on && productoApostilla) {
+      if (!(num(apostilla.precio) > 0)) return { title: 'Falta el precio de la apostilla', description: 'Pon su precio en «Adicionales» o quita la casilla.' };
+      const d = dinero(apostilla.precio, 'Precio de la apostilla'); if (d) return d;
+    }
     for (const [i, it] of items.entries()) {
       if (num(it.cantidad) < 1) return { title: 'Cantidad no válida', description: `En el producto ${i + 1}, la cantidad tiene que ser 1 o más.` };
       if (num(it.precio_unitario) < 0) return { title: 'Precio no válido', description: `En el producto ${i + 1}, el precio no puede ser negativo.` };
@@ -679,7 +719,8 @@ function FormularioConversion({ open, onClose, lead, projectId, onCreated, produ
       return;
     }
     if (preguntaStripe && inicialStripe === 'si' && !(Number(form.importe_pagado) > 0)) {
-      toast({ title: 'Falta lo que pagó de inicial', description: 'Escríbelo en «Pago recibido hoy»: la inicial que ya pagó con Stripe.', variant: 'destructive' });
+      toast({ title: 'Falta lo que pagó por Stripe', description: 'Escríbelo en «¿Cuánto pagó ya por Stripe?» o pulsa «Lo pagó todo».', variant: 'destructive' });
+      document.getElementById('venta-stripe-inicial-importe')?.focus();
       return;
     }
     if (preguntaLink && usarLink === null) {
@@ -692,10 +733,25 @@ function FormularioConversion({ open, onClose, lead, projectId, onCreated, produ
       toast({ title: 'Falta decir cómo paga la inicial', description: 'Con el link de pago, ya pagada con otro link o por transferencia.', variant: 'destructive' });
       return;
     }
+    const faltaEnvio = envioFactura.falta();
+    if (faltaEnvio) { toast({ ...faltaEnvio, variant: 'destructive' }); return; }
+    // «Por enviar» (ISEIE): con cobro, la factura sale con estos datos y administración la verifica.
+    // Un NIF de relleno o con la letra mal no se guarda (CRM#1396). Solo si van
+    // los datos de la persona (con la factura automática encendida).
+    const nifMal = facturaAuto === true ? errorDelNif(fiscales) : null;
+    if (nifMal) {
+      toast({ title: 'Revisa el documento de la persona', description: nifMal, variant: 'destructive' });
+      return;
+    }
+    // Sin los datos fiscales (DNI, dirección…) el cobro se carga igual (Diego,
+    // 09/12/2026): la factura se emite y pide «Completar datos» antes de salir.
     if (!pagoMode) {
       toast({ title: 'Falta decir si ha pagado', description: 'Elige «Sin pago», «Parcial» o «Pagó TODO». La forma de pago sola no registra el cobro.', variant: 'destructive' });
       return;
     }
+    const lineaApostilla = apostilla.on && productoApostilla
+      ? [{ product_id: productoApostilla.id, descripcion: productoApostilla.nombre, cantidad: 1, precio_unitario: importeApostilla }]
+      : [];
     const payload = {
       lead_id: lead.id,
       project_id: projectId,
@@ -717,18 +773,29 @@ function FormularioConversion({ open, onClose, lead, projectId, onCreated, produ
       fecha_conversion: form.fecha_conversion,
       fecha_inicio: form.fecha_inicio || null,
       notas_pago: form.notas_pago || null,
-      items: useMultiItem ? items.map(it => ({
+      // Con la apostilla (CRM#1298) la venta va por líneas: la formación y la
+      // apostilla, cada una con su precio.
+      items: useMultiItem ? [...items.map(it => ({
         product_id: it.product_id,
         descripcion: it.descripcion,
         cantidad: it.cantidad,
         precio_unitario: Number(it.precio_unitario || 0),
-      })) : undefined,
+      })), ...lineaApostilla] : (lineaApostilla.length ? [{
+        product_id: selectedProduct?.id ?? null,
+        descripcion: form.producto_contratado,
+        cantidad: 1,
+        precio_unitario: Number(form.importe_total || 0),
+      }, ...lineaApostilla] : undefined),
       iva_pct: form.iva_exento ? 0 : Number(form.iva_pct || 21),
       iva_incluido: form.iva_incluido && !form.iva_exento,
       iva_exento: form.iva_exento,
       descuento_tipo: form.descuento_tipo,
       descuento_valor: form.descuento_tipo === 'none' ? 0 : Number(form.descuento_valor || 0),
       subtotal_bruto: calc.bruto,
+      // Sin la factura automática encendida, no va (undefined).
+      envio_factura: envioFactura.cuerpo(),
+      // Los datos de la persona: a la ficha, antes del primer cobro (25/11).
+      datos_fiscales: facturaAuto === true ? aDatosFiscales(fiscales) : undefined,
     } as any;
     setSaving(true);
     try {
@@ -763,6 +830,15 @@ function FormularioConversion({ open, onClose, lead, projectId, onCreated, produ
 
   async function despuesDeCrear(res: Awaited<ReturnType<typeof conversionsApi.create>>) {
     if (res.success && res.data) {
+      // «Link de pago usado» (CRM#1107): si el cobro de Stripe se unió o por qué no.
+      const cargo = (res.data as Conversion & { cargo_inicial?: { estado: string; mensaje: string } }).cargo_inicial;
+      if (cargo?.mensaje) {
+        toast({
+          title: cargo.estado === 'unido' || cargo.estado === 'ya_unido' ? 'Cobro de Stripe unido a la venta' : 'El cobro de Stripe no se ha unido',
+          description: cargo.mensaje,
+          ...(cargo.estado === 'unido' || cargo.estado === 'ya_unido' ? {} : { variant: 'destructive' as const }),
+        });
+      }
       // Si es fraccionado, genera las cuotas custom
       if (form.metodo_pago === 'fraccionado' && installments.length >= 1) {
         try {
@@ -888,8 +964,7 @@ function FormularioConversion({ open, onClose, lead, projectId, onCreated, produ
                       className={`${inputClass} tabular-nums bg-muted/40`} />
                   </Field>
                   <p className="mt-1.5 px-1 text-secundario text-warning-soft-foreground">
-                    ⚠ Comprueba la numeración en el Excel de facturación primero. Si hay discrepancia,
-                    contacta con soporte; y si hace falta, genera la factura manualmente y avisa.
+                    ⚠ {NUMERO_LO_DA_EL_CRM}
                   </p>
                 </div>
               ) : null}
@@ -984,11 +1059,11 @@ function FormularioConversion({ open, onClose, lead, projectId, onCreated, produ
                       <Select<string>
                         // Un nombre escrito a mano no está en el catálogo: el
                         // desplegable vuelve a «Seleccionar…» en vez de quedarse en blanco.
-                        value={products.some(p => p.nombre === form.producto_contratado) ? form.producto_contratado : ''}
+                        value={formaciones.some((p: any) => p.nombre === form.producto_contratado) ? form.producto_contratado : ''}
                         onChange={(v) => update('producto_contratado', v)}
                         options={[
                           { value: '', label: 'Seleccionar o escribir abajo' },
-                          ...products.map(p => ({ value: p.nombre, label: p.nombre })),
+                          ...formaciones.map((p: any) => ({ value: p.nombre, label: p.nombre })),
                         ]}
                         ariaLabel="Producto contratado"
                       />
@@ -1025,11 +1100,11 @@ function FormularioConversion({ open, onClose, lead, projectId, onCreated, produ
                   <div key={idx} className="space-y-1.5">
                     {products.length > 0 && (
                       <Select<string>
-                        value={products.some((p: any) => p.nombre === it.descripcion) ? it.descripcion : ''}
+                        value={formaciones.some((p: any) => p.nombre === it.descripcion) ? it.descripcion : ''}
                         onChange={(v) => elegirProducto(idx, v)}
                         options={[
                           { value: '', label: 'Seleccionar o escribir abajo' },
-                          ...products.map((p: any) => ({ value: p.nombre, label: p.nombre })),
+                          ...formaciones.map((p: any) => ({ value: p.nombre, label: p.nombre })),
                         ]}
                         ariaLabel={`Producto ${idx + 1} del catálogo`}
                       />
@@ -1062,6 +1137,37 @@ function FormularioConversion({ open, onClose, lead, projectId, onCreated, produ
                 <div className="px-1 text-secundario text-muted-foreground">
                   Subtotal: {items.reduce((s, it) => s + Number(it.cantidad || 1) * Number(it.precio_unitario || 0), 0).toFixed(2)} €
                 </div>
+              </div>
+            )}
+
+            {/* ADICIONALES (CRM#1298): la apostilla, con su precio editable. */}
+            {productoApostilla && (
+              <div className="border border-border rounded-md p-3 space-y-2 bg-muted/20" data-recorrido="venta-adicionales">
+                <p className="px-1 text-tabla uppercase text-muted-foreground">Adicionales</p>
+                <label className="flex items-start gap-2 text-sm cursor-pointer">
+                  <input type="checkbox" className="mt-1"
+                    checked={apostilla.on}
+                    onChange={(e) => setApostilla({
+                      on: e.target.checked,
+                      precio: apostilla.precio || String(Number(productoApostilla.precio) || ''),
+                    })} />
+                  <span>
+                    <span className="font-semibold">{productoApostilla.nombre}</span>
+                    <span className="block text-secundario text-muted-foreground">
+                      Se suma al total de la venta, sin descuento, y sale como línea aparte en la factura.
+                      Al guardar la venta se abre su ficha en «Apostillas».
+                    </span>
+                  </span>
+                </label>
+                {apostilla.on && (
+                  <div className="flex items-center gap-2 pl-6">
+                    <label htmlFor="venta-apostilla-precio" className="text-secundario text-muted-foreground">Precio (€)</label>
+                    <input id="venta-apostilla-precio" autoComplete="off" type="number" step="0.01" min="0"
+                      value={apostilla.precio}
+                      onChange={(e) => setApostilla({ ...apostilla, precio: e.target.value })}
+                      className={`${inputClass} w-32`} />
+                  </div>
+                )}
               </div>
             )}
 
@@ -1134,7 +1240,7 @@ function FormularioConversion({ open, onClose, lead, projectId, onCreated, produ
                 <input autoComplete="off"
                   id="venta-precio-base"
                   type="number" step="0.01" min="0"
-                  value={useMultiItem ? calc.bruto.toFixed(2) : form.importe_total}
+                  value={useMultiItem ? calc.brutoFormacion.toFixed(2) : form.importe_total}
                   onChange={e => update('importe_total', e.target.value)}
                   readOnly={useMultiItem}
                   className={inputClass + (useMultiItem ? ' bg-muted text-muted-foreground cursor-not-allowed' : '')}
@@ -1221,9 +1327,14 @@ function FormularioConversion({ open, onClose, lead, projectId, onCreated, produ
               </div>
             )}
             {/* La inicial ya pagada: su referencia (nº de operación, o el link/cobro de Stripe). */}
-            {hayPago && form.metodo_pago === 'fraccionado' && (
-              <Field label={comoInicial === 'otro_link' && (usarLink === 'si' || inicialStripe === 'si') ? 'El link o el cobro de Stripe de la inicial (opcional)' : 'Referencia del pago inicial (opcional)'}
-                htmlFor="venta-ref-inicial" hint={comoInicial === 'otro_link' && (usarLink === 'si' || inicialStripe === 'si') ? 'Para encontrarlo luego en Stripe.' : 'El nº de operación de la transferencia o del depósito.'}>
+            {/* Ya pagada con otro link o con Stripe: «Link de pago usado» (CRM#1107), que
+                el CRM busca en Stripe y une a esta venta al registrarla. */}
+            {hayPago && form.metodo_pago === 'fraccionado' && comoInicial === 'otro_link' && (usarLink === 'si' || inicialStripe === 'si') && (
+              <LinkDePagoUsado projectId={projectId} importe={pagadoInicial} value={refInicial} onChange={setRefInicial} />
+            )}
+            {hayPago && form.metodo_pago === 'fraccionado' && !(comoInicial === 'otro_link' && (usarLink === 'si' || inicialStripe === 'si')) && (
+              <Field label="Referencia del pago inicial (opcional)"
+                htmlFor="venta-ref-inicial" hint="El nº de operación de la transferencia o del depósito.">
                 <input id="venta-ref-inicial" autoComplete="off" value={refInicial} onChange={(e) => setRefInicial(e.target.value)} maxLength={120} className={inputClass} />
               </Field>
             )}
@@ -1253,6 +1364,12 @@ function FormularioConversion({ open, onClose, lead, projectId, onCreated, produ
               <div className="flex justify-between text-xs text-muted-foreground">
                 <span>Subtotal</span><span className="tabular-nums">{calc.bruto.toFixed(2)} €</span>
               </div>
+              {calc.adicional > 0 && (
+                <div className="flex justify-between text-xs text-muted-foreground">
+                  <span>Incluye {productoApostilla?.nombre || 'adicional'} (sin descuento)</span>
+                  <span className="tabular-nums">{calc.adicional.toFixed(2)} €</span>
+                </div>
+              )}
               {calc.desc > 0 && (
                 <div className="flex justify-between text-xs text-success">
                   <span>Descuento {form.descuento_tipo === 'pct' ? `(${form.descuento_valor}%)` : ''}</span>
@@ -1311,7 +1428,21 @@ function FormularioConversion({ open, onClose, lead, projectId, onCreated, produ
                 )}
                 {inicialStripe === 'si' && (
                   <>
-                    <p className="text-[11px] text-muted-foreground">Escribe en «Pago recibido hoy» cuánto pagó; no se le vuelve a cobrar.</p>
+                    {/* El importe, aquí mismo: arriba quedaba fuera de la vista y la
+                        venta no se guardaba («Falta lo que pagó de inicial», 09/12). */}
+                    <label htmlFor="venta-stripe-inicial-importe" className="block text-[11px] text-muted-foreground">¿Cuánto pagó ya por Stripe? No se le vuelve a cobrar.</label>
+                    <div className="flex gap-2">
+                      <input id="venta-stripe-inicial-importe" autoComplete="off" type="number" step="0.01" min="0"
+                        value={Number(form.importe_pagado) > 0 ? form.importe_pagado : ''} onChange={e => update('importe_pagado', e.target.value)}
+                        placeholder="Importe pagado (€)" className={inputClass + ' flex-1'} />
+                      {calc.total > 0 && (
+                        <button type="button" data-testid="stripe-pago-todo"
+                          onClick={() => { setPagoMode('total'); setInicialStripe(null); update('metodo_pago', 'tarjeta_stripe'); setInstallments([]); setInstallmentsDirty(false); }}
+                          className="h-9 px-3 rounded-md border border-success/40 bg-success-soft text-success-soft-foreground text-xs font-semibold whitespace-nowrap">
+                          Lo pagó todo ({calc.total.toFixed(2)} €)
+                        </button>
+                      )}
+                    </div>
                     <p className="text-xs font-semibold text-foreground pt-1" id="venta-stripe-cuotas-titulo">¿Necesitas enlace de las cuotas?</p>
                     <div className="flex rounded-lg border border-border overflow-hidden text-xs font-semibold" role="group" aria-labelledby="venta-stripe-cuotas-titulo">
                       <button type="button" aria-pressed={usarLink === 'si'} onClick={() => { setUsarLink('si'); setInstallmentsDirty(false); }}
@@ -1520,6 +1651,16 @@ function FormularioConversion({ open, onClose, lead, projectId, onCreated, produ
                   </p>
                 )}
               </div>
+            )}
+
+            {envioFactura.visible && emailFicha !== undefined && (
+              <EnvioFacturaCampos value={envioFactura.envio} onChange={envioFactura.setEnvio}
+                emailFicha={emailFicha} idBase="venta-envio-factura" sinCorreoVale />
+            )}
+
+            {facturaAuto === true && (
+              <DatosFiscalesVenta value={fiscales} onChange={setFiscales} idBase="venta-fiscales"
+                obligatorios={porEnviar === true && hayPago} />
             )}
 
             <Field label="Notas" htmlFor="venta-notas">

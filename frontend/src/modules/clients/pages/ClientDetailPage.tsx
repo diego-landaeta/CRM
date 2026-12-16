@@ -4,10 +4,11 @@
 // que aún están en .jsx con tipos inferidos demasiado estrictos. La
 // migración completa de los componentes UI compartidos es follow-up.
 import { avatarColorFor } from '@/shared/lib/ui';
+import NombreGestora from '@/modules/users/components/NombreGestora';
 
 import { useState, useEffect, useRef, lazy, Suspense } from 'react';
 import type { Lead, Conversion } from '@/shared/types';
-import { useParams, useNavigate, Link } from 'react-router-dom';
+import { useParams, useNavigate, useLocation, Link } from 'react-router-dom';
 import { abrirChatCrm } from '@/shared/lib/abrirChatCrm';
 import { telefonoParaWhatsapp } from '@/shared/lib/telefono';
 import client from '@/shared/api/client';
@@ -28,6 +29,14 @@ import {
 import ChannelBadge from '@/shared/components/ui/ChannelBadge';
 import { useAvanceMoodle } from '../hooks/useAvanceMoodle';
 import AvanceMoodleBloque from '../components/AvanceMoodle';
+import { useSuspensionesMoodle } from '../hooks/useSuspensionesMoodle';
+import SuspensionesMoodleBloque, { EtiquetaSuspendido } from '../components/SuspensionesMoodle';
+// #1135: el diploma (datos pedidos, contestados o emitido).
+import DiplomaDelAlumno from '../components/DiplomaDelAlumno';
+import GenerarDiplomaDelCliente from '@/modules/certifex/components/GenerarDiplomaDelCliente';
+// Apostilla de La Haya (CRM#1130): el bloque sale solo si el cliente tiene alguna.
+import ApostillasBloque from '@/modules/apostillas/components/ApostillasBloque';
+import { usePorQueNo } from '@/shared/lib/faltaPermiso';
 
 const ConversionDialog = lazy(() => import('@/modules/conversions/components/ConversionDialog'));
 const ConversionsTab = lazy(() => import('@/modules/conversions/components/ConversionsTab'));
@@ -98,6 +107,10 @@ function InfoRow({ label, children }) {
 export default function ClientDetailPage() {
   const { id } = useParams();
   const navigate = useNavigate();
+  // La lista de la que se vino, con sus filtros (QA de la #1406); solo si es de
+  // Clientes, y si no, la lista sin filtros como antes.
+  const volverA = (useLocation().state as { volverA?: string } | null)?.volverA;
+  const listaDeVuelta = volverA && /^\/clientes(\?|$)/.test(volverA) ? volverA : '/clientes';
 
   // El chat se abre DENTRO del CRM. Antes este boton lanzaba wa.me en otra
   // pestaña: se salia del CRM, no quedaba registro de que se habia escrito, y
@@ -130,6 +143,8 @@ export default function ClientDetailPage() {
   // Su avance en Moodle (#532). Se pide al abrir la ficha; la pestaña solo sale si el
   // servidor lo tiene encendido (el plugin del CRM aprobado en ese entorno).
   const avance = useAvanceMoodle(id);
+  // Sus suspensiones en Moodle (CRM#531): solo lee el CRM; si está apagado, disponible: false.
+  const suspensiones = useSuspensionesMoodle(id);
 
   // Dos condiciones, y hacen falta las dos: que el rol tenga el permiso, y que
   // el cliente sea suyo. El permiso dice QUE puede hacer; ser el responsable
@@ -138,6 +153,10 @@ export default function ClientDetailPage() {
     && (user?.role === 'admin'
       || user?.role === 'superadmin'
       || lead?.responsable_id === user?.id);
+  // Y si no, por qué (CRM#1341): falta el permiso, o es de otra gestora.
+  const porQueNoDe = usePorQueNo();
+  const porQueNoGestionar = canManage ? null
+    : (porQueNoDe('conversions.edit', 'editar ventas') || 'Es una venta de otra gestora: la gestiona ella o un admin de su campus. Si hay que cambiar algo, pídeselo.');
 
   // Token de request: evita que la respuesta lenta de un cliente anterior pise
   // los datos del cliente actual al navegar rápido entre fichas.
@@ -205,13 +224,15 @@ export default function ClientDetailPage() {
   const totalPendiente = totalFacturado - totalPagado;
   const interacciones = lead.interactions || [];
 
+  // pb-24: el botón flotante de atajos (el rayo, abajo a la derecha) no tapa lo último
+  // de la ficha, sobre todo en el móvil (QA del 25/11/2026). Como en Diplomas y Emisiones.
   return (
-    <div className="space-y-5 pb-8 max-w-[1100px] mx-auto">
+    <div className="space-y-5 pb-24 max-w-[1100px] mx-auto">
 
       {/* Breadcrumb + back */}
       <div className="flex items-center gap-2 text-sm">
         <button
-          onClick={() => navigate('/clientes')}
+          onClick={() => navigate(listaDeVuelta)}
           aria-label="Volver a Clientes"
           className="flex items-center gap-1.5 text-muted-foreground hover:text-foreground transition-colors focus:outline-none focus:ring-2 focus:ring-primary/40 rounded"
         >
@@ -222,20 +243,24 @@ export default function ClientDetailPage() {
         <span className="text-foreground font-medium truncate">{lead.nombre}</span>
       </div>
 
-      {/* Header card */}
-      <div className="bg-card border border-border rounded-xl p-4 flex flex-col sm:flex-row sm:items-center gap-4">
+      {/* Header card. flex-wrap: los datos piden al menos 32rem y, si con los botones
+          no caben en una fila, los botones bajan a la suya en vez de estrujar el nombre
+          (QA del 25/11/2026: a 1280 px el nombre, la etiqueta y «Cliente desde» se
+          partían en varias líneas). En el móvil, avatar, datos y botones, uno debajo de otro. */}
+      <div className="bg-card border border-border rounded-xl p-4 flex flex-wrap items-center gap-4">
         {/* Avatar */}
         <div className={`w-14 h-14 rounded-2xl flex items-center justify-center text-lg font-bold flex-shrink-0 ${avatarColor}`}>
           {initials}
         </div>
 
         {/* Info */}
-        <div className="flex-1 min-w-0">
+        <div className="flex-[1_1_32rem] min-w-0">
           <div className="flex items-center gap-2.5 flex-wrap">
             <h2 className="text-xl font-bold">{lead.nombre}</h2>
             <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-bold bg-success-soft text-success-soft-foreground">
               <CheckCircle size={11} weight="fill" /> Cliente
             </span>
+            <EtiquetaSuspendido datos={suspensiones.datos} />
             {lead.origen && <ChannelBadge channel={lead.origen} />}
           </div>
           <div className="flex flex-wrap gap-x-4 gap-y-1 mt-1.5 text-sm text-muted-foreground">
@@ -243,7 +268,7 @@ export default function ClientDetailPage() {
             {lead.telefono && <span>{lead.telefono}</span>}
             {lead.responsable_nombre && (
               <span className="flex items-center gap-1">
-                <User size={12} /> {lead.responsable_nombre}
+                <User size={12} /> {lead.responsable_id ? <NombreGestora id={lead.responsable_id} nombre={lead.responsable_nombre} /> : lead.responsable_nombre}
               </span>
             )}
           </div>
@@ -254,7 +279,7 @@ export default function ClientDetailPage() {
         </div>
 
         {/* Actions */}
-        <div className="flex items-center gap-2 flex-shrink-0">
+        <div className="flex flex-wrap items-center gap-2">
           {waPhone && (
             <button type="button" onClick={abrirChatAqui} aria-label="Abrir el chat en el CRM"
               className="h-9 px-3 rounded-lg border border-border bg-card hover:bg-success-soft text-muted-foreground hover:text-success-soft-foreground transition-colors flex items-center gap-2 text-sm font-medium focus:outline-none focus:ring-2 focus:ring-primary/40">
@@ -281,7 +306,7 @@ export default function ClientDetailPage() {
             <button
               onClick={() => setEditOpen(true)}
               aria-label="Editar datos del cliente"
-              title="Editar nombre, email, teléfono, notas, campos custom"
+              title="Editar nombre, email, teléfono, notas y campos personalizados"
               className="h-9 px-3 rounded-lg border border-border bg-card hover:bg-muted transition-colors text-muted-foreground hover:text-foreground flex items-center gap-1.5 text-sm font-medium focus:outline-none focus:ring-2 focus:ring-primary/40"
             >
               <PencilSimple size={14} weight="regular" />
@@ -346,7 +371,7 @@ export default function ClientDetailPage() {
                 // prospecto.
                 { id: 'compras', label: `Compras y cobros${conversions.length > 0 ? ` (${conversions.length})` : ''}`, icon: ShoppingCart },
                 { id: 'interacciones', label: `Interacciones${interacciones.length > 0 ? ` (${interacciones.length})` : ''}`, icon: ChatCircleDots },
-                ...(avance.datos?.disponible ? [{ id: 'campus', label: 'Campus', icon: GraduationCap }] : []),
+                ...(avance.datos?.disponible || suspensiones.datos?.disponible ? [{ id: 'campus', label: suspensiones.datos?.suspendido ? 'Campus · suspensión' : 'Campus', icon: GraduationCap }] : []),
               ].map(t => {
                 const Icon = t.icon;
                 return (
@@ -375,16 +400,24 @@ export default function ClientDetailPage() {
                     lead={lead}
                     projectId={lead?.project_id || activeProject?.id}
                     canManage={canManage}
+                    porQueNo={porQueNoGestionar}
+                    porQueNoBorrar={porQueNoDe('conversions.delete', 'borrar ventas')}
                   />
                 </Suspense>
               )}
               {tab === 'campus' && (
-                <AvanceMoodleBloque
-                  datos={avance.datos}
-                  cargando={avance.cargando}
-                  error={avance.error}
-                  onActualizar={avance.actualizar}
-                />
+                <div className="space-y-4">
+                  {/* Arriba, si está suspendido y por qué (CRM#531); debajo, su avance (#532). */}
+                  <SuspensionesMoodleBloque datos={suspensiones.datos} cargando={suspensiones.cargando} error={suspensiones.error} />
+                  {avance.datos?.disponible !== false && (
+                    <AvanceMoodleBloque
+                      datos={avance.datos}
+                      cargando={avance.cargando}
+                      error={avance.error}
+                      onActualizar={avance.actualizar}
+                    />
+                  )}
+                </div>
               )}
               {tab === 'interacciones' && (
                 <div>
@@ -441,6 +474,10 @@ export default function ClientDetailPage() {
         {/* ── Columna derecha (1/3) ── */}
         <div className="space-y-4">
 
+          <DiplomaDelAlumno leadId={lead?.id} />
+          {/* Campus sin Moodle (Academia IA): el diploma se genera desde aquí (Diego, 10/12/2026). */}
+          <GenerarDiplomaDelCliente lead={lead as any} ventas={conversions} />
+
           {/* Datos de contacto */}
           <div className="bg-card border border-border rounded-xl p-4 space-y-3">
             <h3 className="text-sm font-bold text-foreground">Datos de contacto</h3>
@@ -467,12 +504,15 @@ export default function ClientDetailPage() {
               <div className="pt-3">
                 <InfoRow label="Responsable">
                   {lead.responsable_nombre
-                    ? <span className="flex items-center gap-1.5"><User size={13} className="text-muted-foreground" />{lead.responsable_nombre}</span>
+                    ? <span className="flex items-center gap-1.5"><User size={13} className="text-muted-foreground" />{lead.responsable_id ? <NombreGestora id={lead.responsable_id} nombre={lead.responsable_nombre} /> : lead.responsable_nombre}</span>
                     : <span className="text-muted-foreground">Sin asignar</span>}
                 </InfoRow>
               </div>
             </div>
           </div>
+
+          {/* Su Apostilla de La Haya (CRM#1130): paso, si está pagada y cuánto lleva. */}
+          <ApostillasBloque leadId={lead.id} />
 
           {/* Datos fiscales del cliente (se rellenan al completar una factura y
               quedan globales; sirven para futuras facturas). */}

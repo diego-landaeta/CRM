@@ -14,8 +14,11 @@ import {
 } from './conversion.validation.js';
 import { METODOS_QUE_DISPARAN } from '../webhooks-salientes/webhooks-salientes.validation.js';
 import { AppError } from '../../shared/utils/AppError.js';
+import { exigirNifEscrito } from '../../shared/utils/nifCliente.js';
+import { z } from 'zod';
+import { documentoAlCobrar, documentosDeLasCuotas } from './documento-del-cobro.js';
 import { proyectosDelAmbito } from '../../shared/utils/ambito.js';
-import { opcionDeCompartidas } from './compartidas.js';
+import { leerCompartidas } from './compartidas.js';
 import { alcanceComercial, acotarAlAlcance, enElAlcance } from '../../shared/utils/roles.js';
 import { campusParaRecortar } from '../../shared/utils/ambito.js';
 import { posiblesRepetidas as gruposRepetidos } from './venta-repetida.js';
@@ -25,11 +28,39 @@ export async function create(req, res, next) {
   try {
     const parsed = createConversionSchema.safeParse(req.body);
     if (!parsed.success) throw new AppError(parsed.error.errors[0].message, 400, 'VALIDATION_ERROR');
+    // «Enviar factura automáticamente»: solo quien tiene `facturas.envio_auto` (25/11).
+    const { quitarSiNoPuede } = await import('../factura-automatica/factura-automatica.envio.js');
+    await quitarSiNoPuede(req, parsed.data);
     // Con curso de Moodle, sin fecha de inicio no se cierra la venta (#767, #1036).
     await exigirFechaSiTieneCurso(parsed.data);
+    // El NIF que escribe la gestora en «Datos de la persona» (CRM#1396).
+    exigirNifEscrito(parsed.data.datos_fiscales?.nif, undefined, parsed.data.datos_fiscales?.pais);
     const conversion = await conversionService.create(parsed.data, req.user.userId);
-    res.status(201).json({ success: true, data: conversion });
+    const cargo_inicial = await unirLaInicialDeStripe(req, parsed.data, conversion);
+    res.status(201).json({ success: true, data: cargo_inicial ? { ...conversion, cargo_inicial } : conversion });
   } catch (err) { next(err); }
+}
+
+/*
+  «LINK DE PAGO USADO» (CRM#1107): la inicial ya se pagó con otro link o con
+  Stripe y la gestora pegó el link (buy.stripe.com/…, plink_, cs_, pi_ o ch_). El
+  cargo se busca en Stripe y se une a ESTE pago inicial, sin crear otro cobro. Si
+  no se puede, la referencia queda como estaba y se dice por qué. La venta ya está
+  creada: esto nunca la tumba.
+*/
+async function unirLaInicialDeStripe(req, data, conversion) {
+  if (!conversion?._initial_payment_id || !data.referencia_pago_inicial) return null;
+  const { leerReferencia, unirCargoDeLaReferencia } = await import('../links-pago/links-pago.referencia.js');
+  const ref = leerReferencia(data.referencia_pago_inicial);
+  // Una dirección que no es de Stripe solo se busca si la inicial se pagó con Stripe.
+  if (!ref || (ref.tipo === 'url' && !ref.deStripe && data.metodo_pago_inicial !== 'tarjeta_stripe')) return null;
+  const { tienePermiso } = await import('../../shared/middleware/permissions.js');
+  if (!(await tienePermiso(req, 'links_pago.crear'))) return null;
+  return unirCargoDeLaReferencia({
+    projectId: Number(conversion.project_id), referencia: data.referencia_pago_inicial,
+    importe: Number(conversion._initial_payment_importe), conversionId: Number(conversion.id),
+    conversionPaymentId: Number(conversion._initial_payment_id), userId: Number(req.user.userId),
+  });
 }
 
 // GET /api/conversions/productos-con-curso?projectId=
@@ -121,8 +152,8 @@ export async function cuotas(req, res, next) {
 
     const data = await conversionModel.cuotasDelPeriodo({
       ...(await proyectosDelAmbito(req)), from, to, responsableId,
-      // #163: el mismo «Reparto» que la lista. Solo vale 'solo' o 'enteras'.
-      compartidas: opcionDeCompartidas(req.query.compartidas),
+      // #163: el mismo «Reparto» que la lista. Validado con Zod (#186).
+      compartidas: leerCompartidas(req.query.compartidas),
     });
     res.json({ success: true, data });
   } catch (err) { next(err); }
@@ -146,7 +177,7 @@ export async function filas(req, res, next) {
     const r = await conversionModel.filasDelPeriodo({
       ...(await proyectosDelAmbito(req)), from, to, responsableId,
       producto: req.query.producto ? String(req.query.producto) : null,
-      compartidas: req.query.compartidas || null, page, limit,
+      compartidas: leerCompartidas(req.query.compartidas), page, limit,
     });
     res.json({ success: true, data: r.filas,
       pagination: { total: r.total, page, limit, totalPages: Math.max(1, Math.ceil(r.total / limit)) } });
@@ -210,7 +241,7 @@ export async function removePayment(req, res, next) {
         throw new AppError('Solo puedes borrar pagos de tus propios clientes', 403, 'FORBIDDEN_PAYMENT');
       }
     }
-    const result = await conversionService.removePayment(paymentId);
+    const result = await conversionService.removePayment(paymentId, { userId: req.user?.userId ?? null, ip: req.ip || null });
     res.json({ success: true, data: result });
   } catch (err) { next(err); }
 }
@@ -247,6 +278,36 @@ export async function remove(req, res, next) {
 }
 
 // ===== INSTALLMENTS (CRM-183) =====
+
+// ─── Qué documento sale y cuál tiene cada cuota (CRM#1338) ──────────────────
+const documentoAlCobrarSchema = z.object({
+  importe: z.coerce.number().positive('El importe tiene que ser mayor que 0').max(10000000),
+  fecha: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Fecha AAAA-MM-DD').optional(),
+});
+
+/** GET /:id/documento-al-cobrar?importe&fecha — qué saldrá al guardar un cobro. Solo lee. */
+export async function documentoAlCobrarVenta(req, res, next) {
+  try {
+    const p = documentoAlCobrarSchema.safeParse(req.query || {});
+    if (!p.success) throw new AppError(p.error.issues[0]?.message || 'Datos no válidos', 400, 'VALIDATION_ERROR');
+    const { tienePermiso } = await import('../../shared/middleware/permissions.js');
+    const puedeEmitir = await tienePermiso(req, 'facturas.cola');
+    const data = await documentoAlCobrar(parseInt(req.params.id), { ...p.data, puedeEmitir });
+    if (!data) throw new AppError('Venta no encontrada', 404, 'NOT_FOUND');
+    res.json({ success: true, data });
+  } catch (err) { next(err); }
+}
+
+/** GET /:id/documentos-cuotas — el documento de cada cuota, para la ficha de la venta. */
+export async function documentosCuotasVenta(req, res, next) {
+  try {
+    const { tienePermiso } = await import('../../shared/middleware/permissions.js');
+    const puedeEmitir = await tienePermiso(req, 'facturas.cola');
+    const data = await documentosDeLasCuotas(parseInt(req.params.id), { puedeEmitir });
+    if (!data) throw new AppError('Venta no encontrada', 404, 'NOT_FOUND');
+    res.json({ success: true, data });
+  } catch (err) { next(err); }
+}
 
 export async function listInstallments(req, res, next) {
   try {
@@ -369,7 +430,7 @@ export async function editPaidInstallment(req, res, next) {
 export async function unpayInstallment(req, res, next) {
   try {
     const instId = parseInt(req.params.instId);
-    const r = await installmentsModel.unpay(instId);
+    const r = await conversionService.unpayInstallment(instId, { userId: req.user?.userId ?? null, ip: req.ip || null });
     if (!r) throw new AppError('Cuota no encontrada', 404, 'NOT_FOUND');
     res.json({ success: true, data: r });
   } catch (err) {

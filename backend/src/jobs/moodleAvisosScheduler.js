@@ -29,13 +29,13 @@ export const _reiniciar = () => racha.clear();
 
 /** Lo que se le dice a quien lo lee, por motivo. Siempre con lo que hay que hacer. */
 const QUE_HACER = {
-  token_no_valido: 'El token es inválido o ha caducado. Cámbialo en Conexión → Moodle.',
+  token_no_valido: 'El token es inválido o ha caducado. Cámbialo en Moodle › Cursos y alumnos.',
   sin_respuesta: 'Su Moodle no contesta (caído o sin conexión desde el servidor del CRM). Si dura, revisa el servidor del campus.',
   servicios_web_apagados: 'Los servicios web están desactivados en ese Moodle. Actívalos en Administración del sitio → Servidor → Servicios web.',
-  redireccion: 'La dirección guardada redirige a otra: seguramente falta el https o ha cambiado. Vuelve a conectarlo en Conexión → Moodle.',
+  redireccion: 'La dirección guardada redirige a otra: seguramente falta el https o ha cambiado. Vuelve a conectarlo en Moodle › Cursos y alumnos.',
   http: 'Su Moodle contesta con un error del servidor. Si dura, revisa el servidor del campus.',
-  credencial_ilegible: 'La clave guardada no se puede leer. Vuelve a conectarlo en Conexión → Moodle.',
-  credencial_mal_formada: 'La clave guardada está mal formada. Vuelve a conectarlo en Conexión → Moodle.',
+  credencial_ilegible: 'La clave guardada no se puede leer. Vuelve a conectarlo en Moodle › Cursos y alumnos.',
+  credencial_mal_formada: 'La clave guardada está mal formada. Vuelve a conectarlo en Moodle › Cursos y alumnos.',
 };
 
 async function campusConectados() {
@@ -56,7 +56,10 @@ async function campusConectados() {
   }
 }
 
-/** null si el Moodle responde bien; el código del fallo si no. */
+/** Lo que devuelve `comprobar` cuando no llegó a preguntar (el freno, ocupado): ni bien ni mal. */
+const SIN_DATO = Symbol('sin dato');
+
+/** null si el Moodle responde bien; el código del fallo si no; SIN_DATO si no se preguntó. */
 async function comprobar(cred) {
   if (cred instanceof ErrorMoodle) return cred.codigo;
   try {
@@ -64,6 +67,8 @@ async function comprobar(cred) {
     return null;
   } catch (err) {
     if (!(err instanceof ErrorMoodle)) return 'inesperado';
+    // La llamada no salió (el freno común, lleno; o cancelada): no dice nada del Moodle.
+    if (err.codigo === 'ocupado' || err.codigo === 'cancelada') return SIN_DATO;
     // Que a ESTE token le falte esa función no es que la conexión esté caída.
     return FALLOS_DEL_CAMPUS.includes(err.codigo) ? err.codigo : null;
   }
@@ -96,6 +101,7 @@ export async function vuelta({ destinatarios = null } = {}) {
   const creds = await credencialesMoodle(campus.map((c) => c.id));
   for (const c of campus) {
     const fallo = await comprobar(creds.get(c.id) ?? new ErrorMoodle('credencial_ilegible', 'sin credencial'));
+    if (fallo === SIN_DATO) continue; // la racha se queda como estaba
     if (!fallo) { racha.delete(c.id); continue; }
 
     resumen.fallando += 1;
@@ -109,7 +115,7 @@ export async function vuelta({ destinatarios = null } = {}) {
       targetUserIds: para,
       type: TIPO,
       title: `El Moodle de ${c.nombre} no responde`,
-      message: QUE_HACER[fallo] || 'Su Moodle no responde. Mira Conexión → Moodle.',
+      message: QUE_HACER[fallo] || 'Su Moodle no responde. Mira Moodle › Cursos y alumnos.',
       link_path: `/conexion/moodle/${c.id}`,
       metadata: { campus_id: c.id, motivo: fallo },
     });
@@ -120,11 +126,7 @@ export async function vuelta({ destinatarios = null } = {}) {
 }
 
 export function startMoodleAvisosScheduler() {
-  if (process.env.MOODLE_AVISOS_DISABLED === '1') {
-    logger.info('Avisos del Moodle de los campus desactivados (MOODLE_AVISOS_DISABLED=1)');
-    return;
-  }
   // Como el resto: la primera vuelta espera un ciclo, para que un reinicio no dispare avisos.
-  vigilar('moodle_avisos', 'Moodle de los campus: ¿responde y vale el token?', () => vuelta(), TICK_MS);
+  vigilar('moodle_avisos', 'Moodle de los campus: ¿responde y vale el token?', () => vuelta(), TICK_MS, { apagadaCon: 'MOODLE_AVISOS_DISABLED', cadaCon: 'MOODLE_AVISOS_TICK_MS' });
   logger.info({ tickMs: TICK_MS }, 'Avisos del Moodle de los campus iniciados');
 }

@@ -8,25 +8,25 @@ export const BUNDLES = {
   core: {
     label: 'Core (obligatorio)',
     description: 'Auth, users, projects. Siempre activo.',
-    modules: ['auth', 'users', 'projects', 'credentials', 'field-definitions', 'project-channels', 'permissions', 'connectors', 'webhooks-salientes', 'asignacion', 'messages', 'notifications', 'registro', 'correos', 'novedades', 'mcp', 'certifex', 'tasks', 'soporte', 'incidencias', 'moodle', 'diploma-confirmacion'],
+    modules: ['auth', 'users', 'projects', 'credentials', 'field-definitions', 'project-channels', 'permissions', 'connectors', 'webhooks-salientes', 'asignacion', 'messages', 'notifications', 'registro', 'correos', 'novedades', 'mcp', 'certifex', 'tasks', 'soporte', 'incidencias', 'moodle', 'diploma-confirmacion', 'tareas-programadas'],
     requires: [],
   },
   leads: {
     label: 'Leads / Captacion',
     description: 'Pipeline + audiencias + forms + webhooks',
-    modules: ['leads', 'actividad', 'proceso', 'feedback', 'convocatorias', 'forms', 'webhook-tokens', 'audiences', 'make', 'meta-ads', 'google-analytics', 'widget', 'whatsapp'],
+    modules: ['leads', 'actividad', 'proceso', 'feedback', 'convocatorias', 'forms', 'webhook-tokens', 'audiences', 'make', 'meta-ads', 'google-analytics', 'search-console', 'google-ads', 'widget', 'whatsapp'],
     requires: ['core'],
   },
   comercial: {
     label: 'Comercial / Ventas',
     description: 'Productos + conversiones + comisiones + tutores + matriculas + dossiers',
-    modules: ['products', 'product-categories', 'cursos-pendientes', 'conversions', 'sales', 'commissions', 'tutores', 'consultas', 'matriculas', 'dossiers', 'documents'],
+    modules: ['products', 'product-categories', 'cursos-pendientes', 'conversions', 'sales', 'commissions', 'tutores', 'consultas', 'matriculas', 'apostillas', 'dossiers', 'documents'],
     requires: ['core'],
   },
   accounting: {
     label: 'Contabilidad',
     description: 'Ingresos + egresos + cuentas por cobrar/pagar + integraciones (Stripe/Brevo)',
-    modules: ['accounting', 'expenses', 'accounts-payable', 'integrations', 'stripe-payments', 'invoices', 'facturacion-auditoria', 'conciliacion', 'facturas-colaborador', 'links-pago', 'cobros-externos', 'factura-automatica', 'monitask'],
+    modules: ['accounting', 'expenses', 'accounts-payable', 'integrations', 'stripe-payments', 'invoices', 'facturacion-auditoria', 'conciliacion', 'facturas-colaborador', 'links-pago', 'cobros-externos', 'factura-automatica', 'monitask', 'impagos'],
     requires: ['core'],
   },
   payroll: {

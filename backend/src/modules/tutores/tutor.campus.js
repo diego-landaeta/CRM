@@ -14,6 +14,8 @@
   La matrícula (`tutor_campus`) es lo que dice el Moodle del campus, conectado en
   Integraciones (provider «moodle»): activa, pendiente o baja. Un campus sin
   Moodle conectado no se puede comprobar y se dice así, sin inventar un estado.
+  Con la cuenta activa se cuentan también sus cursos (#1394): si no da clase en
+  ninguno, sale «Sin cursos» en vez de «activa», con lo que hay que hacer.
 
   Quién recibe consultas de un campus (`tutoresQueRecibenConsultas`): tutores
   activos, disponibles («No disponible» = vacaciones o baja, decisión 6) y con la
@@ -25,7 +27,10 @@ import { logger } from '../../shared/utils/logger.js';
 import { AppError } from '../../shared/utils/AppError.js';
 import {
   usuarioPorCorreo, usuarioPor, estadoDeLaMatricula, MoodleError, cuentaDelToken, cuentaDelCampus, cursosDe, matriculadosDe, esRolDeTutora,
+  cursosComoTutora,
 } from '../../shared/services/moodle.client.js';
+import { enEspera, mensajeDeEspera } from '../moodle/moodle.tokenRechazado.js';
+import { rolesDeTutoraDelCampus } from '../../shared/services/moodle.client.js';
 
 // Tutor = rol principal o añadido; el tutor redactor (CRM#708) también. `roles_extra` es un array de ENUM: se pide
 // como texto para poder compararlo.
@@ -60,7 +65,8 @@ export async function campusDelTutor(tutorId) {
      )
      SELECT p.id AS project_id, p.nombre AS campus, uno.via,
             ii.id AS issuer_id, COALESCE(ii.alias, ii.razon_social) AS empresa,
-            tc.estado, tc.comprobado_at, tc.error,
+            tc.estado, tc.comprobado_at, tc.error, tc.admin_sitio_excepcion_at, tc.admin_sitio_permitida,
+            tc.cursos_tutora, tc.cursos_matriculada, tc.cursos_contados_at,
             (pi.id IS NOT NULL AND pi.active AND pi.encrypted_value IS NOT NULL) AS campus_conectado
        FROM uno
        JOIN projects p ON p.id = uno.project_id
@@ -80,8 +86,32 @@ export async function campusDelTutor(tutorId) {
     estado: r.estado || null,         // null = sin comprobar
     comprobado_at: r.comprobado_at || null,
     error: r.error || null,
+    // Enlazada con la cuenta de administración del sitio, como excepción confirmada:
+    // en ese campus responde y corrige desde Moodle, salvo que el campus la permita.
+    admin_sitio_excepcion: r.admin_sitio_excepcion_at != null,
+    admin_sitio_excepcion_at: r.admin_sitio_excepcion_at || null,
+    // El plugin del campus (1.11.7, #1118) la tiene en «Administradoras que dan clase»: responde
+    // y corrige desde el CRM, en los cursos donde es tutora. Lo de la última comprobación.
+    admin_sitio_permitida: r.admin_sitio_excepcion_at != null && Boolean(r.admin_sitio_permitida),
+    // En cuántos cursos da clase (#1394), de la última vez que se contaron. null = no se sabe.
+    cursos_tutora: numeroONull(r.cursos_tutora),
+    cursos_matriculada: numeroONull(r.cursos_matriculada),
+    cursos_contados_at: r.cursos_contados_at || null,
+    // La cuenta existe y no está suspendida, pero no da clase en ningún curso: no es «activa».
+    sin_cursos: sinCursos(r.estado, r.cursos_tutora),
   }));
 }
+
+const numeroONull = (v) => (v === null || v === undefined ? null : Number(v));
+
+/**
+ * «Sin cursos» (#1394): la cuenta existe y no está suspendida (`activa`), y al contar sus
+ * cursos no tiene ninguno con un rol de tutora. Si no se han podido contar (null), no se dice.
+ */
+export const sinCursos = (estado, cursosTutora) => estado === 'activa' && numeroONull(cursosTutora) === 0;
+
+/** Lo que se le dice a quien gestiona tutores cuando sale «Sin cursos» (#1394). */
+export const AVISO_SIN_CURSOS = 'Tiene cuenta en el campus, pero no da clase en ningún curso: no verá alumnos, dudas ni entregas de ese campus. Matricúlala como profesora en sus cursos de Moodle y pulsa «Comprobar en los campus».';
 
 /** Las empresas enteras del tutor. */
 export async function empresasDelTutor(tutorId) {
@@ -141,21 +171,75 @@ export async function conexionDelCampus(projectId) {
   );
   const r = rows[0];
   if (!r || !r.config_public?.url) return null;
+  // El campus rechazó el token (CRM#1253): hasta que toque reintentar, ni se descifra ni se llama.
+  // Quien recibe esto lo trata como cualquier otro `error` de la conexión.
+  const espera = enEspera(r.config_public);
+  if (espera) return { error: mensajeDeEspera(espera), enEspera: true, projectId: Number(projectId) };
   try {
-    return { url: r.config_public.url, token: decrypt(r.encrypted_value, r.iv, r.auth_tag) };
+    // `projectId` y `rechazo` no son secretos: dejan que `llamar` apunte el rechazo del token y,
+    // al volver a ir bien, retire el aviso (moodle.tokenRechazado.js).
+    // `rolesTutora`: los roles que AÑADE este campus como de tutora (CRM#1393), ya resueltos
+    // (Integraciones › Moodle o, si no hay nada guardado, el `.env`). Los lee `esRolDeTutora`.
+    return {
+      url: r.config_public.url, token: decrypt(r.encrypted_value, r.iv, r.auth_tag),
+      projectId: Number(projectId), rechazo: r.config_public.token_rechazado || null,
+      rolesTutora: rolesDeTutoraDelCampus(r.config_public).roles,
+    };
   } catch (err) {
     logger.warn({ projectId, err: err.message }, 'tutores/campus: el token del Moodle no se puede descifrar');
     return { error: 'El token del campus no se puede descifrar: vuelve a guardarlo en Integraciones.' };
   }
 }
 
+/** Cuánto vale el recuento de sus cursos antes de repetirlo (#1394): cuesta una llamada por curso. */
+export const CURSOS_FRESCOS_MS = Number(process.env.TUTORES_CAMPUS_CURSOS_FRESCA_MS || 10 * 60 * 1000);
+
+/** ¿Toca volver a contar sus cursos? Al pulsar «Comprobar», sin contar aún o si el recuento es viejo. */
+function tocaContar(vinculada, recontar) {
+  if (recontar || !vinculada?.cursos_contados_at) return true;
+  return Date.now() - new Date(vinculada.cursos_contados_at).getTime() > CURSOS_FRESCOS_MS;
+}
+
+/**
+ * Sus cursos en el campus (#1394). Si el servicio del token no tiene las funciones de
+ * matrículas, no se sabe (null) y no es un error de la comprobación; cualquier otro fallo
+ * sube, y quien llama deja todo como estaba.
+ */
+async function contarCursos(conexion, moodleUserId, opciones) {
+  try {
+    return await cursosComoTutora(conexion, moodleUserId, opciones);
+  } catch (err) {
+    if (err instanceof MoodleError && (err.codigo === 'PERMISO' || err.codigo === 'SIN_FUNCION')) {
+      return { matriculada: null, comoTutora: null };
+    }
+    throw err;
+  }
+}
+
+/**
+ * Antes de quitarle «activa» porque el campus dice que su cuenta no está: que el campus
+ * conteste de verdad como un Moodle con este token (#1394). Si no, sube el error y el
+ * estado se queda como estaba.
+ */
+async function confirmarQueContesta(conexion, opciones) {
+  const delToken = await cuentaDelToken(conexion, opciones);
+  if (!delToken.id) {
+    throw new MoodleError('El campus no ha contestado como un Moodle: se deja todo como estaba y se vuelve a mirar en la próxima comprobación.', 'NO_ES_MOODLE');
+  }
+}
+
 /**
  * Pregunta al campus por el tutor y guarda lo que diga.
  *
- * Si el campus no contesta, el estado se queda como estaba y se apunta el error:
- * un campus caído no puede dar de baja a nadie.
+ * Si el campus no contesta (caído, lento, contesta con un error o con algo que no es de
+ * un Moodle), el estado y sus cursos se quedan como estaban y se apunta el error: un
+ * campus caído no puede dar de baja a nadie ni dejarla «Sin cursos» (#1394). Para quitar
+ * «activa» porque su cuenta ya no aparece, primero se confirma que el campus contesta.
+ *
+ * Con la cuenta activa se cuentan además sus cursos (`cursos_*`): cada rato, no cada vez
+ * que se abre su ficha, salvo con `recontar` (el botón «Comprobar en los campus»).
  */
-async function comprobarUno(tutor, projectId, anterior, opciones = {}) {
+async function comprobarUno(tutor, projectId, anterior, { recontar = false, ...opciones } = {}) {
   const conexion = await conexionDelCampus(projectId);
   if (!conexion) return { project_id: projectId, estado: anterior, sin_conectar: true };
   if (conexion.error) {
@@ -167,7 +251,9 @@ async function comprobarUno(tutor, projectId, anterior, opciones = {}) {
     // La tutora puede cambiar su correo del CRM. Si con el correo nuevo sale OTRA cuenta del
     // campus, no se cambia la vinculada: con eso podría escribir y calificar como otro profesor.
     const { rows: [vinculada] } = await query(
-      'SELECT moodle_user_id FROM tutor_campus WHERE tutor_id = $1 AND project_id = $2', [tutor.id, projectId]);
+      `SELECT moodle_user_id, admin_sitio_excepcion_at, cursos_tutora, cursos_contados_at
+         FROM tutor_campus WHERE tutor_id = $1 AND project_id = $2`,
+      [tutor.id, projectId]);
     const yaVinculada = vinculada?.moodle_user_id != null ? Number(vinculada.moodle_user_id) : null;
     if (yaVinculada && usuario?.id && Number(usuario.id) !== yaVinculada) {
       const mensaje = OTRA_CUENTA;
@@ -175,18 +261,54 @@ async function comprobarUno(tutor, projectId, anterior, opciones = {}) {
       await guardarError(tutor.id, projectId, anterior, mensaje);
       return { project_id: projectId, estado: anterior, error: mensaje };
     }
+    // Una cuenta NUEVA por su correo que es la de administración del sitio no se enlaza
+    // sola: solo como excepción confirmada en su ficha (`vincularAMano`). Ya enlazada, la
+    // comprobación de cada hora no la toca ni la deshace.
+    if (!yaVinculada && usuario?.id && await esAdminDelSitio(conexion, usuario.id, opciones)) {
+      const mensaje = ADMIN_SIN_EXCEPCION;
+      await query(
+        `INSERT INTO tutor_campus (tutor_id, project_id, estado, moodle_user_id, comprobado_at, error)
+         VALUES ($1, $2, 'pendiente', NULL, NOW(), $3)
+         ON CONFLICT (tutor_id, project_id) DO UPDATE SET estado = 'pendiente', comprobado_at = NOW(), error = EXCLUDED.error`,
+        [tutor.id, projectId, mensaje]);
+      return { project_id: projectId, estado: 'pendiente', antes: anterior, error: mensaje };
+    }
     // Vinculada a mano (su correo del CRM no es el de Moodle): se mira esa cuenta por su id.
     const cuenta = usuario || (yaVinculada ? await usuarioPor(conexion, 'id', yaVinculada, opciones) : null);
     const estado = estadoDeLaMatricula(cuenta, anterior);
+    // Su cuenta ya no aparece y estaba activa: antes de darla de baja, que el campus conteste.
+    if (!cuenta && anterior === 'activa') await confirmarQueContesta(conexion, opciones);
+    // Sus cursos: solo con la cuenta activa. Si no, se olvidan (no se sabe hasta volver a contar).
+    let cursos = null;
+    if (estado === 'activa' && tocaContar(vinculada, recontar)) cursos = await contarCursos(conexion, cuenta.id, opciones);
+    else if (estado !== 'activa') cursos = { matriculada: null, comoTutora: null, olvidar: true };
     await query(
-      `INSERT INTO tutor_campus (tutor_id, project_id, estado, moodle_user_id, comprobado_at, error)
-       VALUES ($1, $2, $3, $4, NOW(), NULL)
+      `INSERT INTO tutor_campus (tutor_id, project_id, estado, moodle_user_id, comprobado_at, error,
+                                 cursos_tutora, cursos_matriculada, cursos_contados_at)
+       VALUES ($1, $2, $3, $4, NOW(), NULL, $6, $7, CASE WHEN $8::boolean THEN NOW() END)
        ON CONFLICT (tutor_id, project_id) DO UPDATE
          SET estado = EXCLUDED.estado, moodle_user_id = COALESCE(tutor_campus.moodle_user_id, EXCLUDED.moodle_user_id),
-             comprobado_at = NOW(), error = NULL`,
-      [tutor.id, projectId, estado, cuenta?.id || null]
+             comprobado_at = NOW(), error = NULL,
+             cursos_tutora = CASE WHEN $5::boolean THEN EXCLUDED.cursos_tutora ELSE tutor_campus.cursos_tutora END,
+             cursos_matriculada = CASE WHEN $5::boolean THEN EXCLUDED.cursos_matriculada ELSE tutor_campus.cursos_matriculada END,
+             cursos_contados_at = CASE WHEN $5::boolean THEN EXCLUDED.cursos_contados_at ELSE tutor_campus.cursos_contados_at END`,
+      [tutor.id, projectId, estado, cuenta?.id || null,
+        cursos !== null, cursos?.comoTutora ?? null, cursos?.matriculada ?? null, cursos !== null && !cursos.olvidar]
     );
-    return { project_id: projectId, estado, antes: anterior };
+    const cursosTutora = cursos !== null ? (cursos.comoTutora ?? null) : numeroONull(vinculada?.cursos_tutora);
+    // Con la excepción de la cuenta de administración del sitio: lo que dice hoy el campus de
+    // ella (1.11.7). Si cambia su lista «Administradoras que dan clase», aquí se entera.
+    if (yaVinculada && vinculada?.admin_sitio_excepcion_at) {
+      const permitida = await adminPermitida(conexion, yaVinculada, opciones);
+      if (permitida !== null) {
+        await query('UPDATE tutor_campus SET admin_sitio_permitida = $3 WHERE tutor_id = $1 AND project_id = $2',
+          [tutor.id, projectId, permitida]);
+      }
+    }
+    return {
+      project_id: projectId, estado, antes: anterior,
+      cursos_tutora: cursosTutora, sin_cursos: sinCursos(estado, cursosTutora),
+    };
   } catch (err) {
     const mensaje = err instanceof MoodleError ? err.message : 'No se ha podido comprobar en el campus.';
     if (!(err instanceof MoodleError)) logger.warn({ projectId, err: err.message }, 'tutores/campus: fallo al comprobar');
@@ -216,7 +338,60 @@ async function guardarError(tutorId, projectId, anterior, mensaje) {
 /** El error cuando su correo lleva a otra cuenta del campus (el panel ofrece «Vincular de nuevo»). */
 export const OTRA_CUENTA = 'El correo apunta a otra cuenta del campus distinta de la vinculada. Si es correcto, pulsa «Vincular de nuevo».';
 
-/** Los roles de Moodle que son «profesora de un curso» (los mismos que `consultas.alumnos.js`). */
+/**
+ * La cuenta de administración del sitio, como excepción (Diego, 24/11: una tutora que solo
+ * tiene esa cuenta y da clase con ella «es necesario que entre»). Lo que ve quien la enlaza
+ * antes de confirmar, y lo que ve la tutora en ese campus: el plugin del CRM no envía ni
+ * califica como el administrador del sitio (1.10.1), así que responde y corrige en Moodle.
+ */
+export const AVISO_EXCEPCION_ADMIN = 'Es la cuenta de administración del sitio; se enlaza igual porque ella da clase con ella.';
+export const SOLO_DESDE_MOODLE = 'Es la cuenta de administración del sitio: responde y corrige desde Moodle.';
+/** Su correo lleva a la cuenta de administración del sitio: no se enlaza sola. */
+export const ADMIN_SIN_EXCEPCION = 'Su cuenta de este campus es la de administración del sitio y no se enlaza sola. Si da clase con ella, pulsa «Vincular a mano», búscala por su correo y confirma la excepción.';
+
+/**
+ * ¿Esa cuenta del campus es la de administración del sitio? Para la comprobación de cada
+ * hora: si el plugin no lo puede decir (anterior a la 1.10.2) o el campus no contesta, se
+ * sigue como siempre (false) y la comprobación no falla por esto.
+ */
+async function esAdminDelSitio(conexion, moodleUserId, opciones) {
+  try {
+    return Boolean((await cuentaDelCampus(conexion, moodleUserId, opciones))?.esAdministrador);
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * ¿El plugin del campus deja al CRM enviar y calificar como esa administradora del sitio?
+ * (1.11.7, «Administradoras que dan clase», #1118.) true / false, o null si no se puede
+ * saber (el campus no contesta, o su plugin no tiene `local_crm_cuenta`): entonces quien
+ * llama deja lo que había.
+ */
+async function adminPermitida(conexion, moodleUserId, opciones) {
+  try {
+    const datos = await cuentaDelCampus(conexion, moodleUserId, opciones);
+    return datos ? Boolean(datos.esAdministrador && datos.permitida) : null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * ¿En ese campus está enlazada con la cuenta de administración del sitio (excepción) y el
+ * campus no la deja responder ni calificar desde el CRM? Entonces responder y corregir van en
+ * Moodle: el CRM lo dice en vez de intentarlo. Si el campus la tiene en «Administradoras que
+ * dan clase» (plugin 1.11.7, `admin_sitio_permitida`), no: va como cualquier tutora.
+ */
+export async function soloDesdeMoodle(tutorId, projectId) {
+  if (!tutorId || !projectId) return false;
+  const { rows } = await query(
+    `SELECT 1 FROM tutor_campus
+      WHERE tutor_id = $1 AND project_id = $2 AND admin_sitio_excepcion_at IS NOT NULL AND NOT admin_sitio_permitida`,
+    [tutorId, projectId]);
+  return rows.length > 0;
+}
+
 
 /**
  * Que la tutora tenga ese campus (puesto a mano o por su empresa), como lo pone
@@ -245,7 +420,10 @@ const errorDelCampus = (err, porDefecto) => (err instanceof AppError ? err
  * Que esa cuenta se pueda vincular a una tutora en ese campus: que sea profesora
  * (`editingteacher` o `teacher`) de al menos un curso del campus, que no sea la
  * cuenta del token, con la que el propio CRM habla con el campus, y que no sea
- * administradora del sitio aunque dé clase (Diego: «nunca el administrador del sitio»).
+ * administradora del sitio aunque dé clase (Diego: «nunca el administrador del sitio»),
+ * salvo con `excepcionAdmin` (Diego, 24/11): quien gestiona tutores lo confirma en la
+ * ficha. Sin confirmar, el 409 ADMIN_DEL_SITIO lleva la cuenta (`data.cuenta`) y el aviso
+ * para poder confirmarlo; solo si de verdad da clase con ella.
  *
  * El administrador del sitio: la API de Moodle solo dice si lo es la cuenta del token,
  * así que se pregunta al plugin (`local_crm_cuenta`, 1.10.2). Con un plugin anterior no
@@ -253,7 +431,7 @@ const errorDelCampus = (err, porDefecto) => (err instanceof AppError ? err
  * si da clase, se vincula, y el plugin, desde la 1.10.1, no envía ni califica como él)
  * y queda dicho en el log.
  */
-async function exigirCuentaDeProfesora(conexion, cuenta, opciones) {
+async function exigirCuentaDeProfesora(conexion, cuenta, opciones, { excepcionAdmin = false } = {}) {
   const delToken = await cuentaDelToken(conexion, opciones);
   if (delToken.id && delToken.id === Number(cuenta.id)) {
     throw new AppError('Esa es la cuenta con la que el CRM se conecta al campus, no la de una tutora.', 409, 'NO_ES_PROFESORA');
@@ -262,15 +440,33 @@ async function exigirCuentaDeProfesora(conexion, cuenta, opciones) {
   if (!datos) {
     logger.warn({ campus: conexion.url, moodleUserId: Number(cuenta.id) },
       'tutores/campus: el plugin del campus no tiene local_crm_cuenta (anterior a la 1.10.2): no se puede saber si es el administrador del sitio');
-  } else if (datos.esAdministrador) {
-    throw new AppError('Esa cuenta es la del administrador del sitio: no se vincula a una tutora aunque dé clase. Vincula la cuenta con la que ella da clase.', 409, 'ADMIN_DEL_SITIO');
   }
-  // De uno en uno y parando en el primero: lo normal es que lo sea del primer curso.
-  for (const curso of await cursosDe(conexion, cuenta.id, opciones)) {
-    const yo = (await matriculadosDe(conexion, curso.id, opciones)).find((u) => u.id === Number(cuenta.id));
-    if (yo?.roles.some((r) => esRolDeTutora(r))) return;
+  const adminDelSitio = Boolean(datos?.esAdministrador);
+  // Plugin 1.11.7: el campus la tiene en «Administradoras que dan clase» (#1118).
+  const permitida = adminDelSitio && Boolean(datos?.permitida);
+  // Primero, que dé clase con ella: la excepción solo se ofrece a quien da clase.
+  if (!(await daClase(conexion, cuenta.id, opciones))) {
+    throw new AppError('Esa cuenta no es profesora de ningún curso de este campus: solo se vincula la cuenta con la que da clase.', 409, 'NO_ES_PROFESORA');
   }
-  throw new AppError('Esa cuenta no es profesora de ningún curso de este campus: solo se vincula la cuenta con la que da clase.', 409, 'NO_ES_PROFESORA');
+  if (adminDelSitio && !excepcionAdmin) {
+    throw new AppError(
+      'Esa cuenta es la del administrador del sitio: no se vincula a una tutora sin confirmar la excepción en su ficha.',
+      409, 'ADMIN_DEL_SITIO',
+      {
+        cuenta: { id: Number(cuenta.id), nombre: cuenta.nombre ?? null, email: cuenta.email ?? null, suspendido: Boolean(cuenta.suspendido) },
+        aviso: AVISO_EXCEPCION_ADMIN,
+      });
+  }
+  return { adminDelSitio, permitida };
+}
+
+/** ¿Es profesora de algún curso del campus? De uno en uno y parando en el primero: lo normal es que lo sea del primero. */
+async function daClase(conexion, moodleUserId, opciones) {
+  for (const curso of await cursosDe(conexion, moodleUserId, opciones)) {
+    const yo = (await matriculadosDe(conexion, curso.id, opciones)).find((u) => u.id === Number(moodleUserId));
+    if (yo?.roles.some((r) => esRolDeTutora(r, conexion))) return true;
+  }
+  return false;
 }
 
 /**
@@ -282,7 +478,9 @@ async function exigirCuentaDeProfesora(conexion, cuenta, opciones) {
 export async function desvincularCuenta(tutorId, projectId, opciones = {}) {
   await exigirCampusDeLaTutora(tutorId, projectId);
   await query(
-    'UPDATE tutor_campus SET moodle_user_id = NULL, error = NULL WHERE tutor_id = $1 AND project_id = $2',
+    `UPDATE tutor_campus SET moodle_user_id = NULL, error = NULL, admin_sitio_excepcion_at = NULL, admin_sitio_excepcion_por = NULL,
+            admin_sitio_permitida = false, cursos_tutora = NULL, cursos_matriculada = NULL, cursos_contados_at = NULL
+      WHERE tutor_id = $1 AND project_id = $2`,
     [tutorId, projectId]);
   return comprobarTutor(tutorId, { soloProyectos: [Number(projectId)], ...opciones });
 }
@@ -312,29 +510,58 @@ export async function buscarCuentaMoodle(tutorId, projectId, texto, opciones = {
  * Vincula a mano la tutora con esa cuenta de Moodle (la que ha confirmado quien gestiona
  * tutores). La comprobación de cada hora la respeta: busca esa cuenta por su id.
  *
+ * Con `excepcionAdminDelSitio` (lo confirma quien gestiona tutores, viendo el aviso), la
+ * cuenta de administración del sitio se enlaza igual si da clase con ella, y queda anotado
+ * cuándo y quién (`admin_sitio_excepcion_*`) y en el registro. Vincular otra cuenta lo quita.
+ *
  * Solo cambia la fila que ya hay: nunca crea la de un campus que la tutora no tiene.
  */
-export async function vincularAMano(tutorId, projectId, moodleUserId, opciones = {}) {
+export async function vincularAMano(tutorId, projectId, moodleUserId, { excepcionAdminDelSitio = false, porQuien = null, ...opciones } = {}) {
   await exigirCampusDeLaTutora(tutorId, projectId);
   const conexion = await conexionUsable(projectId);
   let cuenta;
+  let adminDelSitio = false;
+  let permitida = false;
   try {
     cuenta = await usuarioPor(conexion, 'id', moodleUserId, opciones);
     if (!cuenta) throw new AppError('Esa cuenta no existe en el campus', 404, 'NOT_FOUND');
-    await exigirCuentaDeProfesora(conexion, cuenta, opciones);
+    ({ adminDelSitio, permitida } = await exigirCuentaDeProfesora(conexion, cuenta, opciones, { excepcionAdmin: excepcionAdminDelSitio === true }));
   } catch (err) {
     throw errorDelCampus(err, 'No se ha podido leer el campus.');
   }
   const { rowCount } = await query(
-    `UPDATE tutor_campus SET estado = $3, moodle_user_id = $4, comprobado_at = NOW(), error = NULL
+    `UPDATE tutor_campus SET estado = $3, moodle_user_id = $4, comprobado_at = NOW(), error = NULL,
+            admin_sitio_excepcion_at = CASE WHEN $5::boolean THEN NOW() ELSE NULL END,
+            admin_sitio_excepcion_por = CASE WHEN $5::boolean THEN $6::int ELSE NULL END,
+            admin_sitio_permitida = $5::boolean AND $7::boolean,
+            cursos_tutora = NULL, cursos_matriculada = NULL, cursos_contados_at = NULL
       WHERE tutor_id = $1 AND project_id = $2`,
-    [tutorId, projectId, estadoDeLaMatricula(cuenta), cuenta.id]);
+    [tutorId, projectId, estadoDeLaMatricula(cuenta), cuenta.id, adminDelSitio, porQuien, permitida]);
   if (!rowCount) {
     // Tiene el campus, pero aún no se ha mirado en él (se le dio sin el Moodle conectado,
     // o el campus no contestó): primero esa comprobación, que es la que crea la fila.
     throw new AppError('Aún no se ha comprobado su matrícula en este campus: pulsa «Comprobar en los campus» y vuelve a vincular.', 409, 'SIN_COMPROBAR');
   }
-  return cuenta;
+  // Otra cuenta, otros cursos (#1394): se cuentan ya. Si el campus no contesta ahora, se
+  // quedan sin contar y los cuenta la próxima comprobación; el vínculo ya está hecho.
+  if (estadoDeLaMatricula(cuenta) === 'activa') {
+    try {
+      const cursos = await contarCursos(conexion, cuenta.id, opciones);
+      await query(
+        `UPDATE tutor_campus SET cursos_tutora = $3, cursos_matriculada = $4, cursos_contados_at = NOW()
+          WHERE tutor_id = $1 AND project_id = $2`,
+        [tutorId, projectId, cursos.comoTutora, cursos.matriculada]);
+    } catch (err) {
+      logger.warn({ tutorId, projectId: Number(projectId), err: err.message }, 'tutores/campus: no se han podido contar sus cursos al vincular');
+    }
+  }
+  if (adminDelSitio) {
+    logger.warn({ tutorId, projectId: Number(projectId), moodleUserId: Number(cuenta.id), porQuien, permitida },
+      permitida
+        ? 'tutores/campus: enlazada con la cuenta de administración del sitio, como excepción confirmada (el campus la permite: responde y corrige desde el CRM)'
+        : 'tutores/campus: enlazada con la cuenta de administración del sitio, como excepción confirmada (responde y corrige desde Moodle)');
+  }
+  return { ...cuenta, adminDelSitio, adminPermitida: permitida };
 }
 
 /**

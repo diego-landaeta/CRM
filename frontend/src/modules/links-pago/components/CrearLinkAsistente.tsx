@@ -20,6 +20,15 @@ import {
   type ConfigLinks, type CuotasDisponibles, type LinkDePago, type ProspectoDelLink, type VentaDelProspecto, type CodigoPromocional,
 } from '../api/linksPago.api';
 import { useWhatsappConectado, enviarPorWhatsapp, copiarMensaje } from './EnviarLink';
+import VentaYaExisteAviso, { ventaYaExistente, type VentaExistente } from '@/modules/conversions/components/VentaYaExisteAviso';
+// «Enviar factura automáticamente: Sí / No» y «Enviar a este correo» (#764, 24/11):
+// pasa a la venta que nazca al pagarlo (o a la venta elegida).
+import EnvioFacturaCampos, { SIN_CORREO_LINK } from '@/modules/factura-automatica/components/EnvioFacturaCampos';
+import { useEnvioFacturaAlta } from '@/modules/factura-automatica/hooks/useEnvioFacturaAlta';
+import { usePorQueNo } from '@/shared/lib/faltaPermiso';
+
+/** Quien lo tiene descuenta sin tope y crea links sin precio con que comparar (lo mismo en el servidor). */
+const PERMISO_SIN_TOPE = 'links_pago.configurar';
 
 /*
   «CREAR LINK DE PAGO», EN UNA PANTALLA (Carlos y Diego, 20/11/2026).
@@ -147,7 +156,17 @@ function diaSiguiente(f: string) {
 export function ajustarFechas(antes: string[], n: number, hoy: string) {
   if (antes.length >= n) return antes.slice(0, n);
   const base = antes.length ? antes[antes.length - 1] : hoy;
-  return [...antes, ...fechasMensuales(base, n - antes.length + 1).slice(1)];
+  // El día de referencia es el mayor de las cuotas que ya hay (o el de hoy), no el de la
+  // última: si una cayó en un mes corto (el 28 de febrero), las siguientes vuelven al 29, 30
+  // o 31 en vez de quedarse en el 28 para siempre (#1282). El mayor, y no el de la primera,
+  // porque la primera también puede caer en febrero (un link creado un 31 de enero).
+  const dia = Math.max(...(antes.length ? antes : [hoy]).map((f) => Number(f.slice(8, 10))));
+  const [a, m] = base.split('-').map(Number);
+  const nuevas = Array.from({ length: n - antes.length }, (_, j) => {
+    const ultimo = new Date(Date.UTC(a, m + j + 1, 0)).getUTCDate();
+    return new Date(Date.UTC(a, m + j, Math.min(dia, ultimo))).toISOString().slice(0, 10);
+  });
+  return [...antes, ...nuevas];
 }
 
 /**
@@ -274,7 +293,9 @@ export default function CrearLinkAsistente({
 }: CrearLinkAsistenteProps) {
   const { can } = usePermission();
   const { activeProject, projects } = useProjectContext();
-  const esAdmin = can('links_pago.configurar');
+  const esAdmin = can(PERMISO_SIN_TOPE);
+  // La frase de «qué permiso falta y quién lo da» (CRM#1341).
+  const porQueNo = usePorQueNo();
   const recordatoriosEncendidos = useRecordatoriosLinks();
 
   // ── «Para un prospecto o una venta concretos» (plegado) ──
@@ -332,6 +353,7 @@ export default function CrearLinkAsistente({
   const [error, setError] = useState<string | null>(null);
   const [hecho, setHecho] = useState<LinkDePago | null>(null);
   const [correoAbierto, setCorreoAbierto] = useState(false);
+  const envioFactura = useEnvioFacturaAlta(prospecto?.lead.email ?? null, { sinCorreoVale: true });
 
   // Buscar prospectos (solo si se abre «para un prospecto» y no viene elegido).
   const idsDeCampus = campusPosibles.map((c) => c.id).join(',');
@@ -511,6 +533,7 @@ export default function CrearLinkAsistente({
 
   // Por qué no se puede crear todavía: siempre escrito, nunca un botón gris mudo.
   const motivos: string[] = [];
+  if (envioFactura.falta()) motivos.push('Confirma el correo de la factura en «Enviar a este correo».');
   if (paraAlguien && consulta && cargandoProspecto) motivos.push('Cargando el prospecto…');
   else if (paraAlguien && !consulta && !campusElegido) motivos.push('Elige el campus, o busca el prospecto.');
   else if (!projectId) motivos.push('Elige el campus.');
@@ -528,15 +551,17 @@ export default function CrearLinkAsistente({
     if (venta && mon === 'EUR' && total > 0 && Math.round(total * 100) > Math.round(venta.pendiente * 100)) {
       motivos.push(`El link no puede pasar de lo pendiente de la venta (${dinero(venta.pendiente)}).`);
     }
+    // Con el nombre del permiso y quién lo da, como el servidor (CRM#1341). Antes:
+    // «solo un admin puede bajar el importe», y la gestora no sabía qué pedir.
     if (!esAdmin && cfg && referencia != null && descuento > cfg.descuento_max_pct) {
       motivos.push(cfg.descuento_max_pct > 0
-        ? `Es un ${descuento} % menos que ${venta ? 'lo pendiente' : 'el catálogo'}; el máximo en este campus es un ${cfg.descuento_max_pct} %.`
-        : `En este campus solo un admin puede bajar el importe de ${venta ? 'lo pendiente' : 'el catálogo'} (${dinero(referencia, mon)}).`);
+        ? `Es un ${descuento} % menos que ${venta ? 'lo pendiente' : 'el catálogo'}; el máximo en este campus es un ${cfg.descuento_max_pct} %. ${porQueNo(PERMISO_SIN_TOPE, 'descontar más')}`
+        : `En este campus no se baja el importe de ${venta ? 'lo pendiente' : 'el catálogo'} (${dinero(referencia, mon)}). ${porQueNo(PERMISO_SIN_TOPE, 'hacer un descuento')}`);
     }
     if (!esAdmin && curso && referencia == null && total > 0) {
       motivos.push(venta
-        ? `Lo pendiente de la venta está en EUR: un link en ${mon} lo tiene que crear un admin.`
-        : `Este curso no tiene precio en el catálogo en ${mon}: el link lo tiene que crear un admin.`);
+        ? `Lo pendiente de la venta está en EUR y no hay con qué comparar un link en ${mon}. ${porQueNo(PERMISO_SIN_TOPE, 'crearlo')}`
+        : `Este curso no tiene precio en el catálogo en ${mon}, así que no hay con qué comparar el importe. ${porQueNo(PERMISO_SIN_TOPE, 'crearlo')}`);
     }
     if (enCuotas) {
       if (!cuotas) motivos.push('Comprobando si este campus admite cuotas…');
@@ -550,14 +575,23 @@ export default function CrearLinkAsistente({
     }
   }
 
-  async function enviar() {
+  /*
+    LA VENTA NACE CON EL LINK (CRM#1107). Desde un prospecto, el servidor crea su
+    venta (o usa la de ese curso que ya tenga la ficha). Si el alumno ya tiene una
+    venta de ese programa, contesta 409 y aquí se pregunta, como al registrar una
+    venta a mano: atar el link a esa venta, o crear otra igualmente (`forzar`).
+  */
+  const [yaTiene, setYaTiene] = useState<VentaExistente | null>(null);
+
+  async function enviar({ forzar = false, aLaVenta = null }: { forzar?: boolean; aLaVenta?: number | null } = {}) {
     if (motivos.length || !curso || !projectId) return;
     setEnviando(true);
     setError(null);
     const leadId = prospecto?.lead.id;
     try {
       const r = await crearLink({
-        ...(venta ? { leadId, conversionId: venta.id } : leadId ? { leadId } : { projectId }),
+        ...(aLaVenta ? { leadId, conversionId: aLaVenta } : venta ? { leadId, conversionId: venta.id } : leadId ? { leadId } : { projectId }),
+        ...(forzar ? { forzar: true } : {}),
         productId: curso.id, importe: total,
         // El precio y el descuento, para que el servidor rehaga la cuenta y los guarde.
         ...(conDescuento ? { precio_original: n, descuento_tipo: descTipo, descuento_valor: dv } : {}),
@@ -567,10 +601,14 @@ export default function CrearLinkAsistente({
         } : { moneda }),
         // CRM#986: solo donde caben (pago único, sin venta y el campus los admite).
         ...(cfg?.codigos_promo && !enCuotas && !venta ? { codigos_promo: codigosPromo } : {}),
+        // Sin la factura automática encendida, no va.
+        ...(envioFactura.cuerpo() ? { envio_factura: envioFactura.cuerpo() } : {}),
       });
-      if (r.data) { setHecho(r.data); onCreado?.(r.data); } else setError('El servidor no ha devuelto el link. Mira la lista de links antes de crear otro.');
+      if (r.data) { setYaTiene(null); setHecho(r.data); onCreado?.(r.data); } else setError('El servidor no ha devuelto el link. Mira la lista de links antes de crear otro.');
     } catch (e) {
-      setError(`No se ha creado el link. ${errorDe(e)}`);
+      const ya = !forzar && !aLaVenta ? ventaYaExistente(e) : null;
+      if (ya) setYaTiene(ya);
+      else { setYaTiene(null); setError(`No se ha creado el link. ${errorDe(e)}`); }
     } finally { setEnviando(false); }
   }
 
@@ -641,10 +679,8 @@ export default function CrearLinkAsistente({
               <p className="text-sm">
                 {resumenHecho} · caduca {cuando(hecho.caduca_el)}
               </p>
-              <p className="text-xs text-muted-foreground">
-                {venta ? `Va a la venta n.º ${venta.id}: al pagarlo, el cobro entra en ella.`
-                  : lead ? `Para ${lead.nombre || `el prospecto ${lead.id}`}: al pagarlo se crea su venta, a tu nombre.`
-                    : 'Sin prospecto: al pagarlo, el CRM busca su ficha por el correo (o la crea), crea la venta a tu nombre y te avisa.'}
+              <p className="text-xs text-muted-foreground" data-testid="link-hecho-venta">
+                {textoDeLaVenta(hecho, venta?.id ?? null, lead ? (lead.nombre || `el prospecto ${lead.id}`) : null)}
               </p>
               <div className="flex gap-2">
                 <input readOnly value={hecho.url || ''} aria-label="Link de pago" className={`${campo} font-mono text-xs`} onFocus={(e) => e.target.select()} />
@@ -1006,6 +1042,11 @@ export default function CrearLinkAsistente({
               </section>
               </fieldset>
 
+              {envioFactura.visible && !sinClave && (
+                <EnvioFacturaCampos value={envioFactura.envio} onChange={envioFactura.setEnvio}
+                  emailFicha={prospecto?.lead.email ?? null} idBase="link-envio-factura" sinCorreoVale
+                  textoSinCorreo={SIN_CORREO_LINK} compacto />
+              )}
               {/* Cómo se cobra (24/11): siempre, con cuotas, justo antes de «Crear link». */}
               {avisoCobro && !sinClave && <AvisoComoSeCobra datos={avisoCobro} />}
               {motivos.length > 0 && !cargandoProspecto && !sinClave && (
@@ -1027,7 +1068,7 @@ export default function CrearLinkAsistente({
               {hecho || sinClave ? 'Cerrar' : 'Cancelar'}
             </button>
             {!hecho && (
-              <button type="button" onClick={enviar} disabled={enviando || motivos.length > 0} data-recorrido="links-asistente-crear"
+              <button type="button" onClick={() => enviar()} disabled={enviando || motivos.length > 0} data-recorrido="links-asistente-crear"
                 title={motivos[0] || undefined}
                 className="inline-flex items-center h-9 px-4 rounded-md bg-primary text-primary-foreground text-sm font-semibold hover:bg-primary/90 disabled:opacity-50">
                 {enviando ? 'Creando…' : 'Crear link'}
@@ -1036,6 +1077,15 @@ export default function CrearLinkAsistente({
           </div>
         </div>
       </div>
+      <VentaYaExisteAviso
+        venta={yaTiene}
+        onCancelar={() => setYaTiene(null)}
+        onCrearIgualmente={() => enviar({ forzar: true })}
+        onApuntarCobro={async (v) => {
+          if (enCuotas) throw new Error('En cuotas, ve a esa venta y usa «Generar plan de pago»: una venta ya tiene su plan.');
+          await enviar({ aLaVenta: v.id });
+        }}
+      />
       {correoAbierto && lead && hecho?.url && (
         <Suspense fallback={null}>
         <LeadEmailDialog
@@ -1052,4 +1102,20 @@ export default function CrearLinkAsistente({
       )}
     </Portal>
   );
+}
+
+/**
+ * Lo que se dice de la venta al crear el link (CRM#1107): la que acaba de nacer
+ * con él, la que ya tenía la ficha, o la de un link sin prospecto (al pagarse).
+ */
+export function textoDeLaVenta(hecho: LinkDePago, ventaElegida: number | null, paraQuien: string | null): string {
+  const v = hecho.venta_del_link;
+  if (v?.conversion_id && v.creada) {
+    return `Venta n.º ${v.conversion_id} creada a tu nombre, pendiente de cobro: al pagarlo, el cobro entra en ella. Si caduca sin pagarse, te avisamos.`;
+  }
+  if (v?.conversion_id) return `Va a la venta n.º ${v.conversion_id} que ya tenía de este curso: al pagarlo, el cobro entra en ella.`;
+  if (ventaElegida) return `Va a la venta n.º ${ventaElegida}: al pagarlo, el cobro entra en ella.`;
+  if (v && !v.conversion_id) return `No se ha podido crear la venta ahora${v.error ? ` (${v.error})` : ''}: se creará al pagarlo, a tu nombre.`;
+  if (paraQuien) return `Para ${paraQuien}: al pagarlo se crea su venta, a tu nombre.`;
+  return 'Sin prospecto: al pagarlo, el CRM busca su ficha por el correo (o la crea), crea la venta a tu nombre y te avisa.';
 }

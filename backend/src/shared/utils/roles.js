@@ -133,6 +133,9 @@ export const RUTAS_DEL_TUTOR_REDACTOR = [
   // Los cursos que tiene que desarrollar (#770): el servicio le deja solo los
   // que tiene asignados, como a un tutor.
   /^\/api\/cursos-pendientes(?:\/|$)/,
+  // Subir a los módulos de un curso de Moodle lo que ha hecho (plugin local_crm 1.19.0).
+  // Solo esa parte de /api/moodle: el panel del Moodle sigue siendo de administración.
+  /^\/api\/moodle\/contenido(?:\/|$)/,
   /^\/api\/notifications(?:\/|$)/,
   // Lo que la cabecera le pide a cualquiera y el tutor ya tenia (CRM#1015): las
   // novedades, los mensajes internos (la campana) y si le esta sonando una
@@ -362,6 +365,12 @@ export function comoIds(v) {
  * (09/11/2026): quien lo lleva ve su equipo, o una de él si la pide, nunca a
  * otra. Sin equipo, exactamente lo de antes.
  */
+/**
+ * Quien ve el campus entero en los informes y en la cola: todo, o la de una si la
+ * pide. Soporte también (25/11/2026): tenía Reportes y la Cola y le salían vacíos.
+ */
+export const JEFES_DEL_INFORME = ['admin', 'superadmin', 'soporte'];
+
 export async function personaDelInforme(user, pedido, { jefes = ['admin', 'superadmin'] } = {}) {
   const alcance = await alcanceComercial(user);
   const esJefe = jefes.includes(user?.role);

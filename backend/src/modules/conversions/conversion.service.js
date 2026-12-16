@@ -1,8 +1,12 @@
 import { AppError } from '../../shared/utils/AppError.js';
+import { marcarAdicionales } from './adicionales.js';
+import { programarAlta } from '../apostillas/apostillas.alta.js';
 import { nombreDeLasLineas } from './nombre-de-las-lineas.js';
 import { activa as facturaAutomaticaActiva } from '../factura-automatica/factura-automatica.config.js';
 import * as conversionModel from './conversion.model.js';
 import * as commissionModel from '../commissions/commission.model.js';
+import * as installmentsModel from './installments.model.js';
+import { avisoComisionPagada, avisoComisionPagadaAlApuntar, negarSiLaVentaNoSeBorra } from './cobro-facturado.js';
 import * as seqModel from '../email-sequences/sequence.model.js';
 import { query } from '../../shared/config/db.js';
 import { logger } from '../../shared/utils/logger.js';
@@ -95,6 +99,10 @@ async function validarFechaNoAnteriorAlLead(leadId, fechaConversion) {
 export async function create(data, userId, opciones = {}) {
   const forzar = Boolean(data.forzar);
   delete data.forzar;
+  const envioFactura = data.envio_factura || null;
+  delete data.envio_factura;
+  const datosFiscales = data.datos_fiscales || null;
+  delete data.datos_fiscales;
   // Validar que el lead pertenece al project_id
   const ok = await conversionModel.leadBelongsToProject(data.lead_id, data.project_id);
   if (!ok) throw new AppError('El lead no pertenece a este proyecto', 400, 'LEAD_PROJECT_MISMATCH');
@@ -106,7 +114,10 @@ export async function create(data, userId, opciones = {}) {
 
   // Con lineas, el nombre son sus cursos, sin «2x» (#223): ver nombre-de-las-lineas.js.
   // Va antes de los cruces con el catalogo: «Curso A» cruza, «1x Curso A» no.
-  const deLasLineas = nombreDeLasLineas(data.items);
+  // Los adicionales (la apostilla, CRM#1298) son líneas de la venta pero no su
+  // curso: se marcan aquí y no dan nombre a la venta ni la dejan sin curso.
+  if (Array.isArray(data.items) && data.items.length) data.items = await marcarAdicionales(data.items);
+  const deLasLineas = nombreDeLasLineas((data.items || []).filter((it) => !it?.adicional));
   if (deLasLineas) data.producto_contratado = deLasLineas;
 
   // Auto-lookup de producto_contratado_id si llega el texto pero no el id.
@@ -178,6 +189,34 @@ export async function create(data, userId, opciones = {}) {
   if (repetida && !forzar) throw errorVentaYaExiste(repetida);
 
   const conv = await conversionModel.create({ ...data, changed_by: userId });
+
+  // Apostilla de La Haya (CRM#1130): si la venta la lleva, nace su ficha y se
+  // avisa a su gestora. Después de responder y sin poder tumbar la venta.
+  programarAlta(conv.id);
+
+  // «Enviar factura automáticamente» y «Enviar a este correo» (#764, 24/11):
+  // antes de que el primer cobro llegue a la factura automática (más abajo,
+  // `autoInvoice`), para que el formulario vaya ya al correo confirmado.
+  if (envioFactura) {
+    try {
+      const { guardarEnLaVenta } = await import('../factura-automatica/factura-automatica.envio.js');
+      await guardarEnLaVenta(conv.id, envioFactura, userId);
+    } catch (err) {
+      logger.warn({ err: err.message, conversionId: conv.id }, 'no se pudo guardar el envío de la factura (no bloqueante)');
+    }
+  }
+
+  // Los datos fiscales que cargó la gestora (25/11), en la ficha, antes de que
+  // el primer cobro llegue a la factura automática (`autoInvoice`, más abajo).
+  if (datosFiscales && data.lead_id) {
+    try {
+      const { normalizar } = await import('../factura-automatica/datos-fiscales.js');
+      const { guardarFichaFiscal } = await import('../factura-automatica/factura-automatica.model.js');
+      await guardarFichaFiscal(data.lead_id, normalizar(datosFiscales));
+    } catch (err) {
+      logger.warn({ err: err.message, conversionId: conv.id }, 'no se pudieron guardar los datos fiscales de la venta (no bloqueante)');
+    }
+  }
 
   if (repetida && forzar) {
     await apuntarForzada(conv.id, repetida.id, userId);
@@ -326,7 +365,7 @@ export function autoInvoice(conversionId, userId = null, paymentInfo = null) {
     }
 
     const inv = paymentInfo?.paymentId
-      ? await m.emitirFacturaDePago(conversionId, paymentInfo, userId)
+      ? await m.emitirFacturaDePago(conversionId, { ...paymentInfo, fechaDelCobro: true }, userId)
       : await m.autoEmitirPorPago(conversionId, userId);
     if (inv?.codigo) {
       logger.info({ conversionId, paymentId: paymentInfo?.paymentId, invoiceId: inv.id, codigo: inv.codigo },
@@ -408,10 +447,18 @@ export async function addPayment(conversionId, data, { userId = null } = {}) {
       + 'No se puede apuntar otra vez a mano.',
       409, 'DUPLICATE_AUTOMATIC_PAYMENT');
   }
-  // Recalcular comision en cada pago (importe_base = importe_pagado actualizado)
-  commissionModel.recalculateCommission(conversionId).catch(err =>
-    logger.warn({ err: err.message, conversionId }, 'recalculateCommission failed (non-blocking)')
-  );
+  // Recalcular comision en cada pago (importe_base = importe_pagado actualizado).
+  // La de la gestora ya PAGADA no se reescribe (CRM#1230): lo pagado es lo que
+  // salió; lo de este cobro se regulariza a mano, igual que al borrar. Y no en
+  // silencio (revisión de Diego, 28/11): se espera al recálculo para devolver el
+  // aviso, que sale en pantalla. Si falla, el cobro ya está apuntado: no frena.
+  let aviso = null;
+  try {
+    aviso = avisoComisionPagadaAlApuntar(
+      await commissionModel.recalculateCommission(conversionId, { conservarPagada: true }));
+  } catch (err) {
+    logger.warn({ err: err.message, conversionId }, 'recalculateCommission failed (non-blocking)');
+  }
   // Auto-factura al registrar el abono: una factura por ESTE pago (su monto).
   if (result.payment?.id) {
     autoInvoice(conversionId, null, { paymentId: result.payment.id, importe: Number(result.payment.importe) });
@@ -419,20 +466,51 @@ export async function addPayment(conversionId, data, { userId = null } = {}) {
     // proforma «Cobrada».
     cobroApuntado(result.payment.id, { userId, metodo: result.payment.metodo });
   }
-  return result;
+  return { ...result, aviso };
 }
 
-export async function removePayment(paymentId) {
-  const deleted = await conversionModel.deletePayment(paymentId);
+export async function removePayment(paymentId, { userId = null, ip = null } = {}) {
+  const deleted = await conversionModel.deletePayment(paymentId, { userId, ip });
   if (!deleted) throw new AppError('Pago no encontrado', 404, 'PAYMENT_NOT_FOUND');
-  return { message: 'Pago eliminado' };
+  await recalcularComisionTrasBorrar(deleted.conversion_id);
+  return { message: 'Pago eliminado', aviso: avisoComisionPagada(deleted.comision_pagada) };
+}
+
+// La comision sale de lo cobrado: al quitar un cobro se recalcula, igual que
+// al apuntarlo (CRM#1230: el cobro repetido inflaba tambien la comision). Pero
+// la ya PAGADA no se rebaja: ese dinero ya salio; se avisa y se regulariza a
+// mano. Lo mismo para «Eliminar pago» y «Deshacer el pago».
+async function recalcularComisionTrasBorrar(conversionId) {
+  try {
+    await commissionModel.recalculateCommission(conversionId, { conservarPagada: true });
+  } catch (err) {
+    logger.warn({ err: err.message, conversionId }, 'recalculateCommission failed (non-blocking)');
+  }
+}
+
+// «Deshacer el pago» de una cuota: borra su cobro con la misma regla que
+// «Eliminar pago» y recalcula la comision igual (CRM#1228 + CRM#1230).
+export async function unpayInstallment(instId, { userId = null, ip = null } = {}) {
+  const cuota = await installmentsModel.unpay(instId, { userId, ip });
+  if (!cuota) return null;
+  const { comision_pagada: comisionPagada, ...resto } = cuota;
+  await recalcularComisionTrasBorrar(resto.conversion_id);
+  return { ...resto, aviso: avisoComisionPagada(comisionPagada) };
 }
 
 export async function remove(id, { reason, motivo, userId } = {}) {
   const existing = await conversionModel.findById(id);
   if (!existing) throw new AppError('Conversion no encontrada', 404, 'CONVERSION_NOT_FOUND');
 
-  // Antes de borrar, dejamos rastro en lead_interactions para auditoría.
+  // Con facturas sin anular o comisiones ya pagadas no se borra (CRM#1234): se
+  // mira antes, para contestar pronto. Lo que manda es la comprobación del
+  // modelo, con la venta bloqueada; Moodle y Stripe van después de ella, dentro
+  // del borrado (revisión de Diego, 28/11).
+  await negarSiLaVentaNoSeBorra({ query }, id);
+  await conversionModel.deleteConversion(id);
+
+  // Rastro en lead_interactions para auditoría, cuando ya se ha borrado: un 409
+  // (o Stripe que no deja cancelar) no deja una nota de algo que no pasó.
   if (existing.lead_id && reason) {
     try {
       const { query } = await import('../../shared/config/db.js');
@@ -453,11 +531,6 @@ export async function remove(id, { reason, motivo, userId } = {}) {
     }
   }
 
-  // Cobro automático (309): si Stripe tenía cuotas programadas, se cancelan antes:
-  // borrada la venta, el CRM ya no sabría de ellas y Stripe las seguiría cobrando.
-  const { antesDeBorrarLaVenta } = await import('../links-pago/links-pago.cobro-auto.js');
-  await antesDeBorrarLaVenta(id);
-  await conversionModel.deleteConversion(id);
   await devolverEstadoSiNoQuedanVentas(existing.lead_id, userId);
   return { message: 'Conversion eliminada', reason, motivo };
 }

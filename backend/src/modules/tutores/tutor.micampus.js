@@ -39,6 +39,7 @@ import {
   esRolExtraDeTutora, modosDeGrupoDelCurso, modoDeLaTarea, SIN_GRUPOS, GRUPOS_VISIBLES,
 } from '../../shared/services/moodle.client.js';
 import { conexionDelCampus } from './tutor.campus.js';
+import { peticionCerrada } from '../../shared/services/moodle.limitador.js';
 
 const CACHE_MS = 2 * 60 * 1000;
 /** Lo leído con algún fallo se guarda menos: al volver a entrar se intenta otra vez. */
@@ -48,7 +49,7 @@ const CACHE_CON_FALLOS_MS = 15 * 1000;
  * tiene pocas conexiones a su base y, con 4, contestaba «Database connection failed» en 14 a
  * 40 de los 96 cursos de una tutora (24/11). Con 2, ninguno. `MI_CAMPUS_PARALELO` lo cambia.
  */
-const paralelo = () => {
+export const paralelo = () => {
   const n = parseInt(process.env.MI_CAMPUS_PARALELO || '2', 10);
   return Number.isInteger(n) && n > 0 ? Math.min(n, 8) : 2;
 };
@@ -66,19 +67,20 @@ export { esAlumno };
 const VEN_TODOS_LOS_GRUPOS = new Set(['editingteacher', 'manager']);
 
 /**
- * ¿Ese rol ve todos los grupos? Los de serie, salvo que el campus lo haya puesto en
- * `MOODLE_ROLES_TUTORA` (ISEIE: `manager`): ese rol cuenta como tutora, no como quien ve
- * a todos; si está en algún grupo, se recorta como a una profesora sin edición (nunca
- * enseñar de más; al poner la nota, el plugin mira los permisos exactos).
+ * ¿Ese rol ve todos los grupos? Los de serie, salvo que el campus lo haya añadido como rol
+ * de tutora (Integraciones › Moodle o `MOODLE_ROLES_TUTORA`; ISEIE: `manager`): ese rol
+ * cuenta como tutora, no como quien ve a todos; si está en algún grupo, se recorta como a
+ * una profesora sin edición (nunca enseñar de más; al poner la nota, el plugin mira los
+ * permisos exactos). `fuente`: la conexión del campus (ver `esRolDeTutora`).
  */
-export const veTodosLosGrupos = (rol) => VEN_TODOS_LOS_GRUPOS.has(rol) && !esRolExtraDeTutora(rol);
+export const veTodosLosGrupos = (rol, fuente) => VEN_TODOS_LOS_GRUPOS.has(rol) && !esRolExtraDeTutora(rol, fuente);
 
 /**
  * ¿Le pueden recortar los grupos? Solo a una profesora SIN permiso de edición (de serie no
  * tiene «ver todos los grupos») que está en algún grupo. Sin grupo, Moodle le deja el grupo
  * activo en 0 y le enseña a todos.
  */
-export const recortadaPorGrupos = (yo) => !yo.roles.some(veTodosLosGrupos) && (yo.grupos || []).length > 0;
+export const recortadaPorGrupos = (yo, fuente) => !yo.roles.some((r) => veTodosLosGrupos(r, fuente)) && (yo.grupos || []).length > 0;
 
 /**
  * Los alumnos que le tocan a la profesora `yo`, como se los enseña Moodle (#1062): quien
@@ -87,11 +89,12 @@ export const recortadaPorGrupos = (yo) => !yo.roles.some(veTodosLosGrupos) && (y
  * Sin grupos o con grupos visibles, Moodle le enseña a todos y el plugin le deja calificarlos.
  * `modo`: el de Moodle (SIN_GRUPOS, GRUPOS_SEPARADOS, GRUPOS_VISIBLES); null = no se sabe, y
  * entonces se recorta como con grupos separados (nunca enseñar de más). Al poner la nota, el
- * plugin lo vuelve a mirar con los permisos exactos.
+ * plugin lo vuelve a mirar con los permisos exactos. `conexion`: la del campus, para sus
+ * roles de tutora (CRM#1393); sin ella, los del `.env`.
  */
-export function alumnosDe(gente, yo, { modo = null } = {}) {
-  const alumnos = gente.filter((g) => g.id !== yo.id && esAlumno(g));
-  if (!recortadaPorGrupos(yo) || modo === SIN_GRUPOS || modo === GRUPOS_VISIBLES) return alumnos;
+export function alumnosDe(gente, yo, { modo = null, conexion } = {}) {
+  const alumnos = gente.filter((g) => g.id !== yo.id && esAlumno(g, conexion));
+  if (!recortadaPorGrupos(yo, conexion) || modo === SIN_GRUPOS || modo === GRUPOS_VISIBLES) return alumnos;
   const misGrupos = new Set(yo.grupos);
   return alumnos.filter((a) => (a.grupos || []).some((x) => misGrupos.has(x)));
 }
@@ -103,18 +106,18 @@ export function alumnosDe(gente, yo, { modo = null } = {}) {
  * a Moodle los modos si los grupos la pueden recortar; si no, son todos.
  */
 export async function vistaDeLaProfesora(conexion, cursoId, gente, yo, opciones) {
-  if (!recortadaPorGrupos(yo)) {
-    const todos = alumnosDe(gente, yo);
+  if (!recortadaPorGrupos(yo, conexion)) {
+    const todos = alumnosDe(gente, yo, { conexion });
     return { alumnos: todos, deLaTarea: () => todos };
   }
   const modos = await modosDeGrupoDelCurso(conexion, cursoId, opciones);
-  const alumnos = alumnosDe(gente, yo, { modo: modos.curso });
+  const alumnos = alumnosDe(gente, yo, { modo: modos.curso, conexion });
   const porModo = new Map([[modos.curso, alumnos]]);
   return {
     alumnos,
     deLaTarea: (cmid) => {
       const m = modoDeLaTarea(modos, cmid);
-      if (!porModo.has(m)) porModo.set(m, alumnosDe(gente, yo, { modo: m }));
+      if (!porModo.has(m)) porModo.set(m, alumnosDe(gente, yo, { modo: m, conexion }));
       return porModo.get(m);
     },
   };
@@ -157,8 +160,30 @@ export async function progresoDeAlumnos(conexion, cursos, opciones) {
   return { porAlumno, aviso: fallos === ids.length ? 'No se ha podido leer el % hecho de los alumnos.' : null };
 }
 
+/**
+ * Con más cursos que esto en un campus, «Mi campus» no lee cada curso al abrir la página:
+ * da la lista al momento y cada curso se abre en su ficha (`/mi-campus/cursos/:p/:c`).
+ * José Bolaños (ISEIE, 02/12/2026) está en 316 cursos: leerlos todos tardaba unos 3
+ * minutos y la página daba error 500 antes de acabar.
+ */
+export const maxCursosConDetalle = (env = process.env) => {
+  const n = parseInt(env.MI_CAMPUS_MAX_CURSOS || '40', 10);
+  return Number.isInteger(n) && n > 0 ? n : 40;
+};
+
+/** La lista de sus cursos sin leer cada uno: nombre, enlace y «ábrelo para ver lo demás». */
+export function cursosSinDetalle(cursos, url) {
+  return cursos
+    .map((k) => ({
+      id: k.id, nombre: k.nombre, url: `${url}/course/view.php?id=${k.id}`, error: null,
+      seguimiento: Boolean(k.seguimiento), avisoProgreso: null,
+      alumnos: [], dudas: [], sinResponder: [], tareas: [], sinDetalle: true,
+    }))
+    .sort((a, b) => String(a.nombre || '').localeCompare(String(b.nombre || ''), 'es'));
+}
+
 /** Como Promise.all, pero de `n` en `n`: un campus no aguanta 95 peticiones a la vez. */
-async function enTandas(lista, n, fn) {
+export async function enTandas(lista, n, fn) {
   const salida = new Array(lista.length);
   let i = 0;
   await Promise.all(Array.from({ length: Math.min(n, lista.length) }, async () => {
@@ -175,7 +200,8 @@ const mensaje = (err, porDefecto) => (err instanceof MoodleError ? err.message :
 /** Los campus de la tutora, con su usuario de Moodle. */
 async function campusDeLaTutora(tutorId) {
   const { rows } = await query(
-    `SELECT tc.project_id, tc.moodle_user_id, p.nombre AS campus, tc.error
+    `SELECT tc.project_id, tc.moodle_user_id, p.nombre AS campus, tc.error, tc.admin_sitio_excepcion_at,
+            tc.admin_sitio_permitida
        FROM tutor_campus tc JOIN projects p ON p.id = tc.project_id AND p.active
       WHERE tc.tutor_id = $1 AND tc.estado = 'activa' AND tc.moodle_user_id IS NOT NULL
       ORDER BY p.nombre`, [tutorId]);
@@ -184,6 +210,11 @@ async function campusDeLaTutora(tutorId) {
     // Lo que dijo la última comprobación (p. ej. «el correo apunta a otra cuenta»): con la
     // cuenta vinculada equivocada no sale ningún curso, y la tutora tiene que saber por qué.
     aviso: r.error || null,
+    // Enlazada con la cuenta de administración del sitio (excepción, 24/11): se lee todo,
+    // pero responder y corregir van en Moodle (el plugin no lo hace como el administrador).
+    // Salvo que el campus la tenga en «Administradoras que dan clase» (plugin 1.11.7, #1118):
+    // entonces responde y corrige desde el CRM como cualquier tutora.
+    soloDesdeMoodle: r.admin_sitio_excepcion_at != null && !r.admin_sitio_permitida,
   }));
 }
 
@@ -260,10 +291,11 @@ async function mensajesSinResponder(conexion, c, dudas, opciones) {
 }
 
 /** Un campus: sus cursos de profesora, cada uno con alumnos, dudas y tareas por corregir. */
-async function unCampus(tutorId, c, { conProgreso = true, conMensajes = true, ...opciones } = {}) {
+async function unCampus(tutorId, c, { conProgreso = true, conMensajes = true, sinDetalleSiMuchos = false, ...opciones } = {}) {
   const base = {
     projectId: c.projectId, campus: c.campus, url: null, error: null, aviso: c.aviso || null,
     cursos: [], dudasSinCurso: [], sinResponderSinCurso: [], avisoMensajes: null,
+    soloDesdeMoodle: Boolean(c.soloDesdeMoodle),
   };
   const conexion = await conexionDelCampus(c.projectId);
   if (!conexion) return { ...base, error: 'Este campus no está conectado en Integraciones.' };
@@ -278,12 +310,21 @@ async function unCampus(tutorId, c, { conProgreso = true, conMensajes = true, ..
     return { ...base, error: mensaje(err, 'No se han podido leer sus cursos del campus.') };
   }
 
+  // Muchos cursos (solo «Mi campus»; el aviso de entregas sin corregir los lee todos): la
+  // lista al momento, y las dudas del CRM aparte, que no cuestan llamadas a Moodle.
+  if (sinDetalleSiMuchos && cursos.length > maxCursosConDetalle()) {
+    base.cursos = cursosSinDetalle(cursos, url);
+    base.cursosSinDetalle = cursos.length;
+    base.dudasSinCurso = await dudasAbiertas(tutorId, c.projectId);
+    return base;
+  }
+
   // Los matriculados de cada curso; solo quedan los cursos donde es profesora.
   const conGente = await enTandas(cursos, paralelo(), async (curso) => {
     try {
       const gente = await matriculadosDe(conexion, curso.id, opciones);
       const yo = gente.find((g) => g.id === c.moodleId);
-      if (!yo || !yo.roles.some((r) => esRolDeTutora(r))) return null;
+      if (!yo || !yo.roles.some((r) => esRolDeTutora(r, conexion))) return null;
       const { alumnos, deLaTarea } = await vistaDeLaProfesora(conexion, curso.id, gente, yo, opciones);
       return { ...curso, alumnos, deLaTarea, error: null };
     } catch (err) {
@@ -415,6 +456,7 @@ async function leerUnCampus(tutorId, c, opciones) {
     return {
       projectId: c.projectId, campus: c.campus, url: null, error: 'No se ha podido leer este campus.', aviso: c.aviso || null,
       cursos: [], dudasSinCurso: [], sinResponderSinCurso: [], avisoMensajes: null,
+      soloDesdeMoodle: Boolean(c.soloDesdeMoodle),
     };
   }
 }
@@ -474,8 +516,13 @@ export function campusElegidos(suyos, pedidos) {
  * Todo «Mi campus» de una tutora. Con `refrescar`, sin la copia de dos minutos. Con
  * `campus` (ids de proyecto), solo esos campus suyos: lo demás ni se lee de Moodle.
  */
-export async function miCampus(tutorId, { refrescar = false, campus: pedidos = null, ...opciones } = {}) {
-  const suyos = await campusDeLaTutora(tutorId);
+export async function miCampus(tutorId, { refrescar = false, campus: pedidos = null, soloEn = null, ...opciones } = {}) {
+  // `soloEn` (supervisión de tutores, 26/11/2026): los campus de QUIEN MIRA. No es un
+  // filtro que se pueda saltar como `campus`: lo que no está ahí no existe para él, ni
+  // en el selector ni en lo que tiene por desarrollar. null = sin recorte.
+  const limite = Array.isArray(soloEn) ? new Set(soloEn.map(Number)) : null;
+  const dentro = (projectId) => !limite || (projectId != null && limite.has(Number(projectId)));
+  const suyos = (await campusDeLaTutora(tutorId)).filter((c) => dentro(c.projectId));
   const { elegidos, filtro } = campusElegidos(suyos, pedidos);
   const campus = [];
   let leidoAt = null;
@@ -485,17 +532,21 @@ export async function miCampus(tutorId, { refrescar = false, campus: pedidos = n
     let entrada = guardado;
     const dura = guardado && conFallos(guardado.datos) ? CACHE_CON_FALLOS_MS : CACHE_MS;
     if (refrescar || !guardado || Date.now() - guardado.at >= dura) {
-      entrada = { at: Date.now(), datos: await leerUnCampus(tutorId, c, opciones) };
-      cache.set(clave, entrada);
+      entrada = { at: Date.now(), datos: await leerUnCampus(tutorId, c, { sinDetalleSiMuchos: true, ...opciones }) };
+      // Si la tutora cerró la página a media lectura, lo leído lleva cursos «cancelados»: no
+      // se guarda, o al volver vería esos fallos en la copia.
+      if (!peticionCerrada()) cache.set(clave, entrada);
     }
     campus.push(entrada.datos);
     // «Leído a las…»: la hora de lo más antiguo que se enseña, no la de ahora.
     if (leidoAt === null || entrada.at < leidoAt) leidoAt = entrada.at;
   }
   const pendientes = (await pendientesDeDesarrollar(tutorId))
-    .filter((p) => !filtro || p.projectId == null || filtro.has(p.projectId));
+    .filter((p) => !filtro || p.projectId == null || filtro.has(p.projectId))
+    .filter((p) => !limite || p.projectId == null || dentro(p.projectId));
   const sinConectar = (await campusSinConectar(tutorId))
-    .filter((s) => !filtro || filtro.has(s.projectId));
+    .filter((s) => !filtro || filtro.has(s.projectId))
+    .filter((s) => dentro(s.projectId));
   return sinLasYaAtendidas(tutorId, {
     leidoAt: new Date(leidoAt ?? Date.now()).toISOString(),
     campus,

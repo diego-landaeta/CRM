@@ -1,8 +1,11 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import {
-  ArrowSquareOut, ArrowsClockwise, CaretRight, ChatCircleText, CheckCircle, ClipboardText, Coins, GraduationCap, ListBullets, Warning,
+  ArrowSquareOut, ArrowsClockwise, CaretRight, ChatCircleText, CheckCircle, ClipboardText, Coins, Eye, GraduationCap, Info, ListBullets, Warning,
 } from '@phosphor-icons/react';
+
+/** Para buscar un curso sin que importen mayúsculas ni tildes. */
+const sinTildes = (t: string) => t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
 import PageHeader from '@/shared/components/ui/PageHeader';
 import { EtiquetaEnPruebas } from '@/shared/components/ui/EnPruebas';
 import { Button } from '@/shared/components/ui/button';
@@ -17,8 +20,9 @@ import { useAuth } from '@/contexts/AuthContext';
 import { soloEsTutorRedactor } from '@/shared/lib/roles';
 // Lo que hay que hacer en un solo sitio y el selector de campus (Diego, 24/11).
 import {
-  SelectorCampus, PorResponder, PorCorregir, entregasPorCorregir, leerCampusElegidos, guardarCampusElegidos,
+  SelectorCampus, PorResponder, PorCorregir, entregasPorCorregir, leerCampusElegidos, guardarCampusElegidos, campusSoloDesdeMoodle,
 } from '../components/BandejaMiCampus';
+import { SOLO_DESDE_MOODLE } from '../lib/adminDelSitio';
 import { consultasApi, type ConsultaFila } from '@/modules/consultas/api/consultas.api';
 // El % hecho con su barra: el mismo componente que la ficha del cliente (#532).
 import Progreso from '@/modules/moodle/components/ProgresoCurso';
@@ -27,6 +31,12 @@ import VerRecorrido from '@/shared/components/ui/VerRecorrido';
 // La redactora ve lo suyo (#1026): su cuenta y su rol en los cursos que redacta. En pruebas.
 import RedaccionEnMoodle from '../components/RedaccionEnMoodle';
 import { SOLO_EN_PRUEBAS } from '@/shared/lib/soloEnPruebas';
+// «Mi campus» de administración (Diego, 25/11): todo el campus, con su permiso.
+import usePermission from '@/shared/hooks/usePermission';
+import CampusAdministracion from '../components/CampusAdministracion';
+// Supervisión de tutores (26/11/2026, gemela de CRM-ISEIE): con `tutores.supervisar`, lo de los demás tutores, solo lectura.
+import SupervisionTutores from '../components/SupervisionTutores';
+import { soloSupervisaTutores } from '@/shared/lib/soloSupervisaTutores';
 
 /*
   «Mi campus» (#681): lo que la tutora tiene que hacer hoy en Moodle.
@@ -123,8 +133,31 @@ function MensajeSinResponder({ mensaje }: { mensaje: MiCampusMensaje }) {
   );
 }
 
-function Curso({ projectId, curso, abierto, alternar }: { projectId: number; curso: MiCampusCurso; abierto: boolean; alternar: () => void }) {
+function Curso({ projectId, curso, abierto, alternar, mensajeria }: {
+  projectId: number; curso: MiCampusCurso; abierto: boolean; alternar: () => void;
+  /** Con la cuenta de administración del sitio (excepción): su mensajería de Moodle; responde y corrige allí. */
+  mensajeria?: string | null;
+}) {
+  // Con muchos cursos (más de 40 en el campus), la lista llega sin leer cada curso: se abre en su ficha.
+  if (curso.sinDetalle) {
+    return (
+      <li data-testid="curso-campus">
+        <Link to={`/mis-cursos/campus/curso/${projectId}/${curso.id}`}
+          className="flex w-full items-center gap-3 px-4 py-3 text-left transition-colors hover:bg-muted/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring">
+          <span aria-hidden className="grid h-8 w-8 shrink-0 place-items-center rounded-md bg-muted text-muted-foreground">
+            <GraduationCap size={16} />
+          </span>
+          <span className="min-w-0 flex-1">
+            <span className="block truncate text-normal font-semibold text-foreground">{curso.nombre || `Curso ${curso.id}`}</span>
+            <span className="text-secundario text-muted-foreground">Ábrelo para ver sus temas y todas sus actividades</span>
+          </span>
+          <CaretRight size={14} weight="bold" aria-hidden className="shrink-0 text-muted-foreground" />
+        </Link>
+      </li>
+    );
+  }
   const corregir = (tareaId: number) => `/mis-cursos/campus/tarea/${projectId}/${curso.id}/${tareaId}`;
+  const enMoodle = mensajeria !== undefined;
   const conEntregas = curso.tareas.filter((t) => t.sinCorregir.length > 0);
   const porCorregir = porCorregirDe(curso);
   const dudas = curso.dudas.length;
@@ -170,15 +203,29 @@ function Curso({ projectId, curso, abierto, alternar }: { projectId: number; cur
                 <PorHacer key={`t-${t.id}`} tono="corregir" icono={<ClipboardText size={15} weight="bold" />}
                   titulo={t.nombre || 'Tarea'}
                   detalle={`${t.sinCorregir.map((e) => e.alumno || 'Alumno').join(', ')} · entregada ${fechaCorta(t.sinCorregir[0]?.entregadaAt ?? null)}${t.entrega ? ` · fecha límite ${fechaCorta(t.entrega)}` : ''}`}>
-                  <Link to={corregir(t.id)} className={cn(accion, 'border border-border bg-card text-foreground hover:bg-muted')}>
-                    Corregir{t.sinCorregir.length > 1 ? ` (${t.sinCorregir.length})` : ''}
-                  </Link>
+                  {enMoodle ? (
+                    <a href={t.corregirUrl} target="_blank" rel="noopener noreferrer" title={SOLO_DESDE_MOODLE}
+                      className={cn(accion, 'border border-border bg-card text-foreground hover:bg-muted')}>
+                      Corregir en Moodle <ArrowSquareOut size={12} aria-hidden />
+                    </a>
+                  ) : (
+                    <Link to={corregir(t.id)} className={cn(accion, 'border border-border bg-card text-foreground hover:bg-muted')}>
+                      Corregir{t.sinCorregir.length > 1 ? ` (${t.sinCorregir.length})` : ''}
+                    </Link>
+                  )}
                 </PorHacer>
               ))}
               {curso.dudas.map((d) => (
                 <PorHacer key={`d-${d.consultaId}`} tono="duda" icono={<ChatCircleText size={15} weight="bold" />}
                   titulo={d.alumno || 'Alumno'} detalle={`Espera respuesta desde el ${fechaCorta(d.desde)}`}>
-                  <Link to={`/consultas/${d.consultaId}`} className={cn(accion, 'border border-border bg-card text-foreground hover:bg-muted')}>Responder</Link>
+                  {enMoodle ? (
+                    <a href={mensajeria || '#'} target="_blank" rel="noopener noreferrer" title={SOLO_DESDE_MOODLE}
+                      className={cn(accion, 'border border-border bg-card text-foreground hover:bg-muted')}>
+                      Responder en Moodle <ArrowSquareOut size={12} aria-hidden />
+                    </a>
+                  ) : (
+                    <Link to={`/consultas/${d.consultaId}`} className={cn(accion, 'border border-border bg-card text-foreground hover:bg-muted')}>Responder</Link>
+                  )}
                 </PorHacer>
               ))}
               {mensajes.map((m) => <MensajeSinResponder key={`m-${m.conversacionId}`} mensaje={m} />)}
@@ -379,20 +426,51 @@ const PESTANAS = [
   { id: 'campus', label: 'Por hacer en Moodle', icono: <ClipboardText size={15} aria-hidden /> },
   { id: 'cursos', label: 'Mis cursos y comisiones', icono: <Coins size={15} aria-hidden /> },
 ] as const;
+/**
+ * Y la de administración (Diego, 25/11), con `tutores.campus_administracion`: todo el campus.
+ * Con ella, la de la tutora se llama «Mis cursos en Moodle», para que se vea cuál es cuál.
+ */
+const PESTANA_ADMINISTRACION = { id: 'administracion', label: 'Todo el campus (administración)', icono: <GraduationCap size={15} aria-hidden /> } as const;
+const PESTANA_SUPERVISION = { id: 'supervision', label: 'Supervisión de tutores', icono: <Eye size={15} aria-hidden /> } as const;
+type Vista = 'campus' | 'cursos' | 'administracion' | 'supervision';
 
 export default function MiCampusPage() {
   const [params, setParams] = useSearchParams();
   const { user } = useAuth() as { user: { role?: string; roles_extra?: string[] } | null };
   const soloRedactora = soloEsTutorRedactor(user);
-  const pestanas = soloRedactora ? PESTANAS.filter((t) => t.id !== 'cursos') : PESTANAS;
-  const vista: 'campus' | 'cursos' = !soloRedactora && params.get('vista') === 'cursos' ? 'cursos' : 'campus';
-  const irA = (v: 'campus' | 'cursos') => setParams(v === 'cursos' ? { vista: 'cursos' } : {}, { replace: true });
+  const { can } = usePermission();
+  const puedeAdministracion = can('tutores.campus_administracion');
+  const puedeMios = can('tutores.mis_cursos');
+  const puedeSupervisar = can('tutores.supervisar');
+  // Administración con su propia cuenta enlazada (da clase): también ve «sus cursos».
+  const [cuentaEnlazada, setCuentaEnlazada] = useState(false);
+  const [leidoAdministracion, setLeidoAdministracion] = useState<string | null>(null);
+  // Sin el permiso de administración, las pestañas de siempre (tutoras y redactoras, igual que antes).
+  // Con «Supervisar tutores» (26/11/2026), su pestaña al final; quien solo supervisa, solo esa.
+  // La misma regla que usa el menú para decirle «Supervisar tutores» (CRM#1266).
+  const soloSupervisa = soloSupervisaTutores(can);
+  const pestanas: Array<{ id: Vista; label: string; icono: React.ReactNode }> = [
+    ...(soloSupervisa ? [] : !puedeAdministracion
+      ? [...(soloRedactora ? PESTANAS.filter((t) => t.id !== 'cursos') : PESTANAS)]
+      : [
+        ...(puedeMios || cuentaEnlazada ? [{ ...PESTANAS[0], label: 'Mis cursos en Moodle' }] : []),
+        PESTANA_ADMINISTRACION,
+        ...(puedeMios && !soloRedactora ? [PESTANAS[1]] : []),
+      ]),
+    ...(puedeSupervisar ? [PESTANA_SUPERVISION] : []),
+  ];
+  const porDefecto: Vista = soloSupervisa ? 'supervision' : puedeAdministracion && !puedeMios ? 'administracion' : 'campus';
+  const pedida = params.get('vista') as Vista | null;
+  const vista: Vista = pedida && pestanas.some((t) => t.id === pedida) ? pedida : porDefecto;
+  const irA = (v: Vista) => setParams(v === porDefecto ? {} : { vista: v }, { replace: true });
   const [datos, setDatos] = useState<MiCampus | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [cargando, setCargando] = useState(true);
   // Los cursos con algo que hacer empiezan abiertos, como antes (Diego, 24/11: «todo abierto
   // como antes, no minimizado»), aunque lo pendiente también esté arriba, todo junto.
   const [abiertos, setAbiertos] = useState<Set<string>>(new Set());
+  // Con muchos cursos en un campus (llegan sin detalle), el buscador de la lista.
+  const [buscaCurso, setBuscaCurso] = useState('');
   // Los campus que ve: [] = todos. Se recuerda en este navegador.
   const [elegidos, setElegidos] = useState<number[]>(leerCampusElegidos);
   const elegidosRef = useRef(elegidos);
@@ -451,6 +529,8 @@ export default function MiCampusPage() {
     return consultas.filter((c) => !filtro || filtro.has(Number(c.project_id)));
   }, [consultas, datos]);
   const porCorregir = useMemo(() => entregasPorCorregir(datos), [datos]);
+  // Los campus con la cuenta de administración del sitio (excepción): responde y corrige en Moodle.
+  const soloMoodle = useMemo(() => campusSoloDesdeMoodle(datos), [datos]);
   const respondida = (id: number) => {
     setConsultas((l) => (l || []).filter((c) => c.id !== id));
     // Y fuera también de su curso, sin esperar a la copia de Moodle.
@@ -485,17 +565,26 @@ export default function MiCampusPage() {
   });
 
   const leido = datos ? new Date(datos.leidoAt).toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit' }) : null;
+  const leidoAdmin = leidoAdministracion ? new Date(leidoAdministracion).toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit' }) : null;
+  // Cada vista dice cuál es: la de administración (todo el campus) o la suya (sus cursos).
+  const subtitulo = vista === 'supervision' ? 'Supervisión: lo que hacen los tutores de tus campus, solo lectura'
+    : vista === 'cursos' ? 'Tus cursos y lo que te corresponde'
+    : vista === 'administracion' ? `Administración: todo el campus en Moodle${leidoAdmin ? ` · leído a las ${leidoAdmin}` : ''}`
+      : (leido ? `Tus cursos en Moodle · leído a las ${leido}` : 'Tus cursos en Moodle');
 
   return (
     // El margen de scroll de lo que señala el recorrido: que la barra fija no lo tape.
     <div className="mx-auto max-w-6xl space-y-5 [&_[data-recorrido]]:scroll-mt-40 max-sm:[&_[data-recorrido]]:scroll-mt-64">
       <PageHeader
         title={<span className="inline-flex flex-wrap items-center gap-2">Mi campus <EtiquetaEnPruebas /></span>}
-        subtitle={vista === 'cursos' ? 'Tus cursos y lo que te corresponde' : (leido ? `Tus cursos en Moodle · leído a las ${leido}` : 'Tus cursos en Moodle')}
+        subtitle={subtitulo}
         actions={(
           <>
-          {/* El recorrido (#928): solo con el botón (CRM#1012). */}
-          <VerRecorrido id="mi-campus" listo={vista === 'cursos' || !cargando} compacto />
+          {/* El recorrido (#928): solo con el botón (CRM#1012). En la pestaña de
+              supervisión, el suyo (CRM#1266): el de «Mi campus» no la explica. */}
+          {vista === 'supervision'
+            ? <VerRecorrido id="supervision-tutores" compacto />
+            : <VerRecorrido id="mi-campus" listo={vista !== 'campus' || !cargando} compacto />}
           {vista === 'campus' && (
           <Button data-recorrido="mi-campus-actualizar" variant="outline" size="sm" disabled={cargando} onClick={actualizar} className="h-8 text-secundario">
             <ArrowsClockwise size={14} className={cn('mr-1.5', cargando && 'animate-spin')} aria-hidden />
@@ -506,11 +595,14 @@ export default function MiCampusPage() {
         )}
       />
 
+      {/* En el móvil (375 px) las pestañas se partían en dos renglones y la última
+          se salía de la pantalla (QA de la gemela en ISEIE, CRM#1392). Cada una en
+          un renglón, y la barra se desliza a lo ancho. */}
       {pestanas.length > 1 && (
-      <div role="tablist" aria-label="Mi campus" data-recorrido="mi-campus-pestanas" className="inline-flex rounded-md bg-muted p-0.5">
+      <div role="tablist" aria-label="Mi campus" data-recorrido="mi-campus-pestanas" className="inline-flex max-w-full overflow-x-auto rounded-md bg-muted p-0.5">
         {pestanas.map((t) => (
           <button key={t.id} type="button" role="tab" aria-selected={vista === t.id} onClick={() => irA(t.id)}
-            className={cn('inline-flex h-8 items-center gap-1.5 rounded px-3 text-secundario font-medium transition-colors',
+            className={cn('inline-flex h-8 shrink-0 items-center gap-1.5 whitespace-nowrap rounded px-3 text-secundario font-medium transition-colors',
               vista === t.id ? 'bg-card text-foreground shadow-sm' : 'text-muted-foreground hover:text-foreground')}>
             {t.icono} {t.label}
           </button>
@@ -518,7 +610,9 @@ export default function MiCampusPage() {
       </div>
       )}
 
-      {vista === 'cursos' ? <MisCursosPage incrustada /> : (<>
+      {vista === 'supervision' ? <SupervisionTutores /> : vista === 'cursos' ? <MisCursosPage incrustada /> : vista === 'administracion' ? (
+        <CampusAdministracion alLeer={({ leidoAt, tengoCuentaEnlazada }) => { setLeidoAdministracion(leidoAt); setCuentaEnlazada(tengoCuentaEnlazada); }} />
+      ) : (<>
       {error && !datos && (
         <div role="alert" className="rounded-lg border border-destructive/30 bg-destructive-soft dark:bg-destructive/15 px-4 py-4">
           <p className="text-normal font-semibold text-foreground">No se ha podido leer tu campus</p>
@@ -580,7 +674,7 @@ export default function MiCampusPage() {
               {/* Lo que hay que hacer, todo junto: responder y corregir sin ir curso a curso. */}
               {(datos.campus.length > 0 || (porResponder?.length ?? 0) > 0) && (
                 <section aria-label="Por hacer" data-testid="bandeja-mi-campus" className="rounded-lg border border-border bg-card px-4 py-2">
-                  <PorResponder consultas={porResponder} plazoHoras={plazoHoras} error={errorConsultas} respondida={respondida} />
+                  <PorResponder consultas={porResponder} plazoHoras={plazoHoras} error={errorConsultas} respondida={respondida} soloMoodle={soloMoodle} />
                   <div className="my-1 border-t border-border" />
                   <PorCorregir entregas={porCorregir} />
                 </section>
@@ -603,6 +697,15 @@ export default function MiCampusPage() {
                       <Warning size={14} weight="fill" className="mt-0.5 shrink-0" aria-hidden /> {c.error}
                     </p>
                   )}
+                  {c.soloDesdeMoodle && (
+                    <p role="status" data-testid={`solo-desde-moodle-${c.projectId}`} className="m-4 flex items-start gap-2 rounded-md bg-info-soft dark:bg-transparent dark:ring-1 dark:ring-inset dark:ring-info/35 px-3 py-2 text-secundario text-info-soft-foreground">
+                      <Warning size={14} weight="fill" className="mt-0.5 shrink-0" aria-hidden />
+                      <span>
+                        {SOLO_DESDE_MOODLE} Aquí ves tus cursos, tareas, entregas y dudas; para contestar o poner la nota, ábrelo en Moodle.
+                        {c.url && (<> {' '}<a href={c.url} target="_blank" rel="noopener noreferrer" className="font-medium underline">Ir a Moodle</a></>)}
+                      </span>
+                    </p>
+                  )}
                   {(c.aviso || c.avisoMensajes) && (
                     <p role="status" className="m-4 flex items-start gap-2 rounded-md bg-warning-soft dark:bg-transparent dark:ring-1 dark:ring-inset dark:ring-warning/35 px-3 py-2 text-secundario text-warning-soft-foreground">
                       <Warning size={14} weight="fill" className="mt-0.5 shrink-0" aria-hidden /> {[c.aviso, c.avisoMensajes].filter(Boolean).join(' ')}
@@ -611,10 +714,22 @@ export default function MiCampusPage() {
                   {!c.error && c.cursos.length === 0 && (
                     <p className="px-4 py-8 text-center text-secundario text-muted-foreground">No figuras como profesora en ningún curso de este campus.</p>
                   )}
+                  {(c.cursosSinDetalle ?? 0) > 0 && (
+                    <div className="m-4 space-y-2">
+                      <p role="status" data-testid={`cursos-sin-detalle-${c.projectId}`} className="flex items-start gap-2 rounded-md bg-info-soft dark:bg-transparent dark:ring-1 dark:ring-inset dark:ring-info/35 px-3 py-2 text-secundario text-info-soft-foreground">
+                        <Info size={14} weight="fill" className="mt-0.5 shrink-0" aria-hidden />
+                        <span>Tienes {c.cursosSinDetalle} cursos en este campus. Para que la página cargue al momento, aquí sale la lista con un buscador: abre un curso para ver sus temas y todas sus actividades. Tus dudas abiertas salen abajo.</span>
+                      </p>
+                      <input type="search" value={buscaCurso} onChange={(e) => setBuscaCurso(e.target.value)} placeholder="Buscar un curso por su nombre"
+                        aria-label="Buscar un curso por su nombre"
+                        className="h-9 w-full rounded-md border border-border bg-card px-3 text-normal text-foreground placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring" />
+                    </div>
+                  )}
                   {c.cursos.length > 0 && (
                     <ul className="divide-y divide-border">
-                      {c.cursos.map((k) => (
-                        <Curso key={k.id} projectId={c.projectId} curso={k} abierto={abiertos.has(`${c.projectId}-${k.id}`)} alternar={() => alternar(`${c.projectId}-${k.id}`)} />
+                      {c.cursos.filter((k) => !k.sinDetalle || !buscaCurso.trim() || sinTildes(k.nombre || '').includes(sinTildes(buscaCurso.trim()))).map((k) => (
+                        <Curso key={k.id} projectId={c.projectId} curso={k} abierto={abiertos.has(`${c.projectId}-${k.id}`)} alternar={() => alternar(`${c.projectId}-${k.id}`)}
+                          mensajeria={soloMoodle.has(c.projectId) ? soloMoodle.get(c.projectId) ?? null : undefined} />
                       ))}
                     </ul>
                   )}

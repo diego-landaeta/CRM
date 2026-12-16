@@ -4,11 +4,15 @@ import client from '@/shared/api/client';
 import { toast } from '@/shared/hooks/useToast';
 import usePermission from '@/shared/hooks/usePermission';
 import { useEsCampusMio } from '@/shared/hooks/useCampusMio';
+import { nombreConCatalogo } from '@/shared/lib/catalogoPorPais';
+import NombreGestora from '@/modules/users/components/NombreGestora';
 
 interface ProductItem {
   id: number | null; // null = principal (no es row de lead_products)
   product_id: number;
   product_nombre: string;
+  // País de la web del catálogo de la que viene (migración 346).
+  product_pais?: string | null;
   responsable_id: number | null;
   responsable_nombre: string | null;
   status: string;
@@ -20,7 +24,7 @@ interface ProductItem {
 }
 
 interface User { id: number; nombre: string; role?: string }
-interface Product { id: number; nombre: string }
+interface Product { id: number; nombre: string; pais_catalogo?: string | null }
 
 interface Props {
   leadId: number;
@@ -38,7 +42,7 @@ const VIA_LABEL: Record<string, string> = {
 
 export default function LeadProductsCard({ leadId, projectId, isAdmin }: Props) {
   // Lo que dice el servidor (#423): sale si salía antes Y tiene el permiso.
-  const { can } = usePermission();
+  const { can, veGestoras } = usePermission();
   const [items, setItems] = useState<ProductItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [addOpen, setAddOpen] = useState(false);
@@ -57,7 +61,8 @@ export default function LeadProductsCard({ leadId, projectId, isAdmin }: Props) 
   useEffect(() => { load(); }, [leadId]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Un booleano y no `can`: `can` se crea en cada render y el efecto se repetiría.
-  const veUsuarios = can('users.view');
+  // También la líder de equipo, que no ve Usuarios pero sí a su equipo (25/11/2026).
+  const veUsuarios = veGestoras || can('users.view');
   // El catálogo, solo de un campus suyo: si no, 403 PROJECT_FORBIDDEN (CRM#859).
   const esMio = useEsCampusMio();
   const catalogoMio = esMio(projectId);
@@ -140,10 +145,10 @@ export default function LeadProductsCard({ leadId, projectId, isAdmin }: Props) 
                   <div className="min-w-0 flex-1">
                     <p className="text-sm font-semibold flex items-center gap-1.5">
                       {it.is_principal && <Star size={12} weight="fill" className="text-warning" />}
-                      <span className="truncate" title={it.product_nombre}>{it.product_nombre}</span>
+                      <span className="truncate" title={it.product_nombre}>{nombreConCatalogo(it.product_nombre, it.product_pais)}</span>
                     </p>
                     <p className="text-[11px] text-muted-foreground mt-0.5">
-                      Gestor: {it.responsable_nombre || 'sin asignar'}
+                      Gestor: {it.responsable_id ? <NombreGestora id={it.responsable_id} nombre={it.responsable_nombre || 'sin asignar'} /> : 'sin asignar'}
                       {it.status && ` · ${it.status}`}
                       {!it.is_principal && it.added_via !== 'manual' && (
                         <span className="ml-1 text-[10px] px-1.5 py-0.5 rounded-full bg-muted">
@@ -209,7 +214,7 @@ function AddForm({ products, gestores, onCancel, onAdded, leadId }: { products: 
         <select value={productId} onChange={(e) => setProductId(e.target.value ? Number(e.target.value) : '')}
           className="w-full h-8 px-2 rounded border border-border bg-card text-xs">
           <option value="">— Selecciona —</option>
-          {filtered.map((p) => <option key={p.id} value={p.id}>{p.nombre}</option>)}
+          {filtered.map((p) => <option key={p.id} value={p.id}>{nombreConCatalogo(p.nombre, p.pais_catalogo)}</option>)}
         </select>
       </div>
       <div>
@@ -256,7 +261,7 @@ function EditForm({ item, gestores, leadId, onCancel, onSaved }: { item: Product
 
   return (
     <div className="space-y-2">
-      <p className="text-sm font-semibold truncate">{item.product_nombre}</p>
+      <p className="text-sm font-semibold truncate">{nombreConCatalogo(item.product_nombre, item.product_pais)}</p>
       <select value={responsableId} onChange={(e) => setResponsableId(e.target.value ? Number(e.target.value) : '')}
         className="w-full h-8 px-2 rounded border border-border bg-card text-xs">
         <option value="">— Sin asignar —</option>

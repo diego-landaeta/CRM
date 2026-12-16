@@ -27,6 +27,16 @@ import { RECORRIDOS_GESTORA_H, type IdRecorridoGestoraH } from '@/shared/lib/rec
 import { RECORRIDOS_GESTORA_I, type IdRecorridoGestoraI } from '@/shared/lib/recorridosGestoraI';
 // Links de pago y cuotas, los principales (CRM#1012), en su propio fichero.
 import { RECORRIDOS_LINKS, type IdRecorridoLinks } from '@/shared/lib/recorridosLinksYCuotas';
+import { RECORRIDOS_CUENTA_MOODLE, type IdRecorridoCuentaMoodle } from '@/shared/lib/recorridosCuentaMoodle';
+// Impagos y suspensiones, la pantalla y la tarjeta de la ficha (CRM#1439), en su propio fichero.
+import { RECORRIDOS_IMPAGOS, type IdRecorridoImpagos } from '@/shared/lib/recorridosImpagos';
+import { RECORRIDOS_SUBIR_CAMPUS, type IdRecorridoSubirCampus } from '@/shared/lib/recorridosSubirCampus';
+import { RECORRIDOS_APOSTILLAS, type IdRecorridoApostillas } from '@/shared/lib/recorridosApostillas';
+import { RECORRIDOS_SOPORTE, type IdRecorridoSoporte } from '@/shared/lib/recorridosSoporte';
+// Supervisión de tutores y la ficha de una formación (UX del 28/11, CRM#1266), en su propio fichero.
+import { RECORRIDOS_ACADEMICO, type IdRecorridoAcademico } from '@/shared/lib/recorridosAcademico';
+// Qué documento lleva cada cuota de la venta (CRM#1338), en su propio fichero.
+import { RECORRIDOS_CUOTAS_Y_FACTURAS, type IdRecorridoCuotasYFacturas } from '@/shared/lib/recorridosCuotasYFacturas';
 
 /**
  * LOS RECORRIDOS DE STRIPE Y DE LOS COBROS (Diego, 18/11: «deben haber tutorial
@@ -86,7 +96,14 @@ export type IdRecorridoCobros =
   | IdRecorridoGestoraG
   | IdRecorridoGestoraH
   | IdRecorridoGestoraI
-  | IdRecorridoLinks;
+  | IdRecorridoLinks
+  | IdRecorridoApostillas
+  | IdRecorridoSoporte
+  | IdRecorridoAcademico
+  | IdRecorridoCuotasYFacturas
+  | IdRecorridoCuentaMoodle
+  | IdRecorridoImpagos
+  | IdRecorridoSubirCampus;
 
 export interface RecorridoCobros {
   id: IdRecorridoCobros;
@@ -261,7 +278,13 @@ export const RECORRIDOS_COBROS: Record<IdRecorridoCobros, RecorridoCobros> = {
       {
         donde: anclaje('factura-eliminar'),
         titulo: 'Borrar, solo si se emitió por error',
-        texto: 'La papelera borra la factura. Úsala solo si se emitió por error (duplicada, a quien no era). Si la factura era buena y hay que deshacerla, anúlala: así queda su abono.',
+        texto: 'La papelera borra una factura emitida por error (duplicada, a quien no era), con su motivo, que queda en el Registro. Solo si no se ha enviado, no tiene cobro y es la última de su serie, y con el permiso «Eliminar una emitida por error». Si no, o si la factura era buena, anúlala: así queda su abono.',
+      },
+      {
+        donde: anclaje('factura-devolver-cola'),
+        permiso: 'facturas.devolver_a_cola',
+        titulo: 'Mal emitida y sin enviar',
+        texto: '«Devolver a la cola» borra tu factura mal emitida que aún no se ha enviado y es la última de su serie: su cobro vuelve a «Pendientes de facturar» y la buena sale con el mismo número.',
       },
       {
         donde: anclaje('factura-anular'),
@@ -355,7 +378,7 @@ export const RECORRIDOS_COBROS: Record<IdRecorridoCobros, RecorridoCobros> = {
       {
         donde: anclaje('disputas-controles'),
         titulo: 'Por empresa o por campus',
-        texto: 'Agrupa las disputas por empresa o por campus, mira las abiertas, las cerradas o todas, y elige cuántos días son «pronto».',
+        texto: 'Agrupa las disputas por empresa o por campus, mira las abiertas, las cerradas o todas, y elige cuántos días son «pronto». También puedes quedarte con una empresa, un campus o las que entraron entre dos fechas.',
       },
       {
         donde: anclaje('disputas-traer'),
@@ -368,13 +391,23 @@ export const RECORRIDOS_COBROS: Record<IdRecorridoCobros, RecorridoCobros> = {
         texto: 'Se responde en Stripe: pulsa «Stripe» en su fila y sube las pruebas (la factura, los correos o mensajes con el alumno, su acceso al campus) antes de la fecha de «Responder antes de». Al lado tienes su venta y su ficha.',
       },
       {
+        donde: anclaje('disputas-gestionar'),
+        titulo: 'Quién la lleva',
+        texto: 'En «Gestionar» pones quién se encarga, dejas notas para el equipo y la marcas como respondida cuando ya está contestada en Stripe; así no llega el aviso de que vence. Todo queda en su historial, con quién lo hizo.',
+      },
+      {
+        donde: anclaje('disputas-avisos'),
+        titulo: 'A quién avisa',
+        texto: 'Los admins de cada empresa reciben el aviso de sus disputas: al entrar, a pocos días de vencer y al resolverse. Aquí dirección añade los correos que las reciben todas.',
+      },
+      {
         titulo: 'Y listo',
         texto: FINAL,
       },
     ],
   },
 
-  // ─── 6 · Académico › Cursos de Moodle (CRM#957, para admin y soporte) ───────────
+  // ─── 6 · Moodle › Cursos de Moodle (CRM#957, para admin y soporte) ──────────────
   'cursos-producto': {
     id: 'cursos-producto',
     rutas: ['/productos/cursos-moodle'],
@@ -530,5 +563,19 @@ export const RECORRIDOS_COBROS: Record<IdRecorridoCobros, RecorridoCobros> = {
   ...RECORRIDOS_GESTORA_I,
   // ─── 10 · Links de pago y cuotas (CRM#1012): `recorridosLinksYCuotas.ts` ───
   ...RECORRIDOS_LINKS,
+  // ─── 11 · Apostillas de La Haya (CRM#1298): `recorridosApostillas.ts` ───
+  ...RECORRIDOS_APOSTILLAS,
+  // ─── 12 · Soporte (CRM#1307): `recorridosSoporte.ts` ───
+  ...RECORRIDOS_SOPORTE,
+  // ─── 13 · Supervisión de tutores y ficha de la formación (CRM#1266): `recorridosAcademico.ts` ───
+  ...RECORRIDOS_ACADEMICO,
+  // ─── 14 · Cuotas y facturas de la venta (CRM#1338): `recorridosCuotasYFacturas.ts` ───
+  ...RECORRIDOS_CUOTAS_Y_FACTURAS,
+  // ─── 14 · Cuenta de Moodle en la ficha de Usuarios (CRM#1263): `recorridosCuentaMoodle.ts` ───
+  ...RECORRIDOS_CUENTA_MOODLE,
+  // ─── 15 · Impagos y suspensiones (CRM#1439): `recorridosImpagos.ts` ───
+  ...RECORRIDOS_IMPAGOS,
+  // ─── 16 · Subir al campus, para las tutoras redactoras (Diego, 14/12): `recorridosSubirCampus.ts` ───
+  ...RECORRIDOS_SUBIR_CAMPUS,
 };
 

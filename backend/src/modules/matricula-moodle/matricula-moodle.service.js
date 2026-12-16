@@ -112,6 +112,19 @@ const listaDeCursos = (cursos) => cursos
   .map((c) => (c.curso_nombre ? `${c.curso_nombre} (id ${c.curso_moodle_id})` : `curso id ${c.curso_moodle_id}`))
   .join(', ');
 
+/**
+ * El título del aviso «para revisar» de lo que no se arregla reintentando, sin género
+ * (QA del 25/11/2026: «Alumno suspendido en Moodle» lo decía en masculino a todas). Lo
+ * suspendido es la cuenta del campus o la matrícula de un curso: se dice eso.
+ *   «Cuenta suspendida en Moodle: María Alumna (Psiko)» · «Matrícula rechazada por Moodle: …»
+ */
+export function tituloDeRevisar(r, fila) {
+  const quien = String(fila.alumno_nombre || '').trim() || 'sin nombre';
+  const que = r?.tipo !== 'suspendido' ? 'Matrícula rechazada por Moodle'
+    : r.ambito === 'curso' ? 'Matrícula suspendida en Moodle' : 'Cuenta suspendida en Moodle';
+  return `${que}: ${quien} (${fila.campus_nombre})`;
+}
+
 async function avisar(fila, { tipo, title, message }, destinatarios) {
   try {
     const para = destinatarios ?? await model.adminsDelCampus(fila.project_id);
@@ -241,6 +254,9 @@ async function alHacerla(fila, cursos, r, { destinatarios, enviar }) {
 }
 
 /** Una matrícula que ya toca. Devuelve qué pasó con ella. */
+/** Lo que se aplaza una matrícula cuya llamada no llegó al campus (el freno, lleno). */
+const MINUTOS_SI_NO_LLEGA = 15;
+
 export async function procesar(fila, { destinatarios = null, moodle = hacerEnMoodle, enviar = null } = {}) {
   // La venta se borró o ya no tiene nada cobrado sin pasar por los ganchos
   // (un borrado en bloque, o el interruptor apagado en ese momento).
@@ -273,14 +289,21 @@ export async function procesar(fila, { destinatarios = null, moodle = hacerEnMoo
     const suspendido = r.tipo === 'suspendido';
     await avisar(fila, {
       tipo: TIPO_REVISAR,
-      title: suspendido
-        ? `Alumno suspendido en Moodle: ${fila.alumno_nombre || 'alumno'} (${fila.campus_nombre})`
-        : `Matrícula rechazada por Moodle: ${fila.alumno_nombre || 'alumno'} (${fila.campus_nombre})`,
+      title: tituloDeRevisar(r, fila),
       message: `${r.motivo}. No se reintenta sola: ${listaDeCursos(cursos)}.`,
     }, destinatarios);
     await anotarEnFicha(fila, `⚠️ Matrícula en Moodle sin hacer (${fila.campus_nombre}): ${r.motivo}.`);
     logger.warn({ matriculaId: fila.id, tipo: r.tipo }, 'matrícula Moodle: no se puede hacer, se avisa a administración');
     return suspendido ? 'suspendido' : 'fallo';
+  }
+
+  // La llamada no llegó al campus (el freno común de Moodle, lleno): no ha pasado nada.
+  // Se vuelve a probar en un rato, sin gastar un intento y sin avisar a nadie.
+  if (r?.aplazar) {
+    const f = await model.aplazar(fila.id, MINUTOS_SI_NO_LLEGA);
+    if (!f) return 'ocupada';
+    logger.info({ matriculaId: fila.id, motivo: r.motivo }, 'matrícula Moodle: no llegó al campus, se aplaza');
+    return 'aplazada';
   }
 
   // El campus no está preparado (sin la 1.12.0…): aviso la primera vez y reintento
@@ -334,6 +357,7 @@ export async function procesar(fila, { destinatarios = null, moodle = hacerEnMoo
 export async function vuelta({ destinatarios = null, moodle = hacerEnMoodle, enviar = null } = {}) {
   const resumen = {
     revisadas: 0, lista: 0, hecha: 0, parcial: 0, suspendido: 0, espera: 0, reintento: 0, fallo: 0, cancelada: 0, ocupada: 0,
+    aplazada: 0,
   };
   if (!cfg.activa()) return resumen;
   await model.ajustarFechas();

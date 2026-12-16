@@ -179,6 +179,17 @@ CAMBIOS.push({
   aprobadoPor: 'Diego, 06/11',
 });
 
+// #1272 (Diego, 28/11): la opción A de la issue.
+CAMBIOS.push({
+  id: 'resumen-ventas-gestora',
+  que: 'La gestora puede pedir el resumen de Ventas (las cinco tarjetas de arriba), recortado a lo suyo, como la serie, el desglose y los países. Las ventas por asesora, la tabla del equipo y las ventas sin formación siguen solo para el equipo de administración.',
+  motivo: 'Prueba de usabilidad del 28/11: a la gestora `/ventas/resumen` le daba 403 y las tarjetas se quedaban cargando para siempre. El controlador ya la recortaba a lo suyo (`filtrosDeQuery` → `alcanceComercial`): no ve nada que no viera ya en la serie y el desglose.',
+  filas: ['GET /api/ventas/resumen'],
+  roles: ['gestor'],
+  sentido: 'gana',
+  aprobadoPor: 'Diego, 28/11',
+});
+
 /** ¿Está aprobado (o pendiente de aprobar en esta lista) que esta fila cambie para este rol? */
 export function cambioPrevisto(filaId, rol) {
   return CAMBIOS.find((c) => c.filas.includes(filaId) && c.roles.includes(rol)) || null;
@@ -275,6 +286,7 @@ CAMBIOS_POR_DATOS.push({
  * antes y las de ahora, y la foto del menú (`menuPorPerfil423.test.jsx`) solo
  * deja pasar estas diferencias. `+` aparece, `-` desaparece.
  */
+const ENTRADA_IMPAGOS = ['+ Finanzas › Impagos y suspensiones'];
 const PRODUCTOS_PARA_TODOS = ['+ Académico › Productos', '+ Académico › Productos por categoría'];
 
 export const CAMBIOS_DE_MENU = [
@@ -630,14 +642,16 @@ export const CAMBIOS_DE_MENU = [
     id: 'menu-cursos-moodle-957',
     que: '«Académico › Cursos de Moodle» (y la pestaña del mismo nombre en Productos): cada producto del catálogo de un campus con su curso de Moodle, o «Sin curso», y elegirlo de la lista de cursos de su Moodle, cambiarlo o quitarlo (CRM#957). Avisa de los productos vendidos sin curso. La ve quien tiene `moodle.cursos_producto`, clave nueva: admin y soporte de serie, cada uno en sus campus.',
     motivo: 'Diego (19/11, CRM#957, a petición de CRM-ISEIE#355): sin esta unión la matrícula automática (#767) no sabe en qué curso matricular a quien compra. Hasta ahora solo se podía con SQL a mano en `moodle_cursos_producto`.',
+    // Diego, 25/11: apartado Moodle. La entrada sigue siendo la misma; desde ese día vive en
+    // el bloque «Moodle» (`bloquesDelMenu.js`), y aquí se nombra ya con su sitio nuevo.
     perfiles: {
-      superadmin: ['+ Académico › Cursos de Moodle'],
-      admin: ['+ Académico › Cursos de Moodle'],
-      soporte: ['+ Académico › Cursos de Moodle'],
-      'gestora+admin': ['+ Académico › Cursos de Moodle'],
+      superadmin: ['+ Moodle › Cursos de Moodle'],
+      admin: ['+ Moodle › Cursos de Moodle'],
+      soporte: ['+ Moodle › Cursos de Moodle'],
+      'gestora+admin': ['+ Moodle › Cursos de Moodle'],
     },
     rutas: {
-      'Académico › Cursos de Moodle': 'GET /api/moodle/campus/:id/productos-cursos',
+      'Moodle › Cursos de Moodle': 'GET /api/moodle/campus/:id/productos-cursos',
     },
     aprobadoPor: 'Pendiente de Diego (CRM#957)',
   },
@@ -676,6 +690,124 @@ export const CAMBIOS_DE_MENU = [
     },
     aprobadoPor: 'Pendiente de Diego (CRM#55)',
   },
+  {
+    id: 'menu-trafico-organico-36',
+    que: '«Publicidad › Tráfico orgánico»: clics, impresiones, CTR y posición de Google comparados con el periodo anterior, las búsquedas, las páginas con muchas impresiones y CTR bajo y las páginas de formación sin indexar (CRM#36). La ve quien tiene `search_console.view`, clave nueva: admin, soporte y project manager de serie, cada uno en sus campus. Sincronizar a mano, `search_console.edit` (admin y soporte).',
+    motivo: 'CRM#36 (tarea 222 de Carlos): hacer el análisis SEO desde el CRM sin entrar en Search Console. Sustituye a «Campañas › Tráfico orgánico», que decía «Aún no conectado» y había salido del menú (#534).',
+    perfiles: {
+      superadmin: ['+ Publicidad › Tráfico orgánico'],
+      admin: ['+ Publicidad › Tráfico orgánico'],
+      soporte: ['+ Publicidad › Tráfico orgánico'],
+      project_manager: ['+ Publicidad › Tráfico orgánico'],
+      'gestora+admin': ['+ Publicidad › Tráfico orgánico'],
+    },
+    rutas: {
+      'Publicidad › Tráfico orgánico': 'GET /api/search-console/estado',
+    },
+    aprobadoPor: 'Pendiente de Diego (CRM#36)',
+  },
+  {
+    id: 'menu-apostillas',
+    que: 'Clientes › Apostillas (el trámite de la Apostilla de La Haya) sale a todos los que entran al CRM: admin, gestoras, líder, soporte y project manager. Tutores y colaboradores, no.',
+    motivo: 'CRM#1130 / CRM-ISEIE#786 (Diego, 25/11/2026): «lo ven todos», un producto propio que tiene que poder medirse. Es una pantalla nueva con su permiso `apostillas.view` y su ruta nueva: nadie pierde nada.',
+    perfiles: Object.fromEntries([
+      'superadmin', 'admin', 'soporte', 'project_manager', 'gestora', 'gestora+admin', 'gestora+tutor',
+      'gestora con factura_manager', 'gestora con editar_fechas_factura', 'gestora con usa_mcp',
+      'gestora con diplomas.view', 'gestora con tasks.close',
+    ].map((perfil) => [perfil, ['+ Comercial › Apostillas']])),
+    rutas: { 'Comercial › Apostillas': 'GET /api/apostillas/' },
+    aprobadoPor: 'Diego, 25/11',
+  },
+  {
+    id: 'menu-mi-campus-administracion',
+    que: '«Mi campus» sale también a admin (y a quien tenga `tutores.campus_administracion`): la vista de administración, con todos los cursos del Moodle de sus campus. El super admin ya la veía. Tutoras y redactoras, igual.',
+    motivo: 'Diego (25/11/2026): «que los admin puedan verlo también y los superadmin». Bárbara (ISEIE) revisa los 314 cursos y no es profesora en ninguno. Es un permiso nuevo con su ruta nueva y solo lee: nadie pierde nada.',
+    // Diego, 25/11: apartado Moodle. «Mi campus» vive desde ese día en el bloque «Moodle».
+    perfiles: {
+      admin: ['+ Moodle › Mi campus'],
+      'gestora+admin': ['+ Moodle › Mi campus'],
+    },
+    rutas: { 'Moodle › Mi campus': 'GET /api/tutores/mi-campus/administracion' },
+    aprobadoPor: 'Diego, 25/11',
+  },
+  {
+    id: 'menu-apartado-moodle',
+    que: 'Un apartado «Moodle» en el menú con todo lo de Moodle junto (Mi campus, Consultas, Cursos y alumnos, Cursos de Moodle, Cursos pendientes y Diplomas, que solo cambian de sitio) y una entrada nueva, «Moodle › Conexión del campus», que lleva a la tarjeta Moodle de Integraciones. La ve quien ya veía «Integraciones»: superadmin, admin, soporte, gestora+admin y project manager.',
+    motivo: 'Diego, 25/11: apartado Moodle («necesito que en el menú salga un apartado de Moodle, porque no se entiende del todo, y poder meter todo lo de Moodle ahí»). La conexión del campus es la misma pantalla de Integraciones con el mismo permiso (`integrations.view`): nadie gana ni pierde nada.',
+    perfiles: Object.fromEntries(['superadmin', 'admin', 'soporte', 'gestora+admin', 'project_manager']
+      .map((perfil) => [perfil, ['+ Moodle › Conexión del campus']])),
+    rutas: { 'Moodle › Conexión del campus': 'GET /api/integrations/' },
+    aprobadoPor: 'Diego, 25/11',
+  },
+  {
+    id: 'menu-google-ads-54',
+    que: '«Publicidad › Google Ads»: campañas, grupos y anuncios de Google con su gasto, y los prospectos, ventas y coste por venta que han traído al CRM (CRM#54). La ve quien tiene `google_ads.view`, clave nueva: admin, soporte y project manager de serie, cada uno en sus campus. Sincronizar a mano y asociar una campaña a otro campus, `google_ads.edit` (admin y soporte).',
+    motivo: 'CRM#54: el CRM no sabía nada de Google Ads; ni gasto, ni campañas. Sustituye a «Campañas › Google Ads», que enseñaba «Aún no conectado» (#216).',
+    perfiles: {
+      superadmin: ['+ Publicidad › Google Ads'],
+      admin: ['+ Publicidad › Google Ads'],
+      soporte: ['+ Publicidad › Google Ads'],
+      project_manager: ['+ Publicidad › Google Ads'],
+      'gestora+admin': ['+ Publicidad › Google Ads'],
+    },
+    rutas: {
+      'Publicidad › Google Ads': 'GET /api/google-ads/estado',
+    },
+    aprobadoPor: 'Diego, 27/11',
+  },
+  {
+    id: 'menu-tareas-programadas',
+    que: '«Sistema › Módulos y tareas programadas», nueva: cada tarea programada con su encendido, su ritmo y su hora, cuándo corrió y cómo le fue. Solo el super admin (`tareas_programadas.view`, clave nueva).',
+    motivo: 'CRM#1276 (Diego, 28/11): «una pantalla Módulos y tareas programadas en Configuración, solo para superadmin». Es una pantalla nueva con su permiso y su ruta nuevos: nadie pierde nada.',
+    perfiles: { superadmin: ['+ Sistema › Módulos y tareas programadas'] },
+    rutas: { 'Sistema › Módulos y tareas programadas': 'GET /api/tareas-programadas/' },
+    aprobadoPor: 'Diego, 28/11',
+  },  {
+    id: 'menu-impagos-1439',
+    que: '«Finanzas › Impagos y suspensiones», nueva: las cuotas que vencen hoy sin pagar, las que se suspenden mañana, los alumnos suspendidos en Moodle por impago, los reactivados y lo que se dejó sin suspender (CRM#1439). La ve quien tiene `impagos.view`, clave nueva: admin, gestora (lo suyo), soporte y project manager de serie, cada uno en sus campus. Encender la suspensión de un campus es otra clave (`impagos.ajustes`), que ningún rol trae de serie.',
+    motivo: 'CRM#1439 (Carlos, 07/12, tablero #1394): «vista en Cobros: vencen hoy, se suspenden mañana, suspendidos por impago y reactivados». Pantalla y permiso nuevos: nadie pierde nada.',
+    perfiles: {
+      superadmin: ENTRADA_IMPAGOS,
+      admin: ENTRADA_IMPAGOS,
+      soporte: ENTRADA_IMPAGOS,
+      gestora: ENTRADA_IMPAGOS,
+      project_manager: ENTRADA_IMPAGOS,
+      'gestora+admin': ENTRADA_IMPAGOS,
+      'gestora+tutor': ENTRADA_IMPAGOS,
+      'gestora con factura_manager': ENTRADA_IMPAGOS,
+      'gestora con editar_fechas_factura': ENTRADA_IMPAGOS,
+      'gestora con usa_mcp': ENTRADA_IMPAGOS,
+      'gestora con diplomas.view': ENTRADA_IMPAGOS,
+      'gestora con tasks.close': ENTRADA_IMPAGOS,
+    },
+    rutas: { 'Finanzas › Impagos y suspensiones': 'GET /api/impagos/resumen' },
+    aprobadoPor: 'Diego, 08/12',
+  },
+  {
+    id: 'menu-subir-al-campus',
+    que: '«Moodle › Subir al campus», nueva: subir a un módulo de un curso de Moodle archivos, vídeos, enlaces, páginas, tareas, H5P y SCORM (plugin local_crm 1.19.0). La ve quien tiene `moodle.subir_contenido`, clave nueva: tutora redactora, admin y soporte de serie, cada uno en sus campus, y solo con CONTENIDO_MOODLE_EN_PRODUCCION encendido.',
+    motivo: 'Diego (11/12/2026): «necesito que los tutores redactores puedan subir cosas de módulos desde el CRM… subir archivos, crear tareas, vídeos y todo eso para el Moodle». Pantalla, permiso y rutas nuevos; solo añade en Moodle: nadie pierde nada.',
+    perfiles: Object.fromEntries(['superadmin', 'admin', 'soporte', 'gestora+admin']
+      .map((perfil) => [perfil, ['+ Moodle › Subir al campus']])),
+    rutas: { 'Moodle › Subir al campus': 'GET /api/moodle/contenido/campus' },
+    aprobadoPor: 'Diego, 11/12',
+  },
+  {
+    id: 'menu-notificaciones-tutora-1420',
+    que: '«Sistema › Notificaciones» para quien es SOLO tutora: la pantalla entera de sus avisos y «Qué avisos quiero». La campana ya la veía y el servidor ya le dejaba `/api/notifications`; faltaban la ruta (la echaba a «Mi campus») y la entrada del menú.',
+    motivo: 'CRM#1420 (Diego, 08/12): «La tutora en Notificaciones: sí, que entre». Solo sus avisos: el servidor le devuelve los suyos y nada más.',
+    perfiles: { tutor: ['+ Sistema › Notificaciones'] },
+    rutas: { 'Sistema › Notificaciones': 'GET /api/notifications/' },
+    aprobadoPor: 'Diego, 08/12',
+  },
+  {
+    id: 'menu-notificaciones-colaborador-1420',
+    que: '«Sistema › Notificaciones» también para quien es SOLO colaborador o SOLO tutora redactora, por lo mismo que la tutora: tienen la misma campana y «Ver todas» los devolvía al tablero.',
+    motivo: 'Encontrado al hacer el de la tutora (CRM#1420); Diego lo aprobó el 14/12 para colaborador y tutora redactora.',
+    perfiles: { colaborador: ['+ Sistema › Notificaciones'] },
+    rutas: { 'Sistema › Notificaciones': 'GET /api/notifications/' },
+    aprobadoPor: 'Diego, 14/12',
+  },
 ];
 
 /**
@@ -707,6 +839,14 @@ export function cambiosDeMenuPorPerfil() {
  * para Diego.
  */
 export const CAMBIOS_DE_REGLA = [
+  {
+    id: 'colaborador-atiende-soporte',
+    que: 'Un rol cerrado (colaborador, tutor o tutor redactor) con el permiso «Atender tickets de Soporte» (`soporte.gestionar`) dado en su ficha puede pedir `/api/soporte`: atender los tickets. Sin ese permiso, de Soporte solo pide acceso, como hasta hoy.',
+    motivo: 'Diego (01/12): Ángel (CEDIA), colaborador en ISEIE, tiene el permiso pero el corte del colaborador le cerraba Soporte. El permiso lo da una persona, uno a uno.',
+    roles: ['colaborador', 'tutor', 'tutor_redactor'],
+    sentido: 'gana',
+    aprobadoPor: 'Diego, 01/12',
+  },
   {
     id: 'nadie-da-lo-que-no-tiene',
     que: 'Dar de alta a alguien o cambiarle el rol o los roles de más, y ponerle permisos a un rol: solo si quien lo hace tiene todo lo que se gana (salvo lo que es solo sobre lo suyo: sus cursos, su correo, su factura, su WhatsApp). Un admin ya no hace soporte a nadie. Soporte SÍ sigue dando de alta admins, gestoras y colaboradores (Diego, 26/10).',

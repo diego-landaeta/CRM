@@ -51,12 +51,29 @@ export class ErrorDeStripe extends Error {
   }
 }
 
-async function llamar(apiKey, metodo, ruta, { cuerpo = null, idempotencia = null, version = null } = {}) {
+/*
+  Tiempo límite, OPCIONAL y por llamada (`limiteMs`). Al borrar una venta,
+  cancelar sus cuotas de Stripe va DENTRO de la transacción, con la venta, sus
+  cobros, sus facturas y sus comisiones bloqueados: sin límite, un Stripe que no
+  contesta los dejaba bloqueados sin fin. Pasado el tiempo, la llamada falla con
+  `TimeoutError`. Solo lo usan `verCalendario` y `cancelarCalendario` desde
+  el borrado de la venta (revisión de Diego, 01/12): el resto de llamadas (links,
+  precios, cupones, webhooks) NO llevan límite, porque algunas no tienen clave de
+  idempotencia y, si Stripe tarda y lo crea igual, el reintento lo duplicaría.
+  `STRIPE_TIMEOUT_MS`, solo para las pruebas.
+*/
+export const limiteDelBorrado = () => Number(process.env.STRIPE_TIMEOUT_MS) || 10000;
+
+/** ¿El error es que Stripe no ha contestado a tiempo? */
+export const esTiempoAgotado = (err) => err?.name === 'TimeoutError' || err?.name === 'AbortError';
+
+async function llamar(apiKey, metodo, ruta, { cuerpo = null, idempotencia = null, version = null, limiteMs = null } = {}) {
   const headers = { Authorization: `Bearer ${apiKey}` };
   // Solo donde la forma de la petición cambia entre versiones de la API (los
   // códigos promocionales, CRM#986). El resto, la versión de cada cuenta.
   if (version) headers['Stripe-Version'] = version;
   const opciones = { method: metodo, headers };
+  if (limiteMs) opciones.signal = AbortSignal.timeout(limiteMs);
   if (cuerpo) {
     headers['Content-Type'] = 'application/x-www-form-urlencoded';
     opciones.body = aFormulario(cuerpo);
@@ -275,6 +292,30 @@ export function sesionDelPago(apiKey, paymentIntentId) {
     `/v1/checkout/sessions?payment_intent=${encodeURIComponent(paymentIntentId)}&limit=1&expand[]=data.discounts.promotion_code`);
 }
 
+// ─── El link que se usó para la inicial (CRM#1107): solo lectura ────────────
+
+/** Una sesión de Checkout por su id (cs_…). */
+export function verSesion(apiKey, sessionId) {
+  return llamar(apiKey, 'GET', `/v1/checkout/sessions/${encodeURIComponent(sessionId)}`);
+}
+
+/** Las sesiones pagadas de un Payment Link, de la más nueva a la más vieja (como mucho 100). */
+export function sesionesPagadasDelLink(apiKey, paymentLinkId) {
+  return llamar(apiKey, 'GET',
+    `/v1/checkout/sessions?payment_link=${encodeURIComponent(paymentLinkId)}&status=complete&limit=100`);
+}
+
+/** Los cargos de un PaymentIntent, con lo liquidado en euros (como los trae el sondeo). */
+export function cargosDelPago(apiKey, paymentIntentId) {
+  return llamar(apiKey, 'GET',
+    `/v1/charges?payment_intent=${encodeURIComponent(paymentIntentId)}&expand[]=data.balance_transaction`);
+}
+
+/** Un cargo por su id (ch_… o py_…), con lo liquidado en euros. */
+export function verCargo(apiKey, chargeId) {
+  return llamar(apiKey, 'GET', `/v1/charges/${encodeURIComponent(chargeId)}?expand[]=balance_transaction`);
+}
+
 /** Desactivar un link (caducado o anulado). Un link de Stripe no se borra. */
 export function desactivarLink(apiKey, paymentLinkId) {
   return llamar(apiKey, 'POST', `/v1/payment_links/${encodeURIComponent(paymentLinkId)}`, {
@@ -347,8 +388,8 @@ export function crearCalendario(apiKey, { customerId, paymentMethodId, fases, me
   });
 }
 
-export function verCalendario(apiKey, id) {
-  return llamar(apiKey, 'GET', `/v1/subscription_schedules/${encodeURIComponent(id)}`);
+export function verCalendario(apiKey, id, { limiteMs = null } = {}) {
+  return llamar(apiKey, 'GET', `/v1/subscription_schedules/${encodeURIComponent(id)}`, { limiteMs });
 }
 
 /** Cambiar las fases (Stripe sustituye la lista entera: la fase en curso va la primera, tal cual). */
@@ -364,8 +405,9 @@ export function cambiarCalendario(apiKey, id, { fases, paymentMethodId }) {
 }
 
 /** Cancelar el calendario: no se cobra ninguna cuota más. */
-export function cancelarCalendario(apiKey, id) {
+export function cancelarCalendario(apiKey, id, { limiteMs = null } = {}) {
   return llamar(apiKey, 'POST', `/v1/subscription_schedules/${encodeURIComponent(id)}/cancel`, {
+    limiteMs,
     cuerpo: { invoice_now: false, prorate: false },
   });
 }

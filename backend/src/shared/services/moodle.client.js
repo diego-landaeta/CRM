@@ -17,6 +17,7 @@
   entienda, no a «error».
 */
 import { pluginMoodleActivo } from '../config/soloEnPruebas.js';
+import { conTurno, ErrorDeTurno } from './moodle.limitador.js';
 
 const TIEMPO_MAXIMO_MS = parseInt(process.env.MOODLE_TIMEOUT_MS || '10000', 10);
 
@@ -50,34 +51,118 @@ export function urlDelCampus(url) {
  * `{ exception, errorcode, message }`. Por eso se mira el cuerpo, no el estado.
  */
 export async function llamar(conexion, funcion, parametros = {}, opciones = {}) {
+  // Un campus que ya ha rechazado el token en esta vuelta no se vuelve a llamar con esta conexión:
+  // sin esto, una tarea que recorre 20 tutoras haría 20 logins fallidos seguidos (CRM#1253).
+  if (conexion?.tokenRechazado) throw conexion.tokenRechazado;
+  let resultado;
+  try {
+    resultado = await llamarConReintentos(conexion, funcion, parametros, opciones);
+  } catch (err) {
+    if (err instanceof MoodleError && err.codigo === 'TOKEN') {
+      // Solo en las conexiones de un campus (`conexionDelCampus`, nuevas en cada tarea): son las que se recorren.
+      if (conexion?.projectId) {
+        try { conexion.tokenRechazado = err; } catch { /* conexión congelada: solo no se recuerda */ }
+      }
+      await avisarAlObservador('rechazo', conexion, err);
+    }
+    throw err;
+  }
+  if (conexion?.rechazo) await avisarAlObservador('acierto', conexion);
+  return resultado;
+}
+
+/**
+ * Quien quiera saber cómo le va a cada campus con su token (moodle.tokenRechazado.js) se
+ * registra aquí; este fichero no sabe de bases de datos. Solo ve las conexiones con
+ * `projectId` (las de `conexionDelCampus`). Un fallo del observador nunca rompe la llamada.
+ */
+let observador = null;
+export function observarConexiones(o) { observador = o; }
+async function avisarAlObservador(cual, conexion, err) {
+  try { await observador?.[cual]?.(conexion, err); } catch { /* es un aviso, no la llamada */ }
+}
+
+async function llamarConReintentos(conexion, funcion, parametros, opciones) {
   const veces = reintentosBD();
   for (let intento = 0; ; intento++) {
     try {
       return await llamarUnaVez(conexion, funcion, parametros, opciones);
     } catch (err) {
-      // «Database connection failed»: el Moodle no ha llegado ni a abrir su base, así que no
-      // ha hecho nada y repetir es seguro, también en lo que escribe. Pasa cuando el servidor
-      // de los campus tiene sus conexiones a la base llenas (Psiko e ISAEG, 24/11: con 4
-      // llamadas a la vez fallaban 14-40 de 96 cursos; de una en una, ninguno).
-      if (!(err instanceof MoodleError) || err.codigo !== 'BD_CAMPUS' || intento >= veces) throw err;
-      await (opciones.esperarImpl || esperar)(pausaBD() * (intento + 1) + Math.floor(Math.random() * pausaBD()));
+      if (!seRepite(err, funcion) || intento >= veces) throw err;
+      await (opciones.esperarImpl || esperar)(pausaDeReintento(intento));
     }
   }
 }
 
-/** Cuántas veces se repite una llamada que el campus rechaza por su base llena. */
+/**
+ * ¿Se puede repetir esta llamada sin riesgo?
+ *
+ * · «Database connection failed»: el Moodle no ha llegado ni a abrir su base, así que no ha
+ *   hecho nada y repetir es seguro, también en lo que escribe. Pasa cuando el hosting de los
+ *   campus rechaza conexiones: admite 20 nuevas por segundo para toda la cuenta (Psiko e
+ *   ISAEG, 24/11: con 4 llamadas a la vez fallaban 14-40 de 96 cursos; de una en una, ninguno).
+ * · Un 5xx o la red caída: solo en las funciones que leen (FUNCIONES_QUE_LEEN). En las que
+ *   escriben, un 500 puede llegar después de haber escrito, y repetir una matrícula o un
+ *   mensaje no es inocente.
+ * · «No ha contestado a tiempo» no se repite: el campus va lento, y repetir es cargarlo más.
+ */
+function seRepite(err, funcion) {
+  if (!(err instanceof MoodleError)) return false;
+  if (err.codigo === 'BD_CAMPUS') return true;
+  if (!FUNCIONES_QUE_LEEN.has(String(funcion))) return false;
+  return (err.codigo === 'SIN_RED' && err.redPasajera) || (err.codigo === 'HTTP' && err.estadoHttp >= 500);
+}
+
+/**
+ * Las funciones de Moodle que el CRM llama y que solo leen. Una lista y no un patrón
+ * («_get_»): las del plugin del CRM no siguen la convención (`local_crm_cuenta` lee,
+ * `local_crm_disponibilidad` escribe). Una que no esté aquí no se repite tras un 5xx.
+ */
+export const FUNCIONES_QUE_LEEN = new Set([
+  'core_webservice_get_site_info',
+  'core_user_get_users_by_field',
+  'core_enrol_get_users_courses',
+  'core_enrol_get_enrolled_users',
+  'core_course_get_courses_by_field',
+  'core_course_get_categories',
+  'core_course_get_contents',
+  'core_completion_get_course_completion_status',
+  'core_message_get_conversations',
+  'core_message_get_conversation_messages',
+  'gradereport_user_get_grade_items',
+  'mod_assign_get_assignments',
+  'mod_assign_get_submissions',
+  'mod_assign_get_grades',
+  'mod_url_get_urls_by_courses',
+  'local_crm_cuenta',
+  'local_crm_mensajes_desde',
+]);
+
+/** Los fallos de red que son del momento (el hosting cortó o rechazó la conexión). */
+const RED_PASAJERA = new Set(['ECONNRESET', 'ECONNREFUSED', 'ETIMEDOUT', 'EPIPE', 'EAI_AGAIN', 'UND_ERR_SOCKET', 'UND_ERR_CONNECT_TIMEOUT']);
+
+/** Cuántas veces se repite una llamada que el campus rechaza (base llena, 5xx, red). */
 const reintentosBD = () => {
   const n = parseInt(process.env.MOODLE_REINTENTOS_BD ?? '3', 10);
   return Number.isInteger(n) && n >= 0 ? Math.min(n, 5) : 3;
 };
-/** La pausa (ms) antes de cada repetición; crece con cada intento. */
+/** La pausa base (ms) antes de cada repetición: 1,5 s. */
 const pausaBD = () => {
-  const n = parseInt(process.env.MOODLE_REINTENTO_MS ?? '700', 10);
-  return Number.isInteger(n) && n >= 0 ? n : 700;
+  const n = parseInt(process.env.MOODLE_REINTENTO_MS ?? '1500', 10);
+  return Number.isInteger(n) && n >= 0 ? n : 1500;
 };
+/**
+ * Lo que se espera antes de la repetición nº `intento + 1`: la base por el número de
+ * intento, y hasta un tercio más al azar (1,5-2 s; 3-4 s; 4,5-6 s). Con 700 ms se repetía
+ * casi en el mismo segundo en que el hosting estaba rechazando conexiones, y las
+ * repeticiones de siete campus caían juntas; el azar las separa.
+ */
+export function pausaDeReintento(intento, azar = Math.random) {
+  return Math.round(pausaBD() * (intento + 1) * (1 + azar() / 3));
+}
 const esperar = (ms) => new Promise((r) => { setTimeout(r, ms); });
 
-async function llamarUnaVez({ url, token }, funcion, parametros = {}, { fetchImpl = fetch } = {}) {
+async function llamarUnaVez({ url, token }, funcion, parametros = {}, { fetchImpl = fetch, signal, tiempoMs } = {}) {
   const base = urlDelCampus(url);
   if (!base) throw new MoodleError('Falta la dirección del campus.', 'SIN_URL');
   if (!token) throw new MoodleError('Falta el token del campus.', 'SIN_TOKEN');
@@ -85,44 +170,68 @@ async function llamarUnaVez({ url, token }, funcion, parametros = {}, { fetchImp
   const cuerpo = new URLSearchParams({ wstoken: token, wsfunction: funcion, moodlewsrestformat: 'json' });
   for (const [k, v] of Object.entries(parametros)) cuerpo.append(k, String(v));
 
-  const control = new AbortController();
-  const reloj = setTimeout(() => control.abort(), TIEMPO_MAXIMO_MS);
-  let r;
-  try {
-    r = await fetchImpl(`${base}/webservice/rest/server.php`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/x-www-form-urlencoded', Accept: 'application/json' },
-      body: cuerpo.toString(),
-      signal: control.signal,
-      // Un Moodle no redirige su API. Seguir una redirección permitiría que una dirección
-      // pública llevara al CRM a la red interna (la comprobación de la dirección es previa).
-      redirect: 'error',
-    });
-  } catch (err) {
-    const tarde = err?.name === 'AbortError';
-    throw new MoodleError(
-      tarde ? `El campus no ha contestado en ${Math.round(TIEMPO_MAXIMO_MS / 1000)} s.` : `No se ha podido llegar al campus (${base}).`,
-      tarde ? 'TIEMPO' : 'SIN_RED');
-  } finally {
-    clearTimeout(reloj);
-  }
+  // La petición y la lectura de la respuesta, con turno en el freno común a todas las
+  // tareas y campus (moodle.limitador.js): el hosting de los campus no admite ráfagas.
+  // El reloj cubre las dos cosas: un campus que manda las cabeceras y deja el cuerpo a
+  // medias no puede quedarse con un hueco del freno más de MOODLE_TIMEOUT_MS.
+  const datos = await conTurno(async () => {
+    const control = new AbortController();
+    // `tiempoMs`: más margen para lo que tarda de verdad (crear un SCORM grande, desplegar un H5P).
+    const tope = Number.isInteger(tiempoMs) && tiempoMs > 0 ? tiempoMs : TIEMPO_MAXIMO_MS;
+    const reloj = setTimeout(() => control.abort(), tope);
+    const tarde = () => new MoodleError(`El campus no ha contestado en ${Math.round(tope / 1000)} s.`, 'TIEMPO');
+    try {
+      let r;
+      try {
+        r = await fetchImpl(`${base}/webservice/rest/server.php`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/x-www-form-urlencoded', Accept: 'application/json' },
+          body: cuerpo.toString(),
+          signal: control.signal,
+          // Un Moodle no redirige su API. Seguir una redirección permitiría que una dirección
+          // pública llevara al CRM a la red interna (la comprobación de la dirección es previa).
+          redirect: 'error',
+        });
+      } catch (err) {
+        if (control.signal.aborted || err?.name === 'AbortError') throw tarde();
+        const e = new MoodleError(`No se ha podido llegar al campus (${base}).`, 'SIN_RED');
+        // Una conexión cortada o rechazada se puede repetir; una dirección que no existe o
+        // una redirección, no: darían lo mismo tres veces más.
+        e.redPasajera = RED_PASAJERA.has(err?.cause?.code || err?.code);
+        throw e;
+      }
 
-  if (!r.ok) throw new MoodleError(`El campus ha contestado con un error HTTP ${r.status}.`, 'HTTP');
-  let datos;
-  try { datos = await r.json(); } catch {
-    throw new MoodleError('El campus no ha contestado como un Moodle: revisa la dirección.', 'NO_ES_MOODLE');
-  }
+      if (!r.ok) {
+        const e = new MoodleError(`El campus ha contestado con un error HTTP ${r.status}.`, 'HTTP');
+        e.estadoHttp = r.status; // para saber si se puede repetir (un 5xx)
+        throw e;
+      }
+      try { return await r.json(); } catch {
+        if (control.signal.aborted) throw tarde();
+        throw new MoodleError('El campus no ha contestado como un Moodle: revisa la dirección.', 'NO_ES_MOODLE');
+      }
+    } finally {
+      clearTimeout(reloj);
+    }
+  }, { signal }).catch((err) => {
+    // El turno no llegó: demasiada cola (OCUPADO) o la persona cerró la página (CANCELADA).
+    if (err instanceof ErrorDeTurno) throw new MoodleError(err.message, err.codigo);
+    throw err;
+  });
   if (datos && typeof datos === 'object' && !Array.isArray(datos) && datos.exception) {
     throw traducir(datos, funcion);
   }
   return datos;
 }
 
+/** Lo que Moodle contesta cuando no acepta el token (el mismo criterio que el cliente del MCP). */
+const CODIGOS_DE_TOKEN = new Set(['invalidtoken', 'tokenexpired', 'invalidlogin']);
+
 /** Lo que dice Moodle, en palabras de quien tiene que arreglarlo. */
 function traducir(datos, funcion) {
   const codigo = datos.errorcode || '';
   const error = (mensaje, propio) => new MoodleError(mensaje, propio, codigo || null);
-  if (codigo === 'invalidtoken') return error('El token del campus no vale (caducado o mal copiado).', 'TOKEN');
+  if (CODIGOS_DE_TOKEN.has(codigo)) return error('El token del campus no vale (caducado o mal copiado).', 'TOKEN');
   if (codigo === 'accessexception' || codigo === 'servicerequireslogin') {
     return error(`El token no tiene permiso para «${funcion}»: añádela al servicio del token en el campus.`, 'PERMISO');
   }
@@ -232,11 +341,15 @@ export async function cuentaDelToken(conexion, opciones) {
  *
  * Con un plugin anterior (o un campus sin el plugin) la función no está: devuelve null y
  * quien llama decide sin saberlo. Cualquier otro fallo sube como siempre.
+ *
+ * `permitida` (plugin 1.11.7, #1118): es una administradora del sitio de la lista
+ * «Administradoras que dan clase» del campus, y el plugin envía y califica como ella en los
+ * cursos donde es tutora. Un plugin anterior no lo trae: false, como hasta ahora.
  */
 export async function cuentaDelCampus(conexion, moodleUserId, opciones) {
   try {
     const r = await llamar(conexion, 'local_crm_cuenta', { userid: moodleUserId }, opciones);
-    return { existe: Boolean(r?.existe), esAdministrador: Boolean(r?.siteadmin) };
+    return { existe: Boolean(r?.existe), esAdministrador: Boolean(r?.siteadmin), permitida: Boolean(r?.permitida) };
   } catch (err) {
     if (err instanceof MoodleError && (err.codigo === 'SIN_FUNCION' || err.codigo === 'PERMISO')) return null;
     throw err;
@@ -248,8 +361,27 @@ export async function usuarioPor(conexion, campo, valor, opciones) {
   const v = String(valor ?? '').trim();
   if (!v) return null;
   const lista = await llamar(conexion, 'core_user_get_users_by_field', { field: campo, 'values[0]': v }, opciones);
-  const u = Array.isArray(lista) ? lista[0] : null;
+  // Moodle contesta siempre con una lista, vacía si no hay nadie. Otra cosa (un `null`, un
+  // objeto de un proxy o de un hosting caído) no es «no existe»: con eso la comprobación de
+  // cada hora podía dar de baja a tutoras que seguían en el campus (#1394).
+  if (!Array.isArray(lista)) throw new MoodleError(NO_CONTESTA_COMO_MOODLE, 'NO_ES_MOODLE');
+  const u = lista[0];
   return u ? { id: Number(u.id), suspendido: Boolean(u.suspended), nombre: u.fullname || null, email: u.email || null } : null;
+}
+
+const NO_CONTESTA_COMO_MOODLE = 'El campus no ha contestado como un Moodle: se deja todo como estaba y se vuelve a mirar en la próxima comprobación.';
+
+/**
+ * La cuenta del campus con ese id, con su nombre de usuario de Moodle cuando el servicio
+ * lo deja ver (Moodle solo lo enseña a quien puede editar usuarios: si no, `usuario` es
+ * null). Va aparte de `usuarioPor` para no cambiar lo que este da a quien ya lo usa.
+ */
+export async function cuentaPorId(conexion, moodleUserId, opciones) {
+  const v = String(moodleUserId ?? '').trim();
+  if (!v) return null;
+  const lista = await llamar(conexion, 'core_user_get_users_by_field', { field: 'id', 'values[0]': v }, opciones);
+  const u = Array.isArray(lista) ? lista[0] : null;
+  return u ? { id: Number(u.id), suspendido: Boolean(u.suspended), nombre: u.fullname || null, email: u.email || null, usuario: u.username || null } : null;
 }
 
 /**
@@ -481,7 +613,8 @@ export const FUNCIONES_ALUMNOS = ['core_enrol_get_users_courses', 'core_enrol_ge
 export async function cursosDe(conexion, moodleUserId, opciones) {
   const r = await llamar(conexion, 'core_enrol_get_users_courses', { userid: moodleUserId }, opciones);
   return (Array.isArray(r) ? r : []).map((c) => ({
-    id: Number(c.id), nombre: c.fullname || c.shortname || null,
+    // El nombre viene en HTML («Imagen &amp; Color») y a veces con un espacio delante (02/12).
+    id: Number(c.id), nombre: textoDeMoodle(c.fullname || c.shortname) || null,
     // La última vez que ESE usuario entró al curso (0 = nunca).
     ultimoAcceso: Number(c.lastaccess) > 0 ? new Date(Number(c.lastaccess) * 1000) : null,
     seguimiento: c.enablecompletion === true || Number(c.enablecompletion) === 1,
@@ -489,6 +622,58 @@ export async function cursosDe(conexion, moodleUserId, opciones) {
     // Si ese usuario ha terminado el curso según la finalización de Moodle (#532).
     terminado: c.completed === true || Number(c.completed) === 1,
   }));
+}
+
+/** Con más cursos que esto, no se mira el rol en cada uno (una llamada por curso) al contar (#1394). */
+export const maxCursosAContar = (env = process.env) => {
+  const n = parseInt(env.TUTORES_CAMPUS_MAX_CURSOS || '60', 10);
+  return Number.isInteger(n) && n > 0 ? n : 60;
+};
+
+/**
+ * En cuántos cursos del campus da clase una cuenta (#1394): `{ matriculada, comoTutora }`.
+ *
+ *   · matriculada: en cuántos cursos está, con cualquier rol (una llamada).
+ *   · comoTutora: en cuántos de ellos tiene un rol de tutora (`esRolDeTutora`) con la
+ *     matrícula activa. Una llamada por curso, de una en una. Con más de `tope` cursos no
+ *     se cuentan uno a uno: null (no se sabe), y quien llama no saca conclusiones.
+ *
+ * Más estricto que `cursosDe`: una respuesta que no es una lista es un error, no «0
+ * cursos». Si no, un campus que contesta mal pondría «Sin cursos» a quien da clase.
+ * Cualquier fallo sube: quien llama deja lo que había.
+ */
+export async function cursosComoTutora(conexion, moodleUserId, { tope = maxCursosAContar(), ...opciones } = {}) {
+  const id = Number(moodleUserId);
+  const cursos = await llamar(conexion, 'core_enrol_get_users_courses', { userid: id }, opciones);
+  if (!Array.isArray(cursos)) throw new MoodleError(NO_CONTESTA_COMO_MOODLE, 'NO_ES_MOODLE');
+  if (cursos.length > tope) return { matriculada: cursos.length, comoTutora: null };
+  let comoTutora = 0;
+  for (const curso of cursos) {
+    const { roles } = await rolesEnElCurso(conexion, curso.id, id, opciones);
+    // Con la conexión: los roles que el campus añadió en Integraciones › Moodle (#1490)
+    // también cuentan, no solo los del `.env`.
+    if (roles.some((r) => esRolDeTutora(r.shortname, conexion))) comoTutora += 1;
+  }
+  return { matriculada: cursos.length, comoTutora };
+}
+
+/**
+ * Su rol en UN curso: `{ activa, roles }`. `activa` es false si no sale entre los matriculados
+ * activos (matrícula suspendida o vencida): entonces no tiene rol que valga. La usan el
+ * recuento de sus cursos (`cursosComoTutora`) y la lista de cursos de la ficha del tutor
+ * (`tutor.cursosMoodle.js`, que pone su propio aviso con `siNoEsMoodle`).
+ */
+export async function rolesEnElCurso(conexion, cursoId, moodleUserId, { siNoEsMoodle = NO_CONTESTA_COMO_MOODLE, ...opciones } = {}) {
+  const gente = await llamar(conexion, 'core_enrol_get_enrolled_users', {
+    courseid: Number(cursoId),
+    'options[0][name]': 'onlyactive', 'options[0][value]': 1,
+    // Solo lo que hace falta: el curso puede tener cientos de alumnos.
+    'options[1][name]': 'userfields', 'options[1][value]': 'id,roles',
+  }, opciones);
+  if (!Array.isArray(gente)) throw new MoodleError(siNoEsMoodle, 'NO_ES_MOODLE');
+  const yo = gente.find((u) => Number(u?.id) === Number(moodleUserId));
+  if (!yo) return { activa: false, roles: [] };
+  return { activa: true, roles: (yo.roles || []).filter((r) => r?.shortname) };
 }
 
 /** Lo que necesita el servicio del token para las notas de la ficha del alumno (#532, plugin 1.10.9). */
@@ -561,25 +746,81 @@ export function progresoDeMoodle(c) {
 
 /**
  * Con qué roles del curso da clase una tutora: «Profesor» y «Profesor sin permiso de
- * edición», y los que añada `MOODLE_ROLES_TUTORA` (nombres cortos separados por comas).
- * En ISEIE las tutoras redactoras están como «Gestor» (`manager`) en sus cursos, y Diego
- * pidió que cuente (24/11/2026): allí `MOODLE_ROLES_TUTORA=manager`. Se lee en cada
- * llamada, para que el .env mande sin reiniciar nada más.
+ * edición» siempre, y los que se AÑADAN en cada campus.
+ *
+ * Los añadidos (CRM#1393 / CRM-ISEIE#1001) se eligen en Integraciones › Moodle, por campus,
+ * y van en `config_public.roles_tutora` de su integración. Lo de la pantalla manda; si el
+ * campus no tiene nada guardado, vale `MOODLE_ROLES_TUTORA` del `.env` (nombres cortos
+ * separados por comas), que se queda como valor de serie. En ISEIE las tutoras redactoras
+ * están como «Gestor» (`manager`) en sus cursos, y Diego pidió que cuente (24/11/2026).
+ *
+ * `fuente` dice de qué campus se habla:
+ *   · la conexión de `conexionDelCampus` (lleva `rolesTutora`, ya resueltos para ese campus);
+ *   · un objeto de entorno (`{ MOODLE_ROLES_TUTORA }`; por defecto `process.env`), como antes.
+ * Quien no la pasa sigue igual que hasta ahora: solo el `.env`.
  */
-export function esRolDeTutora(rol, env = process.env) {
-  if (rol === 'editingteacher' || rol === 'teacher') return true;
-  return esRolExtraDeTutora(rol, env);
+export const ROLES_DE_TUTORA_SIEMPRE = ['editingteacher', 'teacher'];
+
+/** Roles que nunca pueden contar como tutora: con ellos, cada alumno o visitante lo sería. */
+export const ROLES_QUE_NO_PUEDEN_SER_TUTORA = ['student', 'guest', 'user', 'frontpage'];
+
+/** El nombre corto de un rol de Moodle: letras, cifras, «_» y «-» (como lo guarda Moodle). */
+const FORMA_DE_ROL = /^[A-Za-z0-9_-]{1,100}$/;
+
+/**
+ * Los roles añadidos, limpios: sin espacios, sin repetir, con buena forma, sin los de
+ * siempre (que ya cuentan) y sin los que no pueden ser de tutora.
+ */
+export function limpiarRolesDeTutora(lista) {
+  const salida = [];
+  for (const x of Array.isArray(lista) ? lista : []) {
+    const rol = String(x ?? '').trim();
+    if (!FORMA_DE_ROL.test(rol) || ROLES_DE_TUTORA_SIEMPRE.includes(rol) || ROLES_QUE_NO_PUEDEN_SER_TUTORA.includes(rol)) continue;
+    if (!salida.includes(rol)) salida.push(rol);
+  }
+  return salida;
+}
+
+/** Los roles que añade `MOODLE_ROLES_TUTORA` del `.env` (el valor de serie). */
+export function rolesDeTutoraDelServidor(env = process.env) {
+  return limpiarRolesDeTutora(String(env?.MOODLE_ROLES_TUTORA || '').split(','));
 }
 
 /**
- * ¿Es uno de los roles que AÑADE `MOODLE_ROLES_TUTORA` (no «Profesor» ni «Profesor sin
- * edición»)? Uno de estos nunca cuenta como alumno (`esAlumno`) ni como rol que ve todos
- * los grupos en «Mi campus»: el CRM no sabe qué capacidades le dio ese campus.
+ * Los roles añadidos de un campus, a partir de su `config_public`, y de dónde salen:
+ * 'pantalla' (guardados en Integraciones, aunque sea una lista vacía), 'servidor' (el
+ * `.env`) o 'serie' (ninguno). Lo usa `conexionDelCampus` y la tarjeta de Integraciones.
  */
-export function esRolExtraDeTutora(rol, env = process.env) {
-  if (rol === 'editingteacher' || rol === 'teacher') return false;
-  const extra = String(env.MOODLE_ROLES_TUTORA || '').split(',').map((x) => x.trim()).filter(Boolean);
-  return extra.includes(rol);
+export function rolesDeTutoraDelCampus(configPublic, env = process.env) {
+  if (Array.isArray(configPublic?.roles_tutora)) {
+    return { roles: limpiarRolesDeTutora(configPublic.roles_tutora), origen: 'pantalla' };
+  }
+  const roles = rolesDeTutoraDelServidor(env);
+  return { roles, origen: roles.length ? 'servidor' : 'serie' };
+}
+
+/** Los roles añadidos según `fuente` (ver arriba). Lo que no es un objeto (un índice de `.filter`) es el `.env`. */
+function rolesAnadidos(fuente) {
+  if (!fuente || typeof fuente !== 'object') return rolesDeTutoraDelServidor(process.env);
+  if (Array.isArray(fuente.rolesTutora)) return fuente.rolesTutora;
+  // Una conexión sin `rolesTutora` (hecha a mano, sin pasar por `conexionDelCampus`): el `.env`.
+  if ('url' in fuente || 'token' in fuente || 'projectId' in fuente) return rolesDeTutoraDelServidor(process.env);
+  return rolesDeTutoraDelServidor(fuente);
+}
+
+export function esRolDeTutora(rol, fuente = process.env) {
+  if (ROLES_DE_TUTORA_SIEMPRE.includes(rol)) return true;
+  return esRolExtraDeTutora(rol, fuente);
+}
+
+/**
+ * ¿Es uno de los roles AÑADIDOS de ese campus (no «Profesor» ni «Profesor sin edición»)?
+ * Uno de estos nunca cuenta como alumno (`esAlumno`) ni como rol que ve todos los grupos en
+ * «Mi campus»: el CRM no sabe qué capacidades le dio ese campus.
+ */
+export function esRolExtraDeTutora(rol, fuente = process.env) {
+  if (ROLES_DE_TUTORA_SIEMPRE.includes(rol)) return false;
+  return rolesAnadidos(fuente).includes(rol);
 }
 
 /** Roles (nombre corto) del equipo del curso: quien tiene uno de estos no es alumno. */
@@ -594,10 +835,11 @@ export const ROLES_DE_EQUIPO = new Set(['editingteacher', 'teacher', 'manager', 
  * `mod/assign:submit` (#1062): la API de matriculados da los roles, no las capacidades, y
  * de serie esa capacidad la tienen los roles de alumno y ninguno del equipo. Los permisos
  * se suman: quien es alumno y además profesora de otro grupo puede entregar, y cuenta.
- * Un rol de `MOODLE_ROLES_TUTORA` es del equipo aunque no esté en `ROLES_DE_EQUIPO`.
- * (Un solo argumento: se usa en `.filter(esAlumno)`.)
+ * Un rol añadido como de tutora en ese campus es del equipo aunque no esté en `ROLES_DE_EQUIPO`.
+ * `fuente`: la conexión del campus (ver `esRolDeTutora`). En `.filter(esAlumno)` llega el
+ * índice, que no es un objeto: entonces vale el `.env`, como antes.
  */
-export const esAlumno = (g) => (g.roles || []).some((r) => !ROLES_DE_EQUIPO.has(r) && !esRolDeTutora(r));
+export const esAlumno = (g, fuente) => (g.roles || []).some((r) => !ROLES_DE_EQUIPO.has(r) && !esRolDeTutora(r, fuente));
 
 /** Modos de grupo de Moodle (NOGROUPS, SEPARATEGROUPS, VISIBLEGROUPS). */
 export const SIN_GRUPOS = 0;
@@ -859,6 +1101,131 @@ export async function calificarComoTutora(conexion, { desde, tarea, alumno, nota
 }
 
 /**
+ * Crea en el campus el curso de una formación del CRM, o lo actualiza, con una sección
+ * por módulo (CRM#1113, plugin local_crm 1.12.0: `local_crm_curso_guardar`). Escribe en
+ * Moodle: detrás de PLUGIN_MOODLE_EN_PRODUCCION, como corregir; y quien lo llama, detrás
+ * de su propio interruptor (FORMACIONES_MOODLE_EN_PRODUCCION).
+ *
+ * `secciones`: [{ nombre, resumen }] en orden; el resumen, en HTML. Devuelve
+ * { cursoId, nombre, nombreCorto, creado, visible, secciones: [{ numero, id }], sobran }.
+ */
+export async function guardarCursoEnMoodle(conexion, {
+  cursoId = 0, idnumber = '', nombre, nombreCorto = '', categoria = 0, resumen = '', inicio = 0, fin = 0, visible = false, secciones = [],
+}, opciones) {
+  if (!pluginMoodleActivo()) {
+    throw new MoodleError('El plugin del CRM en Moodle aún no está aprobado en producción.', 'APAGADO');
+  }
+  const params = {
+    cursoid: cursoId || 0, idnumber, nombre, nombrecorto: nombreCorto, categoria: categoria || 0,
+    resumen, inicio: inicio || 0, fin: fin || 0, visible: visible ? 1 : 0,
+  };
+  secciones.forEach((s, i) => {
+    params[`secciones[${i}][nombre]`] = s.nombre;
+    params[`secciones[${i}][resumen]`] = s.resumen || '';
+    // «Se desbloquea a los … días» (CRM#1124, plugin 1.12.0): solo con valor, para que un
+    // campus sin él no reciba una clave que no conoce. -1 = quitar la restricción
+    // (molinangel/Campus-Moodle#25).
+    if (Number.isInteger(s.dias) && (s.dias > 0 || s.dias === -1)) params[`secciones[${i}][dias]`] = s.dias;
+  });
+  const r = await llamar(conexion, 'local_crm_curso_guardar', params, opciones);
+  if (!r?.cursoid) throw new MoodleError('El campus no ha devuelto el curso.', 'SIN_CURSO');
+  return {
+    cursoId: Number(r.cursoid),
+    nombre: r.nombre,
+    nombreCorto: r.nombrecorto,
+    creado: Boolean(r.creado),
+    visible: Boolean(r.visible),
+    secciones: (r.secciones || []).map((x) => ({ numero: Number(x.numero), id: Number(x.id) })),
+    sobran: Number(r.sobran) || 0,
+    // Lo que no se ha podido hacer, sin fallar (p. ej. «sin_relativedate», CRM#1124).
+    avisos: Array.isArray(r.avisos) ? r.avisos.map(String) : [],
+  };
+}
+
+/**
+ * Los días de «se desbloquea» que tiene AHORA cada sección de un curso del CRM, por si alguien
+ * los cambió a mano en Moodle (CRM#1198, plugin local_crm 1.16.0: `local_crm_curso_desbloqueo`).
+ * SOLO LEE.
+ *
+ * Devuelve { delcrm, relativedate, secciones: Map(número de sección → { dias, desde }), avisos },
+ * con `dias` = 0 si la sección no tiene la «Fecha relativa» del CRM. Con un plugin anterior
+ * (no tiene la función) devuelve null y quien llama sigue sin saberlo. Cualquier otro fallo
+ * sube como siempre.
+ */
+export async function desbloqueoDelCurso(conexion, cursoId, opciones) {
+  let r;
+  try {
+    r = await llamar(conexion, 'local_crm_curso_desbloqueo', { cursoid: cursoId }, opciones);
+  } catch (err) {
+    if (err instanceof MoodleError && (err.codigo === 'SIN_FUNCION' || err.codigo === 'PERMISO')) return null;
+    throw err;
+  }
+  const secciones = new Map();
+  for (const s of Array.isArray(r?.secciones) ? r.secciones : []) {
+    const numero = Number(s?.numero);
+    if (!(numero > 0)) continue;
+    const dias = Number(s.dias);
+    secciones.set(numero, { dias: Number.isInteger(dias) && dias > 0 ? dias : 0, desde: Number(s.desde) || 0 });
+  }
+  return {
+    delcrm: Boolean(r?.delcrm),
+    relativedate: Boolean(r?.relativedate),
+    secciones,
+    avisos: Array.isArray(r?.avisos) ? r.avisos.map(String) : [],
+  };
+}
+
+/**
+ * Lo que hace falta saber del campus para crear en él el curso de una formación
+ * (CRM#1113, fase 2): sus categorías y los nombres cortos que ya están cogidos. SOLO LEE.
+ *
+ * Los nombres cortos salen de `core_course_get_courses_by_field`, que está en el servicio
+ * del plugin. Las categorías, con su árbol entero, de `core_course_get_categories`; pero el
+ * servicio del plugin (1.11.x) no la tiene, y entonces salen de los mismos cursos: solo las
+ * que tienen alguno, sin su categoría padre (por eso pueden repetirse nombres, como las
+ * facultades de ISEIE, y la pantalla enseña el id al lado).
+ *
+ * Devuelve { fuente: 'moodle' | 'cursos', categorias: [{ id, nombre, ruta, cursos }], cortos: [] }.
+ */
+export async function categoriasDelCampus(conexion, opciones) {
+  const r = await llamar(conexion, 'core_course_get_courses_by_field', {}, opciones);
+  const cursos = (Array.isArray(r?.courses) ? r.courses : []).filter((c) => c && c.format !== 'site' && Number(c.id) > 1);
+  const cortos = cursos.map((c) => String(c.shortname || '').trim()).filter(Boolean);
+  let categorias = null;
+  try {
+    const cats = await llamar(conexion, 'core_course_get_categories', {}, opciones);
+    if (Array.isArray(cats)) {
+      const porId = new Map(cats.map((c) => [Number(c.id), c]));
+      const ruta = (c) => {
+        const partes = [];
+        for (let x = c, n = 0; x && n < 20; x = porId.get(Number(x.parent)), n += 1) partes.unshift(String(x.name));
+        return partes.join(' › ');
+      };
+      categorias = cats.map((c) => ({
+        id: Number(c.id), nombre: String(c.name), ruta: ruta(c), profundidad: Number(c.depth) || 1, cursos: Number(c.coursecount) || 0,
+      }));
+    }
+  } catch (err) {
+    // Al token le falta la función: no es que el campus falle. Lo demás, sí se dice.
+    if (!(err instanceof MoodleError) || !['PERMISO', 'SIN_FUNCION'].includes(err.codigo)) throw err;
+  }
+  const fuente = categorias ? 'moodle' : 'cursos';
+  if (!categorias) {
+    const porId = new Map();
+    for (const c of cursos) {
+      const id = Number(c.categoryid);
+      if (!(id > 0)) continue;
+      const o = porId.get(id) || { id, nombre: String(c.categoryname || `Categoría ${id}`), ruta: null, profundidad: null, cursos: 0 };
+      o.cursos += 1;
+      porId.set(id, o);
+    }
+    categorias = [...porId.values()];
+  }
+  categorias.sort((a, b) => (a.ruta || a.nombre).localeCompare(b.ruta || b.nombre, 'es') || a.id - b.id);
+  return { fuente, categorias, cortos };
+}
+
+/**
  * Las entregas POR CORREGIR de esas tareas: { tareaId: [{ alumnoId, entregadaAt }] }.
  * Por tandas de `TAREAS_POR_LLAMADA` (entregas y notas de cada tanda a la vez).
  * `tareas`: las de `tareasDeCursos` (o solo sus ids; entonces ninguna cuenta como de escala).
@@ -888,4 +1255,138 @@ export async function entregasSinCorregir(conexion, tareas, opciones) {
     }
   }
   return porTarea;
+}
+
+// ─── Subir contenido a los módulos de un curso (plugin local_crm 1.19.0) ──────
+
+/** Lo que se puede subir a un módulo y la actividad de Moodle que crea cada cosa. */
+export const TIPOS_DE_CONTENIDO = Object.freeze({
+  archivo: 'resource', video: 'resource', enlace: 'url', pagina: 'page', tarea: 'assign', h5p: 'h5pactivity', scorm: 'scorm',
+});
+/** Los que llevan un archivo subido antes. */
+export const CONTENIDO_CON_ARCHIVO = Object.freeze(['archivo', 'video', 'h5p', 'scorm']);
+
+/** Lo que tarda como mucho subir un archivo grande al campus (10 min de serie). */
+const tiempoDeSubida = (env = process.env) => {
+  const n = parseInt(env.MOODLE_SUBIDA_TIMEOUT_MS || '600000', 10);
+  return Number.isInteger(n) && n > 0 ? n : 600000;
+};
+
+/**
+ * Sube un archivo al área de borradores de la cuenta del CRM en el campus
+ * (`webservice/upload.php`, con el mismo token) y devuelve su `itemid`, que es lo que
+ * recibe `local_crm_contenido_crear`. El archivo va del disco al campus sin pasar entero
+ * por memoria (`openAsBlob`). Sin turno en el freno común: es una sola petición larga y
+ * no la ráfaga que el freno evita.
+ *
+ * Moodle contesta 200 también aquí cuando falla, con `{ error, errorcode }` en el cuerpo.
+ */
+export async function subirAlBorrador(conexion, { ruta, nombre, tipo = 'application/octet-stream' }, {
+  fetchImpl = fetch, abrirImpl = null, tiempoMs = tiempoDeSubida(), signal,
+} = {}) {
+  if (!pluginMoodleActivo()) {
+    throw new MoodleError('El plugin del CRM en Moodle aún no está aprobado en producción.', 'APAGADO');
+  }
+  const base = urlDelCampus(conexion?.url);
+  if (!base) throw new MoodleError('Falta la dirección del campus.', 'SIN_URL');
+  if (!conexion?.token) throw new MoodleError('Falta el token del campus.', 'SIN_TOKEN');
+  const abrir = abrirImpl || (async (r) => (await import('node:fs')).openAsBlob(r, { type: tipo }));
+  const archivo = await abrir(ruta);
+  const form = new FormData();
+  form.append('token', conexion.token);
+  form.append('filearea', 'draft');
+  form.append('itemid', '0');
+  form.append('file_1', archivo, nombre);
+
+  const control = new AbortController();
+  const reloj = setTimeout(() => control.abort(), tiempoMs);
+  const alCancelar = () => control.abort();
+  signal?.addEventListener?.('abort', alCancelar);
+  let r;
+  try {
+    try {
+      r = await fetchImpl(`${base}/webservice/upload.php`, { method: 'POST', body: form, signal: control.signal, redirect: 'error' });
+    } catch (err) {
+      if (control.signal.aborted || err?.name === 'AbortError') {
+        throw new MoodleError(`El campus no ha terminado de recibir el archivo en ${Math.round(tiempoMs / 60000)} min.`, 'TIEMPO');
+      }
+      throw new MoodleError(`No se ha podido llegar al campus (${base}).`, 'SIN_RED');
+    }
+    if (r.status === 413) throw new MoodleError('El archivo es más grande de lo que admite el campus.', 'MUY_GRANDE');
+    if (!r.ok) {
+      const e = new MoodleError(`El campus ha contestado con un error HTTP ${r.status}.`, 'HTTP');
+      e.estadoHttp = r.status;
+      throw e;
+    }
+    let datos;
+    try { datos = await r.json(); } catch {
+      throw new MoodleError('El campus no ha contestado como un Moodle al subir el archivo.', 'NO_ES_MOODLE');
+    }
+    if (datos && !Array.isArray(datos) && (datos.error || datos.exception || datos.errorcode)) {
+      throw errorDeSubida(datos);
+    }
+    const primero = Array.isArray(datos) ? datos[0] : null;
+    const itemid = Number(primero?.itemid);
+    if (!Number.isInteger(itemid) || itemid <= 0) {
+      throw new MoodleError('El campus no ha devuelto el archivo subido.', 'SIN_ARCHIVO');
+    }
+    return { itemid, nombre: primero.filename || nombre };
+  } finally {
+    clearTimeout(reloj);
+    signal?.removeEventListener?.('abort', alCancelar);
+  }
+}
+
+/** Lo que dice Moodle al rechazar una subida, en palabras de quien sube. */
+export function errorDeSubida(datos) {
+  const codigo = String(datos.errorcode || '');
+  const texto = String(datos.error || datos.message || '').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
+  if (CODIGOS_DE_TOKEN.has(codigo)) return new MoodleError('El token del campus no vale (caducado o mal copiado).', 'TOKEN', codigo);
+  if (codigo === 'nopermissions' || codigo === 'accessexception' || /upload.*(not|disabled)|cannot.*upload|servicenotavailable/i.test(`${codigo} ${texto}`)) {
+    return new MoodleError('El campus no deja subir archivos al CRM: hay que encender «Subir contenido desde el CRM» en los ajustes del plugin del CRM (versión 1.19.0 o más).', 'SUBIDA_APAGADA', codigo || null);
+  }
+  if (/maxbytes|too ?large|exceeds|demasiado grande/i.test(`${codigo} ${texto}`)) {
+    return new MoodleError('El archivo es más grande de lo que admite el campus.', 'MUY_GRANDE', codigo || null);
+  }
+  return new MoodleError(`El campus ha dicho: ${(texto || codigo || 'error sin detalle').replace(/[.\s]+$/, '')}.`, 'MOODLE', codigo || null);
+}
+
+/**
+ * Crea la actividad o el recurso al final de una sección del curso, por el plugin
+ * (`local_crm_contenido_crear`, 1.19.0). ESCRIBE en Moodle: detrás de
+ * PLUGIN_MOODLE_EN_PRODUCCION, como el resto de lo que escribe. Nunca se repite tras un
+ * fallo (no está en FUNCIONES_QUE_LEEN): un 500 puede llegar con la actividad ya creada.
+ *
+ * Devuelve { cmid, instancia, modulo, nombre, visible, url }.
+ */
+export async function crearContenidoEnMoodle(conexion, {
+  cursoId, seccion, tipo, nombre, descripcion = '', visible = false, archivo = 0, url = '', texto = '', fechaEntrega = 0,
+}, opciones = {}) {
+  if (!pluginMoodleActivo()) {
+    throw new MoodleError('El plugin del CRM en Moodle aún no está aprobado en producción.', 'APAGADO');
+  }
+  const params = {
+    cursoid: cursoId, seccion, tipo, nombre, descripcion: descripcion || '', visible: visible ? 1 : 0,
+    archivo: archivo || 0, url: url || '', texto: texto || '', fechaentrega: fechaEntrega || 0,
+  };
+  let r;
+  try {
+    r = await llamar(conexion, 'local_crm_contenido_crear', params, { tiempoMs: 120_000, ...opciones });
+  } catch (err) {
+    if (err instanceof MoodleError && err.errorcode === 'contenido_apagado') {
+      throw new MoodleError('En este campus está apagado «Subir contenido desde el CRM»: se enciende en los ajustes del plugin del CRM.', 'SUBIDA_APAGADA', err.errorcode);
+    }
+    if (err instanceof MoodleError && err.codigo === 'SIN_FUNCION') {
+      throw new MoodleError('El campus aún no tiene la versión 1.19.0 del plugin del CRM, la que sube contenido.', 'PLUGIN_ANTIGUO', err.errorcode);
+    }
+    throw err;
+  }
+  return {
+    cmid: Number(r?.cmid) || null,
+    instancia: Number(r?.instancia) || null,
+    modulo: r?.modulo || TIPOS_DE_CONTENIDO[tipo] || null,
+    nombre: r?.nombre || nombre,
+    visible: Boolean(r?.visible),
+    url: r?.url || null,
+  };
 }

@@ -52,7 +52,8 @@ const MODULOS = [
 ];
 const TIPOS = ['educacion', 'ia'];
 // Lo que sale del menú a propósito (`menu-sin-proximamente-534`).
-const QUITADAS = new Set(['Captación › Campañas', 'Captación › Tráfico orgánico', 'Publicidad › Google Ads']);
+// «Publicidad › Google Ads» volvió con su pantalla (CRM#54): ya no es una «Próximamente».
+const QUITADAS = new Set(['Captación › Campañas', 'Captación › Tráfico orgánico']);
 
 function visibles(secciones, p, projectType, modules) {
   const user = { id: p.id, role: p.role, roles_extra: p.roles_extra, factura_manager: p.factura_manager, gestor_colaboraciones: p.gestor_colaboraciones, usa_mcp: p.usa_mcp };
@@ -95,7 +96,8 @@ describe('el menú por bloques (#534, parte 3): solo cambia el sitio', () => {
 describe('los bloques', () => {
   it('son los de la maqueta, en su orden, con el equipo de desarrollo al final', () => {
     const nombres = NAV_SECTIONS.map((s) => s.label).filter((n) => !['Testeo', 'Proyecto IA'].includes(n));
-    expect(nombres).toEqual(['Hoy', 'Comercial', 'Captación y publicidad', 'Académico', 'Finanzas', 'Análisis', 'Configuración', 'Sistema', 'Equipo de Desarrollo']);
+    // Diego, 25/11: apartado Moodle, detrás de Académico.
+    expect(nombres).toEqual(['Hoy', 'Comercial', 'Captación y publicidad', 'Académico', 'Moodle', 'Finanzas', 'Análisis', 'Configuración', 'Sistema', 'Equipo de Desarrollo']);
   });
 
   it('cada reubicación encaja con alguna entrada de antes (no hay ninguna muerta)', () => {
@@ -114,7 +116,8 @@ describe('los bloques', () => {
 
   it('las «Próximamente» ya no están', () => {
     const rutas = NAV_SECTIONS.flatMap((s) => s.items.flatMap((i) => [i.to, ...(i.children || []).map((c) => c.to)]));
-    for (const r of ['/campanas', '/campanas/seo', '/google-ads']) expect(rutas).not.toContain(r);
+    // '/google-ads' volvió con pantalla de verdad (CRM#54).
+    for (const r of ['/campanas', '/campanas/seo']) expect(rutas).not.toContain(r);
   });
 
   it('el reparto y la salida de las «Próximamente», aprobados por Diego (18/11)', () => {

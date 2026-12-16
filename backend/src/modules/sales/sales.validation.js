@@ -1,5 +1,7 @@
 import { z } from 'zod';
+import { envioFacturaSchema, datosFiscalesSchema } from '../factura-automatica/factura-automatica.validation.js';
 import { fechaInicioCurso } from '../conversions/conversion.validation.js';
+import { compartidasSchema } from '../conversions/compartidas.js';
 
 const PAYMENT_METHODS = ['transferencia', 'tarjeta', 'efectivo', 'paypal', 'fraccionado'];
 
@@ -39,9 +41,20 @@ export const createSaleSchema = z.object({
   // lead: si manana reasignan el prospecto, la venta seguiria contando para la
   // persona equivocada.
   vendedora_id: z.number().int().positive().optional().nullable(),
+  // ASIGNÁRMELA Y REGISTRAR LA VENTA (CRM#1337): el prospecto es de otra
+  // gestora (o de una que ya no está) y quien registra se lo lleva ella.
+  // Reasigna el lead y fija la venta a nombre de quien registra, en el
+  // mismo paso. Se valida en el controlador el permiso de registrar venta;
+  // como el destino es siempre quien hace la llamada, no hace falta el
+  // permiso de reasignar prospectos de cualquiera.
+  tomar_prospecto: z.boolean().optional(),
   // CREAR OTRA IGUALMENTE (CRM#898): el alumno ya tiene una venta de este
   // programa y quien registra dice que es otra compra. Queda apuntado quién.
   forzar: z.boolean().optional(),
+  // «Enviar factura automáticamente: Sí / No» y «Enviar a este correo» (#764, 24/11).
+  envio_factura: envioFacturaSchema.optional(),
+  // Los datos fiscales de la persona (25/11): ver conversion.validation.js.
+  datos_fiscales: datosFiscalesSchema.partial().optional(),
   // Cuotas para pago fraccionado. Validado además en el service que sumen el total.
   installments: z.array(z.object({
     importe_previsto: z.number().positive('Importe de cuota debe ser > 0'),
@@ -75,4 +88,6 @@ export const facturadoQuerySchema = z.object({
   from: FECHA.optional(),
   to: FECHA.optional(),
   responsableId: z.coerce.number().int().positive().optional(),
+  // Todas · Solo compartidas · Solo enteras (#186).
+  compartidas: compartidasSchema.optional(),
 }).passthrough();

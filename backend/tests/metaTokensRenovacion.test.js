@@ -16,6 +16,20 @@ import { describe, it, expect, beforeAll, afterAll, beforeEach, afterEach, vi } 
 const correos = vi.hoisted(() => ({ sendEmail: vi.fn(async () => ({ sent: true })) }));
 vi.mock('../src/shared/services/brevo.service.js', async (original) => ({ ...(await original()), ...correos }));
 
+// La renovación lee dos cosas que son de TODO el CRM: la fila `meta_app_ajustes`
+// (encendida, días de aviso…) y la app guardada en `api_credentials`. Otra
+// prueba (metaApp1209) las escribe y las borra mientras esta corre en paralelo,
+// y entonces la vuelta salía «apagada» o con otros días y no avisaba: un fallo
+// que iba y venía. Aquí se leen solo del `.env` que pone cada prueba.
+vi.mock('../src/modules/meta-ads/meta-app.config.js', async (original) => {
+  const m = await original();
+  return {
+    ...m,
+    valoresDeAjustes: (o = {}) => m.valoresDeAjustes({ ...o, fila: null }),
+    appEnUso: (o = {}) => m.appEnUso({ ...o, leer: async () => null }),
+  };
+});
+
 const { default: pool } = await import('../src/shared/config/db.js');
 const { vuelta, renovacionActiva, TIPO_AVISO } = await import('../src/jobs/metaTokensScheduler.js');
 const { packToken, unpackToken } = await import('../src/modules/meta-ads/meta-ads.service.js');
@@ -65,17 +79,20 @@ beforeAll(async () => {
     `INSERT INTO projects (nombre, slug, webhook_api_key) VALUES ($1, $2, $3) RETURNING id`,
     [`${MARCA} Campus`, MARCA.toLowerCase(), `${MARCA}-key`]
   );
-  // Un admin activo, para que haya a quién mandar el correo.
-  await q(
-    `INSERT INTO users (nombre, email, password_hash, role) VALUES ($1, $2, 'x', 'admin')`,
+  // Un admin activo DEL CAMPUS, para que haya a quién mandar el correo (#1192:
+  // solo se avisa a quien puede reconectar la cuenta de ese campus).
+  const [{ id: admin }] = await q(
+    `INSERT INTO users (nombre, email, password_hash, role) VALUES ($1, $2, 'x', 'admin') RETURNING id`,
     [`${MARCA} Admin`, `admin@${MARCA.toLowerCase()}.test`]
   );
+  await q(`INSERT INTO user_projects (user_id, project_id) VALUES ($1, $2)`, [admin, PROYECTO]);
 });
 
 afterAll(async () => {
   await q(`DELETE FROM admin_notifications WHERE type = $1 AND metadata->>'project_id' = $2`, [TIPO_AVISO, String(PROYECTO)]);
   await q(`DELETE FROM meta_tokens_renovacion WHERE project_id = $1`, [PROYECTO]);
   await q(`DELETE FROM meta_ad_accounts WHERE project_id = $1`, [PROYECTO]);
+  await q(`DELETE FROM user_projects WHERE project_id = $1`, [PROYECTO]);
   await q(`DELETE FROM users WHERE email = $1`, [`admin@${MARCA.toLowerCase()}.test`]);
   await q(`DELETE FROM projects WHERE id = $1`, [PROYECTO]);
 });

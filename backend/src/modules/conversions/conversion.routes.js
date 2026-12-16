@@ -4,6 +4,8 @@ import { puede } from '../../shared/middleware/permissions.js';
 import * as ctrl from './conversion.controller.js';
 import * as refundsCtrl from './refunds.controller.js';
 import * as repartoCtrl from './reparto.controller.js';
+import * as bajaCtrl from './baja-alumno.controller.js';
+import * as adicionalesCtrl from './adicionales.controller.js';
 import { ventaPorId, cuotaPorId, pagoPorId, devolucionPorId, prospectoPorId, puedeCrearEn } from './conversion.acceso.js';
 
 const router = Router();
@@ -47,6 +49,9 @@ router.delete('/payments/:paymentId', puede('conversions.cobros'), ctrl.removePa
 
 // Cuotas (CRM-183)
 router.get('/:id/installments', puede('conversions.view'), ctrl.listInstallments);
+// CRM#1338: qué documento sale al cobrar (antes de guardar) y cuál tiene cada cuota.
+router.get('/:id/documento-al-cobrar', puede('conversions.cobros'), ctrl.documentoAlCobrarVenta);
+router.get('/:id/documentos-cuotas', puede('conversions.view'), ctrl.documentosCuotasVenta);
 router.post('/:id/installments/generate', puede('conversions.cobros'), ctrl.generateInstallments);
 router.patch('/installments/:instId', puede('conversions.cobros'), ctrl.updateInstallment);
 router.post('/installments/:instId/pay', puede('conversions.cobros'), ctrl.payInstallment);
@@ -69,6 +74,20 @@ router.delete('/:id/reparto', puede('conversions.reparto'), repartoCtrl.remove);
 router.get('/:id/refunds', puede('conversions.view'), refundsCtrl.list);
 router.post('/:id/refunds', puede('conversions.devoluciones'), refundsCtrl.create);
 router.delete('/refunds/:refundId', puede('conversions.devoluciones'), refundsCtrl.remove);
+
+// Baja o desistimiento del alumno (sobre CRM#1113): fecha, motivo y nota; se
+// puede deshacer y queda en su historial. No anula facturas ni toca cobros,
+// cuotas ni Moodle. Verla, quien ve la venta; darla o deshacerla, con su
+// permiso (la gestora, solo en las suyas: `ventaPorId`).
+// Adicionales de la venta: la Apostilla de La Haya (CRM#1298).
+router.get('/:id/adicionales', puede('conversions.view'), adicionalesCtrl.listar);
+router.post('/:id/adicionales', puede('conversions.edit'), adicionalesCtrl.anadir);
+router.delete('/:id/adicionales/:itemId', puede('conversions.edit'), adicionalesCtrl.quitar);
+router.post('/:id/adicionales/:itemId/cobro', puede('conversions.cobros'), adicionalesCtrl.cobrar);
+
+router.get('/:id/baja', puede('conversions.view'), bajaCtrl.get);
+router.put('/:id/baja', puede('conversions.baja_alumno'), bajaCtrl.set);
+router.delete('/:id/baja', puede('conversions.baja_alumno'), bajaCtrl.remove);
 
 // Eliminar conversión. Gestor solo si es dueña del lead. Requiere motivo.
 // Ownership + log a lead_interactions se hace dentro del controller.

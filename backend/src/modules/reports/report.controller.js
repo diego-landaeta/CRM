@@ -11,7 +11,7 @@ import {
   proyectosDeLaPersona, ayerEnMadrid,
 } from '../mcp/mcp.model.js';
 import { construirAmbito, acotarProyectos, responsableImpuesto } from '../mcp/mcp.acceso.js';
-import { personaDelInforme, alcanceDeLider, enElAlcance, gestorasACargo, comoIds } from '../../shared/utils/roles.js';
+import { personaDelInforme, JEFES_DEL_INFORME, alcanceDeLider, enElAlcance, gestorasACargo, comoIds } from '../../shared/utils/roles.js';
 import { leerFiltroPais } from '../leads/pais.js';
 
 // A que proyectos se acota el informe.
@@ -50,8 +50,9 @@ export async function overview(req, res, next) {
 // Admin y superadmin ven todo, o lo de una en concreto si lo piden. Quien lleva
 // un equipo comercial (09/11/2026), lo de su equipo o lo de una de ellas: puede
 // devolver una LISTA de personas, y los informes la aceptan.
+// Soporte también ve el campus entero (25/11/2026): tiene Reportes y le salían vacíos.
 export function asesoraDelInforme(req) {
-  return personaDelInforme(req.user, req.query.asesoraId ? Number(req.query.asesoraId) : null);
+  return personaDelInforme(req.user, req.query.asesoraId ? Number(req.query.asesoraId) : null, { jefes: JEFES_DEL_INFORME });
 }
 
 function makeReport(fn) {
@@ -194,10 +195,12 @@ export async function paises(req, res, next) {
 }
 
 // GET /api/informes/paises-entrada -> prospectos y ventas por campus y país de
-// entrada, el del subdominio por el que entró el prospecto (#221).
+// entrada (#221); con `?por=entrada`, por la web por la que entró (15/12/2026).
 export async function paisesEntrada(req, res, next) {
   try {
-    res.json({ success: true, data: await model.paisesDeEntrada(await rangoDeQuery(req)) });
+    // `?por=entrada`: por la web (subdominio) por la que entró, no por país.
+    const por = req.query.por === 'entrada' ? 'entrada' : 'pais';
+    res.json({ success: true, data: await model.paisesDeEntrada({ ...(await rangoDeQuery(req)), por }) });
   } catch (err) { next(err); }
 }
 

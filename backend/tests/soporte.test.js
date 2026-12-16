@@ -61,7 +61,7 @@ vi.mock('../src/shared/services/localStorage.service.js', () => ({
 // (`accesos.view`). Aquí, los valores de serie: admin, soporte y superadmin.
 vi.mock('../src/shared/middleware/permissions.js', () => ({
   tienePermiso: async (req, ...claves) => ['admin', 'soporte', 'superadmin'].includes(req.user?.role)
-    && claves.some((c) => c.startsWith('accesos.')),
+    && claves.some((c) => c.startsWith('accesos.') || c === 'soporte.gestionar'),
 }));
 vi.mock('../src/modules/permissions/permissions.service.js', () => ({
   explicarPermisos: async () => ({ mapa: { 'accesos.view': true } }),
@@ -271,7 +271,8 @@ describe('abrir un ticket', () => {
     expect(res.codigo).toBe(201);
     expect(modelo.crear).toHaveBeenCalledWith(expect.objectContaining({ abiertoPor: 4 }));
     expect(avisado).toHaveBeenCalledWith(expect.objectContaining({
-      type: 'ticket_nuevo', link_path: '/soporte', targetUserIds: [1, 2],
+      type: 'ticket_nuevo', // Desde la #1307, directo a la ficha del ticket.
+      link_path: '/soporte/7', targetUserIds: [1, 2],
     }));
   });
 

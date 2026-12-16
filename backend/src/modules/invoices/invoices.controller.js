@@ -1,15 +1,20 @@
 import fs from 'fs/promises';
 import crypto from 'crypto';
 import * as model from './invoices.model.js';
+import { margenDeFecha, huecosDeLaSerie } from './fecha-en-orden.js';
+import { query as consultar } from '../../shared/config/db.js';
 import { alcanceDeFacturas } from './invoices.alcance.js';
+import { puedeConLaFactura } from './invoices.acceso.js';
+import { exigirNifParaSalir } from './nif-para-salir.js';
 import * as service from './invoices.service.js';
 import { AppError } from '../../shared/utils/AppError.js';
 import { logger } from '../../shared/utils/logger.js';
 import { saveLocal, getLocal, deleteLocal } from '../../shared/services/localStorage.service.js';
-import { createInvoiceSchema, setSequenceSchema, updateConfigSchema, issuerSchema, cobrarProformaSchema, anularSchema } from './invoices.validation.js';
+import { exigirNifEscrito, nifEstrictoPara } from '../../shared/utils/nifCliente.js';
+import { createInvoiceSchema, setSequenceSchema, updateConfigSchema, issuerSchema, cobrarProformaSchema, anularSchema, eliminarPorErrorSchema, devolverAColaSchema, fechasSchema } from './invoices.validation.js';
 import { proyectosDelAmbito, veTodoElCrm, campusDeLaPersona, campusDeTodos } from '../../shared/utils/ambito.js';
 import { tienePermiso } from '../../shared/middleware/permissions.js';
-import { alcanceDeLider } from '../../shared/utils/roles.js';
+import { alcanceDeLider, alcanceComercial } from '../../shared/utils/roles.js';
 
 function logoExt(mime) {
   if (mime === 'image/png') return 'png';
@@ -70,6 +75,10 @@ export async function list(req, res, next) {
     const responsableId = await alcanceDeFacturas(req.user);
     const data = await model.list({ projectId: pid, projectIds, issuerId: issuerId && isAdmin ? issuerId : null,
       estado, search, from, to, tipo, responsableId,
+      // «Faltan datos» (CRM#1396): las que piden «Completar datos» y no se pueden enviar.
+      faltanDatos: req.query.faltanDatos === '1' || req.query.faltanDatos === 'true',
+      // CRM#1301: para «Devolver a la cola», qué facturas son de SUS ventas.
+      miAlcance: await alcanceComercial(req.user),
       page: Number(page) || 1, limit: Math.min(Number(limit) || 50, 200) });
     res.json({ success: true, data: data.rows, pagination: { total: data.total, page: Number(page) || 1, limit: Number(limit) || 50 } });
   } catch (e) { next(e); }
@@ -106,7 +115,18 @@ export async function getOne(req, res, next) {
     if (!inv) throw new AppError('Factura no encontrada', 404, 'NOT_FOUND');
     // Borrador: informar qué falta para poder emitir ("Falta: ...").
     const faltantes = inv.estado === 'borrador' ? model.invoiceFaltantes(inv) : [];
-    res.json({ success: true, data: { ...inv, faltantes } });
+    // Entre qué fechas puede ir (la serie va en orden): el frontal lo avisa antes de guardar.
+    // Con ?numero=N, el margen de ese otro número: quien cambia número y fecha
+    // en la misma pantalla ve el aviso del número nuevo (Diego, 09/12/2026).
+    const otroNumero = Number(req.query?.numero);
+    const numeroMargen = inv.numero != null && Number.isInteger(otroNumero) && otroNumero > 0 ? otroNumero : inv.numero;
+    const margen_fecha = inv.numero != null
+      ? await margenDeFecha({ query: consultar }, { ano: inv.ano, serie: inv.serie, numero: numeroMargen, excluirId: inv.id })
+      : null;
+    const huecos_serie = inv.numero != null
+      ? await huecosDeLaSerie({ query: consultar }, { ano: inv.ano, serie: inv.serie, excluirId: inv.id })
+      : [];
+    res.json({ success: true, data: { ...inv, faltantes, margen_fecha, huecos_serie } });
   } catch (e) { next(e); }
 }
 
@@ -233,6 +253,9 @@ export async function create(req, res, next) {
       if (motivo) throw new AppError(motivo, 409, 'MAS_QUE_LO_COBRADO');
     }
 
+    // Lo que escribe una persona en «Nueva factura» (CRM#1396). La cola y la
+    // automática crean con los datos de la ficha y no pasan por aquí.
+    exigirNifEscrito(d.clienteNif, undefined, d.clientePais);
     const inv = await model.create({
       ...d,
       ivaPct, leyendaIva, moneda,
@@ -335,22 +358,65 @@ export async function corregir(req, res, next) {
 }
 
 // PATCH /:id/fechas — cambiar SOLO la fecha de emisión y/o de pago de una factura.
-// Para admins y para usuarios con el permiso editar_fechas_factura (que solo pueden eso).
+// Para quien tiene «Cambiar fechas» (facturas.editar_fechas): no pide el NIF ni
+// ningún otro dato de la factura.
+//
+// `arrastrarAnteriores` (09/12/2026): si la fecha nueva choca con facturas
+// anteriores de la serie (409 FECHA_FUERA_DE_ORDEN), las mueve también a esa
+// fecha, en la misma transacción. Solo si quien lo pide puede con TODAS: mismo
+// permiso (el de la ruta) y facturas de su campus y su alcance. Si alguna no es
+// suya, 403 diciendo cuál y quién la lleva.
 export async function updateFechas(req, res, next) {
   try {
     const id = Number(req.params.id);
     if (!(await tienePermiso(req, 'facturas.editar_fechas'))) {
       throw new AppError('No tienes permiso para cambiar fechas de facturas.', 403, 'FORBIDDEN');
     }
-    const { fechaEmision = null, fechaPago = null } = req.body || {};
-    const okFecha = (v) => v == null || /^\d{4}-\d{2}-\d{2}$/.test(String(v));
-    if (!okFecha(fechaEmision) || !okFecha(fechaPago)) {
-      throw new AppError('Fecha inválida (formato YYYY-MM-DD).', 400, 'BAD_DATE');
-    }
+    const parsed = fechasSchema.safeParse(req.body || {});
+    if (!parsed.success) throw new AppError('Fecha inválida (formato YYYY-MM-DD).', 400, 'BAD_DATE');
+    const { fechaEmision = null, fechaPago = null, arrastrarAnteriores } = parsed.data;
     if (fechaEmision == null && fechaPago == null) {
       throw new AppError('Indica al menos una fecha.', 400, 'NO_DATE');
     }
-    const inv = await model.updateFechas(id, { fechaEmision, fechaPago });
+    let permitidas = null;
+    if (arrastrarAnteriores && fechaEmision) {
+      const anteriores = await model.anterioresQueArrastra(id, fechaEmision);
+      const ajenas = [];
+      for (const a of anteriores) {
+        if (!(await puedeConLaFactura(req.user, a.id))) ajenas.push(a);
+      }
+      if (ajenas.length) {
+        const cuales = ajenas.map((a) => `la ${a.codigo}${a.gestora ? ` (la lleva ${a.gestora})` : ''}`).join(', ');
+        throw new AppError(
+          `No puedes cambiar la fecha de ${cuales}: no es de tu cartera o de tus campus. `
+          + 'Puede cambiarla quien la lleva o un administrador del campus, con «Cambiar fecha»; después, cambia la tuya.',
+          403, 'ANTERIOR_AJENA',
+          { ajenas: ajenas.map((a) => ({ id: a.id, codigo: a.codigo, fecha: a.fecha, gestora: a.gestora || null })) });
+      }
+      permitidas = anteriores.map((a) => a.id);
+    }
+    let inv;
+    try {
+      inv = await model.updateFechas(id, { fechaEmision, fechaPago, arrastrarAnteriores: !!permitidas, permitidas });
+    } catch (err) {
+      // Choca con las ANTERIORES de la serie: se dice cuáles habría que mover con
+      // ella y si son suyas, para que el diálogo ofrezca «Cambiar también…».
+      if (!permitidas && err?.code === 'FECHA_FUERA_DE_ORDEN' && err.data?.lado === 'anterior' && fechaEmision) {
+        const anteriores = await model.anterioresQueArrastra(id, fechaEmision);
+        err.data.arrastraria = [];
+        for (const a of anteriores) {
+          err.data.arrastraria.push({
+            id: a.id, codigo: a.codigo, fecha: a.fecha, gestora: a.gestora || null,
+            tuya: !!(await puedeConLaFactura(req.user, a.id)),
+          });
+        }
+      }
+      throw err;
+    }
+    if (inv?.arrastradas?.length) {
+      logger.info({ invoiceId: id, userId: req.user?.userId, fechaEmision, arrastradas: inv.arrastradas },
+        'cambiar fecha: anteriores de la serie movidas con ella');
+    }
     res.json({ success: true, data: inv });
   } catch (e) {
     logger.error({ e: e.message }, 'updateFechas failed');
@@ -391,7 +457,12 @@ export async function pdf(req, res, next) {
     const forzar = req.query.forzar === '1' || req.query.forzar === 'true';
     // Factura EMITIDA con datos incompletos (auto-emitida al pagar): tiene su
     // número. Por defecto exige datos, pero con ?forzar=1 se descarga igual.
-    if (!preliminar && !forzar && inv.tipo !== 'proforma' && inv.estado !== 'borrador') {
+    // Una factura NUEVA no se descarga ni «igualmente» (CRM#1396, Diego 08/12:
+    // «que no deje enviar factura ni descargar hasta que se llenen los datos,
+    // para las nuevas»). El «forzar» queda para las de antes.
+    // Sin DNI/NIF no sale, ni «igualmente» (Diego, 09/12/2026): 409 FALTAN_DATOS_FISCALES.
+    if (!preliminar) exigirNifParaSalir(inv);
+    if (!preliminar && (!forzar || nifEstrictoPara(inv)) && inv.tipo !== 'proforma' && inv.estado !== 'borrador') {
       const faltan = model.invoiceFaltantes(inv);
       if (faltan.length > 0) {
         throw new AppError(`Para descargar la factura ${inv.codigo || ''} debes rellenar: ${faltan.join(', ')}.`, 400, 'INVOICE_INCOMPLETE');
@@ -423,6 +494,24 @@ export async function pdf(req, res, next) {
   } catch (e) { next(e); }
 }
 
+// POST /api/invoices/:id/enviada-whatsapp — «Por enviar»: se descargó el PDF y
+// se mandó por WhatsApp. Solo la marca; el PDF lo baja la pantalla.
+export async function enviadaPorWhatsapp(req, res, next) {
+  try {
+    const id = Number(req.params.id);
+    const inv = await model.findById(id);
+    if (!inv) throw new AppError('Factura no encontrada', 404, 'NOT_FOUND');
+    if (inv.estado === 'borrador') throw new AppError('Un borrador no se envía: emítela antes', 409, 'BORRADOR');
+    // Sin DNI/NIF tampoco sale por WhatsApp (Diego, 09/12/2026).
+    exigirNifParaSalir(inv);
+    const { query: q } = await import('../../shared/config/db.js');
+    const { rows: [u] } = await q('SELECT nombre FROM users WHERE id = $1', [req.user.userId]);
+    const r = await model.markSentWhatsapp(id, u?.nombre || null);
+    if (!r) throw new AppError('Esta factura ya estaba enviada', 409, 'YA_ENVIADA');
+    res.json({ success: true, data: r });
+  } catch (err) { next(err); }
+}
+
 export async function send(req, res, next) {
   try {
     const id = Number(req.params.id);
@@ -436,6 +525,8 @@ export async function send(req, res, next) {
     }
     // Emitida pero con datos incompletos (auto-emitida al pagar): no se envía
     // hasta rellenar los datos del cliente.
+    // Sin DNI/NIF no se envía (Diego, 09/12/2026): 409 FALTAN_DATOS_FISCALES.
+    exigirNifParaSalir(inv);
     if (inv.tipo !== 'proforma') {
       const faltan = model.invoiceFaltantes(inv);
       if (faltan.length > 0) {
@@ -513,14 +604,74 @@ export async function destroy(req, res, next) {
     if (!(await model.esFacturaQueGestiona(req.user.userId, req.user.role, id))) {
       throw new AppError('Solo puedes eliminar tus propias facturas.', 403, 'FORBIDDEN');
     }
-    // La ruta pide «Anular y abonar» (facturas.gestionar): con él se borra también
-    // una emitida por error (Diego, 19/11/2026). Queda en el registro quién y cuál.
-    const inv = await model.deleteInvoice(id, { permitirEmitida: true });
+    // Borradores y proformas. Una emitida da 409 FACTURA_EMITIDA: se anula, o,
+    // si se emitió por error, POST /:id/eliminar-por-error (CRM#1034).
+    const inv = await model.deleteInvoice(id);
     if (inv) logger.warn({ userId: req.user.userId, invoiceId: inv.id, codigo: inv.codigo, estado: inv.estado, tipo: inv.tipo }, 'factura eliminada');
     if (!inv) throw new AppError('Factura no encontrada', 404, 'NOT_FOUND');
     res.json({ success: true, data: { id: inv.id, codigo: inv.codigo } });
   } catch (e) {
     logger.error({ e: e.message }, 'delete invoice failed');
+    next(e);
+  }
+}
+
+// POST /:id/eliminar-por-error — CRM#1034. Una EMITIDA por error, con su motivo:
+// solo si no se ha enviado, no tiene cobro y es la última de su serie (si no,
+// 409 NO_SE_PUEDE_ELIMINAR con lo que hay que hacer: anularla). Queda el apunte
+// en el Registro. La ruta pide `facturas.eliminar_por_error`.
+export async function eliminarPorError(req, res, next) {
+  try {
+    const id = Number(req.params.id);
+    const parsed = eliminarPorErrorSchema.safeParse(req.body || {});
+    if (!parsed.success) throw new AppError(parsed.error.errors[0].message, 400, 'VALIDATION_ERROR');
+    if (!(await model.esFacturaQueGestiona(req.user.userId, req.user.role, id))) {
+      throw new AppError('Solo puedes eliminar tus propias facturas.', 403, 'FORBIDDEN');
+    }
+    const inv = await model.eliminarEmitidaPorError(id, {
+      motivo: parsed.data.motivo, userId: req.user.userId, ip: req.ip || null,
+    });
+    if (!inv) throw new AppError('Factura no encontrada', 404, 'NOT_FOUND');
+    logger.warn({ userId: req.user.userId, invoiceId: inv.id, codigo: inv.codigo }, 'factura emitida eliminada por error');
+    res.json({ success: true, data: { id: inv.id, codigo: inv.codigo } });
+  } catch (e) {
+    logger.error({ e: e.message }, 'eliminar por error failed');
+    next(e);
+  }
+}
+
+// POST /:id/devolver-a-cola — CRM#1301. «Devolver a la cola de facturación»:
+// una factura mal emitida y SIN ENVIAR, de tipo normal, sin abono y la última de
+// su serie, se borra con su motivo y su cobro vuelve a «Pendientes de facturar»;
+// el número queda libre para la buena. Es `eliminarEmitidaPorError` en su modo
+// `devolverACola` (409 NO_SE_PUEDE_DEVOLVER si no cumple). La ruta pide
+// `facturas.devolver_a_cola`.
+//
+// Alcance: la gestora, solo sobre las facturas de SUS ventas; la líder, las de
+// su equipo (el alcance comercial de siempre). No basta con `facturaDeSuCampus`:
+// con «Anular y abonar» una gestora ve y corrige cualquiera de su campus.
+export async function devolverACola(req, res, next) {
+  try {
+    const id = Number(req.params.id);
+    const parsed = devolverAColaSchema.safeParse(req.body || {});
+    if (!parsed.success) throw new AppError(parsed.error.errors[0].message, 400, 'VALIDATION_ERROR');
+    const alcance = await alcanceComercial(req.user);
+    if (alcance && !(await model.esProformaDe(alcance, id))) {
+      throw new AppError('Solo puedes devolver a la cola las facturas de tus ventas.', 403, 'FORBIDDEN');
+    }
+    const inv = await model.eliminarEmitidaPorError(id, {
+      motivo: parsed.data.motivo, userId: req.user.userId, ip: req.ip || null, devolverACola: true,
+    });
+    if (!inv) throw new AppError('Factura no encontrada', 404, 'NOT_FOUND');
+    logger.warn({ userId: req.user.userId, invoiceId: inv.id, codigo: inv.codigo, paymentId: inv.payment_id }, 'factura devuelta a la cola de facturación');
+    res.json({ success: true, data: {
+      id: inv.id, codigo: inv.codigo, numero: inv.numero, serie: inv.serie,
+      payment_id: inv.payment_id ?? null, conversion_id: inv.conversion_id ?? null,
+      // La factura automática de esa venta, en pausa hasta que se corrijan los datos.
+      factura_automatica_en_pausa: !!inv.factura_automatica_en_pausa,
+    } });
+  } catch (e) {
+    logger.error({ e: e.message }, 'devolver a la cola failed');
     next(e);
   }
 }
