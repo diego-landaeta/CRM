@@ -23,7 +23,9 @@ export default function usePulsacionLarga(alPulsarLargo: (el: HTMLElement) => vo
       inicio.current = { x: e.clientX, y: e.clientY };
       const el = e.currentTarget;
       cancelar();
-      reloj.current = window.setTimeout(() => { hecho.current = true; alPulsarLargo(el); }, ms);
+      // «hecho» se marca DESPUÉS: el clic que `alPulsarLargo` da al «⋮» tiene que
+      // pasar; el que se traga es el de soltar el dedo (CRM#1523, QA ronda 1).
+      reloj.current = window.setTimeout(() => { alPulsarLargo(el); hecho.current = true; }, ms);
     },
     onPointerMove(e: PointerEvent<HTMLElement>) {
       // Deslizar es desplazar la lista, no pulsar.
@@ -36,8 +38,8 @@ export default function usePulsacionLarga(alPulsarLargo: (el: HTMLElement) => vo
       e.preventDefault();
       if (hecho.current) return;
       cancelar();
-      hecho.current = true;
       alPulsarLargo(e.currentTarget);
+      hecho.current = true;
     },
     onClickCapture(e: MouseEvent<HTMLElement>) {
       if (!hecho.current) return;
