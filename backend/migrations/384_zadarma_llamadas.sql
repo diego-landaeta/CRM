@@ -1,4 +1,4 @@
--- 383 · Zadarma: llamar desde el CRM y el registro de cada llamada (#137)
+-- 384 · Zadarma: llamar desde el CRM y el registro de cada llamada (#137)
 --
 -- Diego: «Para WhatsApp llamar Zadarma en vez de llamar por WhatsApp». Manuel
 -- (05/10): «que se pueda llamar por teléfono normal por el CRM, tener reportes
@@ -83,7 +83,7 @@ CREATE INDEX IF NOT EXISTS idx_llamadas_gestora_inicio ON llamadas (user_id, ini
 CREATE INDEX IF NOT EXISTS idx_llamadas_lead           ON llamadas (lead_id);
 
 COMMENT ON TABLE llamadas IS
-  'Llamadas de Zadarma (383, #137): una fila por llamada terminada (NOTIFY_END / NOTIFY_OUT_END); pbx_call_id único.';
+  'Llamadas de Zadarma (384, #137): una fila por llamada terminada (NOTIFY_END / NOTIFY_OUT_END); pbx_call_id único.';
 
 CREATE TABLE IF NOT EXISTS llamadas_pedidas (
     id          SERIAL       PRIMARY KEY,
@@ -98,7 +98,7 @@ CREATE TABLE IF NOT EXISTS llamadas_pedidas (
 CREATE INDEX IF NOT EXISTS idx_llamadas_pedidas_gestora ON llamadas_pedidas (user_id, pedida_at DESC);
 
 COMMENT ON TABLE llamadas_pedidas IS
-  'Cada «Llamar con Zadarma» pulsado (383, #137): quién, a qué prospecto y con qué extensión.';
+  'Cada «Llamar con Zadarma» pulsado (384, #137): quién, a qué prospecto y con qué extensión.';
 
 DO $$
 DECLARE r text;

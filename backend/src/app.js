@@ -345,7 +345,7 @@ const ALL_MODULES = [
   { name: 'sales', mod: salesModule },
   { name: 'whatsapp', mod: whatsappModule },
   // Zadarma (#137): llamar por la centralita, el registro de cada llamada y su
-  // reporte. Migración 383. Apagado en cada campus sin credenciales.
+  // reporte. Migración 384. Apagado en cada campus sin credenciales.
   { name: 'zadarma', mod: zadarmaModule },
   { name: 'tutores', mod: tutoresModule },
   // Consultas de alumnos (#188): la bandeja del tutor y el panel.

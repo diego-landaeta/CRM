@@ -9,7 +9,7 @@ import { comoIds } from '../../shared/utils/roles.js';
   Las credenciales viven en `project_integrations` (provider = 'zadarma'), con
   el mismo cifrado que Stripe: la CLAVE en las columnas de la fila y el SECRETO
   dentro de `config_public`, con su propio iv y su etiqueta (como el whsec_ de
-  Stripe; ver integrations.controller.js). Migración 383 para lo demás.
+  Stripe; ver integrations.controller.js). Migración 384 para lo demás.
 */
 
 const TZ_POR_DEFECTO = 'Europe/Madrid';
