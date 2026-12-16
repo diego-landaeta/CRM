@@ -5,6 +5,8 @@ import {
   ChartBar, WhatsappLogo, Cloud, ShoppingBag, Robot, Lightning, Copy,
 } from '@phosphor-icons/react';
 import PageHeader from '@/shared/components/ui/PageHeader';
+// El recorrido guiado de la pantalla (#941, tanda L).
+import VerRecorrido from '@/shared/components/ui/VerRecorrido';
 import KpiCard from '@/shared/components/ui/KpiCard';
 import EmptyState from '@/shared/components/ui/EmptyState';
 import { toast } from '@/shared/hooks/useToast';
@@ -142,29 +144,33 @@ Lo que la use dejara de funcionar en cuanto se despliegue. ¿Seguir?`)) return;
   const sinUsar = claves.filter((c) => olvidada(c.last_used_at)).length;
 
   return (
-    <div className="space-y-5 pb-8">
+    /* El margen de scroll de lo que señala el recorrido (#941, tanda L). */
+    <div className="space-y-5 pb-8 [&_[data-recorrido]]:scroll-mt-40 max-sm:[&_[data-recorrido]]:scroll-mt-64">
       <PageHeader
         title="Claves y variables"
         subtitle={puedeGuardar
           ? 'Qué hay puesto en cada proyecto y en cada entorno'
           : 'Qué hay puesto en tus campus y en cada entorno · guardar o ver una clave es de soporte'}
         actions={
-          <>
-            <button
-              onClick={() => setVerRegistro(true)}
-              className="inline-flex items-center gap-1.5 h-9 px-3 rounded-md border border-border bg-card text-sm font-medium hover:bg-muted transition-colors focus:outline-none focus:ring-2 focus:ring-primary/40">
-              <ClockCounterClockwise size={14} weight="bold" /> Registro
-            </button>
-            {puedeGuardar && <button
-              onClick={() => setEditando(null)}
-              className="inline-flex items-center gap-1.5 h-9 px-3 rounded-md bg-primary text-primary-foreground text-sm font-semibold hover:bg-primary/90 transition-colors focus:outline-none focus:ring-2 focus:ring-primary/40">
-              <Plus size={14} weight="bold" /> Añadir clave
-            </button>}
-          </>
+          <div className="flex flex-wrap items-center gap-2">
+            <VerRecorrido id="claves" listo={!cargando} />
+            <div className="flex items-center gap-2" data-recorrido="claves-acciones">
+              <button
+                onClick={() => setVerRegistro(true)}
+                className="inline-flex items-center gap-1.5 h-9 px-3 rounded-md border border-border bg-card text-sm font-medium hover:bg-muted transition-colors focus:outline-none focus:ring-2 focus:ring-primary/40">
+                <ClockCounterClockwise size={14} weight="bold" /> Registro
+              </button>
+              {puedeGuardar && <button
+                onClick={() => setEditando(null)}
+                className="inline-flex items-center gap-1.5 h-9 px-3 rounded-md bg-primary text-primary-foreground text-sm font-semibold hover:bg-primary/90 transition-colors focus:outline-none focus:ring-2 focus:ring-primary/40">
+                <Plus size={14} weight="bold" /> Añadir clave
+              </button>}
+            </div>
+          </div>
         }
       />
 
-      <div className="grid grid-cols-2 md:grid-cols-4 gap-3 sm:gap-4">
+      <div className="grid grid-cols-2 md:grid-cols-4 gap-3 sm:gap-4" data-recorrido="claves-cifras">
         <KpiCard icon={Key} label="Claves guardadas" numericValue={claves.length} />
         <KpiCard
           icon={WarningCircle} iconBg="bg-destructive-soft text-destructive-soft-foreground"
@@ -183,7 +189,7 @@ Lo que la use dejara de funcionar en cuanto se despliegue. ¿Seguir?`)) return;
       {/* El aviso que motivó el ticket: si esto hubiera existido, no se habría
           perdido la mañana buscando en el código por qué no salían los correos. */}
       {huecos.length > 0 && (
-        <div className="flex gap-3 bg-warning-soft border border-warning/30 rounded-lg p-4">
+        <div className="flex gap-3 bg-warning-soft border border-warning/30 rounded-lg p-4" data-recorrido="claves-huecos">
           <WarningCircle size={20} weight="fill" className="text-warning flex-shrink-0 mt-0.5" />
           <div className="min-w-0">
             <p className="font-semibold text-sm text-warning-soft-foreground">
@@ -203,7 +209,7 @@ Lo que la use dejara de funcionar en cuanto se despliegue. ¿Seguir?`)) return;
         </div>
       )}
 
-      <div className="flex items-center gap-2 flex-wrap">
+      <div className="flex items-center gap-2 flex-wrap" data-recorrido="claves-filtros">
         <div className="inline-flex bg-muted rounded-lg p-0.5 gap-0.5">
           {(['produccion', 'pruebas', 'todos'] as const).map((e) => (
             <button
@@ -226,7 +232,7 @@ Lo que la use dejara de funcionar en cuanto se despliegue. ¿Seguir?`)) return;
         </div>
       </div>
 
-      <div className="bg-card border border-border rounded-lg overflow-hidden">
+      <div className="bg-card border border-border rounded-lg overflow-hidden" data-recorrido="claves-lista">
         {cargando ? (
           <p className="p-8 text-center text-sm text-muted-foreground">Cargando…</p>
         ) : !mostradas.length ? (
@@ -246,7 +252,7 @@ Lo que la use dejara de funcionar en cuanto se despliegue. ¿Seguir?`)) return;
               </tr>
             </thead>
             <tbody>
-              {mostradas.map((c) => {
+              {mostradas.map((c, i) => {
                 const { Icon, color, que } = deServicio(c.service);
                 const abierta = visible?.id === c.id;
                 return (
@@ -294,6 +300,7 @@ Lo que la use dejara de funcionar en cuanto se despliegue. ¿Seguir?`)) return;
                       <div className="flex justify-end">
                         {puedeRevelar && <button
                           onClick={() => ver(c.id)}
+                          data-recorrido={i === 0 ? 'claves-ver' : undefined}
                           aria-label={abierta ? 'Ocultar la clave' : 'Ver la clave entera'}
                           className="inline-flex items-center gap-1.5 h-8 px-2.5 rounded-md border border-primary/20
                                      bg-primary/5 text-primary text-xs font-semibold hover:bg-primary/10 transition-colors

@@ -83,7 +83,7 @@ export default function MiVista({ preferences, update }) {
   return (
     <>
       {!sinMenu && (
-      <div className="bg-card border border-border rounded-2xl p-5 space-y-3">
+      <div className="bg-card border border-border rounded-2xl p-5 space-y-3" data-recorrido="preferencias-menu">
         <div className="flex items-center gap-2">
           <EyeSlash size={18} weight="duotone" className="text-primary" />
           <h3 className="font-bold">Lo que no quiero en el menú</h3>
@@ -133,7 +133,7 @@ export default function MiVista({ preferences, update }) {
       )}
 
       {itemsBloques.length > 0 && (
-        <div className="bg-card border border-border rounded-2xl p-5 space-y-3">
+        <div className="bg-card border border-border rounded-2xl p-5 space-y-3" data-recorrido="preferencias-bloques">
           <div className="flex items-center gap-2">
             <SquaresFour size={18} weight="duotone" className="text-primary" />
             <h3 className="font-bold">Bloques de mi dashboard</h3>
