@@ -411,7 +411,11 @@ function App() {
             <Route path="integraciones" element={<IntegrationsPage />} />
             <Route path="pendiente-facturar" element={<PendienteFacturarPage />} />
             <Route path="pagos-stripe" element={<StripePaymentsPage />} />
-            <Route path="cobros-externos" element={<CobrosExternosPage />} />
+            {/* «PayPal y banco» tras su permiso, como en el menú (QA de CRM#1168 / ISEIE#813): al
+                entrar por la dirección, mientras llegan los permisos la pantalla se montaba y
+                pedía /cobros-externos/estado, y el servidor daba 403. Así no se monta, y sin
+                `cobros_externos.view` sale «No tienes acceso» (AppLayout). */}
+            <Route path="cobros-externos" element={<ConPermiso permiso="cobros_externos.view"><CobrosExternosPage /></ConPermiso>} />
             {/* Disputas de Stripe (#396): solo lectura, por empresa y por campus. */}
             <Route path="disputas" element={<DisputasStripePage />} />
             {/* Conciliación (#905): lo cobrado y facturado sin enlazar, una pestaña por
