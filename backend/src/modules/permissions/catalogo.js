@@ -771,13 +771,23 @@ export const SECCIONES = [
           a('revelar', 'Revelar una clave', 'Ver el valor de una clave guardada.', SOPORTE, { requiere: ['credentials.view'] }),
         ],
       },
-      {
+{
         clave: 'documents', nombre: 'Documentos', acciones: [
           a('view', 'Ver documentos', 'Los documentos generados y descargarlos.', TODOS),
           a('create', 'Generar documentos', 'Generar, regenerar y reenviar documentos.', ADMIN_SOPORTE),
           a('numeracion', 'Numeración', 'Ver y cambiar el siguiente número.', ADMIN_SOPORTE),
           a('delete', 'Borrar documentos', 'Quitar un documento.', ADMIN_SOPORTE),
           a('auditar', 'Auditoría de documentos', 'Quién generó y descargó cada documento.', yPM(SOPORTE)),
+        ],
+      },
+      {
+        // CRM#1275: lo que antes solo se ponía en el `.env` (SOPORTE_EMAIL,
+        // SUSCRIPCION_AVISO_PARA, EMAIL_LISTA_BLANCA). MCP_AVISO_EMAIL no está
+        // aquí: tiene su propio permiso (`mcp.seguridad`). De todo el CRM: solo
+        // el super admin.
+        clave: 'avisos_sistema', nombre: 'Avisos del sistema', acciones: [
+          a('view', 'Ver los avisos del sistema', 'A quién llegan los avisos de soporte y suscripciones, la lista blanca de pruebas, y de dónde sale cada valor.', NADIE),
+          a('edit', 'Cambiar los avisos del sistema', 'A quién llegan los avisos de soporte y suscripciones, y la lista blanca de pruebas, sin tocar el servidor.', NADIE, { requiere: ['avisos_sistema.view'] }),
         ],
       },
     ],
