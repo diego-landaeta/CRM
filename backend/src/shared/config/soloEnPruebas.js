@@ -117,6 +117,16 @@ export function pluginMoodleActivo(env = process.env) {
 }
 
 /**
+ * El panel de Certifex (Matrículas → Certificaciones y Diplomas, #1278): sin
+ * aprobar, esas pantallas no aparecen. Es el espejo de VITE_CERTIFEX_PANEL del
+ * frontal, que hasta ahora decidía esto solo, al compilar. Se aprueba con
+ * CERTIFEX_PANEL=1.
+ */
+export function certifexPanelActivo(env = process.env) {
+  return enPruebasOAprobado('CERTIFEX_PANEL', env);
+}
+
+/**
  * Formaciones desde el CRM, fase 2 (CRM#1113): crear o actualizar el curso de Moodle de
  * una formación, con una sección por módulo. ESCRIBE en el Moodle del campus, así que en
  * producción va apagado hasta que se apruebe con FORMACIONES_MOODLE_EN_PRODUCCION=1 (y
