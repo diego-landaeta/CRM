@@ -191,19 +191,52 @@ describe('POST /api/auth/refresh', () => {
     expect(newCookies.some((c) => c.startsWith('refreshToken='))).toBe(true);
   });
 
-  it('el refresh token viejo no funciona despues de rotacion', async () => {
-    // Primer refresh (rota el token)
-    await request
-      .post('/api/auth/refresh')
-      .set('Cookie', refreshCookie);
+  // Rotación con margen (#1602): el viejo sigue valiendo 30 s, para la otra pestaña o la
+  // recarga cortada, y después caduca. Antes se revocaba en el acto y cerraba la sesión.
+  const hashDe = (cookie) => crypto.createHash('sha256')
+    .update(decodeURIComponent(cookie.split(';')[0].split('=').slice(1).join('='))).digest('hex');
 
-    // Segundo refresh con el token viejo
-    const res = await request
-      .post('/api/auth/refresh')
-      .set('Cookie', refreshCookie);
+  it('tras rotar, el token viejo sigue entrando dentro del margen (otra pestaña, recarga cortada)', async () => {
+    const primera = await request.post('/api/auth/refresh').set('Cookie', refreshCookie);
+    expect(primera.status).toBe(200);
+    const segunda = await request.post('/api/auth/refresh').set('Cookie', refreshCookie);
+    expect(segunda.status).toBe(200);
+    expect(segunda.body.data.accessToken).toBeDefined();
+  });
 
+  it('dos renovaciones a la vez con el mismo token entran las dos', async () => {
+    const [a, b] = await Promise.all([
+      request.post('/api/auth/refresh').set('Cookie', refreshCookie),
+      request.post('/api/auth/refresh').set('Cookie', refreshCookie),
+    ]);
+    expect([a.status, b.status]).toEqual([200, 200]);
+  });
+
+  it('el margen es corto: el viejo caduca a los 30 s, no a los 30 días, y no se alarga', async () => {
+    await request.post('/api/auth/refresh').set('Cookie', refreshCookie);
+    const { rows } = await pool.query(
+      'SELECT EXTRACT(EPOCH FROM (expires_at - NOW())) AS quedan, revoked FROM user_refresh_tokens WHERE token_hash = $1',
+      [hashDe(refreshCookie)],
+    );
+    expect(rows[0].revoked).toBe(false);
+    expect(Number(rows[0].quedan)).toBeLessThanOrEqual(31);
+    expect(Number(rows[0].quedan)).toBeGreaterThan(0);
+  });
+
+  it('pasado el margen, el token viejo ya no vale', async () => {
+    await request.post('/api/auth/refresh').set('Cookie', refreshCookie);
+    await pool.query("UPDATE user_refresh_tokens SET expires_at = NOW() - INTERVAL '1 second' WHERE token_hash = $1", [hashDe(refreshCookie)]);
+    const res = await request.post('/api/auth/refresh').set('Cookie', refreshCookie);
     expect(res.status).toBe(401);
-    expect(res.body.code).toBe('REFRESH_INVALID');
+    expect(res.body.code).toBe('REFRESH_EXPIRED');
+  });
+
+  it('tras cerrar sesión, el token ya no vale aunque esté dentro del margen', async () => {
+    const rotada = await request.post('/api/auth/refresh').set('Cookie', refreshCookie);
+    const nueva = rotada.headers['set-cookie'].find((c) => c.startsWith('refreshToken='));
+    await request.post('/api/auth/logout').set('Cookie', nueva).set('Authorization', `Bearer ${rotada.body.data.accessToken}`);
+    const res = await request.post('/api/auth/refresh').set('Cookie', nueva);
+    expect(res.status).toBe(401);
   });
 
   it('falla sin cookie', async () => {
