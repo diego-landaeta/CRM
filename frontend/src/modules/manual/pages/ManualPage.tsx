@@ -12,6 +12,7 @@ import {
   PlugsConnected, CalendarBlank,
   ChatText, Stamp, Prohibit, ArrowsLeftRight, ShieldWarning,
   Kanban, ChalkboardTeacher, ChatsCircle, Student, Certificate, SealCheck,
+  Plugs, Key, ClipboardText, Pulse, BellRinging, Sliders, CloudArrowDown, Shuffle,
 } from '@phosphor-icons/react';
 import { MARCA } from '@/shared/config/marca';
 import { ETIQUETA_VERSION } from '@/shared/config/version';
@@ -49,6 +50,13 @@ const SECTIONS: { id: string; label: string; icon: React.ElementType; claves: st
   { id: 'configuracion',label: 'Configuración',icon: Gear, claves: 'usuarios crear usuario proyecto modulos api keys campos personalizados webhook' },
   { id: 'integraciones',label: 'Integraciones (Make)', icon: PlugsConnected, claves: 'make webhook escenario http json' },
   { id: 'disponibilidad',label: 'Disponibilidad',icon: CalendarBlank, claves: 'vacaciones ausencia baja round robin reparto bloques' },
+  { id: 'roles',        label: 'Roles y permisos', icon: ShieldCheck, claves: 'rol roles permiso permisos casillas rol a medida acceso quien puede que puede hacer cambios superadmin gestora soporte project manager' },
+  { id: 'conexiones',   label: 'Conexiones',   icon: Plugs, claves: 'conexion mcp claude url conector conectores woocommerce wordpress api importar mapear moodle cursos alumnos campus webhook webhooks make transferencias asignacion de leads escenario reparto gestora activa formulario' },
+  { id: 'claves',       label: 'Claves y variables', icon: Key, claves: 'clave claves variables credenciales api key brevo stripe entorno produccion pruebas revelar huecos' },
+  { id: 'registro',     label: 'Registro',     icon: ClipboardText, claves: 'registro historial quien cambio auditoria log errores sucesos csv descargar' },
+  { id: 'status',       label: 'Status',       icon: Pulse, claves: 'status estado del sistema caido caida funciona piezas correos enviados no salio credenciales guardadas' },
+  { id: 'notificaciones', label: 'Notificaciones y Novedades', icon: BellRinging, claves: 'notificaciones avisos campana navegador push no molestar para hacer para saber marcar leidas novedades version nuevo arreglos pdf' },
+  { id: 'preferencias', label: 'Mis preferencias', icon: Sliders, claves: 'preferencias ajustes tema oscuro claro densidad avisos por correo menu esconder bloques dashboard filtros guardados equipos' },
   { id: 'atajos',       label: 'Atajos',       icon: Keyboard, claves: 'teclado ctrl k atajo' },
 ];
 
@@ -242,7 +250,7 @@ export default function ManualPage() {
     { label: 'Cobros',     ids: ['links-pago', 'impagos', 'conciliacion', 'disputas'] },
     { label: 'Análisis',   ids: ['campanas', 'seo', 'ia'] },
     // Integraciones y Disponibilidad estaban en la página pero no en el índice.
-    { label: 'Sistema',    ids: ['contabilidad', 'facturacion', 'documentos', 'configuracion', 'integraciones', 'disponibilidad'] },
+    { label: 'Sistema',    ids: ['contabilidad', 'facturacion', 'documentos', 'configuracion', 'integraciones', 'disponibilidad', 'roles', 'conexiones', 'claves', 'registro', 'status', 'notificaciones', 'preferencias'] },
   ];
 
   return (
@@ -1729,6 +1737,215 @@ export default function ManualPage() {
 
         <Callout type="tip">
           Los leads que se reciben mientras un gestor está no disponible <strong>no se le encolan</strong> — se reparten entre el resto. Al volver, no le llega un "atraso", recibe los nuevos al ritmo normal del round-robin.
+        </Callout>
+
+        {/* ── ROLES Y PERMISOS (#1584, Manual-4) ── */}
+        <SectionHeader id="roles" icon={ShieldCheck} label="Roles y permisos" color="indigo"
+          description="Qué puede hacer cada rol, y los roles a medida para lo que no encaja en ninguno" />
+        <P>
+          Está en <strong>Configuración</strong>, pestaña «Roles y Permisos». A la izquierda, los roles fijos y los roles a
+          medida, cada uno con cuántas personas lo tienen. A la derecha, todo lo que trae el elegido, por secciones del menú, con
+          casillas. Lo de una persona suelta no se cambia aquí: se cambia en su ficha de Usuarios.
+        </P>
+        <Steps items={[
+          { title: 'Elegir el rol', desc: 'Púlsalo en la lista. La marca «cambiado» quiere decir que ya no trae lo mismo que de serie.' },
+          { title: 'Marcar o desmarcar', desc: 'En la pestaña «Permisos». Si un permiso necesita otro que no está marcado, el CRM lo dice y no deja guardar.' },
+          { title: 'Guardar', desc: '«Guardar» vale para todas las empresas y queda apuntado en el registro de cambios. «Descartar» lo deja como estaba.' },
+        ]} />
+        <FeatureGrid>
+          <FeatureCard icon={UserPlus} title="Nuevo rol a medida">
+            Le pones un nombre y eliges el rol fijo del que parte. Luego cambias solo lo que lo hace distinto. «Desactivar» hace que no se aplique a nadie.
+          </FeatureCard>
+          <FeatureCard icon={Eye} title="Vista">
+            Dónde entra el rol al iniciar sesión, qué se le esconde del menú y qué bloques ve en el dashboard. La de los roles fijos se ve, pero no se cambia.
+          </FeatureCard>
+          <FeatureCard icon={FileText} title="Cambios">
+            Quién cambió qué en ese rol y cuándo. Esta pestaña solo sale a quien puede cambiar roles.
+          </FeatureCard>
+        </FeatureGrid>
+        <Callout type="warn">
+          Nadie puede darle a un rol un permiso que no tenga él mismo. El rol Superadmin no se toca: lo tiene todo.
+        </Callout>
+        <Callout type="info">
+          <strong>Quién lo ve:</strong> «Ver roles» lo traen de serie el admin y el project manager; «Cambiar roles», el admin. Quien solo
+          puede ver encuentra todo en solo lectura.
+        </Callout>
+
+        {/* ── CONEXIONES (#1584, Manual-4) ── */}
+        <SectionHeader id="conexiones" icon={Plugs} label="Conexiones" color="violet"
+          description="Lo que une el CRM con fuera: Claude, el Moodle de cada campus, conectores, webhooks y el reparto de formularios" />
+        <P>
+          El apartado <strong>Conexión</strong> del menú reúne cinco pantallas. Cada una pide su permiso: quien no lo tiene no ve la entrada.
+        </P>
+        <FeatureGrid>
+          <FeatureCard icon={Robot} title="MCP">
+            Conecta Claude al CRM para consultar prospectos, ventas y facturas. Solo consulta: no crea, cambia ni borra nada. Nunca ve datos
+            de otros campus, ni DNI, IBAN, datos fiscales o contraseñas.
+          </FeatureCard>
+          <FeatureCard icon={GraduationCap} title="Moodle">
+            «Cursos y alumnos»: el Moodle de cada campus, en solo lectura. Arriba, cuántos campus tienen Moodle conectado y cuántos cursos
+            activos. Al pulsar un campus, sus cursos con buscador, categorías, «Para revisar» y el detalle de cada curso.
+          </FeatureCard>
+          <FeatureCard icon={CloudArrowDown} title="Conectores">
+            Traen al CRM lo que ya está escrito fuera: productos o pedidos de WooCommerce, un WordPress o una API propia, hacia Productos,
+            Prospectos, Solicitud de admisión o Categorías. «Nuevo conector», «Probar y mapear» e «Importar». Borrar uno no quita lo ya importado.
+          </FeatureCard>
+          <FeatureCard icon={WebhooksLogo} title="Webhooks">
+            Todos en un sitio. «Resumen» los agrupa por lo que hacen, con su último aviso. «Prospectos», «Make» y «Transferencias» son
+            donde se configura cada uno. El paso a paso de Make está en la sección «Integraciones (Make)».
+          </FeatureCard>
+          <FeatureCard icon={Shuffle} title="Asignación de leads">
+            A quién va cada formulario que entra por Make: a la gestora que está trabajando ahora o, si no hay ninguna, al escenario de siempre.
+          </FeatureCard>
+        </FeatureGrid>
+        <SubHeader>Conectar Claude por MCP</SubHeader>
+        <Steps items={[
+          { title: 'Sacar la URL', desc: 'Ponle un nombre y pulsa «Crear mi URL personal». Quien administra el MCP la saca de una conexión: «Sacar mi URL» o «Nueva conexión con Claude». Cópiala: no se vuelve a mostrar.' },
+          { title: 'Pegarla en Claude', desc: 'En Claude: Configuración → Conectores → Agregar → Agregar conector personalizado. Ponle un nombre y pega la URL. Deja vacíos «OAuth Client ID» y «OAuth Client Secret».' },
+          { title: 'Autorizar y preguntar', desc: 'Si la pantalla te pide autorizar esa conexión, pulsa «Autorizar»; si no la has hecho tú, «Rechazar»: alguien tiene tu URL. Después, pregúntale a Claude lo que necesites de tus campus.' },
+        ]} />
+        <SubHeader>Repartir los formularios por actividad</SubHeader>
+        <P>
+          Una gestora cuenta como activa si ha hecho algo en el CRM en los últimos minutos (15 de serie): una llamada, una nota, un cambio
+          de estado, una venta… Abrir una ficha o tener la sesión abierta no cuenta. Entre varias activas, va a la que menos leads lleva hoy
+          en ese campus.
+        </P>
+        <Steps items={[
+          { title: '«Nueva»', desc: 'Elige el campus y pon el mailhook o la URL de Make del escenario 1 (el de siempre) y del escenario 2 (con la gestora ya elegida). Copia la clave: solo se enseña una vez.' },
+          { title: 'Probar', desc: '«Probar escenario 1» y «Probar escenario 2» mandan uno de prueba a cada escenario.' },
+          { title: 'Revisar', desc: 'El «Registro de decisiones» dice a quién fue cada formulario, por qué y si llegó.' },
+        ]} />
+        <Callout type="info">
+          <strong>Quién lo ve:</strong> el MCP, quien tiene «Usar el MCP» (de serie, el admin; a otras personas se lo da quien tiene
+          «Administrar el MCP»), y nunca tutores, tutores redactores ni colaboradores. Moodle, con «Ver el Moodle de los campus»; conectar
+          uno es solo del superadmin. Conectores, con «Ver conectores». Webhooks, con el permiso de alguna de sus pestañas («Ver webhooks»,
+          «Ver escenarios de Make» o «Ver webhooks de salida»). Asignación de leads, con «Ver webhooks de salida». Esos permisos de ver los
+          traen de serie el admin y el project manager.
+        </Callout>
+
+        {/* ── CLAVES Y VARIABLES (#1584, Manual-4) ── */}
+        <SectionHeader id="claves" icon={Key} label="Claves y variables" color="amber"
+          description="Qué claves de servicios hay puestas en cada campus y en cada entorno, sin enseñarlas" />
+        <P>
+          Las claves de Brevo, Stripe, Search Console, WooCommerce, Moodle y el resto de servicios, por campus y por entorno
+          (<strong>Producción</strong> o <strong>Pruebas</strong>). La lista nunca trae el valor: solo los cuatro últimos caracteres.
+          Arriba, las claves guardadas, los huecos entre entornos y las que llevan 90 días sin usarse.
+        </P>
+        <Steps items={[
+          { title: 'Mirar los huecos', desc: 'Si falta una clave en un entorno, sale un aviso que dice cuál.' },
+          { title: 'Añadir o cambiar', desc: '«Añadir clave» o el lápiz de su fila: servicio, proyecto, entorno y la clave.' },
+          { title: 'Ver una clave', desc: '«Ver» la enseña entera y queda registrado quién la miró y cuándo. El botón «Registro» enseña quién ha tocado qué.' },
+        ]} />
+        <Callout type="info">
+          <strong>Quién lo ve:</strong> «Ver claves» lo traen de serie el admin (las de sus campus), soporte y el project manager. Guardar,
+          probar y quitar («Guardar claves») y «Revelar una clave» son de soporte.
+        </Callout>
+
+        {/* ── REGISTRO (#1584, Manual-4) ── */}
+        <SectionHeader id="registro" icon={ClipboardText} label="Registro" color="blue"
+          description="Qué ha pasado en el CRM y quién lo hizo" />
+        <P>
+          Dos vistas. <strong>General</strong>: lo que ha hecho una persona (cambios en fichas, documentos y accesos). <strong>Todos</strong>:
+          además, los sucesos del sistema, como tareas programadas, webhooks y errores. Cada fila dice cuándo, dónde, quién y qué pasó.
+        </P>
+        <Steps items={[
+          { title: 'Filtrar', desc: '«Desde», «Hasta», «Usuario» y «Buscar» (un nombre, un campo, un error). Debajo, las fuentes: pulsa las que quieras ver. «Quitar filtros» vuelve a todo.' },
+          { title: 'Abrir una fila', desc: '«Ver el detalle» enseña lo que cambió. Si la fila es de una ficha, «Ir a la ficha» lleva a ella.' },
+          { title: 'Descargar', desc: '«Descargar CSV» baja lo que se ve, con los filtros puestos.' },
+        ]} />
+        <Callout type="info">
+          <strong>Quién lo ve:</strong> «Ver el registro» lo traen de serie el admin, soporte y el project manager, cada uno lo de sus campus.
+          Lo que no es de ningún campus (errores y tareas programadas) pide además «Ver lo del sistema en el registro», que es de soporte.
+        </Callout>
+
+        {/* ── STATUS (#1584, Manual-4) ── */}
+        <SectionHeader id="status" icon={Pulse} label="Status" color="emerald"
+          description="Si algo del CRM está caído, y si los correos están saliendo" />
+        <P>
+          En el menú se llama <strong>Status</strong>; la pantalla, «Estado del sistema». Tiene tres bloques, y cada uno sale solo a
+          quien tiene su permiso.
+        </P>
+        <FeatureGrid>
+          <FeatureCard icon={CheckCircle} title="Cómo está ahora mismo">
+            Cada pieza del sistema con su estado: Funciona, Atención, Caída, Sin datos o Sin configurar. Si algo falla, dice qué y desde cuándo.
+          </FeatureCard>
+          <FeatureCard icon={LockKey} title="Credenciales guardadas">
+            Si el campus tiene puesta la clave de Brevo, Meta, Google Ads, Search Console, Stripe o WooCommerce. Que esté puesta no quiere
+            decir que funcione: eso lo dice el bloque de arriba.
+          </FeatureCard>
+          <FeatureCard icon={Envelope} title="Correos del CRM">
+            Lo que el CRM intentó mandar en las últimas 24 horas, saliera o no: Salió, No salió o Frenado.
+          </FeatureCard>
+        </FeatureGrid>
+        <Steps items={[
+          { title: 'Mirar el estado', desc: 'Si alguna pieza no está en «Funciona», su tarjeta dice el motivo.' },
+          { title: 'Volver a comprobar', desc: '«Comprobar» lo mira otra vez; «Actualizar» recarga la pantalla entera.' },
+          { title: 'Buscar un correo', desc: 'Si a alguien no le llegó un correo, mira en «Correos del CRM» si salió.' },
+        ]} />
+        <Callout type="info">
+          <strong>Quién lo ve:</strong> las piezas y los correos, quien tiene «Ver el estado» (de serie, el admin, soporte y el project
+          manager). Las credenciales piden «Ver claves», y la de WooCommerce, «Ver WooCommerce».
+        </Callout>
+
+        {/* ── NOTIFICACIONES Y NOVEDADES (#1584, Manual-4) ── */}
+        <SectionHeader id="notificaciones" icon={BellRinging} label="Notificaciones y Novedades" color="sky"
+          description="Tus avisos, cuáles quieres recibir, y lo que trae cada versión del CRM" />
+        <P>
+          La campana de arriba enseña tus avisos; «Ver todas» lleva al <strong>Centro de notificaciones</strong>. Ahí van en dos grupos:
+          <strong> Para hacer</strong> (piden que alguien actúe) y <strong>Para saber</strong> (han pasado, no piden nada). Lo repetido va
+          en una sola fila con su «×N».
+        </P>
+        <Steps items={[
+          { title: 'Activar las del navegador', desc: '«Activar notificaciones» y acepta el permiso del navegador. «Probar» manda una de prueba; «No molestar» las calla sin apagarlas.' },
+          { title: 'Elegir qué avisos quieres', desc: 'En «Qué avisos quiero», enciende o apaga cada tipo y pulsa «Guardar».' },
+          { title: 'Ponerte al día', desc: '«Marcar todas como leídas» deja la lista limpia.' },
+        ]} />
+        <Callout type="tip">
+          Apagar un aviso no lo borra: deja de enseñarse, y al encenderlo vuelve con su fecha. Es lo mismo que apagarlo en «Avisos por
+          correo», en Mis preferencias: apagado en un sitio, apagado en los dos. Los avisos del navegador todavía no llegan con el CRM cerrado.
+        </Callout>
+        <SubHeader>Novedades</SubHeader>
+        <P>
+          Lo que trae cada versión del CRM, por apartados. Las teclas del 1 al 9 saltan a cada apartado y el 0 a los arreglos. Cada
+          novedad que te toca trae su botón para ir a la pantalla y, si lo tiene, «Ver recorrido». «PDF» baja la versión entera.
+        </P>
+        <P>
+          Superadmin y soporte ven además «Mandar prueba», a su correo, y «Enviar a todo el equipo»: sale una vez por versión, y cada
+          persona recibe solo lo de su rol.
+        </P>
+        <Callout type="info">
+          <strong>Quién lo ve:</strong> las notificaciones, cada persona las suyas. «Ver novedades» lo trae de serie todo el equipo, también el tutor; mandar el correo de una versión («Mandar novedades») es de soporte.
+        </Callout>
+
+        {/* ── MIS PREFERENCIAS (#1584, Manual-4) ── */}
+        <SectionHeader id="preferencias" icon={Sliders} label="Mis preferencias" color="teal"
+          description="Cómo ves el CRM tú. No cambia nada a nadie más" />
+        <FeatureGrid>
+          <FeatureCard icon={Envelope} title="Avisos por correo">
+            Los que te llegan al correo. Apagas uno y dejas de recibirlo, sin que afecte a nadie más.
+          </FeatureCard>
+          <FeatureCard icon={Users} title="Tus equipos">
+            Los equipos del tablero de tareas en los que estás.
+          </FeatureCard>
+          <FeatureCard icon={Eye} title="Densidad y tema">
+            Tablas más holgadas o compactas, y el tema: «Auto (sistema)», «Claro» u «Oscuro».
+          </FeatureCard>
+          <FeatureCard icon={Sliders} title="Lo que no quiero en el menú">
+            Escondes para ti las entradas del menú que no usas. Lo que ya esconde tu rol sale con candado.
+          </FeatureCard>
+          <FeatureCard icon={SquaresFour} title="Bloques de mi dashboard">
+            De los bloques que trae tu rol, te quedas con los que usas. Si los apagas todos, vuelven todos.
+          </FeatureCard>
+          <FeatureCard icon={Search} title="Filtros guardados">
+            Los filtros que guardas desde Prospectos.
+          </FeatureCard>
+        </FeatureGrid>
+        <Steps items={[
+          { title: 'Abrir «Mis preferencias»', desc: 'En el menú, dentro de Sistema.' },
+          { title: 'Cambiar lo que quieras', desc: 'Cada cambio se guarda al pulsarlo, sin botón de guardar. El menú y el dashboard cambian en el momento.' },
+        ]} />
+        <Callout type="info">
+          <strong>Quién lo ve:</strong> cada persona, las suyas. No pide ningún permiso.
         </Callout>
 
         {/* ── ATAJOS ── */}
