@@ -86,7 +86,11 @@ import { toast } from '@/shared/hooks/useToast';
 import { isBetaAllowed } from '@/shared/config/betaConfig';
 import { VERSION_APP, ETIQUETA_VERSION } from '@/shared/config/version';
 import { moduloApagado } from '@/shared/lib/modulos';
-import { CERTIFEX_PANEL } from '@/shared/lib/certifexPanel';
+// Pendiente para otra sesión (#1278): el menú entero (NAV_SECTIONS, abajo) se
+// construye una sola vez al cargar el módulo, fuera de React, así que todavía
+// no puede leer en vivo lo que diga el servidor (certifexPanelActivo/
+// /auth/me). Por ahora sigue con lo que se sabe al compilar.
+import { CERTIFEX_PANEL_AL_COMPILAR as CERTIFEX_PANEL } from '@/shared/lib/certifexPanel';
 import { SOLO_EN_PRUEBAS } from '@/shared/lib/soloEnPruebas';
 import { PANTALLAS_IA } from '@/shared/lib/pantallasIA';
 // Lo del #44 (proyectos IA) solo en pruebas: apagado, un proyecto IA ve el menú de siempre.

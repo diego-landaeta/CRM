@@ -20,7 +20,7 @@ import { TRASLADOS_DE_MENU } from '@/shared/components/layout/trasladosDeMenu';
 import { reubicar } from '@/shared/components/layout/bloquesDelMenu';
 import { esCampusMio } from '@/shared/hooks/useCampusMio';
 import { isBetaAllowed } from '@/shared/config/betaConfig';
-import { CERTIFEX_PANEL } from '@/shared/lib/certifexPanel';
+import { CERTIFEX_PANEL_AL_COMPILAR, useCertifexPanel } from '@/shared/lib/certifexPanel';
 import { tipoDelMenu } from '@/shared/lib/proyectosIA';
 import { rolesDe } from '@/shared/lib/roles';
 import client from '@/shared/api/client';
@@ -187,7 +187,7 @@ export function paginasDelBuscador({ user, can, activeProject }) {
  * Sin excepciones por rol: el tutor solo tiene lo suyo en el catálogo (Diego,
  * 03/11), así que tampoco lo busca.
  */
-export function queBusca({ can }) {
+export function queBusca({ can, certifexPanel = CERTIFEX_PANEL_AL_COMPILAR }) {
   const tiene = (p) => typeof can === 'function' && can(p) === true;
   const personas = tiene('leads.view');
   const productos = tiene('products.view');
@@ -212,7 +212,7 @@ export function queBusca({ can }) {
     tutores: tiene('tutores.gestionar'),
     facturasColaborador: tiene('facturas_colaborador.ver_todas'),
     // Diplomas: con la pantalla encendida (como el menú) y su permiso.
-    diplomas: CERTIFEX_PANEL && (tiene('diplomas.view') || tiene('diplomas.emit')),
+    diplomas: certifexPanel && (tiene('diplomas.view') || tiene('diplomas.emit')),
     cursosMoodle: tiene('moodle.view'),
   };
 }
@@ -362,7 +362,8 @@ export default function CommandPalette() {
   const idsDelAmbito = useIdsDelAmbito();
 
   const pages = useMemo(() => paginasDelBuscador({ user, can, activeProject }), [user, can, activeProject]);
-  const busca = useMemo(() => queBusca({ can }), [can]);
+  const certifexPanel = useCertifexPanel();
+  const busca = useMemo(() => queBusca({ can, certifexPanel }), [can, certifexPanel]);
 
   // Crear solo si puede crear y su menú tiene la pantalla: si no, es el muro.
   const quickActions = useMemo(() => [
