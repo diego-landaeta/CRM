@@ -454,13 +454,14 @@ export default function ClientsPage() {
         pendiente={totalPendiente}
       />
 
-      {/* Las tres columnas, con las proporciones de Prospectos: el reparto del
-          cobro manda porque es lo que más se mira, y los accesos son la columna
-          estrecha. Antes aquí se pasaba de las cifras a la tabla directamente:
+      {/* El reparto del cobro manda porque es lo que más se mira. Antes aquí se pasaba de las cifras a la tabla directamente:
           no había forma de saber qué tocaba cobrar sin irse a Contabilidad. */}
-      <section data-recorrido="clientes-cobros" className="grid gap-4 xl:grid-cols-[minmax(0,1.1fr)_minmax(300px,0.9fr)_minmax(260px,0.7fr)]">
+      {/* 17/12 (saturación): la tercera columna, «Accesos clave», repetía el menú y
+          empujaba la lista fuera de la pantalla. Quedan dos columnas y los mismos
+          accesos en una fila de enlaces debajo, dentro del mismo paso del recorrido. */}
+      <section data-recorrido="clientes-cobros" className="space-y-3">
         {veCobros && (
-          <>
+          <div className="grid gap-4 xl:grid-cols-[minmax(0,1.1fr)_minmax(300px,0.9fr)]">
             <SaludDeCobro
               tramos={tramos}
               onVerPorCobrar={() => navigate('/finanzas/por-cobrar')}
@@ -470,9 +471,10 @@ export default function ClientsPage() {
               onAbrir={(leadId) => navigate(`/clientes/${leadId}`)}
               onVerTodos={() => navigate('/finanzas/por-cobrar')}
             />
-          </>
+          </div>
         )}
         <AccesosClave
+          variante="fila"
           accesos={[
             // Matrículas no se ofrece si el proyecto no las tiene. Dos señales:
             // que alguien haya apagado el módulo —lo que ya mira el menú— o que
