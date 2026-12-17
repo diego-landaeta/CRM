@@ -27,7 +27,7 @@ const {
 } = await import('@/shared/components/layout/CommandPalette');
 const { NAV_SECTIONS, entradasDeSeccion, canSeeItem, esSoloColaboraciones } = await import('@/shared/components/layout/Sidebar');
 const { isBetaAllowed } = await import('@/shared/config/betaConfig');
-const { CERTIFEX_PANEL } = await import('@/shared/lib/certifexPanel');
+const { CERTIFEX_PANEL_AL_COMPILAR: CERTIFEX_PANEL } = await import('@/shared/lib/certifexPanel');
 const { crearCan } = await import('@/shared/hooks/usePermission');
 const { rolesDe } = await import('@/shared/lib/roles');
 const { resolverPermisos } = await import('../../../backend/src/modules/permissions/resolver.js');
@@ -87,10 +87,13 @@ describe('páginas: exactamente las del menú de cada perfil', () => {
     expect(rutasDe(PERFILES.superadmin, ia)).not.toContain('/finanzas/nominas');
   });
 
-  it('nada «Próximamente»: Campañas y Google Ads no se encuentran', () => {
-    const rutas = rutasDe(PERFILES.superadmin);
-    expect(rutas).not.toContain('/campanas');
-    expect(rutas).not.toContain('/google-ads');
+  it('nada «Próximamente»: Campañas no se encuentra', () => {
+    expect(rutasDe(PERFILES.superadmin)).not.toContain('/campanas');
+  });
+
+  // Google Ads volvió con pantalla de verdad (CRM#54): se encuentra como cualquier otra.
+  it('Google Ads se encuentra, como en el menú', () => {
+    expect(rutasDe(PERFILES.superadmin)).toContain('/google-ads');
   });
 });
 

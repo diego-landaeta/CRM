@@ -17,11 +17,20 @@ import { RECORRIDOS_GESTORA_C, type IdRecorridoGestoraC } from '@/shared/lib/rec
 import { RECORRIDOS_GESTORA_D, type IdRecorridoGestoraD } from '@/shared/lib/recorridosGestoraD';
 // Lo que faltaba de Comercial (#941, tanda G: Convocatorias, los duplicados y Solicitud de admisión), en su propio fichero.
 import { RECORRIDOS_GESTORA_E, type IdRecorridoGestoraE } from '@/shared/lib/recorridosGestoraE';
+// Captación y publicidad (#941, tanda H: Email, Formularios, Widget web, Meta Ads y Google Analytics), en su propio fichero.
+import { RECORRIDOS_GESTORA_F, type IdRecorridoGestoraF } from '@/shared/lib/recorridosGestoraF';
 // Links de pago y cuotas, los principales (CRM#1012), en su propio fichero.
 import { RECORRIDOS_LINKS, type IdRecorridoLinks } from '@/shared/lib/recorridosLinksYCuotas';
+import { RECORRIDOS_CUENTA_MOODLE, type IdRecorridoCuentaMoodle } from '@/shared/lib/recorridosCuentaMoodle';
+// Impagos y suspensiones, la pantalla y la tarjeta de la ficha (CRM#1439), en su propio fichero.
+import { RECORRIDOS_IMPAGOS, type IdRecorridoImpagos } from '@/shared/lib/recorridosImpagos';
+import { RECORRIDOS_SUBIR_CAMPUS, type IdRecorridoSubirCampus } from '@/shared/lib/recorridosSubirCampus';
 import { RECORRIDOS_APOSTILLAS, type IdRecorridoApostillas } from '@/shared/lib/recorridosApostillas';
+import { RECORRIDOS_SOPORTE, type IdRecorridoSoporte } from '@/shared/lib/recorridosSoporte';
 // Supervisión de tutores y la ficha de una formación (UX del 28/11, CRM#1266), en su propio fichero.
 import { RECORRIDOS_ACADEMICO, type IdRecorridoAcademico } from '@/shared/lib/recorridosAcademico';
+// Qué documento lleva cada cuota de la venta (CRM#1338), en su propio fichero.
+import { RECORRIDOS_CUOTAS_Y_FACTURAS, type IdRecorridoCuotasYFacturas } from '@/shared/lib/recorridosCuotasYFacturas';
 
 /**
  * LOS RECORRIDOS DE STRIPE Y DE LOS COBROS (Diego, 18/11: «deben haber tutorial
@@ -77,9 +86,15 @@ export type IdRecorridoCobros =
   | IdRecorridoGestoraC
   | IdRecorridoGestoraD
   | IdRecorridoGestoraE
+  | IdRecorridoGestoraF
   | IdRecorridoLinks
   | IdRecorridoApostillas
-  | IdRecorridoAcademico;
+  | IdRecorridoSoporte
+  | IdRecorridoAcademico
+  | IdRecorridoCuotasYFacturas
+  | IdRecorridoCuentaMoodle
+  | IdRecorridoImpagos
+  | IdRecorridoSubirCampus;
 
 export interface RecorridoCobros {
   id: IdRecorridoCobros;
@@ -354,7 +369,7 @@ export const RECORRIDOS_COBROS: Record<IdRecorridoCobros, RecorridoCobros> = {
       {
         donde: anclaje('disputas-controles'),
         titulo: 'Por empresa o por campus',
-        texto: 'Agrupa las disputas por empresa o por campus, mira las abiertas, las cerradas o todas, y elige cuántos días son «pronto».',
+        texto: 'Agrupa las disputas por empresa o por campus, mira las abiertas, las cerradas o todas, y elige cuántos días son «pronto». También puedes quedarte con una empresa, un campus o las que entraron entre dos fechas.',
       },
       {
         donde: anclaje('disputas-traer'),
@@ -365,6 +380,16 @@ export const RECORRIDOS_COBROS: Record<IdRecorridoCobros, RecorridoCobros> = {
         donde: anclaje('disputas-responder'),
         titulo: 'Qué hacer con una disputa',
         texto: 'Se responde en Stripe: pulsa «Stripe» en su fila y sube las pruebas (la factura, los correos o mensajes con el alumno, su acceso al campus) antes de la fecha de «Responder antes de». Al lado tienes su venta y su ficha.',
+      },
+      {
+        donde: anclaje('disputas-gestionar'),
+        titulo: 'Quién la lleva',
+        texto: 'En «Gestionar» pones quién se encarga, dejas notas para el equipo y la marcas como respondida cuando ya está contestada en Stripe; así no llega el aviso de que vence. Todo queda en su historial, con quién lo hizo.',
+      },
+      {
+        donde: anclaje('disputas-avisos'),
+        titulo: 'A quién avisa',
+        texto: 'Los admins de cada empresa reciben el aviso de sus disputas: al entrar, a pocos días de vencer y al resolverse. Aquí dirección añade los correos que las reciben todas.',
       },
       {
         titulo: 'Y listo',
@@ -519,11 +544,23 @@ export const RECORRIDOS_COBROS: Record<IdRecorridoCobros, RecorridoCobros> = {
   ...RECORRIDOS_GESTORA_D,
   // ─── 9 · Lo que faltaba de Comercial (#941, tanda G): `recorridosGestoraE.ts` ───
   ...RECORRIDOS_GESTORA_E,
+  // ─── 9 · Captación y publicidad (#941, tanda H): `recorridosGestoraF.ts` ───
+  ...RECORRIDOS_GESTORA_F,
   // ─── 10 · Links de pago y cuotas (CRM#1012): `recorridosLinksYCuotas.ts` ───
   ...RECORRIDOS_LINKS,
   // ─── 11 · Apostillas de La Haya (CRM#1298): `recorridosApostillas.ts` ───
   ...RECORRIDOS_APOSTILLAS,
-  // ─── 12 · Supervisión de tutores y ficha de la formación (CRM#1266): `recorridosAcademico.ts` ───
+  // ─── 12 · Soporte (CRM#1307): `recorridosSoporte.ts` ───
+  ...RECORRIDOS_SOPORTE,
+  // ─── 13 · Supervisión de tutores y ficha de la formación (CRM#1266): `recorridosAcademico.ts` ───
   ...RECORRIDOS_ACADEMICO,
+  // ─── 14 · Cuotas y facturas de la venta (CRM#1338): `recorridosCuotasYFacturas.ts` ───
+  ...RECORRIDOS_CUOTAS_Y_FACTURAS,
+  // ─── 14 · Cuenta de Moodle en la ficha de Usuarios (CRM#1263): `recorridosCuentaMoodle.ts` ───
+  ...RECORRIDOS_CUENTA_MOODLE,
+  // ─── 15 · Impagos y suspensiones (CRM#1439): `recorridosImpagos.ts` ───
+  ...RECORRIDOS_IMPAGOS,
+  // ─── 16 · Subir al campus, para las tutoras redactoras (Diego, 14/12): `recorridosSubirCampus.ts` ───
+  ...RECORRIDOS_SUBIR_CAMPUS,
 };
 

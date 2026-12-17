@@ -26,7 +26,9 @@ import { vigilar } from './latido.js';
 const TICK_MS = parseInt(process.env.CORREO_ENTRANTE_TICK_MS || String(30 * 60 * 1000), 10);
 
 async function traer() {
-  const r = await leerBuzon();
+  // Programada (CRM#1261): el buzón que falla una y otra vez espera cada vez más
+  // entre intentos, y a los dos fallos seguidos se avisa por la campana.
+  const r = await leerBuzon({ programada: true });
   // Solo se anota cuando hay algo. Un «0 nuevos» cada media hora, para siempre,
   // es ruido que acaba tapando lo que sí importa en el registro.
   if (r.nuevos > 0) logger.info(r, 'Correo entrante: guardados');
@@ -34,13 +36,9 @@ async function traer() {
 }
 
 export function startCorreoEntranteScheduler() {
-  if (process.env.CORREO_ENTRANTE_DISABLED === '1') {
-    logger.info('Correo entrante desactivado (CORREO_ENTRANTE_DISABLED=1)');
-    return;
-  }
   // Un minuto después de arrancar, no en el arranque: leer el buzón tarda unos
   // segundos y no tiene por qué competir con las primeras peticiones.
   setTimeout(traer, 60 * 1000);
-  vigilar('correo_entrante', 'Correo entrante', traer, TICK_MS);
+  vigilar('correo_entrante', 'Correo entrante', traer, TICK_MS, { apagadaCon: 'CORREO_ENTRANTE_DISABLED', cadaCon: 'CORREO_ENTRANTE_TICK_MS' });
   logger.info({ tickMs: TICK_MS }, 'Correo entrante iniciado');
 }

@@ -2,7 +2,8 @@
 // el plan de cuotas y cada pago con su factura. Todo lo que hay que mirar cuando
 // alguien pregunta "¿esta persona qué debe?".
 import { useEffect, useState } from 'react';
-import { useNavigate, useParams } from 'react-router-dom';
+import { incidenciaDe } from '@/modules/conversions/lib/incidenciaCuota';
+import { Link, useNavigate, useParams } from 'react-router-dom';
 import client from '@/shared/api/client';
 import { formatDate } from '@/shared/lib/format';
 import PageHeader from '@/shared/components/ui/PageHeader';
@@ -18,6 +19,8 @@ import BajaAlumnoCard from '../components/BajaAlumnoCard';
 import AdicionalesVentaCard from '../components/AdicionalesVentaCard';
 import ApostillasBloque from '@/modules/apostillas/components/ApostillasBloque';
 import VerRecorrido from '@/shared/components/ui/VerRecorrido';
+import DocumentoCuota from '../components/DocumentoCuota';
+import { conversionsApi, type DocumentoDeCuota } from '@/modules/conversions/api/conversions.api';
 // Links de pago (#680): solo en pruebas; la tarjeta se esconde sola en /crm.
 import LinksDePagoCard from '@/modules/links-pago/components/LinksDePagoCard';
 import BotonCrearLink from '@/modules/links-pago/components/BotonCrearLink';
@@ -28,7 +31,7 @@ import LinkDeCuotaCancelada from '@/modules/links-pago/components/LinkDeCuotaCan
 // «Enviar factura automáticamente: Sí / No» y el correo (#764, 24/11).
 import FacturaAutomaticaVentaCard from '@/modules/factura-automatica/components/FacturaAutomaticaVentaCard';
 import {
-  CurrencyEur, CheckCircle, Wallet, Receipt, ArrowLeft, User, Calendar,
+  CurrencyEur, CheckCircle, Wallet, Receipt, ArrowLeft, Calendar,
   WarningCircle, CreditCard, ClockCounterClockwise,
 } from '@phosphor-icons/react';
 
@@ -52,6 +55,8 @@ type Cuota = {
   factura_id?: number | null; factura_codigo?: string | null; factura_estado?: string | null;
   /** CRM#1103: Stripe canceló (o dio por perdido) su cobro automático. Sigue pendiente. */
   cobro_auto_cancelado_el?: string | null; cobro_auto_cancelado_motivo?: string | null;
+  /** CRM#1438: devuelta, en disputa o disputa perdida/ganada, con su nota. */
+  incidencia?: string | null; incidencia_nota?: string | null;
 };
 type Pago = {
   id: number; importe: string | number; fecha: string; notas: string | null; metodo: string | null;
@@ -90,16 +95,24 @@ export default function SaleDetailPage() {
   const navigate = useNavigate();
   const [venta, setVenta] = useState<Venta | null>(null);
   const [loading, setLoading] = useState(true);
+  // La carga falló y no por un 404 (QA #1413): no es «Venta no encontrada».
+  const [fallo, setFallo] = useState(false);
   // Se sube al enlazar un cargo de Stripe: la venta se vuelve a leer.
   const [recarga, setRecarga] = useState(0);
+  // El documento de cada cuota (CRM#1338): factura, la de toda la venta, proforma o qué falta.
+  const [documentos, setDocumentos] = useState<Map<number, DocumentoDeCuota>>(new Map());
 
   useEffect(() => {
     (async () => {
       setLoading(true);
+      setFallo(false);
       try {
         const res = await client.get<Venta>(`/conversions/${id}`);
         if (res.success) setVenta(res.data);
       } catch (err) {
+        // Un 404 es que no existe (o no es suya): eso ya lo dice la pantalla.
+        if ((err as { status?: number })?.status === 404) return;
+        setFallo(true);
         toast({
           title: 'No se pudo cargar la venta',
           description: (err as { message?: string })?.message || '',
@@ -109,12 +122,29 @@ export default function SaleDetailPage() {
     })();
   }, [id, recarga]);
 
+  useEffect(() => {
+    if (!id) return;
+    conversionsApi.documentosCuotas(Number(id))
+      .then((r) => setDocumentos(new Map((r?.success ? r.data : []).map((d) => [d.cuota_id, d]))))
+      .catch(() => setDocumentos(new Map()));
+  }, [id, recarga]);
+
   if (loading) {
     return (
       <div className="space-y-6">
         <PageHeader title="Venta" subtitle="Cargando…" />
         <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">{[1, 2, 3, 4].map((i) => <SkeletonCard key={i} />)}</div>
       </div>
+    );
+  }
+  if (!venta && fallo) {
+    return (
+      <EmptyState
+        icon={WarningCircle}
+        title="No se ha podido cargar la venta"
+        description="La venta sigue ahí: el servidor no ha respondido. Vuelve a intentarlo."
+        action={<button type="button" onClick={() => setRecarga((n) => n + 1)} className="inline-flex items-center h-9 px-4 rounded-md border border-border bg-card text-sm font-semibold hover:bg-muted">Reintentar</button>}
+      />
     );
   }
   if (!venta) {
@@ -140,29 +170,30 @@ export default function SaleDetailPage() {
       <button
         type="button"
         onClick={() => navigate(-1)}
-        className="inline-flex items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground"
+        className="inline-flex items-center gap-1.5 min-h-8 text-sm text-muted-foreground hover:text-foreground"
       >
         <ArrowLeft size={14} weight="bold" /> Volver
       </button>
 
       <PageHeader
-        title={venta.lead_nombre || `Venta #${venta.id}`}
+        // El nombre lleva a la ficha del cliente (#1390): sobra el botón «Ficha del
+        // cliente», y los demás caben en una fila.
+        // Si la barra lo corta (en el 360 comparte sitio con el campus), el nombre
+        // entero sale al pasar el ratón.
+        title={(
+          <Link to={`/prospectos/${venta.lead_id}`} title={`Abrir la ficha de ${venta.lead_nombre || 'este cliente'}`} className="underline decoration-dotted decoration-muted-foreground/60 underline-offset-4 hover:decoration-solid">
+            {venta.lead_nombre || `Venta #${venta.id}`}
+          </Link>
+        )}
         subtitle={`${venta.producto_contratado || 'Sin programa'} · ${venta.proyecto_nombre || ''}`}
         actions={
-          <span className="flex flex-wrap items-center gap-2">
+          <span className="flex items-center gap-2 max-sm:flex-wrap max-sm:justify-end sm:shrink-0">
             {/* El recorrido de las cuotas y los cobros (#928): solo con el botón (CRM#1012). */}
             <VerRecorrido id="venta-cuotas" />
             {/* «Crear link de pago» arriba (Diego, 19/11), con esta venta ya elegida. */}
             <BotonCrearLink leadId={venta.lead_id} conversionId={venta.id} />
             {/* «Generar plan de pago» (19/11): un link por cuota pendiente. */}
             <AccionesCobroVenta leadId={venta.lead_id} conversionId={venta.id} pendiente={pendiente} soloPlan />
-            <button
-              type="button"
-              onClick={() => navigate(`/prospectos/${venta.lead_id}`)}
-              className="inline-flex items-center gap-1.5 h-9 px-3 rounded-md border border-border text-sm font-semibold hover:bg-muted"
-            >
-              <User size={14} weight="bold" /> Ficha del cliente
-            </button>
           </span>
         }
       />
@@ -222,6 +253,18 @@ export default function SaleDetailPage() {
               </ul>
             </div>
           )}
+          {/* El cliente y el programa, enteros: a 1280 px la barra de arriba los corta
+              («Jorge P…»), y sin ratón no hay forma de leer el resto (QA de la #1413). */}
+          <div className="flex justify-between gap-3">
+            <span className="text-muted-foreground">Cliente</span>
+            <span className="min-w-0 font-medium break-words text-right">{venta.lead_nombre || '—'}</span>
+          </div>
+          {(venta.items?.length ?? 0) <= 1 && (
+            <div className="flex justify-between gap-3">
+              <span className="text-muted-foreground">Programa</span>
+              <span className="min-w-0 font-medium break-words text-right">{venta.producto_contratado || 'Sin programa'}</span>
+            </div>
+          )}
           <div className="flex justify-between gap-3">
             <span className="text-muted-foreground">Fecha</span>
             <span className="font-medium">{fecha(venta.fecha_conversion)}</span>
@@ -231,7 +274,7 @@ export default function SaleDetailPage() {
             onSaved={(nueva) => setVenta((v) => (v ? { ...v, fecha_inicio: nueva } : v))} />
           <div className="flex justify-between gap-3">
             <span className="text-muted-foreground">Email</span>
-            <span className="font-medium truncate">{venta.lead_email || '—'}</span>
+            <span className="min-w-0 font-medium break-all text-right">{venta.lead_email || '—'}</span>
           </div>
           <div className="flex justify-between gap-3">
             <span className="text-muted-foreground">Método</span>
@@ -270,7 +313,11 @@ export default function SaleDetailPage() {
         </div>
 
         <div className="bg-card border border-border rounded-lg p-4 lg:col-span-2" data-recorrido="venta-cuotas">
-          <h3 className="font-semibold mb-3">Plan de cuotas</h3>
+          <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+            <h3 className="font-semibold">Plan de cuotas</h3>
+            {/* Qué documento lleva cada cuota y qué hacer si falta (CRM#1338). */}
+            {cuotas.length > 0 && <VerRecorrido id="cuotas-y-facturas" />}
+          </div>
           {cuotasCanceladas.length > 0 && (
             <p role="alert" className="mb-3 rounded-md bg-destructive-soft px-3 py-2 text-xs text-destructive-soft-foreground flex items-start gap-1.5">
               <WarningCircle size={14} weight="fill" className="mt-0.5 flex-shrink-0" aria-hidden="true" />
@@ -292,11 +339,11 @@ export default function SaleDetailPage() {
                     <th className="text-left py-2 font-bold">Vence</th>
                     <th className="text-right py-2 font-bold">Importe</th>
                     <th className="text-left py-2 font-bold pl-4" data-recorrido="venta-cuotas-estado">Estado</th>
-                    <th className="text-left py-2 font-bold" data-recorrido="venta-cuotas-factura">Factura</th>
+                    <th className="hidden sm:table-cell text-left py-2 font-bold" data-recorrido="venta-cuotas-factura">Factura</th>
                   </tr>
                 </thead>
                 <tbody>
-                  {cuotas.map((c) => {
+                  {cuotas.map((c, i) => {
                     const cobrada = !!c.fecha_cobro;
                     const vencida = !cobrada && new Date(c.fecha_vencimiento) < new Date();
                     const anterior = (c.notas || '').toLowerCase().includes('facturacion anterior');
@@ -313,6 +360,11 @@ export default function SaleDetailPage() {
                               ? <Chip tone="ok">Cobrada {fecha(c.fecha_cobro)}</Chip>
                               : vencida ? <Chip tone="bad">Vencida</Chip> : <Chip tone="warn">Pendiente</Chip>}
                             {c.pagado_por_stripe && <Chip tone="mute">Stripe</Chip>}
+                            {cobrada && incidenciaDe(c.incidencia) && (
+                              <span title={c.incidencia_nota || undefined} data-testid="incidencia-cuota">
+                                <Chip tone={incidenciaDe(c.incidencia)!.tono}>{incidenciaDe(c.incidencia)!.texto}</Chip>
+                              </span>
+                            )}
                             {anterior && <Chip tone="mute">Facturación anterior</Chip>}
                             {!cobrada && c.cobro_auto_cancelado_el && (
                               <span title={c.cobro_auto_cancelado_motivo || undefined}>
@@ -320,6 +372,17 @@ export default function SaleDetailPage() {
                               </span>
                             )}
                           </div>
+                          {cobrada && incidenciaDe(c.incidencia) && c.incidencia_nota && (
+                            <p className="mt-1 text-[11px] text-muted-foreground">{c.incidencia_nota}</p>
+                          )}
+                          {/* En el móvil la columna «Factura» quedaba fuera, tras desplazar la
+                              tabla: el documento va aquí, debajo del estado (CRM#1338). */}
+                          {documentos.get(c.id) && (
+                            <div className="mt-1.5 sm:hidden" data-recorrido={i === 0 ? 'venta-cuotas-factura' : undefined}>
+                              <DocumentoCuota doc={documentos.get(c.id)!} conversionId={venta.id} primera={i === 0}
+                                onEmitida={() => setRecarga((n) => n + 1)} />
+                            </div>
+                          )}
                           {!cobrada && c.cobro_auto_cancelado_el && (
                             <div className="mt-1 space-y-1">
                               <p className="text-[11px] text-muted-foreground">
@@ -330,10 +393,13 @@ export default function SaleDetailPage() {
                             </div>
                           )}
                         </td>
-                        <td className="py-2">
-                          {c.factura_codigo
-                            ? <span className="font-mono text-[11px]">{c.factura_codigo}</span>
-                            : <span className="text-muted-foreground text-[11px]">—</span>}
+                        <td className="hidden sm:table-cell py-2">
+                          {documentos.get(c.id)
+                            ? <DocumentoCuota doc={documentos.get(c.id)!} conversionId={venta.id} primera={i === 0}
+                                onEmitida={() => setRecarga((n) => n + 1)} />
+                            : c.factura_codigo
+                              ? <span className="font-mono text-[11px] whitespace-nowrap">{c.factura_codigo}</span>
+                              : <span className="text-muted-foreground text-[11px]">—</span>}
                         </td>
                       </tr>
                     );
@@ -378,7 +444,7 @@ export default function SaleDetailPage() {
                     </td>
                     <td className="py-2">
                       {pg.factura_codigo
-                        ? <span className="font-mono text-[11px]">{pg.factura_codigo}</span>
+                        ? <span className="font-mono text-[11px] whitespace-nowrap">{pg.factura_codigo}</span>
                         : <Chip tone="warn">Sin factura</Chip>}
                       {pg.factura_envio_nota && (
                         <span className="block text-[10px] text-warning-soft-foreground">{pg.factura_envio_nota}</span>

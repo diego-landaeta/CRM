@@ -5,8 +5,8 @@ import { veTodoElCrm, campusDeLaPersona, campusParaRecortar } from '../../shared
 import { AppError } from '../../shared/utils/AppError.js';
 import { saveLocal, getLocal, deleteLocal } from '../../shared/services/localStorage.service.js';
 import crypto from 'crypto';
-import { tienePermiso } from '../../shared/middleware/permissions.js';
-import { alcanceDeLider, tieneRol } from '../../shared/utils/roles.js';
+import { tienePermiso, cargarPermisos } from '../../shared/middleware/permissions.js';
+import { alcanceDeLider, tieneRol, ROLES_DE_TUTOR } from '../../shared/utils/roles.js';
 
 /**
  * A quién ve en Usuarios quien pregunta (Diego, 04/11: «el project manager ve
@@ -244,7 +244,12 @@ export async function setPassword(req, res, next) {
     // superadmin, a cualquiera; el resto, solo a tutores de sus campus.
     if (req.user?.role !== 'superadmin') {
       const destino = await userModel.findById(id);
-      if (!destino || destino.role !== 'tutor') {
+      // Cualquier tutor: también la redactora y quien lo es por un rol extra (Diego,
+      // 09/12: «los admin no pueden cambiar la contraseña»). Nunca a quien además dirige.
+      const suyos = destino ? [destino.role, ...(destino.roles_extra || [])] : [];
+      const esTutor = suyos.some((r) => ROLES_DE_TUTOR.includes(r));
+      const dirige = suyos.some((r) => ['superadmin', 'admin', 'soporte'].includes(r));
+      if (!esTutor || dirige) {
         throw new AppError('Un admin solo puede cambiar la contraseña de un tutor', 403, 'FORBIDDEN');
       }
       const { campusDeLaPersona } = await import('../../shared/utils/ambito.js');
@@ -388,6 +393,11 @@ const AVISOS = [
     detalle: 'Cuando cambia de estado una tarea que llevas, supervisas o creaste (si se mueve varias veces seguidas, un solo correo).' },
   { aviso: 'tareas_resumen', titulo: 'Tu resumen de tareas',
     detalle: 'De lunes a viernes por la tarde: lo que hiciste hoy en el tablero y lo que te falta.' },
+  // Supervisión de tutores (#1259), en tutores/tutor.supervisionResumen.js. Solo a quien le
+  // llega: «Supervisar tutores» por su rol o por excepción; al superadmin, no por serlo.
+  { aviso: 'resumen_supervision', titulo: 'Resumen semanal de tutores (supervisión)',
+    soloSi: async (req) => (await import('../tutores/tutor.supervisionResumen.js')).loRecibeDeSerie(await cargarPermisos(req)),
+    detalle: 'Los lunes por la mañana: lo atrasado de cada tutor de tus campus. Te llega porque tienes «Supervisar tutores». Apágalo si no quieres el resumen.' },
   // Consultas de alumnos (#769), en consultas.plazos.js. Solo administración.
   { aviso: 'consulta_fuera_de_plazo', titulo: 'Consulta fuera de plazo',
     detalle: 'Cuando la consulta de un alumno de tus campus pasa el plazo sin respuesta del tutor. Solo administración.' },
@@ -402,10 +412,14 @@ export async function misAvisos(req, res, next) {
     const { rows } = await query(
       'SELECT aviso FROM avisos_apagados WHERE user_id = $1', [req.user.userId]);
     const apagados = new Set(rows.map((r) => r.aviso));
-    res.json({
-      success: true,
-      data: AVISOS.map((a) => ({ ...a, encendido: !apagados.has(a.aviso) })),
-    });
+    // Los que no son de todos (el resumen de supervisión), solo a quien le llegan.
+    const visibles = [];
+    for (const { permiso, soloSi, ...a } of AVISOS) {
+      if (permiso && !(await tienePermiso(req, permiso))) continue;
+      if (soloSi && !(await soloSi(req))) continue;
+      visibles.push({ ...a, encendido: !apagados.has(a.aviso) });
+    }
+    res.json({ success: true, data: visibles });
   } catch (err) { next(err); }
 }
 

@@ -2,6 +2,8 @@ import { query } from '../../shared/config/db.js';
 import { AppError } from '../../shared/utils/AppError.js';
 import { campusDeLaPersona, veTodoElCrm } from '../../shared/utils/ambito.js';
 import { alcanceComercial, enElAlcance } from '../../shared/utils/roles.js';
+import { esDeLaGestora } from './parteDeGestora.js';
+import { alcanceDeFacturas } from '../invoices/invoices.alcance.js';
 
 /**
  * Quién puede tocar UNA venta (y sus cuotas, pagos, devoluciones y reparto).
@@ -36,19 +38,31 @@ async function puede(user, { project_id, responsable_id = null, vendedora_id = n
 
 const PROHIBIDO = () => new AppError('No tienes acceso a esa venta', 403, 'FORBIDDEN');
 
+/*
+  UNA VENTA AJENA RESPONDE IGUAL QUE UNA QUE NO EXISTE (CRM#1356).
+
+  Antes era un 403 «No tienes acceso a esa venta», y una venta inexistente, un
+  404: probando ids se distinguía cuáles existen. Ahora la guardia responde a
+  la ajena con SU 404 (el mismo texto y código que cuando el id no está: «Venta
+  no encontrada», «Cuota no encontrada», «Pago no encontrado»…). Lo de dentro
+  no cambia: ni antes ni ahora se devolvía un dato de la venta ajena.
+  `prospectoPorId` y `puedeCrearEn` siguen con su 403: el prospecto inexistente
+  ya devuelve una lista vacía y crear no revela nada.
+*/
+const SIN_ACCESO = Symbol('sin acceso a la venta');
+
 async function exigirVenta(req, conversionId) {
   // En el reparto de quien pregunta o, si lleva un equipo, de alguna de su equipo.
   const alcance = await alcanceComercial(req.user);
   const quienes = alcance || [req.user?.userId ?? 0];
   const { rows: [v] } = await query(
     `SELECT c.id, c.project_id, c.vendedora_id, l.responsable_id,
-            EXISTS (SELECT 1 FROM conversion_reparto r WHERE r.conversion_id = c.id AND r.vendedora_id = ANY($2::int[])) AS en_reparto
+            ${esDeLaGestora('c', '$2')} AS en_reparto
        FROM conversions c JOIN leads l ON l.id = c.lead_id
       WHERE c.id = $1`,
     [conversionId, quienes.map(Number)]
   );
-  if (!v) throw new AppError('Venta no encontrada', 404, 'CONVERSION_NOT_FOUND');
-  if (!(await puede(req.user, v))) throw PROHIBIDO();
+  if (!v || !(await puede(req.user, v))) throw SIN_ACCESO;
 }
 
 /**
@@ -83,9 +97,11 @@ const guardia = (buscar, noEncontrada, codigo = 'NOT_FOUND') => async (req, res,
   try {
     const id = numero(valor);
     if (id === null) throw IDENTIFICADOR_NO_VALIDO();
+    const noEsta = () => new AppError(noEncontrada, 404, codigo);
     const conversionId = await buscar(id);
-    if (conversionId === null) throw new AppError(noEncontrada, 404, codigo);
-    await exigirVenta(req, conversionId);
+    if (conversionId === null) throw noEsta();
+    // Ajena o inexistente: la misma respuesta (CRM#1356).
+    await exigirVenta(req, conversionId).catch((err) => { throw err === SIN_ACCESO ? noEsta() : err; });
     repasarAlAcabar(req, res, conversionId);
     next();
   } catch (err) { next(err); }
@@ -97,6 +113,31 @@ const primera = async (sql, id, columna = 'conversion_id') => {
 };
 
 export const ventaPorId = guardia(async (id) => id, 'Venta no encontrada', 'CONVERSION_NOT_FOUND');
+
+/**
+ * LA VENTA, PARA LEER SUS FACTURAS (16/12/2026). Las rutas de facturas por venta
+ * (`/invoices/by-conversion/:id`, `/invoices/cola/venta/:id`).
+ *
+ * Diego, 19/11: quien tiene acceso a facturación ve TODAS las facturas de su
+ * campus, no solo las suyas. La lista de Facturas ya lo hacía
+ * (`alcanceDeFacturas`), pero el botón de cada venta pasaba por `ventaPorId`,
+ * que recorta a la gestora a sus ventas: la lista le enseñaba la venta de una
+ * compañera y al pulsar salía «Venta no encontrada» (17 veces en producción).
+ * Con el mismo criterio que la lista: sin recorte por persona, basta con que
+ * la venta sea de su campus; con recorte, la guarda de siempre.
+ */
+export async function ventaParaFacturas(req, res, next, valor) {
+  try {
+    const id = numero(valor);
+    if (id === null) throw IDENTIFICADOR_NO_VALIDO();
+    if ((await alcanceDeFacturas(req.user)) !== null) return ventaPorId(req, res, next, valor);
+    const noEsta = () => new AppError('Venta no encontrada', 404, 'CONVERSION_NOT_FOUND');
+    const { rows: [v] } = await query('SELECT project_id FROM conversions WHERE id = $1', [id]);
+    if (!v) throw noEsta();
+    if (!veTodoElCrm(req.user) && !(await campusDeLaPersona(req.user?.userId)).includes(Number(v.project_id))) throw noEsta();
+    next();
+  } catch (err) { next(err); }
+}
 export const cuotaPorId = guardia((id) => primera('SELECT conversion_id FROM conversion_installments WHERE id = $1', id), 'Cuota no encontrada');
 export const pagoPorId = guardia((id) => primera('SELECT conversion_id FROM conversion_payments WHERE id = $1', id), 'Pago no encontrado');
 export const comisionPorId = guardia((id) => primera('SELECT conversion_id FROM commissions WHERE id = $1', id), 'Comisión no encontrada');

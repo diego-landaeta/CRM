@@ -5,6 +5,7 @@ import { abrirChatCrm } from '@/shared/lib/abrirChatCrm';
 import { telefonoParaWhatsapp, telefonoImposible } from '@/shared/lib/telefono';
 import { toast } from '@/shared/hooks/useToast';
 import InfoField, { inputClass } from './InfoField';
+import NombreGestora from '@/modules/users/components/NombreGestora';
 import Field from '@/shared/components/ui/Field';
 import FilaCampos from '@/shared/components/ui/FilaCampos';
 import Select from '@/shared/components/ui/Select';
@@ -173,7 +174,8 @@ export default function LeadInfoCard({ lead, onUpdate, onLlamada, onWhatsapp }: 
       {!editMode ? (
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-8 gap-y-5">
           <InfoField label="Nombre">{lead.nombre}</InfoField>
-          <InfoField label="Email">{lead.email}</InfoField>
+          {/* Sin correo, lo dice: antes el campo quedaba en blanco (QA, 07/12). */}
+          <InfoField label="Email">{lead.email || <span className="text-muted-foreground">Sin correo</span>}</InfoField>
           <InfoField label="Teléfono">
             {lead.telefono ? (
               <span className="inline-flex items-center gap-2">
@@ -217,7 +219,7 @@ export default function LeadInfoCard({ lead, onUpdate, onLlamada, onWhatsapp }: 
             )}
           </InfoField>
           <InfoField label="Producto de interés">{lead.producto_nombre || lead.producto_interes || 'Sin producto'}</InfoField>
-          <InfoField label="Gestor asignado">{lead.responsable_nombre || 'Sin asignar'}</InfoField>
+          <InfoField label="Gestor asignado">{lead.responsable_id ? <NombreGestora id={lead.responsable_id} nombre={lead.responsable_nombre || 'Sin asignar'} /> : (lead.responsable_nombre || 'Sin asignar')}</InfoField>
           <InfoField label="Fecha de solicitud">
             {lead.fecha_solicitud ? new Date(lead.fecha_solicitud).toLocaleString('es-ES') : '--'}
           </InfoField>

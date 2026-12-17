@@ -76,6 +76,9 @@ export interface User {
 
 export interface Lead {
   id: number;
+  /** CRM#1220: si quien pide la lista puede eliminarlo. CRM#1341: y si no, por qué. */
+  puede_eliminar?: boolean;
+  motivo_no_eliminar?: string;
   project_id: number;
   proyecto_nombre?: string;
   nombre: string;
@@ -173,6 +176,8 @@ export interface Client {
   telefono?: string | null;
   responsable_id?: number | null;
   responsable_nombre?: string | null;
+  // El nombre del campus, para la columna «Campus» con varios a la vez (#1388).
+  proyecto_nombre?: string | null;
   conversiones: number;
   total_compras: number | string;
   total_pagado: number | string;
@@ -189,6 +194,8 @@ export interface Client {
   cuotas_pendientes?: number;
   total_pagos?: number;
   proximo_vencimiento?: string | null;
+  // Sigue suspendido en Moodle (CRM#531). Solo viene con las suspensiones encendidas.
+  suspendido_moodle?: boolean;
 }
 
 export type ConversionEstado = 'pagado' | 'pendiente' | 'parcial' | 'reembolsado';
