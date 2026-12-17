@@ -72,6 +72,12 @@ export const TIPOS = {
     clase: ACCION, etiqueta: 'Ticket de soporte', agrupa: false,
     descripcion: 'Alguien del equipo ha reportado una averia o pedido algo',
   },
+  // CRM#1307: a quien reporto el ticket, cuando soporte le responde o lo da por
+  // resuelto con su solucion. Solo cuenta lo que ha pasado.
+  ticket_respondido: {
+    clase: AVISO, etiqueta: 'Respuesta a tu ticket', agrupa: false,
+    descripcion: 'Soporte ha respondido o resuelto un ticket tuyo',
+  },
   // CRM#820: alguien pide un alta, un permiso, un campus o Claude. Le llega a
   // soporte y a los admins del campus que puedan verlo; hay que prepararlo.
   acceso_pedido: {
@@ -143,6 +149,12 @@ export const TIPOS = {
   gsc_caida: {
     clase: ACCION, etiqueta: 'Caída en Google', agrupa: false,
     descripcion: 'Los lunes, si los clics o las impresiones de una web caen más del umbral contra la semana anterior',
+  },
+  // El seguimiento de WhatsApp (CRM#1572): cada mañana, a quién contestar y a
+  // quién volver a escribir. Uno al día por persona, solo si hay algo.
+  whatsapp_seguimiento: {
+    clase: ACCION, etiqueta: 'Seguimientos de WhatsApp', agrupa: true,
+    descripcion: 'Cada mañana, los chats con prospectos que esperan respuesta o piden volver a escribir',
   },
   task_asignada: {
     clase: ACCION, etiqueta: 'Tarea asignada', agrupa: false,
@@ -275,6 +287,19 @@ export const TIPOS = {
     clase: ACCION, etiqueta: 'Moodle de un campus', agrupa: false,
     descripcion: 'El Moodle de un campus no responde o su token ya no vale',
   },
+  // CRM#1253: el campus rechaza el token del CRM (caducado o revocado). A quien puede reconectarlo
+  // (`integrations.edit` en ese campus), una vez; se retira solo cuando el token vuelve a valer.
+  moodle_token_rechazado: {
+    clase: ACCION, etiqueta: 'Token de Moodle rechazado', agrupa: false,
+    descripcion: 'El Moodle de un campus ya no acepta el token del CRM y hay que renovarlo en Integraciones',
+  },
+  // CRM#1261: un buzón de correo conectado deja de leerse (contraseña cambiada o servidor caído).
+  // A quien gestiona los buzones de su campus (`correos.buzones`), a los dos fallos seguidos y una
+  // sola vez; se retira solo cuando el buzón vuelve a leerse.
+  buzon_sin_leer: {
+    clase: ACCION, etiqueta: 'Buzón de correo sin leer', agrupa: false,
+    descripcion: 'Un buzón de correo conectado no se puede leer (contraseña cambiada o servidor caído)',
+  },
   // Campus-Moodle#24: el Moodle de un campus se ha quedado con una actualización pendiente
   // («Comprobación de plugins») y puede no dejar entrar. A los super admin, una vez por vez.
   moodle_actualizacion_pendiente: {
@@ -286,6 +311,13 @@ export const TIPOS = {
   matricula_moodle_lista: {
     clase: ACCION, etiqueta: 'Matrícula en Moodle lista', agrupa: false,
     descripcion: 'Un alumno ya ha pagado, ha llegado su día y toca matricularle en Moodle',
+  },
+  // CRM#531: Moodle (plugin 1.13.0) avisa de que un alumno ha quedado suspendido —su
+  // cuenta o un curso—, casi siempre por un impago que suspende Make. A su gestora (sin
+  // gestora, a administración del campus): pide llamarle. Uno por cambio.
+  moodle_alumno_suspendido: {
+    clase: ACCION, etiqueta: 'Suspensión en Moodle', agrupa: false,
+    descripcion: 'Se ha suspendido en Moodle la cuenta o la matrícula de un curso de alguien que llevas, con el motivo que deduce el CRM',
   },
   matricula_moodle_fallo: {
     clase: ACCION, etiqueta: 'Matrícula en Moodle fallida', agrupa: false,
@@ -326,6 +358,11 @@ export const TIPOS = {
     clase: ACCION, etiqueta: 'Link de pago abierto sin pagar', agrupa: false,
     descripcion: 'Tu alumno abrió el link de pago y no lo ha pagado',
   },
+  // CRM#531: y cuando se le reactiva (normalmente porque ha pagado). Solo lo cuenta.
+  moodle_alumno_reactivado: {
+    clase: AVISO, etiqueta: 'Reactivación en Moodle', agrupa: false,
+    descripcion: 'Se ha reactivado en Moodle la cuenta o la matrícula de alguien que llevas, tras una suspensión',
+  },
   // CRM#1107 (Diego, 24/11): el link traía su venta y caducó o se anuló sin
   // pagarse. La venta sigue pendiente y decide quien lo creó: link nuevo, pago por
   // otra vía o anular la venta. Uno por link (links-pago.venta.js).
@@ -357,6 +394,32 @@ export const TIPOS = {
   venta_automatica: {
     clase: AVISO, etiqueta: 'Venta automática', agrupa: false,
     descripcion: 'Un cobro de Stripe crea o cierra una venta solo',
+  },
+  // CRM#1438: un cargo de Stripe sin asociar que parece de una venta suya.
+  pago_sin_asociar: {
+    clase: ACCION, etiqueta: 'Pago que parece tuyo', agrupa: false,
+    descripcion: 'Un pago de Stripe sin asociar parece de una venta tuya: apúntalo con un clic',
+  },
+  // CRM#1439: impago. El día que vence una cuota sin pagar, la suspensión en Moodle y la reactivación.
+  cuota_vence_hoy: {
+    clase: ACCION, etiqueta: 'Cuota que vence hoy', agrupa: false,
+    descripcion: 'Una cuota de una venta tuya vence hoy sin pagar: cóbrala o acuerda otra fecha',
+  },
+  impago_sin_suspender: {
+    clase: ACCION, etiqueta: 'Impago sin suspender', agrupa: false,
+    descripcion: 'Tocaba suspender a un alumno tuyo por impago y no se ha hecho (o se haría): mira por qué',
+  },
+  impago_reactivar_a_mano: {
+    clase: ACCION, etiqueta: 'Reactivar a mano', agrupa: false,
+    descripcion: 'Un alumno tuyo ya no debe nada, pero su suspensión en Moodle la tocó una persona',
+  },
+  alumno_suspendido_impago: {
+    clase: AVISO, etiqueta: 'Suspendido por impago', agrupa: false,
+    descripcion: 'El CRM ha suspendido en Moodle a un alumno tuyo por impago',
+  },
+  alumno_reactivado: {
+    clase: AVISO, etiqueta: 'Alumno reactivado', agrupa: false,
+    descripcion: 'Un alumno tuyo ya no tiene cuotas vencidas y su cuenta vuelve a estar activa',
   },
   catalogo_revision: {
     clase: AVISO, etiqueta: 'Revisión diaria', agrupa: true,

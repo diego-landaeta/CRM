@@ -5,8 +5,9 @@ import { recolocarPasos } from '../../shared/utils/recolocarPasos.js';
 import { logger } from '../../shared/utils/logger.js';
 import { gestoresDelReparto } from './reparto.js';
 import { comoIds, esRolDeGestora } from '../../shared/utils/roles.js';
-import { paisDeEntrada, sqlPaisDelLead } from './pais.js';
+import { paisDeEntrada, sqlPaisDelLead, paisDelFormulario } from './pais.js';
 import { telefonoParaGuardar } from '../../shared/utils/normalizePhone.js';
+import { SUSPENDIDO_EN_MOODLE, suspensionesListas } from './suspensiones-moodle.js';
 
 // ============================================================
 // WEBHOOK + ROUND-ROBIN
@@ -282,6 +283,13 @@ export async function mergeLeads({ winnerId, loserId, loserIds, comment, userId 
       // La conversacion de WhatsApp tambien es historial: si no se mueve, el
       // chat se queda colgado de una ficha que esta en la papelera.
       'wa_conversaciones',
+      // El dinero de la ficha (CRM#1452, Diego 07/12/2026): sus cargos de
+      // Stripe y PayPal, sus links de pago y pedidos, y las facturas y datos
+      // fiscales de sus ventas (que ya se mueven arriba). Antes se quedaban en
+      // la ficha borrada: el siguiente cargo de esa persona no encontraba a
+      // quién asociarse y su ficha no enseñaba sus facturas.
+      'stripe_payments', 'paypal_payments', 'payment_links', 'woocommerce_orders',
+      'invoices', 'factura_datos_fiscales',
     ];
     // Tablas 1-1 con UNIQUE(lead_id): si la que se queda ya tiene fila, el
     // UPDATE de la otra viola la constraint. Politica: gana la que se queda
@@ -314,6 +322,28 @@ export async function mergeLeads({ winnerId, loserId, loserIds, comment, userId 
         }
       }
 
+      // CRM#1438: los «otros pagadores» pasan a la que se queda, sin repetir
+      // correo; y el correo de la que se cierra, si es otro, queda como uno más:
+      // así el próximo pago con ese correo encuentra la ficha que sigue viva.
+      const { rows: [pag] } = await c.query(`SELECT to_regclass('lead_pagadores') IS NOT NULL AS hay`);
+      if (pag?.hay) {
+        await c.query(
+          `DELETE FROM lead_pagadores p WHERE p.lead_id = $2
+              AND EXISTS (SELECT 1 FROM lead_pagadores w WHERE w.lead_id = $1 AND LOWER(w.email) = LOWER(p.email))`,
+          [winnerId, id]);
+        const mp = await c.query('UPDATE lead_pagadores SET lead_id = $1 WHERE lead_id = $2', [winnerId, id]);
+        suma('lead_pagadores', mp.rowCount);
+        await c.query(
+          `INSERT INTO lead_pagadores (lead_id, email, nota, created_by)
+           SELECT $1, lower(btrim(p.email)), 'Correo de una ficha fusionada', $3
+             FROM leads p, leads w
+            WHERE p.id = $2 AND w.id = $1
+              AND NULLIF(btrim(p.email), '') IS NOT NULL
+              AND lower(btrim(p.email)) IS DISTINCT FROM lower(btrim(w.email))
+           ON CONFLICT (lead_id, LOWER(email)) DO NOTHING`,
+          [winnerId, id, userId || null]);
+      }
+
       // La que se cierra apunta a la que se queda...
       await c.query(`UPDATE leads SET lead_duplicado_de = $1 WHERE id = $2`, [winnerId, id]);
       // ...y las que apuntaban a ella pasan a apuntar a la que se queda, para
@@ -321,6 +351,20 @@ export async function mergeLeads({ winnerId, loserId, loserIds, comment, userId 
       await c.query(
         `UPDATE leads SET lead_duplicado_de = $1 WHERE lead_duplicado_de = $2 AND id <> $1`,
         [winnerId, id]
+      );
+      // ...y si la que se queda era la «duplicada» de esta, deja de serlo: su
+      // original es ella misma ahora. Sin esto seguía con la etiqueta «Duplicado»
+      // apuntando a una ficha de la papelera, y su aviso de la cola de revisión
+      // seguía pendiente para siempre (14/12: 18 fichas así en producción).
+      await c.query(
+        `UPDATE leads SET lead_duplicado_de = NULL WHERE id = $1 AND lead_duplicado_de = $2`,
+        [winnerId, id]
+      );
+      await c.query(
+        `UPDATE lead_duplicate_review_queue
+            SET status = 'merged', decided_by_user_id = $3, decided_at = NOW()
+          WHERE status = 'pending' AND lead_id = $1 AND original_lead_id = $2`,
+        [winnerId, id, userId || null]
       );
 
       await c.query(
@@ -486,7 +530,7 @@ export async function deleteProductAlias(aliasId, projectId) {
 // Si forcedResponsableId viene, valida que el user tenga acceso al proyecto
 // y está disponible; si todo OK, salta el round-robin y le asigna directo.
 // Si no viene, ejecuta round-robin tradicional.
-export async function createLeadWithRoundRobin({ projectId, nombre, email, telefono, whatsappUsuario = null, productoInteresId, notas, landingUrl, duplicadoDe, reincidente = false, esPropuesto = false, propuestoDe = null, utms, customFields, forcedResponsableId = null, skipRoundRobin = false, advanceRoundRobinAnyway = false, idempotencyKey = null }) {
+export async function createLeadWithRoundRobin({ projectId, nombre, email, telefono, whatsappUsuario = null, productoInteresId, notas, landingUrl, duplicadoDe, reincidente = false, esPropuesto = false, propuestoDe = null, utms, customFields, forcedResponsableId = null, skipRoundRobin = false, advanceRoundRobinAnyway = false, idempotencyKey = null, preferirGestoraDelDuplicado = false }) {
   const client = await getClient();
   try {
     await client.query('BEGIN');
@@ -522,11 +566,37 @@ export async function createLeadWithRoundRobin({ projectId, nombre, email, telef
     let responsableId = null;
     let assignmentSource = 'round_robin';
 
+    // LA MISMA PERSONA, LA MISMA GESTORA (Diego, 14/12/2026).
+    //
+    // Si quien entra por un formulario ya tiene ficha en este campus, el
+    // prospecto es para la gestora de esa ficha: va por delante de la rueda, de
+    // lo que mande Make y de la asignación por actividad. En un campus, una gestora
+    // daba de alta a quien le escribía por WhatsApp; al rellenar luego el
+    // formulario, el turno se lo daba a otra, y la misma persona acababa con dos
+    // fichas y dos gestoras escribiéndole.
+    //
+    // Solo si esa gestora sigue en el reparto de hoy (activa, disponible, sin
+    // ausencia, no de colaboraciones): si no, se reparte como siempre. Y la
+    // rueda no se mueve: a la siguiente no se le quita su turno.
+    //
+    // Solo las altas automáticas lo piden (`preferirGestoraDelDuplicado`); la que
+    // crea una gestora a mano se queda con ella.
+    if (preferirGestoraDelDuplicado && duplicadoDe && !skipRoundRobin) {
+      const { rows: orig } = await client.query(
+        `SELECT responsable_id FROM leads WHERE id = $1`, [duplicadoDe]
+      );
+      const suya = orig[0]?.responsable_id ? Number(orig[0].responsable_id) : null;
+      if (suya && gestorRows.some((g) => Number(g.id) === suya)) {
+        responsableId = suya;
+        assignmentSource = 'misma_gestora_que_su_ficha';
+      }
+    }
+
     // Asignación forzada (Make ya decidió quién lo recibe).
     // Validamos que el user tenga acceso ACTIVO al proyecto. No exigimos
     // disponibilidad porque Make decidió a propósito y a veces se quiere
     // asignar a alguien aunque esté de baja (queda en su cola pendiente).
-    if (forcedResponsableId) {
+    if (forcedResponsableId && !responsableId) {
       const { rows: access } = await client.query(
         `SELECT u.id FROM users u
          JOIN user_projects up ON up.user_id = u.id AND up.project_id = $1 AND up.active = true
@@ -551,7 +621,7 @@ export async function createLeadWithRoundRobin({ projectId, nombre, email, telef
         `UPDATE project_queue_state SET last_assigned_index = $1, last_assigned_user_id = $2, updated_at = NOW() WHERE project_id = $3`,
         [nextIndex, responsableId, projectId]
       );
-    } else if (advanceRoundRobinAnyway && gestorRows.length > 0) {
+    } else if (advanceRoundRobinAnyway && assignmentSource !== 'misma_gestora_que_su_ficha' && gestorRows.length > 0) {
       // Lead manual creado por gestor: se queda con quien lo creó (forcedResponsableId)
       // pero avanzamos la cola igual para que el siguiente lead automatico no le toque otra vez.
       const gestores = gestorRows.map(r => r.id);
@@ -578,7 +648,9 @@ export async function createLeadWithRoundRobin({ projectId, nombre, email, telef
     // El país de entrada (#221): el subdominio por el que entró y la tabla de su
     // campus. Va aquí porque por aquí pasan TODAS las altas (webhook, Make,
     // formularios, alta manual, admisión). Sin dirección o sin tabla, nada.
-    const pais = await paisDeEntrada(client, projectId, landingUrl || utms?.landing_url || null);
+    // Si la dirección no da país, el que puso en el formulario (15/12/2026).
+    const pais = (await paisDeEntrada(client, projectId, landingUrl || utms?.landing_url || null))
+      || paisDelFormulario(customFields);
     if (pais) {
       await client.query('UPDATE leads SET pais_origen = $2 WHERE id = $1', [lead.id, pais]);
       lead.pais_origen = pais;
@@ -619,7 +691,9 @@ export async function createLeadWithRoundRobin({ projectId, nombre, email, telef
 export async function findUserByEmail(email) {
   if (!email) return null;
   const { rows } = await query(
-    `SELECT id, email, nombre, role, active FROM users WHERE LOWER(email) = LOWER($1) LIMIT 1`,
+    // CRM#1401: quien ya no trabaja aquí no puede ser responsable forzado por Make.
+    `SELECT id, email, nombre, role, active FROM users
+      WHERE LOWER(email) = LOWER($1) AND NOT ya_no_trabaja_aqui LIMIT 1`,
     [email]
   );
   return rows[0] || null;
@@ -640,6 +714,7 @@ export async function findProjectUserByName(name, projectId) {
      JOIN user_projects up ON up.user_id = u.id AND up.active = true
      WHERE up.project_id = $1
        AND u.active = true
+       AND NOT u.ya_no_trabaja_aqui
        AND (u.nombre ILIKE $2 || ' %' OR u.nombre ILIKE $2 OR SPLIT_PART(u.nombre, ' ', 1) ILIKE $2)
      ORDER BY (CASE WHEN SPLIT_PART(u.nombre, ' ', 1) ILIKE $2 THEN 0 ELSE 1 END)
      LIMIT 1`,
@@ -836,7 +911,7 @@ export const FILTROS_RAPIDOS = {
   get 'sin-actividad'() { return SIN_ACTIVIDAD('l'); },
 };
 
-export async function findAll({ projectId, projectIds, status, seguimiento, pasoProceso, responsableId, unassigned, canal, paisEntrada = null, productId, search, page, limit, includeConverted, dateFrom, dateTo, sort, dir, duplicated, reincidente, conConversion, qf }) {
+export async function findAll({ projectId, projectIds, status, seguimiento, pasoProceso, responsableId, unassigned, canal, paisEntrada = null, productId, search, page, limit, includeConverted, dateFrom, dateTo, sort, dir, duplicated, reincidente, conConversion, installmentStatus, estadoPago, qf, suspendidoMoodle }) {
   const conditions = [];
   const params = [];
   let paramIdx = 1;
@@ -880,6 +955,38 @@ export async function findAll({ projectId, projectIds, status, seguimiento, paso
   if (conConversion) {
     conditions.push(`EXISTS (SELECT 1 FROM conversions c WHERE c.lead_id = l.id)`);
   }
+  // Estado de las cuotas (#1388, el mismo filtro que CRM-ISEIE). En el servidor:
+  // antes el 360 solo filtraba la página que tenía cargada el navegador.
+  // SQL fijo elegido por un enum validado: no toca `paramIdx`.
+  if (conConversion && installmentStatus) {
+    const tieneCuotas = `EXISTS (
+      SELECT 1 FROM conversion_installments ci_f
+        JOIN conversions c_f ON c_f.id = ci_f.conversion_id
+       WHERE c_f.lead_id = l.id)`;
+    const tieneCuotasSinCobrar = `EXISTS (
+      SELECT 1 FROM conversion_installments ci_f
+        JOIN conversions c_f ON c_f.id = ci_f.conversion_id
+       WHERE c_f.lead_id = l.id AND ci_f.fecha_cobro IS NULL)`;
+    if (installmentStatus === 'pending') conditions.push(tieneCuotasSinCobrar);
+    else if (installmentStatus === 'completed') conditions.push(`${tieneCuotas} AND NOT ${tieneCuotasSinCobrar}`);
+    else if (installmentStatus === 'no_plan') conditions.push(`NOT ${tieneCuotas}`);
+  }
+  // Estado de pago (#1388): con las mismas sumas que «Facturado» y lo cobrado de la
+  // lista (importe_total e importe_pagado de sus ventas) y las mismas reglas que
+  // aplicaba el navegador. SQL fijo elegido por un enum validado: sin parámetros.
+  if (conConversion && estadoPago) {
+    const facturado = `(SELECT COALESCE(SUM(c_p.importe_total), 0) FROM conversions c_p WHERE c_p.lead_id = l.id)`;
+    const cobrado = `(SELECT COALESCE(SUM(c_p.importe_pagado), 0) FROM conversions c_p WHERE c_p.lead_id = l.id)`;
+    if (estadoPago === 'pagado') conditions.push(`(${facturado} > 0 AND ${cobrado} >= ${facturado})`);
+    else if (estadoPago === 'parcial') conditions.push(`(${cobrado} > 0 AND ${cobrado} < ${facturado})`);
+    else if (estadoPago === 'sin_pagar') conditions.push(`(${facturado} > 0 AND ${cobrado} = 0)`);
+    else if (estadoPago === 'sin_ventas') conditions.push(`${facturado} = 0`);
+  }
+  // Con suspensión en Moodle (CRM#531): siguen suspendidos (la cuenta o un curso) según el
+  // último aviso del plugin. Solo con SUSPENSIONES_MOODLE_EN_PRODUCCION y la
+  // migración 318 aplicada (`suspensionesListas`): si no, no sale nadie (nunca «todos»).
+  const conSuspensiones = (suspendidoMoodle || conConversion) && await suspensionesListas();
+  if (suspendidoMoodle) conditions.push(conSuspensiones ? SUSPENDIDO_EN_MOODLE('l') : 'FALSE');
   if (status) {
     conditions.push(`l.status = $${paramIdx++}`);
     params.push(status);
@@ -1011,7 +1118,8 @@ export async function findAll({ projectId, projectIds, status, seguimiento, paso
             client_stats.cuotas_pagadas,
             client_stats.cuotas_pendientes,
             client_stats.total_pagos,
-            client_stats.proximo_vencimiento` : '';
+            client_stats.proximo_vencimiento${conSuspensiones ? `,
+            ${SUSPENDIDO_EN_MOODLE('l')} AS suspendido_moodle` : ''}` : '';
   const clientStatsJoin = conConversion ? `
      LEFT JOIN LATERAL (
        SELECT COUNT(*)::int AS conversiones,
@@ -1078,6 +1186,7 @@ export async function findAll({ projectId, projectIds, status, seguimiento, paso
             proj.nombre AS proyecto_nombre,
             proj.slug AS proyecto_slug,
             u.nombre as responsable_nombre,
+            u.active as responsable_activo,
             lu.canal_detectado, lu.utm_source, lu.utm_campaign,
             -- El clic de Google y el de TikTok, para la exportación a CSV (#1271).
             lu.gclid, lu.ttclid,
@@ -1418,9 +1527,17 @@ export async function reassignPendingRoundRobin(projectId) {
       // borradas y las marcadas como spam, y aparecian en la bandeja de una
       // gestora como trabajo por hacer. Pasaba de verdad, porque hasta ahora
       // esto lo llamaba la baja de un usuario sin que nadie lo mirara.
-      `SELECT id FROM leads
-       WHERE project_id = $1 AND responsable_id IS NULL AND deleted_at IS NULL
-       ORDER BY created_at ASC`,
+      //
+      // Y solo los ABIERTOS (14/12/2026): la misma condición que «Sin gestora»
+      // de Prospectos. El botón «asignar pendientes» repartía también las ventas
+      // cerradas y los «no interesado» que no llevaba nadie: el 17/11, en Psiko,
+      // 537 fichas a partes iguales entre tres gestoras, 18 de ellas ventas que
+      // entraron solas por la web. Una venta sin vendedora se atribuye a la
+      // responsable del prospecto, así que a cada una le salieron 6 ventas que
+      // no había hecho. Lo cerrado no es trabajo pendiente: se queda como está.
+      `SELECT id FROM leads l
+       WHERE l.project_id = $1 AND l.deleted_at IS NULL AND ${SIN_GESTORA('l')}
+       ORDER BY l.created_at ASC`,
       [projectId]
     );
 
@@ -1536,6 +1653,18 @@ export async function getTodaySummary({ userId, role, soloSuyo, alcanceIds, proj
     [userIdParam, pidParam]
   );
 
+  // El total, con la misma condición: la lista trae 20 como mucho (las que se
+  // enseñan) y la tarjeta «Pendientes» contaba la lista (CRM#1422).
+  const { rows: remTotal } = await query(
+    `SELECT COUNT(*) FROM lead_reminders lr
+     JOIN leads l ON l.id = lr.lead_id
+     WHERE lr.completado = false
+       AND lr.fecha_recordatorio <= CURRENT_DATE
+       AND ($1::int[] IS NULL OR lr.created_by = ANY($1::int[]))
+       AND ($2::int[] IS NULL OR l.project_id = ANY($2::int[]))`,
+    [userIdParam, pidParam]
+  );
+
   const { rows: nuevosHoy } = await query(
     `SELECT COUNT(*) FROM leads l
      WHERE l.fecha_solicitud::date = CURRENT_DATE
@@ -1600,6 +1729,7 @@ export async function getTodaySummary({ userId, role, soloSuyo, alcanceIds, proj
 
   return {
     reminders_pendientes: remRows,
+    reminders_total: parseInt(remTotal[0].count),
     nuevos_hoy: parseInt(nuevosHoy[0].count),
     nuevos_semana: parseInt(nuevosSemana[0].count),
     nuevos_mes: parseInt(nuevosMes[0].count),

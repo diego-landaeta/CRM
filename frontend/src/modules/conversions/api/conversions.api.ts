@@ -1,5 +1,30 @@
 import client from '@/shared/api/client';
 import type { ApiResponse } from '@/shared/types';
+import type { CamposBloqueoCobro } from './cobroBloqueo';
+
+/** Qué saldrá al guardar un cobro (CRM#1338). */
+export interface DocumentoAlCobrar {
+  documento: 'factura' | 'proforma' | 'ninguno';
+  cuando: 'ya' | 'mas_tarde' | 'a_mano' | 'ya_facturada';
+  titulo: string;
+  porque: string | null;
+  que_hacer: string | null;
+  numero_previsto: string | null;
+  /** CRM#1454: la factura iría después de un número que falta en la serie. */
+  hueco_antes?: { numeros: string[]; texto: string } | null;
+  proforma?: { id: number; codigo: string } | null;
+  factura?: { id: number; codigo: string } | null;
+}
+
+/** El documento de una cuota en la ficha de la venta (CRM#1338). */
+export interface DocumentoDeCuota {
+  cuota_id: number;
+  tipo: 'factura' | 'factura_total' | 'proforma' | 'sin_factura' | 'pendiente';
+  factura: { id: number; codigo: string } | null;
+  texto: string;
+  payment_id?: number;
+  accion: 'emitir' | 'en_cola' | null;
+}
 
 // 'deposito' (depósito bancario), 15/10: con 'transferencia', las dos que avisan al
 // webhook de transferencias (Conexión).
@@ -8,7 +33,7 @@ export type MetodoPago = 'tarjeta' | 'tarjeta_stripe' | 'transferencia' | 'depos
 /** Las formas de cobro que llevan referencia del banco (y disparan el webhook de transferencias). */
 export const METODOS_BANCARIOS: ReadonlyArray<string> = ['transferencia', 'deposito'];
 
-export interface Payment {
+export interface Payment extends CamposBloqueoCobro {
   id: number;
   conversion_id?: number;
   importe: number | string;
@@ -39,6 +64,8 @@ export interface Conversion {
   project_id?: number;
   producto_contratado: string;
   producto_contratado_id?: number | null;
+  /** La baja del alumno en esta venta (CRM#1113 / #1455), si la tiene. */
+  baja_fecha?: string | null;
   importe_total: number | string;
   importe_pagado: number | string;
   metodo_pago?: MetodoPago | null;
@@ -68,7 +95,7 @@ export interface Conversion {
 
 // Cuota de un plan de pago fraccionado. Cuando se cobra, se enlaza a un pago
 // (payment_id) y ese pago genera su factura (factura_*).
-export interface Installment {
+export interface Installment extends CamposBloqueoCobro {
   id: number;
   numero: number;
   importe_previsto: number | string;
@@ -78,6 +105,9 @@ export interface Installment {
   metodo?: string | null;
   pagado_por_stripe?: boolean;
   concepto?: string | null;
+  /** CRM#1438: devuelta, en disputa o disputa perdida/ganada, con su nota. */
+  incidencia?: string | null;
+  incidencia_nota?: string | null;
   payment_id?: number | null;
   factura_id?: number | null;
   factura_codigo?: string | null;
@@ -163,7 +193,8 @@ export const conversionsApi = {
     client.delete(`/conversions/${id}`, { data } as any),
   addPayment: (id: number, data: AddPaymentInput): Promise<ApiResponse<Payment>> =>
     client.post(`/conversions/${id}/payments`, data),
-  removePayment: (paymentId: number): Promise<ApiResponse<void>> =>
+  // aviso: la comisión de la gestora ya estaba pagada y no se ha rebajado (CRM#1230).
+  removePayment: (paymentId: number): Promise<ApiResponse<{ message: string; aviso?: string | null }>> =>
     client.delete(`/conversions/payments/${paymentId}`),
   generateInstallments: (
     id: number,
@@ -178,6 +209,12 @@ export const conversionsApi = {
     client.post(`/conversions/${id}/installments/generate`, data),
   listInstallments: (id: number): Promise<ApiResponse<any[]>> =>
     client.get(`/conversions/${id}/installments`),
+  /** CRM#1338: qué documento saldrá al guardar un cobro de `importe` (solo mira). */
+  documentoAlCobrar: (id: number, importe: number, fecha?: string): Promise<ApiResponse<DocumentoAlCobrar>> =>
+    client.get(`/conversions/${id}/documento-al-cobrar?importe=${encodeURIComponent(importe)}${fecha ? `&fecha=${encodeURIComponent(fecha)}` : ''}`),
+  /** CRM#1338: el documento de cada cuota de la venta, para su ficha. */
+  documentosCuotas: (id: number): Promise<ApiResponse<DocumentoDeCuota[]>> =>
+    client.get(`/conversions/${id}/documentos-cuotas`),
   payInstallment: (
     instId: number,
     data: { importe_cobrado: number; fecha_cobro?: string; metodo?: string | null; notas?: string | null; referencia?: string | null; confirmar?: boolean },

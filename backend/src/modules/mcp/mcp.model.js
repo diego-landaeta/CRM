@@ -1,10 +1,13 @@
 import { query, getClient } from '../../shared/config/db.js';
+import { veTodoElCrm } from '../../shared/utils/ambito.js';
 import { registrarCambio } from '../permissions/permissions.model.js';
 import { getReceivable } from '../accounting/accounting.model.js';
 import { RIGE_HOY, formacionesSinTutor } from '../tutores/tutor.model.js';
 import { findAll as clientesDeLeads } from '../leads/lead.model.js';
 // `responsableId` es una persona o, con un equipo comercial (09/11/2026), varias.
 import { comoIds } from '../../shared/utils/roles.js';
+// La parte de cada gestora en una venta compartida: UNA sola forma (#1257).
+import { esDeLaGestora } from '../conversions/parteDeGestora.js';
 import { getTree as arbolDeCategorias } from '../product-categories/category.model.js';
 import * as nomina from '../payroll/payroll.model.js';
 import { claseDe, metaDe } from '../notifications/tipos.js';
@@ -41,18 +44,22 @@ export async function findUserById(id) {
 }
 
 /**
- * Los campus de una persona. Super admin: todos los activos. El resto: los de
+ * Los campus de una persona. Super admin: todos los activos. Con `pantalla`
+ * (una pantalla del CRM, no Claude), también soporte, con el mismo criterio que
+ * el resto del CRM (`veTodoElCrm`): sin eso se quedaba sin «Actividad
+ * comercial» ni Moodle (16/12/2026). Por el MCP, soporte sigue con lo suyo.
+ * El resto: los de
  * `user_projects` — igual que `getUserProjects` en auth, que es lo que ven en
  * el selector de proyecto. Los de prueba no entran: un curso inventado con
  * ventas falsas no es una respuesta.
  */
-export async function proyectosDeLaPersona(user, { conPruebas = false } = {}) {
+export async function proyectosDeLaPersona(user, { conPruebas = false, pantalla = false } = {}) {
   const cols = `p.id, p.nombre, p.type AS tipo, p.sociedad_emisora_id AS sociedad_id, s.razon_social AS sociedad_nombre`;
   // `conPruebas`: para una pantalla en la que se ha ELEGIDO un campus o una
   // empresa (migración 148: «un proyecto de pruebas solo se ve si lo eliges»).
   // Claude no lo pasa nunca.
   const pruebas = conPruebas ? '' : 'AND NOT COALESCE(p.es_prueba, false)';
-  if (user.role === 'superadmin') {
+  if (user.role === 'superadmin' || (pantalla && veTodoElCrm(user))) {
     const { rows } = await query(
       `SELECT ${cols}
          FROM projects p
@@ -567,7 +574,7 @@ function filtrosVentas({ projectIds, responsableId, vendedoraId, facturada, desd
   // Ventas tampoco las cuenta.
   f.cond.push('NOT COALESCE(c.es_mensualidad, false)');
   if (responsableId) {
-    f.add('EXISTS (SELECT 1 FROM conversion_reparto r WHERE r.conversion_id = c.id AND r.vendedora_id = ANY(?::int[]))', comoIds(responsableId));
+    f.add(esDeLaGestora('c', '?'), comoIds(responsableId));
   }
   // Una vendedora concreta (#325). Solo la pide quien ve todo el campus: a una gestora
   // se le impone ella misma arriba (responsableId) y esto no la ensancha.
@@ -676,7 +683,7 @@ function filtrosPagosStripe({ projectIds, responsableId, desde, hasta, estado, s
   // cargos de SUS ventas, con la misma regla que «listar_ventas». Un cargo sin
   // asociar no es de nadie y no le sale.
   if (responsableId) {
-    f.add('EXISTS (SELECT 1 FROM conversion_reparto r WHERE r.conversion_id = sp.conversion_id AND r.vendedora_id = ANY(?::int[]))', comoIds(responsableId));
+    f.add(esDeLaGestora('sp', '?', { columna: 'sp.conversion_id' }), comoIds(responsableId));
   }
   // Días de Madrid, como el resto del conector.
   if (desde) f.add(`${fechaLocal('sp.stripe_created_at')} >= ?::date`, desde);
@@ -723,6 +730,7 @@ export async function listarPagosStripe(filtros) {
                    WHEN 'auto_email' THEN 'por el correo'
                    WHEN 'auto_dedup' THEN 'por el correo (cobro ya apuntado)'
                    WHEN 'auto_suscripcion' THEN 'por la suscripción'
+                   WHEN 'auto_pagador' THEN 'por otro pagador de la ficha'
                    WHEN 'auto_compra_directa' THEN 'compra directa en la web (venta creada por el CRM)'
                    WHEN 'manual' THEN 'a mano'
                    WHEN 'manual_dedup' THEN 'a mano (cobro ya apuntado)'

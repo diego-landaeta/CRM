@@ -8,8 +8,9 @@ import { query } from '../shared/config/db.js';
 import { decrypt } from '../shared/utils/crypto.js';
 import { sendEmail } from '../shared/services/brevo.service.js';
 import * as P from '../shared/services/email-plantilla.service.js';
-import { refreshGoogleAdsAccessToken } from '../shared/services/googleAds.service.js';
+import { refreshGoogleAdsAccessToken, leerCredencialGoogleAds } from '../shared/services/googleAds.service.js';
 import { vigilar } from './latido.js';
+import { appDeGoogle } from '../modules/google-ads/google-ads.app.js';
 
 const TICK_MS = parseInt(process.env.GOOGLE_TOKEN_TICK_MS || String(24 * 60 * 60 * 1000));
 
@@ -108,12 +109,13 @@ async function notifyReactivated(cred, adminEmails) {
 }
 
 async function processOne(cred, adminEmails) {
-  const clientId = process.env.GOOGLE_OAUTH_CLIENT_ID;
-  const clientSecret = process.env.GOOGLE_OAUTH_CLIENT_SECRET;
+  // El cliente OAuth: el de la pantalla (CRM#1273) o, si no, el del `.env`.
+  const { clientId, clientSecret } = await appDeGoogle();
 
   let refreshToken;
   try {
-    refreshToken = decrypt(cred.encrypted_value, cred.iv, cred.auth_tag);
+    // CRM#54: el valor puede ser el token solo o el JSON con la cuenta.
+    refreshToken = leerCredencialGoogleAds(decrypt(cred.encrypted_value, cred.iv, cred.auth_tag)).refreshToken;
   } catch (err) {
     logger.warn({ err: err.message, credId: cred.id }, 'google ads token: decrypt fallo');
     await recordResult(cred.id, 'failed');
@@ -169,14 +171,9 @@ async function tick() {
 }
 
 export function startGoogleAdsTokenScheduler() {
-  if (process.env.GOOGLE_TOKEN_DISABLED === '1') {
-    logger.info('Google Ads token scheduler desactivado (GOOGLE_TOKEN_DISABLED=1)');
-    return;
-  }
   // Primer tick a los 10 min (la app debe estar estable),
   // luego cada TICK_MS (default 24h).
-  setTimeout(tick, 10 * 60 * 1000);
-  vigilar('token_google_ads', 'Token de Google Ads', tick, TICK_MS);
+  vigilar('token_google_ads', 'Token de Google Ads', tick, TICK_MS, { apagadaCon: 'GOOGLE_TOKEN_DISABLED', cadaCon: 'GOOGLE_TOKEN_TICK_MS', alArrancarMs: 10 * 60 * 1000 });
   logger.info({ tickMs: TICK_MS }, 'Google Ads token scheduler iniciado');
 }
 
