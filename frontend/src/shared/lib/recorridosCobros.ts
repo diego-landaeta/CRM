@@ -29,6 +29,8 @@ import { RECORRIDOS_GESTORA_I, type IdRecorridoGestoraI } from '@/shared/lib/rec
 import { RECORRIDOS_GESTORA_J, type IdRecorridoGestoraJ } from '@/shared/lib/recorridosGestoraJ';
 // Las del menú que seguían sin recorrido, la última parte (#941, tanda M: el Manual, «Cómo se usa» de WhatsApp y las tres de IA), en su propio fichero.
 import { RECORRIDOS_GESTORA_K, type IdRecorridoGestoraK } from '@/shared/lib/recorridosGestoraK';
+// Diplomas y tutoras (#941, tanda O: Diplomas, Certificaciones, Corregir tarea, Curso completo, Formaciones y la ficha de producto), en su propio fichero.
+import { RECORRIDOS_GESTORA_L, type IdRecorridoGestoraL } from '@/shared/lib/recorridosGestoraL';
 // Links de pago y cuotas, los principales (CRM#1012), en su propio fichero.
 import { RECORRIDOS_LINKS, type IdRecorridoLinks } from '@/shared/lib/recorridosLinksYCuotas';
 import { RECORRIDOS_CUENTA_MOODLE, type IdRecorridoCuentaMoodle } from '@/shared/lib/recorridosCuentaMoodle';
@@ -102,6 +104,7 @@ export type IdRecorridoCobros =
   | IdRecorridoGestoraI
   | IdRecorridoGestoraJ
   | IdRecorridoGestoraK
+  | IdRecorridoGestoraL
   | IdRecorridoLinks
   | IdRecorridoApostillas
   | IdRecorridoSoporte
@@ -571,6 +574,8 @@ export const RECORRIDOS_COBROS: Record<IdRecorridoCobros, RecorridoCobros> = {
   ...RECORRIDOS_GESTORA_J,
   // ─── 9 · El Manual, «Cómo se usa» de WhatsApp y las pantallas de IA (#941, tanda M): `recorridosGestoraK.ts` ───
   ...RECORRIDOS_GESTORA_K,
+  // ─── 9 · Diplomas, Certificaciones, las de las tutoras, Formaciones y la ficha de producto (#941, tanda O): `recorridosGestoraL.ts` ───
+  ...RECORRIDOS_GESTORA_L,
   // ─── 10 · Links de pago y cuotas (CRM#1012): `recorridosLinksYCuotas.ts` ───
   ...RECORRIDOS_LINKS,
   // ─── 11 · Apostillas de La Haya (CRM#1298): `recorridosApostillas.ts` ───
