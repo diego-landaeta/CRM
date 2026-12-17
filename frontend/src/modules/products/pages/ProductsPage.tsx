@@ -8,7 +8,7 @@ import ProductFormDialog from '../components/ProductFormDialog';
 import { toast } from '@/shared/hooks/useToast';
 import {
   Plus, PencilSimple, Trash, FileText, Package,
-  Tree, MagnifyingGlass, X, Funnel, ArrowsClockwise, SquaresFour, List as ListIcon, Tag, FolderSimple,
+  Tree, MagnifyingGlass, X, Funnel, ArrowsClockwise, SquaresFour, List as ListIcon, Tag, FolderSimple, CheckCircle,
 } from '@phosphor-icons/react';
 import PageHeader from '@/shared/components/ui/PageHeader';
 import EmptyState from '@/shared/components/ui/EmptyState';
@@ -299,7 +299,7 @@ export default function ProductsPage() {
       )}
       {syncStatus?.status === 'success' && syncStatus.finished_at && Date.now() - new Date(syncStatus.finished_at).getTime() < 60000 && (
         <div className="p-3 rounded-lg border bg-success/10 border-success/30 text-sm">
-          ✅ Sync OK · <strong>{syncStatus.total_fetched}</strong> productos
+          <CheckCircle size={14} weight="bold" aria-hidden="true" className="inline -mt-0.5 mr-1 text-success" />Sync OK · <strong>{syncStatus.total_fetched}</strong> productos
           ({syncStatus.total_created} nuevos, {syncStatus.total_updated} actualizados)
           en {syncStatus.elapsed_seconds}s
         </div>

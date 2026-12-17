@@ -14,6 +14,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import {
   Funnel, MagnifyingGlass, X, CaretDown, Lightning, WarningCircle,
+  Warning,
 } from '@phosphor-icons/react';
 import SearchableSelect from '@/shared/components/ui/SearchableSelect';
 import DateRangeFilter from './DateRangeFilter';
@@ -57,10 +58,10 @@ const QUICK_LABELS: Record<string, string> = {
 };
 
 const SORT_LABELS: Record<string, string> = {
-  recent: '🕒 Fecha — cronológico (default)',
-  recent_value: '📅 Día · más valor dentro del día',
-  urgency: '⚡ Urgencia (valor × frescura)',
-  value: '💰 Más valor primero',
+  recent: 'Fecha — cronológico (default)',
+  recent_value: 'Día · más valor dentro del día',
+  urgency: 'Urgencia (valor × frescura)',
+  value: 'Más valor primero',
 };
 
 interface Props {
@@ -184,7 +185,7 @@ export default function LeadsFiltersBar(props: Props) {
 
   // Conteo de filtros activos para el badge
   const activePills: Array<{ key: string; label: string; onClear: () => void }> = [];
-  if (search.trim()) activePills.push({ key: 'search', label: `🔎 "${search.slice(0, 20)}${search.length > 20 ? '…' : ''}"`, onClear: () => setSearch('') });
+  if (search.trim()) activePills.push({ key: 'search', label: `Búsqueda: "${search.slice(0, 20)}${search.length > 20 ? '…' : ''}"`, onClear: () => setSearch('') });
   if (filterEstado) activePills.push({ key: 'estado', label: STATUS_LABELS[filterEstado] || filterEstado, onClear: () => setFilterEstado('') });
   if (filterSeguimiento) activePills.push({
     key: 'seg',
@@ -483,7 +484,7 @@ export default function LeadsFiltersBar(props: Props) {
                 </p>
                 {(quickFilter === 'urgent' || quickFilter === 'no-contact') && filterEstado && (
                   <div className="mt-1.5 text-[11px] rounded-md border border-warning/30 bg-warning-soft text-warning px-2.5 py-1.5">
-                    ⚠️ «{QUICK_LABELS[quickFilter] || quickFilter}» y «Estado» están activos a la vez y se contradicen — quita uno de los dos.
+                    <Warning size={12} weight="bold" aria-hidden="true" className="inline -mt-0.5 mr-1" />«{QUICK_LABELS[quickFilter] || quickFilter}» y «Estado» están activos a la vez y se contradicen — quita uno de los dos.
                   </div>
                 )}
               </Section>

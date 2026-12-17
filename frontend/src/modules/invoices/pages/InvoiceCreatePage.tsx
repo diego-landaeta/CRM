@@ -1,6 +1,6 @@
 import { useEffect, useId, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
-import { ArrowLeft, FloppyDisk, MagnifyingGlass, User, Buildings, Money } from '@phosphor-icons/react';
+import { ArrowLeft, FloppyDisk, MagnifyingGlass, User, Buildings, Money, Prohibit, Warning } from '@phosphor-icons/react';
 import { useProjectContext } from '@/contexts/ProjectContext';
 import PageHeader from '@/shared/components/ui/PageHeader';
 import client from '@/shared/api/client';
@@ -757,7 +757,7 @@ export default function InvoiceCreatePage() {
           })()}
           {fiscalMissing && !esProforma && (
             <div className={`mt-2 flex items-start gap-2 rounded-md px-3 py-2 text-xs border ${fiscalBlock ? 'bg-destructive/10 border-destructive/30 text-destructive-soft-foreground' : 'bg-warning/10 border-warning/30 text-warning-soft-foreground'}`}>
-              <span className="font-bold">{fiscalBlock ? '⛔' : '⚠'}</span>
+              <span className="mt-0.5 shrink-0">{fiscalBlock ? <Prohibit size={14} weight="bold" aria-hidden="true" /> : <Warning size={14} weight="bold" aria-hidden="true" />}</span>
               {fiscalBlock ? (
                 <span><b>No se puede emitir</b>: el CIF/NIF de la sociedad no tiene formato válido para España. Corrígelo en <b>Empresas emisoras</b>.</span>
               ) : (
@@ -960,12 +960,12 @@ export default function InvoiceCreatePage() {
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
         <div className="bg-card border border-border rounded-lg p-4 space-y-2">
           <Field label="IVA / Régimen fiscal" htmlFor="factura-regimen"
-            hint={regimenSel?.coletilla ? `📎 Coletilla: ${regimenSel.coletilla}` : undefined}>
+            hint={regimenSel?.coletilla ? `Coletilla: ${regimenSel.coletilla}` : undefined}>
             <div className="space-y-2">
               {regimenSel && (
                 <div className="flex justify-end">
                   {regimenAuto
-                    ? <span className="text-secundario font-bold px-1.5 py-0.5 rounded bg-primary/10 text-primary" title="Resuelto por el motor fiscal según país, CP y tipo de cliente">🤖 automático</span>
+                    ? <span className="text-secundario font-bold px-1.5 py-0.5 rounded bg-primary/10 text-primary" title="Resuelto por el motor fiscal según país, CP y tipo de cliente">automático</span>
                     : <button type="button" onClick={() => setRegimenAuto(true)} className="text-secundario font-semibold text-primary hover:underline">↺ automático</button>}
                 </div>
               )}
