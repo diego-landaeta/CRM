@@ -9,6 +9,7 @@ import { STATUS_LABEL } from '@/modules/tasks/lib/taskUi';
 import { useIdsDelAmbito } from '@/shared/hooks/useAmbito';
 import {
   NAV_SECTIONS,
+  construirNavSections,
   entradasDeSeccion,
   canSeeItem,
   applyLabel,
@@ -139,7 +140,7 @@ export function fuzzyScore(label, keywords, q) {
  * solo, con el nombre que le ponga la empresa, y lo que el menú no enseña
  * tampoco se encuentra aquí.
  */
-export function paginasDelBuscador({ user, can, activeProject }) {
+export function paginasDelBuscador({ user, can, activeProject, navSections = NAV_SECTIONS }) {
   const soloColab = esSoloColaboraciones(user);
   const userRoles = rolesDe(user);
   const modules = activeProject?.modules;
@@ -163,7 +164,7 @@ export function paginasDelBuscador({ user, can, activeProject }) {
     });
   };
 
-  for (const section of NAV_SECTIONS) {
+  for (const section of navSections) {
     if (Array.isArray(section.salvoTipo) && section.salvoTipo.includes(projectType)) continue;
     for (const item of entradasDeSeccion(section, { user, can, modules, projectType, soloColab })) {
       if (Array.isArray(item.children)) {
@@ -361,8 +362,11 @@ export default function CommandPalette() {
   const can = useMemo(() => crearCan(user, permissions), [user, permissions]);
   const idsDelAmbito = useIdsDelAmbito();
 
-  const pages = useMemo(() => paginasDelBuscador({ user, can, activeProject }), [user, can, activeProject]);
   const certifexPanel = useCertifexPanel();
+  const pages = useMemo(
+    () => paginasDelBuscador({ user, can, activeProject, navSections: construirNavSections(certifexPanel) }),
+    [user, can, activeProject, certifexPanel]
+  );
   const busca = useMemo(() => queBusca({ can, certifexPanel }), [can, certifexPanel]);
 
   // Crear solo si puede crear y su menú tiene la pantalla: si no, es el muro.
