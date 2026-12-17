@@ -120,7 +120,13 @@ export function chargeToPayment(charge, projectId) {
         mes: charge.payment_method_details.card.exp_month || null,
         anio: charge.payment_method_details.card.exp_year || null,
       }
-      : null,
+      // Pagado con Stripe Link (la cartera de Stripe): no trae marca ni últimos 4,
+      // pero el método queda guardado en el cliente y sirve igual para cobrar las
+      // cuotas sin el alumno delante. Sin esto, el cobro automático lo descartaba
+      // («tarjeta_no_guardada»): 4 ventas de ISEIE pagaron así y se quedaron sin plan.
+      : charge.payment_method_details?.type === 'link'
+        ? { marca: 'link', ultimos4: null, mes: null, anio: null }
+        : null,
     disputed: !!charge.disputed,
     dispute_status: charge.dispute?.status || null,
     dispute_reason: charge.dispute?.reason || null,
@@ -372,7 +378,10 @@ async function ventaConLasReglasNuevas(projectId, payment, dbRow, { compraDirect
       const creada = await crearVentaDeCompraDirecta({ projectId, payment: { ...payment, customer_email: email }, lead, formacion, orderId: pedido });
       if (creada) {
         conv = { id: creada.id };
-        ficha = { id: creada.lead_id, nombre: lead?.nombre || payment.customer_name || null, responsable_id: lead?.responsable_id || null };
+        // La venta de la web no es de nadie: aunque hubiera ficha con gestora, va
+        // en una sin gestora (crearVentaDeCompraDirecta), y el aviso no es para ella.
+        ficha = { id: creada.lead_id, nombre: lead?.nombre || payment.customer_name || null,
+          responsable_id: Number(creada.lead_id) === Number(lead?.id) ? (lead?.responsable_id || null) : null };
         metodoAuto = 'auto_compra_directa';
       }
     } catch (e) {
@@ -652,7 +661,8 @@ export async function syncStripePayments(projectId, opciones = {}) {
 
 async function sincroniza(projectId, { fullHistory = false, retryPending = false, desdeElPrincipio = false } = {}) {
   const apiKey = await getStripeKey(projectId);
-  if (!apiKey) throw new Error('Stripe API key no configurada para este proyecto');
+  // Como en las disputas: falta configurar, 409 con el texto tal cual (16/12/2026).
+  if (!apiKey) throw new AppError('Stripe API key no configurada para este proyecto', 409, 'STRIPE_SIN_CLAVE');
 
   const state = await model.getSyncState(projectId);
   let createdGte = null;

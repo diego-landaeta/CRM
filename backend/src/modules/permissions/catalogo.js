@@ -130,6 +130,15 @@ export const SECCIONES = [
         ],
       },
       {
+        // Zadarma (#137): la centralita. Llamar es sobre lo suyo (el servicio recorta a sus prospectos
+        // con la sesión, como la ficha); la extensión de cada una la pone un admin en Integraciones
+        // (`integrations.edit`) y el reporte va con Reportes (`reports.mis_informes`).
+        clave: 'zadarma', nombre: 'Llamadas (Zadarma)', acciones: [
+          a('llamar', 'Llamar con Zadarma', 'Llamar a sus prospectos por la centralita, con su extensión; la llamada se apunta sola al colgar.', TODOS,
+            { nunca: ['tutor', 'colaborador', 'tutor_redactor'] }),
+        ],
+      },
+      {
         clave: 'ventas', nombre: 'Ventas', acciones: [
           a('view', 'Ver sus ventas', 'Sus cifras: por cliente, por producto, facturado y su evolución.', TODOS),
           a('registrar', 'Registrar una venta', 'Apuntar una venta nueva desde Ventas.', COMERCIAL),
@@ -189,6 +198,9 @@ export const SECCIONES = [
           a('create', 'Crear plantillas', 'Una plantilla nueva.', ADMIN_SOPORTE),
           a('edit', 'Editar plantillas', 'Cambiar el texto de una plantilla.', ADMIN_SOPORTE),
           a('delete', 'Borrar plantillas', 'Quitar una plantilla.', ADMIN_SOPORTE),
+          // CRM#1421 (Diego, 14/12): una «De la casa» sale en todos los campus;
+          // cambiarla desde uno los cambia a todos. De serie, solo superadmin.
+          a('comunes', 'Editar las plantillas comunes', 'Cambiar o desactivar una plantilla «De la casa», la que comparten todos los campus: lo que se guarde sale en todos.', NADIE, { requiere: ['email_templates.edit'] }),
         ],
       },
       {
@@ -282,6 +294,9 @@ export const SECCIONES = [
           // CRM#1113: en Productos › Formaciones, los alumnos de cada formación (activos, terminados y
           // cómo van de pagos). Son ventas y cobros: con el alcance de Ventas (la gestora, lo suyo).
           a('alumnos', 'Ver los alumnos de cada formación', 'Cuántos alumnos activos tiene cada formación, hasta cuándo y cómo van de pagos (una gestora, los suyos).', TODOS, { requiere: ['conversions.view'] }),
+          // CRM#1258: en Productos › Formaciones, el aviso de las formaciones con los módulos fuera de
+          // 1…n (guardadas antes de CRM#1215) y «Ordenar 1…n». Solo en sus campus.
+          a('ordenar_modulos', 'Ordenar 1…n los módulos', 'Ver las formaciones de sus campus con el orden de los módulos fuera de sitio y renumerarlas 1…n, sin cambiar qué módulo va antes de cuál.', ADMIN_SOPORTE, { requiere: ['products.edit'] }),
         ],
       },
       {
@@ -491,6 +506,9 @@ export const SECCIONES = [
           // del aviso de caída de Search Console, sin `.env`.
           a('google', 'Conectar Google Analytics y Search Console', 'Subir la cuenta de servicio de Google de un campus, elegir su propiedad de GA4 o de Search Console, probarla y quitarla; encender su sincronización, sincronizar ahora y poner los umbrales del aviso de caída de Search Console.', ADMIN),
           a('salud', 'Ver la salud de las conexiones', 'Si cada conexión de sus campus funciona (Stripe, Moodle, WooCommerce, Brevo, Meta, webhooks), con su última señal y el motivo si falla; y comprobarlas ahora.', ADMIN),
+          // CRM#1244: el freno común a las llamadas a los Moodle, sin `.env`. Es de todo el
+          // CRM (todos los campus a la vez), no de uno: aparte de `edit`, y solo admin.
+          a('moodle_ritmo', 'Cambiar el ritmo de llamadas a los campus', 'Cuántas llamadas a los Moodle salen por segundo y a la vez, cuánto se espera turno, las repeticiones cuando el campus rechaza la conexión y el desfase de las tareas. Vale para todos los campus.', ADMIN),
         ],
       },
     ],

@@ -318,6 +318,10 @@ export function enCristiano(action, details, { campus = null } = {}) {
     // #1199: desde la ficha de Usuarios. La dirección es la que había pedido.
     'usuario.anular_cambio_correo': `Anuló el cambio de correo pendiente de ${d.nombre || `usuario ${d.usuario_id}`} (a ${d.a || '—'})`,
     'usuario.cambiar_contrasena': `Cambió la contraseña de ${d.nombre || `usuario ${d.usuario_id}`}`,
+    // CRM#1401/CRM-ISEIE#1008: marcar o deshacer la baja de un gestor.
+    'usuario.ya_no_trabaja_aqui': d.marcado
+      ? `Marcó a ${d.nombre || `usuario ${d.usuario_id}`} como que ya no trabaja aquí`
+      : `Deshizo la baja de ${d.nombre || `usuario ${d.usuario_id}`}`,
     // La suya, desde «Mi perfil» (POST /auth/change-password). `change_password`
     // es como se apuntaba antes.
     // CRM#1034: una factura emitida por error, borrada con su motivo.
@@ -328,6 +332,8 @@ export function enCristiano(action, details, { campus = null } = {}) {
     'mcp.seguridad': `Cambió la seguridad del MCP: ${(d.claves || []).join(', ') || '—'}`,
     // CRM#1301: borrada sin enviar para rehacerla; su cobro vuelve a la cola.
     'factura.devolver_a_cola': `Devolvió a la cola de facturación la factura ${d.codigo || `#${d.invoice_id}`}${d.total != null ? ` (${d.total} €)` : ''}${d.cobro ? `, cobro del ${d.cobro.fecha}` : ''}: ${d.motivo || '—'}${d.factura_automatica_en_pausa ? ' (factura automática de la venta en pausa)' : ''}`,
+    // CRM#1258: Productos › Formaciones › «Ordenar 1…n». Una fila por campus.
+    'products.ordenar_modulos': `Ordenó 1…n los módulos de ${d.formaciones ?? '—'} ${d.formaciones === 1 ? 'formación' : 'formaciones'} (${d.modulos ?? '—'} ${d.modulos === 1 ? 'módulo' : 'módulos'} renumerados)${(campus || d.campus) ? ` en ${campus || d.campus}` : ''}`,
     // CRM#1263: desde la ficha de Usuarios. La de administración del sitio solo se enlaza como excepción confirmada.
     'moodle.enlazar_cuenta': `Enlazó a ${d.nombre || `usuario ${d.usuario_id}`} con la cuenta de Moodle ${d.moodle_nombre || d.moodle_user_id} (campus ${d.project_id})`,
     'moodle.enlazar_cuenta_admin': `Enlazó a ${d.nombre || `usuario ${d.usuario_id}`} con la cuenta de ADMINISTRACIÓN DEL SITIO de Moodle ${d.moodle_nombre || d.moodle_user_id} (campus ${d.project_id}), como excepción confirmada`,

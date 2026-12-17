@@ -32,6 +32,11 @@ export const webhookLeadSchema = z.object({
   gclid: z.string().max(500).optional(),
   fbclid: z.string().max(500).optional(),
   ttclid: z.string().max(500).optional(),
+  // Para la API de conversiones de Meta (CRM#1571): la cookie _fbp, la IP y el
+  // navegador. Si no vienen, la IP y el navegador salen de los campos de Elementor.
+  fbp: z.string().max(255).optional(),
+  client_ip: z.string().max(100).optional(),
+  user_agent: z.string().max(2000).optional(),
   // La campaña, el conjunto y el anuncio de Meta (puerta 8, CRM#806): los manda
   // Make con los formularios instantáneos. Con nombre propio o como los llama Meta.
   meta_campaign_id: z.coerce.string().max(50).optional(),
@@ -125,6 +130,8 @@ export const listLeadsSchema = z.object({
   // Estado de pago de un cliente (#1388): lo cobrado frente a lo facturado, sumando
   // sus ventas. Antes lo filtraba el navegador, solo en la página cargada.
   estadoPago: z.enum(['pagado', 'parcial', 'sin_pagar', 'sin_ventas']).optional(),
+  // Solo los que siguen suspendidos en Moodle (CRM#531). «true» o «1»; cualquier otra cosa, 400.
+  suspendidoMoodle: z.enum(['true', '1']).transform(() => true).optional(),
 }).refine(
   (d) => d.projectId || (d.projectIds && d.projectIds.length > 0),
   { message: 'projectId o projectIds requerido', path: ['projectId'] }
