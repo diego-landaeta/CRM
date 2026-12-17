@@ -15,6 +15,7 @@ import RolesDeTutoraMoodle from '../components/RolesDeTutoraMoodle';
 import MonitaskCard from '@/modules/monitask/components/MonitaskCard';
 import GoogleCredencialCard from '../components/GoogleCredencialCard';
 import GoogleAdsCard from '../components/GoogleAdsCard';
+import RitmoDeLlamadasMoodle from '../components/RitmoDeLlamadasMoodle';
 import { toast } from '@/shared/hooks/useToast';
 import usePermission from '@/shared/hooks/usePermission';
 import { SOLO_EN_PRUEBAS } from '@/shared/lib/soloEnPruebas';
@@ -231,6 +232,9 @@ export default function IntegrationsPage() {
       <div id="integracion-monitask" className={anillo('monitask')}>
         <MonitaskCard />
       </div>
+      {/* El ritmo de las llamadas a los Moodle (CRM#1244): de todo el CRM. Con «Todos» o una
+          empresa arriba sale aquí; con un campus elegido, debajo de su tarjeta Moodle. */}
+      {vistaGeneral && <div id="integracion-moodle-ritmo"><RitmoDeLlamadasMoodle /></div>}
 
       {vistaGeneral ? null : !pid ? (
         <div className="bg-card border border-border rounded-lg p-8 text-center text-muted-foreground">
@@ -259,6 +263,7 @@ export default function IntegrationsPage() {
           <div id="integracion-moodle" data-testid="integracion-moodle" className={anillo('moodle', irAMoodle)}>
             <MoodleCard projectId={pid} />
           </div>
+          <div id="integracion-moodle-ritmo"><RitmoDeLlamadasMoodle /></div>
           {/* Google Analytics 4 y Search Console del campus (CRM#1099): la cuenta de
               servicio y la propiedad, donde las leen sus módulos. */}
           <div id="integracion-ga4" className={anillo('ga4')}><GoogleCredencialCard key={`ga4-${pid}`} projectId={pid} servicio="ga4" /></div>
