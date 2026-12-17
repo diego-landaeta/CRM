@@ -65,6 +65,8 @@ import {
   // que una de sus filas, deja de ordenar y pasa a confundir.
   Flask, House, Funnel, Books, ChalkboardTeacher, Bank, Shuffle, ChartPieSlice, EnvelopeSimple, LinkSimple,
   Bell, Sliders, MoneyWavy, SidebarSimple, Question, GearSix,
+  // El rayo de los atajos, en el «Más» del móvil (CRM#1441, QA ronda 5).
+  Lightning,
   // Las entradas y los bloques del menú corto (#1441).
   DotsThreeCircle, Info,
   // Subir al campus (tutoras redactoras, 11/12).
@@ -102,6 +104,7 @@ import { soloSupervisaTutores } from '@/shared/lib/soloSupervisaTutores';
 import { reagruparMenu } from './bloquesDelMenu';
 import SelectorProyecto from './SelectorProyecto';
 import BotonRecorrido from './BotonRecorrido';
+import BotonAtajos, { useAtajos, iconoDelAtajo } from './BotonAtajos';
 import useEsPC from '@/shared/hooks/useEsPC';
 import { publicarCuenta, useCuentaDelMenu } from '@/shared/lib/cuentasDelMenu';
 
@@ -1450,6 +1453,10 @@ export default function Sidebar({ onNavigate, collapsed = false, onToggleCollaps
   // «Ayuda y manual» en el «Más» del móvil (#1441): cerrada al abrir el «Más».
   const [ayudaAbierta, setAyudaAbierta] = useState(false);
   const [cuentaAbierta, setCuentaAbierta] = useState(false);
+  // Los atajos del proyecto (CRM#1441, QA ronda 5): en el PC, el rayo del pie; en el
+  // «Más» del móvil, una fila que los despliega. Ya no flotan sobre la pantalla.
+  const { atajos, ejecutar: ejecutarAtajo } = useAtajos();
+  const [atajosAbiertos, setAtajosAbiertos] = useState(false);
   const cuentaAvisos = useCuentaDelMenu('avisos') || 0;
   // El recorrido del menú (#928), solo en el menú que se ve: en el PC, el fijo;
   // en el móvil, el del cajón (`onNavigate`). El fijo sigue montado (oculto)
@@ -2062,6 +2069,20 @@ export default function Sidebar({ onNavigate, collapsed = false, onToggleCollaps
             <p id="mas-cuenta" className="px-4 pb-0.5 pt-2 text-[12px] font-medium leading-[1.45] text-tenue">Cuenta</p>
             {/* Avisos (#1441): la entrada de la campana, con lo que hay sin leer. */}
             {entradaAvisos && pintarEntrada(entradaAvisos, { cuenta: cuentaAvisos })}
+            {/* «Atajos» (CRM#1441, QA ronda 5): el rayo, que flotaba abajo a la derecha y
+                quedaba detrás de la barra de abajo. Lo mismo que en el pie del PC. */}
+            {atajos.length > 0 && (
+              <>
+                <FilaQueDespliega icon={Lightning} label="Atajos" abierta={atajosAbiertos} id="mas-atajos" onClick={() => setAtajosAbiertos((v) => !v)} />
+                {atajosAbiertos && (
+                  <div id="mas-atajos" role="group" aria-label="Atajos" className="ml-6 border-l border-border">
+                    {atajos.map((s) => (
+                      <FilaCuenta key={s.id} icon={iconoDelAtajo(s.icon)} label={s.label} onClick={cerrarY(() => ejecutarAtajo(s))} />
+                    ))}
+                  </div>
+                )}
+              </>
+            )}
             {/* «Ayuda y manual»: los recorridos —antes, la brújula de la cabecera del
                 móvil—, el manual, soporte y pedir acceso. */}
             <FilaQueDespliega icon={Question} label="Ayuda y manual" abierta={ayudaAbierta} id="mas-ayuda" onClick={() => setAyudaAbierta((v) => !v)} />
@@ -2261,8 +2282,12 @@ export default function Sidebar({ onNavigate, collapsed = false, onToggleCollaps
           )}
         </button>
         {collapsed && botonAjustes}
+        {/* Los atajos (CRM#1441, QA ronda 5): antes, un botón fijo abajo a la derecha
+            que tapaba la esquina de cada pantalla. Plegado el menú, debajo de la rueda. */}
+        {collapsed && esPC && !onNavigate && <BotonAtajos />}
         {!collapsed && (
           <span className="flex flex-shrink-0 items-center text-tenue">
+            {esPC && !onNavigate && <BotonAtajos />}
             {/* «Recorrido» (CRM#1012): en el PC, aquí; en el móvil, en la barra de arriba. */}
             {esPC && !onNavigate && <BotonRecorrido lateral extraGeneral={conRecorrido ? <VerRecorrido id="menu-bloques" comoOpcion /> : null} />}
             {botonAjustes}

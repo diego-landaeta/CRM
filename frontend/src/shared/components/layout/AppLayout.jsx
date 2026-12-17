@@ -526,7 +526,6 @@ import { CabeceraProvider } from './CabeceraContext';
 import { ProveedorPestanasDelMenu, BarraDePestanasDelMenu } from './PestanasDelMenu';
 
 const FloatingDock = lazy(() => import('./FloatingDock'));
-const ShortcutsFAB = lazy(() => import('./ShortcutsFAB'));
 const PWAInstallPrompt = lazy(() => import('./PWAInstallPrompt'));
 const PWAUpdatePrompt = lazy(() => import('./PWAUpdatePrompt'));
 const KeyboardShortcutsModal = lazy(() => import('./KeyboardShortcutsModal'));
@@ -583,7 +582,6 @@ export default function AppLayout() {
   const [shortcutsOpen, setShortcutsOpen] = useState(false);
   const { pathname } = useLocation();
   const navigate = useNavigate();
-  const hideFloating = pathname.startsWith('/documentos');
 
   // Estado del prefijo "g" para navegación rápida (g + d/l/c/p/r/a/s)
   const gPendingRef = useRef(false);
@@ -774,11 +772,9 @@ export default function AppLayout() {
           <FloatingDock />
         </Suspense>
       )}
-      {!hideFloating && !mobileOpen && (
-        <Suspense fallback={null}>
-          <ShortcutsFAB />
-        </Suspense>
-      )}
+      {/* Los atajos del proyecto ya no flotan (CRM#1441, QA ronda 5): tapaban la esquina
+          de abajo a la derecha en el PC y quedaban detrás de la barra en el móvil. Van
+          en el pie del menú lateral (PC) y en el «Más» (móvil): ver BotonAtajos. */}
       <Suspense fallback={null}>
         <PWAInstallPrompt />
       </Suspense>
