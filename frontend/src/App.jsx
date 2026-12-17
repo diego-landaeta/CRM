@@ -502,7 +502,10 @@ function App() {
           <Route path="/documentos" element={<DocumentsPage />} />
           <Route path="/preferencias" element={<PreferencesPage />} />
           {/* El tablero (#210): solo en pruebas hasta que Diego lo apruebe (07/10). */}
-          <Route path="/tareas" element={<TasksPage />} />
+          {/* «Mi tablero» tras `tasks.view_own`, como en el menú y como el historial (QA de CRM#1160 /
+              ISEIE#808): sus efectos pedían /tasks, /tasks/teams, /tasks/columns… antes de su propio
+              «Tu rol no tiene acceso», y a la gestora que entraba por la dirección el servidor le daba 403. */}
+          <Route path="/tareas" element={<ConPermiso permiso="tasks.view_own"><TasksPage /></ConPermiso>} />
           {/* «Por revisar» pasó a «Historial de tareas» (CRM#707): el enlace viejo lleva al nuevo. */}
           {/* Tras `tasks.view_own`, como en el menú (QA de CRM#1168 / ISEIE#813): todo /api/tasks
               pide tablero (view_own o view_all) y, al entrar por la dirección mientras llegaban los
