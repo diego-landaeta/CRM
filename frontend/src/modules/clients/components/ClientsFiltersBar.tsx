@@ -122,7 +122,7 @@ export default function ClientsFiltersBar(props: Props) {
           type="button"
           onClick={() => setOpen(!open)}
           aria-expanded={open}
-          className={`h-9 inline-flex items-center gap-1.5 px-3 rounded-md border text-sm font-semibold transition-colors focus:outline-none focus:ring-2 focus:ring-primary/40 ${
+          className={`h-8 inline-flex items-center gap-1.5 px-3 rounded-md border text-sm font-semibold transition-colors focus:outline-none focus:ring-2 focus:ring-primary/40 ${
             activePills.length > 0
               ? 'border-primary/40 bg-primary/10 text-primary'
               : 'border-border bg-card hover:bg-muted'
@@ -247,7 +247,7 @@ export default function ClientsFiltersBar(props: Props) {
       {/* Pildoras activas */}
       {activePills.map((pill) => (
         <span key={pill.key}
-          className="inline-flex items-center gap-1 h-9 pl-2.5 pr-1.5 rounded-md bg-primary/10 text-primary text-xs font-semibold border border-primary/20">
+          className="inline-flex items-center gap-1 h-8 pl-2.5 pr-1.5 rounded-md bg-primary/10 text-primary text-xs font-semibold border border-primary/20">
           {pill.label}
           {/* Al quitarla, el foco vuelve a «Filtros»: la píldora desaparece y el foco
               se iba al principio de la página (QA de la #1406). */}

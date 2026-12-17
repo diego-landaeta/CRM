@@ -4,7 +4,6 @@ import Sidebar from './Sidebar';
 import Toaster from './Toaster';
 import ErrorBoundary from './ErrorBoundary';
 import CommandPalette from './CommandPalette';
-import { List, X } from '@phosphor-icons/react';
 import { cn } from '@/shared/lib/utils';
 import { toast } from '@/shared/hooks/useToast';
 import { useProjectContext } from '@/contexts/ProjectContext';
@@ -16,6 +15,7 @@ import { LockKey, Key } from '@phosphor-icons/react';
 import usePermission from '@/shared/hooks/usePermission';
 import { rutaPermitida, permisoQueFalta } from './Sidebar';
 import { abrirPedirAcceso } from '@/modules/soporte/lib/accesos';
+import { EsqueletoDePantalla } from '@/shared/components/ui/EsqueletoDePantalla';
 
 // Rutas que SÍ funcionan en modo "Todos los proyectos" (vista global).
 // El resto requiere un proyecto concreto (catálogo, settings, finanzas, etc.).
@@ -519,12 +519,13 @@ function AllProjectsGuard({ pathname, children }) {
 }
 
 import Topbar from './Topbar';
+import BarraInferior from './BarraInferior';
 import PresentadorRecorrido from './PresentadorRecorrido';
 import RecorridoDeLaDireccion from './RecorridoDeLaDireccion';
 import { CabeceraProvider } from './CabeceraContext';
+import { ProveedorPestanasDelMenu, BarraDePestanasDelMenu } from './PestanasDelMenu';
 
 const FloatingDock = lazy(() => import('./FloatingDock'));
-const ShortcutsFAB = lazy(() => import('./ShortcutsFAB'));
 const PWAInstallPrompt = lazy(() => import('./PWAInstallPrompt'));
 const PWAUpdatePrompt = lazy(() => import('./PWAUpdatePrompt'));
 const KeyboardShortcutsModal = lazy(() => import('./KeyboardShortcutsModal'));
@@ -581,7 +582,6 @@ export default function AppLayout() {
   const [shortcutsOpen, setShortcutsOpen] = useState(false);
   const { pathname } = useLocation();
   const navigate = useNavigate();
-  const hideFloating = pathname.startsWith('/documentos');
 
   // Estado del prefijo "g" para navegación rápida (g + d/l/c/p/r/a/s)
   const gPendingRef = useRef(false);
@@ -664,12 +664,16 @@ export default function AppLayout() {
     function onOpenShortcuts() { setShortcutsOpen(true); }
     // El recorrido general en el móvil abre antes el menú (CRM#1012).
     function onAbrirMenu() { setMobileOpen(true); }
+    // Escape cierra el «Más» del móvil, como cualquier panel.
+    function onEscape(e) { if (e.key === 'Escape') setMobileOpen(false); }
 
     window.addEventListener('keydown', onKey);
+    window.addEventListener('keydown', onEscape);
     window.addEventListener('crm:open-shortcuts', onOpenShortcuts);
     window.addEventListener('crm:abrir-menu', onAbrirMenu);
     return () => {
       window.removeEventListener('keydown', onKey);
+      window.removeEventListener('keydown', onEscape);
       window.removeEventListener('crm:open-shortcuts', onOpenShortcuts);
       window.removeEventListener('crm:abrir-menu', onAbrirMenu);
       clearGPending();
@@ -678,7 +682,11 @@ export default function AppLayout() {
 
   return (
     <CabeceraProvider>
-    <div className="min-h-screen bg-background">
+    {/* Las pestañas de cada entrada del menú (#1441): la pantalla que trae las suyas
+        avisa, y la barra de arriba del contenido se aparta. */}
+    <ProveedorPestanasDelMenu>
+    {/* En el móvil el fondo es blanco, como las barras de arriba y de abajo (#1441). */}
+    <div className="min-h-screen bg-lienzo max-lg:bg-card">
       {/* Skip-to-content (a11y) — visible solo con foco por teclado */}
       <a
         href="#main-content"
@@ -687,22 +695,14 @@ export default function AppLayout() {
         Saltar al contenido
       </a>
 
-      {/* Mobile overlay */}
-      {mobileOpen && (
-        <div className="lg:hidden fixed inset-0 z-40">
-          <div className="absolute inset-0 bg-black/50 backdrop-blur-sm" onClick={() => setMobileOpen(false)} />
-          <div className="relative w-60 h-full">
-            <Sidebar onNavigate={() => setMobileOpen(false)} />
-            <button
-              onClick={() => setMobileOpen(false)}
-              aria-label="Cerrar menu"
-              className="absolute top-4 right-4 p-1.5 rounded-lg text-muted-foreground hover:text-foreground hover:bg-muted transition-colors"
-            >
-              <X size={18} weight="bold" />
-            </button>
-          </div>
-        </div>
-      )}
+      {/* Móvil (#1441): el menú entero es el «Más», a pantalla completa sobre el
+          contenido; la barra de abajo queda a la vista para volver con un toque. */}
+      {mobileOpen && <Sidebar movil onNavigate={() => setMobileOpen(false)} />}
+      <BarraInferior
+        masAbierto={mobileOpen}
+        onMas={() => setMobileOpen((v) => !v)}
+        onIr={() => setMobileOpen(false)}
+      />
 
       {/* Desktop sidebar */}
       <div className="hidden lg:block">
@@ -722,8 +722,8 @@ export default function AppLayout() {
         Va dentro del margen del menu y es `sticky`, asi que al bajar por una
         tabla larga sigues sabiendo donde estas y en que marca.
       */}
-      <div className={cn('transition-[margin] duration-200', collapsed ? 'lg:ml-16' : 'lg:ml-64')}>
-        <Topbar onAbrirMenu={() => setMobileOpen(true)} />
+      <div className={cn('transition-[margin] duration-200', collapsed ? 'lg:ml-16' : 'lg:ml-[248px]')}>
+        <Topbar />
         {/* El recorrido que se pide con «Recorrido» en la cabecera (CRM#1012). */}
         <PresentadorRecorrido />
         {/* «Ver recorrido» desde Novedades: abre el de ?recorrido= al llegar (3.0.0). */}
@@ -736,18 +736,19 @@ export default function AppLayout() {
           role="main"
           aria-label="Contenido principal"
           tabIndex={-1}
-          className="p-4 lg:p-6 xl:p-8 focus:outline-none"
+          // Abajo, en el móvil, el alto de la barra inferior y el mismo aire: nada
+          // queda tapado. El chat de WhatsApp mide este relleno para su alto.
+          className="p-4 max-lg:pb-[calc(5rem+env(safe-area-inset-bottom))] lg:p-6 focus:outline-none"
         >
+        {/* Las pestañas de la entrada del menú en la que se está (#1441), en las
+            pantallas que no traen su propia barra. */}
+        <BarraDePestanasDelMenu />
         {/* El aviso de la facturación pausada (#765). Fuera del `key` de la ruta:
             no parpadea al cambiar de pantalla. Sin permiso o apagada, no pinta nada. */}
         <Suspense fallback={null}>
           <AvisoFacturacionPausada />
         </Suspense>
-        <Suspense fallback={
-          <div className="flex items-center justify-center py-20">
-            <div className="w-8 h-8 border-4 border-primary/30 border-t-primary rounded-full animate-spin" />
-          </div>
-        }>
+        <Suspense fallback={<EsqueletoDePantalla />}>
           {/* Fade-in suave en cada cambio de ruta — key={pathname} fuerza remount */}
           <div key={pathname} className="animate-in fade-in duration-200">
             {/* Una pantalla que revienta no se lleva el menú, y al cambiar de
@@ -771,11 +772,9 @@ export default function AppLayout() {
           <FloatingDock />
         </Suspense>
       )}
-      {!hideFloating && !mobileOpen && (
-        <Suspense fallback={null}>
-          <ShortcutsFAB />
-        </Suspense>
-      )}
+      {/* Los atajos del proyecto ya no flotan (CRM#1441, QA ronda 5): tapaban la esquina
+          de abajo a la derecha en el PC y quedaban detrás de la barra en el móvil. Van
+          en el pie del menú lateral (PC) y en el «Más» (móvil): ver BotonAtajos. */}
       <Suspense fallback={null}>
         <PWAInstallPrompt />
       </Suspense>
@@ -800,6 +799,7 @@ export default function AppLayout() {
         </Suspense>
       )}
     </div>
+    </ProveedorPestanasDelMenu>
     </CabeceraProvider>
   );
 }

@@ -119,7 +119,7 @@ export default function LeadEmailDialog({
   }
 
   return (
-    <div className={`fixed inset-0 ${encima ? 'z-[90]' : 'z-50'} flex items-center justify-center bg-black/60 backdrop-blur-sm p-4`} onClick={onClose}>
+    <div className={`fixed inset-0 ${encima ? 'z-[90]' : 'z-50'} flex items-center justify-center bg-black/40 p-4`} onClick={onClose}>
       <div
         role="dialog"
         aria-modal="true"

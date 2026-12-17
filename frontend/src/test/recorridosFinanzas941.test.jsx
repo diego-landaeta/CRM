@@ -237,7 +237,7 @@ describe('los recorridos del bloque Finanzas (#941)', () => {
     const codigo = fs.readFileSync(path.join(SRC, r.pantalla[0]), 'utf8');
     expect(codigo).toMatch(new RegExp(`<VerRecorrido id="${id}"`));
     // Margen de scroll: lo señalado no queda debajo de la barra fija de arriba.
-    expect(codigo).toContain('[&_[data-recorrido]]:scroll-mt-40');
+    expect(codigo).toMatch(/\[&_\[data-recorrido\]\]:scroll-mt-40|<Pantalla[\s>]/);
   });
 });
 
@@ -405,5 +405,28 @@ describe('pintadas de verdad, se recorren enteras sin saltarse ningún paso', ()
     await new Promise((r) => setTimeout(r, 1200));
     expect(screen.queryByRole('button', { name: /Ver recorrido/ })).toBeNull();
     await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Los egresos' })).toBeNull());
+  });
+});
+
+/* Pasada 1 del rediseño: en Por cobrar el ámbar no estaba para nada. */
+describe('Por cobrar: el importe no vencido no va en ámbar (pasada 1)', () => {
+  it('lo no vencido, en el color del texto; lo vencido, en rojo; la cuota, en gris', async () => {
+    permisos.add('accounting.por_cobrar');
+    const datos = RESPUESTAS['/accounting/receivable'].data;
+    const base = datos.items[0];
+    api.get.mockImplementation(async (url) => (ruta(url) === '/accounting/receivable'
+      ? { success: true, data: { ...datos, items: [
+        { ...base, ref_id: 21, cliente: 'Cliente Al Dia', vencido: false },
+        { ...base, ref_id: 22, cliente: 'Cliente Vencido', vencido: true },
+      ] } }
+      : responder(url)));
+    pintar(ReceivablePage);
+    const fila = (nombre) => screen.getAllByText(nombre).map((el) => el.closest('tr')).find(Boolean);
+    await waitFor(() => expect(fila('Cliente Al Dia')).toBeTruthy(), { timeout: 5000 });
+    const importe = (tr) => tr.querySelector('td.text-right');
+    expect(importe(fila('Cliente Al Dia')).className).not.toMatch(/warning|orange/);
+    expect(importe(fila('Cliente Al Dia'))).toHaveClass('text-foreground');
+    expect(importe(fila('Cliente Vencido'))).toHaveClass('text-destructive');
+    expect(within(fila('Cliente Al Dia')).getByText(/Cuota 2/)).toHaveClass('bg-muted');
   });
 });

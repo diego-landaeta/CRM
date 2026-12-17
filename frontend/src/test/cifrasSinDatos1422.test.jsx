@@ -12,6 +12,8 @@ import { MemoryRouter } from 'react-router-dom';
 vi.mock('@/contexts/ProjectContext', () => ({
   useProjectContext: () => ({ activeProject: { id: 1 }, activeIssuerId: null }),
 }));
+// El rediseño (#1441) mira si quien entra ve cobros: aquí, sin ese permiso.
+vi.mock('@/shared/hooks/usePermission', () => ({ default: () => ({ can: () => false, llevaEquipo: false }) }));
 vi.mock('@/shared/api/client', () => ({
   default: { get: vi.fn(async () => { throw new Error('sin red'); }) },
 }));

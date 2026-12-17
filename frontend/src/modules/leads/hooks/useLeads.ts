@@ -82,6 +82,10 @@ export interface UseLeadsResult {
   error: string | null;
   refetch: () => Promise<void>;
   fetchAllForExport: (opts?: { projectIds?: number[]; ignoreFilters?: boolean }) => Promise<Lead[]>;
+  /** Pone el estado y quita el filtro rápido, en un solo cambio de la dirección. */
+  setFilterEstadoSinRapido: (v: string) => void;
+  /** «Quitar todos»: todos los filtros fuera de una vez (el orden se queda). */
+  quitarFiltros: () => void;
 }
 
 // Backend devuelve `status` y `canal_detectado`; UI usa `estado` y `origen`.
@@ -138,6 +142,15 @@ export function useLeads(): UseLeadsResult {
   const setSortDir = useCallback((d: 'asc' | 'desc') => setUrlFilters({ dir: d, page: 1 }), [setUrlFilters]);
   const setFilterDup = useCallback((v: boolean) => setUrlFilters({ dup: v ? '1' : '', page: 1 }), [setUrlFilters]);
   const setFilterReincidente = useCallback((v: boolean) => setUrlFilters({ rein: v ? '1' : '', page: 1 }), [setUrlFilters]);
+  // Varios cambios en un clic van en UN parche. `setSearchParams(prev => …)` de
+  // react-router 6.30 da como `prev` la dirección del último pintado, no la que
+  // acaba de escribir el setter anterior: con diez setters seguidos ganaba el
+  // último y «Quitar todos» quitaba uno (CRM#1523, QA ronda 1).
+  const setFilterEstadoSinRapido = useCallback((v: string) => setUrlFilters({ estado: v, qf: '', page: 1 }), [setUrlFilters]);
+  const quitarFiltros = useCallback(() => setUrlFilters({
+    q: '', estado: '', seg: '', paso: '', origen: '', pais: '', resp: '', prod: '', multi: '',
+    from: '', to: '', qf: '', dup: '', rein: '', page: 1,
+  }), [setUrlFilters]);
   const setPage = useCallback((v: number | ((prev: number) => number)) => {
     const next = typeof v === 'function' ? v(page) : v;
     setUrlFilters({ page: Number(next) || 1 });
@@ -401,6 +414,8 @@ export function useLeads(): UseLeadsResult {
     error,
     refetch: fetchLeads,
     fetchAllForExport,
+    setFilterEstadoSinRapido,
+    quitarFiltros,
   };
 }
 

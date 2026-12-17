@@ -122,7 +122,7 @@ function Cartel() {
     <div
       role="alert"
       aria-live="assertive"
-      className="fixed z-[70] bottom-4 right-4 left-4 sm:left-auto sm:w-[340px]
+      className="fixed z-[70] bottom-4 max-lg:bottom-20 right-4 left-4 sm:left-auto sm:w-[340px]
                  rounded-lg border border-emerald-300 dark:border-emerald-800
                  bg-emerald-50 dark:bg-emerald-950/90 shadow-lg p-4"
     >

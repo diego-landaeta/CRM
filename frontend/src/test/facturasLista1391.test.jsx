@@ -133,9 +133,9 @@ describe('#1391 · Facturas, la lista', () => {
     expect(screen.getByRole('combobox', { name: 'Estado' })).toBeTruthy();
     expect(screen.getByLabelText('Desde').getAttribute('type')).toBe('date');
     expect(screen.getByLabelText('Hasta').getAttribute('type')).toBe('date');
-    const pestanas = screen.getByRole('group', { name: 'Tipo de documento' });
-    expect(within(pestanas).getByRole('button', { name: /Facturas/ }).getAttribute('aria-pressed')).toBe('true');
-    expect(within(pestanas).getByRole('button', { name: /Proformas/ }).getAttribute('aria-pressed')).toBe('false');
+    const pestanas = screen.getByRole('tablist', { name: 'Tipo de documento' });
+    expect(within(pestanas).getByRole('tab', { name: /Facturas/ }).getAttribute('aria-selected')).toBe('true');
+    expect(within(pestanas).getByRole('tab', { name: /Proformas/ }).getAttribute('aria-selected')).toBe('false');
   });
 
   // QA (#1443), ronda 4 · si el servidor fallaba al pedir la lista, la pantalla

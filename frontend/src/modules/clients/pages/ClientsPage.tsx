@@ -28,7 +28,7 @@ import AccesosClave from '@/shared/components/ui/AccesosClave';
 import useCobrosClientes from '../hooks/useCobrosClientes';
 import {
   UserCheck, EnvelopeSimple, WhatsappLogo, ShoppingCart, DownloadSimple, Trash, Plus,
-  GraduationCap, Wallet, Receipt, ChartLineUp, Prohibit,
+  Wallet, Receipt, ChartLineUp, Prohibit,
 } from '@phosphor-icons/react';
 
 const RegisterSaleDialog = lazy(() => import('@/modules/sales/components/RegisterSaleDialog'));
@@ -36,7 +36,7 @@ import type { Client } from '@/shared/types';
 import { useAuth } from '@/contexts/AuthContext';
 import { ROLES_DE_GESTORA } from '@/shared/lib/roles';
 import usePermission from '@/shared/hooks/usePermission';
-import { etiquetaProducto, ofreceMatriculas } from '@/shared/lib/etiquetas';
+import { etiquetaProducto } from '@/shared/lib/etiquetas';
 import { useSuspensionesMoodleEncendidas } from '@/shared/lib/suspensionesMoodle';
 
 function exportCSV(clients: Client[], filename: string, etiquetaPlural: string): void {
@@ -454,13 +454,14 @@ export default function ClientsPage() {
         pendiente={totalPendiente}
       />
 
-      {/* Las tres columnas, con las proporciones de Prospectos: el reparto del
-          cobro manda porque es lo que más se mira, y los accesos son la columna
-          estrecha. Antes aquí se pasaba de las cifras a la tabla directamente:
+      {/* El reparto del cobro manda porque es lo que más se mira. Antes aquí se pasaba de las cifras a la tabla directamente:
           no había forma de saber qué tocaba cobrar sin irse a Contabilidad. */}
-      <section data-recorrido="clientes-cobros" className="grid gap-4 xl:grid-cols-[minmax(0,1.1fr)_minmax(300px,0.9fr)_minmax(260px,0.7fr)]">
+      {/* 17/12 (saturación): la tercera columna, «Accesos clave», repetía el menú y
+          empujaba la lista fuera de la pantalla. Quedan dos columnas y los mismos
+          accesos en una fila de enlaces debajo, dentro del mismo paso del recorrido. */}
+      <section data-recorrido="clientes-cobros" className="space-y-3">
         {veCobros && (
-          <>
+          <div className="grid gap-4 xl:grid-cols-[minmax(0,1.1fr)_minmax(300px,0.9fr)]">
             <SaludDeCobro
               tramos={tramos}
               onVerPorCobrar={() => navigate('/finanzas/por-cobrar')}
@@ -470,18 +471,19 @@ export default function ClientsPage() {
               onAbrir={(leadId) => navigate(`/clientes/${leadId}`)}
               onVerTodos={() => navigate('/finanzas/por-cobrar')}
             />
-          </>
+          </div>
         )}
         <AccesosClave
+          variante="fila"
           accesos={[
-            // Matrículas no se ofrece si el proyecto no las tiene. Dos señales:
-            // que alguien haya apagado el módulo —lo que ya mira el menú— o que
-            // sea una plataforma de suscripción, donde no existen. Ver
-            // `ofreceMatriculas`.
-            ...(ofreceMatriculas(activeProject) ? [
-              { label: 'Solicitud de admisión', detail: `Las que llegan para cada ${etiqueta.singular.toLowerCase()}`, icon: GraduationCap, to: '/clientes/matriculas' },
+            // Pasada 1: fuera lo que ya está a un clic en esta misma pantalla.
+            // «Solicitud de admisión» es la pestaña de arriba (sale con la
+            // misma condición, `ofreceMatriculas`), y «Por cobrar» son los
+            // botones de Salud de cobro y Próximos cobros. Si esos dos bloques
+            // no salen, el acceso se queda.
+            ...(!veCobros ? [
+              { label: 'Por cobrar', detail: 'Cuotas pendientes', icon: Wallet, to: '/finanzas/por-cobrar' },
             ] : []),
-            { label: 'Por cobrar', detail: 'Cuotas pendientes', icon: Wallet, to: '/finanzas/por-cobrar' },
             { label: 'Ventas', detail: 'Registrar y consultar', icon: Receipt, to: '/finanzas/ventas' },
             { label: 'Reportes', detail: 'Números descargables', icon: ChartLineUp, to: '/informes' },
           ]}
@@ -497,8 +499,10 @@ export default function ClientsPage() {
           15/09, rescatado de la PR #153 de Fabián). Ahora van solo dentro, y lo que
           esté puesto lo cantan el número del botón y las píldoras de al lado. */}
       {/* El buscador, los filtros y el CSV: un solo paso del recorrido (#941). */}
-      <div data-recorrido="clientes-filtros" className="space-y-5">
+      {/* Pasada 1: buscador, filtros y CSV en una sola fila; si no cabe, baja. */}
+      <div data-recorrido="clientes-filtros" className="flex flex-wrap items-start gap-2">
       <BarraFiltros
+        className="min-w-[260px] flex-1"
         busqueda={search}
         onBusqueda={setSearch}
         placeholder="Buscar por nombre, email o teléfono"
@@ -509,7 +513,7 @@ export default function ClientsPage() {
         actualizando={loading}
       />
 
-      <div className="flex items-center justify-between gap-2 flex-wrap">
+      <div className="flex flex-wrap items-center gap-2">
         <ClientsFiltersBar
           user={user}
           search={search} setSearch={setSearch}
@@ -531,7 +535,7 @@ export default function ClientsPage() {
           <button
             onClick={() => exportCSV(filtered, `clientes-${activeProject?.nombre || 'crm'}-${hoyEnMadrid()}.csv`, etiqueta.plural)}
             title="Exportar CSV"
-            className="h-9 px-3 rounded-md border border-border bg-card hover:bg-muted text-muted-foreground hover:text-foreground flex items-center gap-1.5 text-xs font-medium"
+            className="h-8 px-3 rounded-md border border-border bg-card hover:bg-muted text-muted-foreground hover:text-foreground flex items-center gap-1.5 text-xs font-medium"
           >
             <DownloadSimple size={14} weight="bold" /> <span className="hidden sm:inline">CSV</span>
           </button>
