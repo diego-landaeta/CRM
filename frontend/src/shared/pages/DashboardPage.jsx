@@ -325,7 +325,8 @@ export default function DashboardPage() {
                   quien dirige, el podio y el ranking de gestoras), por lo cobrado (Diego, 12/11). */}
               {muestra('como_voy') && (
                 <div className={COMO_VOY_EN_COLUMNA}>
-                  <ComoVoy />
+                  {/* Sin los totales del mes si «CifrasDeHoy» ya los enseña (pasada 1). */}
+                  <ComoVoy sinTotales={muestra('cifras_hoy')} />
                 </div>
               )}
             </aside>
@@ -350,7 +351,8 @@ export default function DashboardPage() {
             </div>
             {muestra('como_voy') && (
               <div className={COMO_VOY_EN_COLUMNA}>
-                <ComoVoy />
+                {/* Sin los totales del mes si «CifrasDeHoy» ya los enseña (pasada 1). */}
+                <ComoVoy sinTotales={muestra('cifras_hoy')} />
               </div>
             )}
             {muestra('cifras_hoy') && <CifrasDeHoy stats={stats} today={today} enPanel />}
