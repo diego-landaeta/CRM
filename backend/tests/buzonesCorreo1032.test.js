@@ -495,19 +495,33 @@ describe('lo que decidió Diego (CRM#1058)', () => {
     }
   });
 
-  it('3 · solo leer: la salida por SMTP no usa nunca un buzón de la base', async () => {
+  it('4 · con SMTP (CRM#1274): sin SMTP propio, un buzón de la base sigue sin mandar nada', async () => {
     vi.stubEnv('SMTP_USER', ''); vi.stubEnv('SMTP_PASSWORD', '');
     vi.stubEnv('IMAP_USER', ''); vi.stubEnv('IMAP_PASSWORD', '');
-    // Con un buzón de la base conectado y activo, y sin buzón en el .env…
+    // Conectado SOLO para leer (sin SMTP), y sin buzón en el .env…
     const r = await conectar(SUPER, { nombre: 'Facturación', direccion: FACT, clave: CLAVE_BUENA, project_id: MIO });
     expect(r.status).toBe(201);
     vi.resetModules();
     const salida = await import('../src/shared/services/correo-buzon.service.js');
     // …no hay salida propia, y un correo firmado por ese buzón no sale por él.
-    expect(salida.haySalidaPropia()).toBe(false);
-    expect(salida.saleDelBuzon(FACT)).toBe(false);
-    expect(await salida.mandarDesdeBuzon({ to: `x@${dom}`, subject: 's', htmlContent: 'h' }))
+    expect(await salida.haySalidaPropia(FACT)).toBe(false);
+    expect(await salida.saleDelBuzon(FACT)).toBe(false);
+    expect(await salida.mandarDesdeBuzon({ remitente: FACT, to: `x@${dom}`, subject: 's', htmlContent: 'h' }))
       .toEqual({ sent: false, reason: 'SIN_BUZON' });
+  });
+
+  it('4 · con SMTP (CRM#1274): con SMTP propio, el buzón SÍ puede mandar por él', async () => {
+    vi.stubEnv('SMTP_USER', ''); vi.stubEnv('SMTP_PASSWORD', '');
+    vi.stubEnv('IMAP_USER', ''); vi.stubEnv('IMAP_PASSWORD', '');
+    const r = await conectar(SUPER, {
+      nombre: 'Soporte', direccion: SOP, clave: CLAVE_BUENA, project_id: MIO, smtp_mismo: true,
+    });
+    expect(r.status).toBe(201);
+    expect(r.body.data.smtp_configurado).toBe(true);
+    vi.resetModules();
+    const salida = await import('../src/shared/services/correo-buzon.service.js');
+    expect(await salida.haySalidaPropia(SOP)).toBe(true);
+    expect(await salida.saleDelBuzon(SOP)).toBe(true);
   });
 });
 

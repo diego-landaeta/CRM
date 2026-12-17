@@ -10,6 +10,9 @@ import {
   cifrarConexion, descifrarConexion, probarConexion,
 } from '../../shared/services/correo-entrante.service.js';
 import { destinoSeguro } from '../../shared/services/correo-destino.js';
+import { mandarDesdeBuzon, olvidarTransporte } from '../../shared/services/correo-buzon.service.js';
+import { dejaPasar } from '../../shared/services/email-freno.service.js';
+import { anotar, ACCIONES } from '../credentials/credentials.registro.js';
 import * as lectura from './buzones.lectura.js';
 
 /**
@@ -89,10 +92,38 @@ async function ofertaDeCorreo(req, b) {
  * Puerto e IP del servidor, antes de guardar o probar: 400 si no se permite
  * (ver `correo-destino.js`). El servicio lo vuelve a mirar justo antes de
  * conectar, que es lo que para el rebinding; esto es para decirlo a tiempo.
+ * `tipo`: 'imap' (por defecto) o 'smtp' (salida, CRM#1274).
  */
-async function exigirDestino(conexion) {
-  const d = await destinoSeguro(conexion);
+async function exigirDestino(conexion, tipo = 'imap') {
+  const d = await destinoSeguro({ ...conexion, tipo });
   if (!d.ok) throw new AppError(d.motivo, 400, 'DESTINO_NO_PERMITIDO');
+}
+
+/**
+ * El SMTP de salida de un buzón (CRM#1274), si se ha pedido. `null` si no se
+ * ha tocado nada de SMTP: el buzón sigue solo leyendo, como antes de esta
+ * tarea. `smtp_mismo` reusa la contraseña del IMAP en vez de pedirla dos veces;
+ * `antesSmtp` es la conexión SMTP YA guardada (para cambiar solo el servidor
+ * sin tener que volver a escribir la contraseña).
+ */
+async function construirSmtpCifrado(d, claveImapVigente, antesSmtp = null) {
+  const cambiaHost = Boolean(d.smtp_host) && antesSmtp
+    && d.smtp_host.toLowerCase() !== String(antesSmtp.host || '').toLowerCase();
+  const cambiaPuerto = d.smtp_puerto != null && antesSmtp && Number(d.smtp_puerto) !== Number(antesSmtp.puerto);
+  if ((cambiaHost || cambiaPuerto) && !d.smtp_mismo && !d.smtp_clave) {
+    throw new AppError(
+      'Si cambias el servidor o el puerto de salida, escribe también la contraseña (o marca «misma clave»)',
+      400,
+      'CLAVE_OBLIGATORIA',
+    );
+  }
+  const clave = d.smtp_mismo ? claveImapVigente : (d.smtp_clave || antesSmtp?.clave);
+  if (!clave) return null;
+  const host = d.smtp_host || antesSmtp?.host || 'smtp.hostinger.com';
+  const puerto = d.smtp_puerto || antesSmtp?.puerto || 465;
+  const usuario = d.smtp_usuario || antesSmtp?.usuario || d.usuario || d.direccion;
+  await exigirDestino({ host, puerto }, 'smtp');
+  return cifrarConexion({ host, puerto, usuario, clave });
 }
 
 /**
@@ -136,14 +167,19 @@ export async function crear(req, res, next) {
     const cifrado = cifrarConexion({
       host: d.host, puerto: d.puerto, usuario: d.usuario || d.direccion, clave: d.clave,
     });
+    // CRM#1274: el SMTP de salida es opcional al conectar; sin él, el buzón
+    // sigue solo leyendo, igual que antes.
+    const smtpCifrado = await construirSmtpCifrado(d, d.clave);
     let b;
     try {
       b = await model.crear({
         nombre: d.nombre, direccion: d.direccion, projectId: d.project_id, empresaId: d.empresa_id,
-        cifrado, userId: req.user?.userId,
+        cifrado, smtpCifrado, copiarEnEnviados: d.copiar_en_enviados, userId: req.user?.userId,
       });
     } catch (err) { throw siRepetido(err); }
     logger.info({ buzon: b.id, por: req.user?.userId }, 'Buzón de correo conectado');
+    await anotar(req, ACCIONES.CREAR, { servicio: 'correo_imap', projectId: b.project_id, id: b.id });
+    if (smtpCifrado) await anotar(req, ACCIONES.CREAR, { servicio: 'correo_smtp', projectId: b.project_id, id: b.id });
     res.status(201).json({ success: true, data: b, ofrecerCorreoEmpresa: await ofertaDeCorreo(req, b) });
   } catch (e) { next(e); }
 }
@@ -161,11 +197,17 @@ export async function cambiar(req, res, next) {
     // La conexión solo se toca si viene algo de ella. Lo que no viene se queda
     // como estaba: para eso se descifra la guardada, aquí y en ningún otro sitio.
     let cifrado = null;
+    let smtpCifrado = null;
     const cambiaDireccion = Boolean(d.direccion && d.direccion !== actual.direccion);
     const tocaConexion = Boolean(d.clave || d.host || d.usuario || d.puerto || cambiaDireccion);
+    const tocaSmtp = Boolean(d.smtp_clave || d.smtp_host || d.smtp_usuario || d.smtp_puerto || d.smtp_mismo);
+    let antes = null;
+    let fila = null;
+    if (tocaConexion || tocaSmtp) {
+      fila = await model.conexionCifrada(actual.id);
+      antes = descifrarConexion(fila);
+    }
     if (tocaConexion) {
-      const fila = await model.conexionCifrada(actual.id);
-      const antes = descifrarConexion(fila);
       // Con Hostinger el usuario es la dirección: si cambia la dirección y el
       // usuario era la dirección de antes, cambia con ella.
       const usuarioEraLaDireccion = (antes.usuario || '').toLowerCase() === actual.direccion;
@@ -180,13 +222,29 @@ export async function cambiar(req, res, next) {
         clave: d.clave || antes.clave,
       });
     }
+    if (tocaSmtp) {
+      const claveImapVigente = d.clave || antes.clave;
+      const antesSmtp = fila?.smtp_cifrado
+        ? descifrarConexion({ cifrado: fila.smtp_cifrado, iv: fila.smtp_iv, auth_tag: fila.smtp_auth_tag })
+        : null;
+      smtpCifrado = await construirSmtpCifrado(d, claveImapVigente, antesSmtp);
+    }
     let b;
     try {
       b = await model.cambiar(actual.id, {
         nombre: d.nombre, direccion: d.direccion, projectId: d.project_id, empresaId: d.empresa_id,
-        cifrado, userId: req.user?.userId,
+        cifrado, smtpCifrado, quitarSmtp: d.quitar_smtp === true,
+        copiarEnEnviados: d.copiar_en_enviados, userId: req.user?.userId,
       });
     } catch (err) { throw siRepetido(err); }
+    if (tocaConexion) {
+      olvidarTransporte(actual.id);
+      await anotar(req, ACCIONES.CAMBIAR, { servicio: 'correo_imap', projectId: b.project_id, id: b.id });
+    }
+    if (tocaSmtp || d.quitar_smtp === true) {
+      olvidarTransporte(actual.id);
+      await anotar(req, ACCIONES.CAMBIAR, { servicio: 'correo_smtp', projectId: b.project_id, id: b.id });
+    }
     res.json({ success: true, data: b, ofrecerCorreoEmpresa: await ofertaDeCorreo(req, b) });
   } catch (e) { next(e); }
 }
@@ -195,11 +253,15 @@ export async function quitar(req, res, next) {
   try {
     const b = await buzonVisible(req, req.params.id);
     await exigirTocable(req, b);
+    const teniaSmtp = Boolean(b.smtp_configurado);
     await model.quitar(b.id, req.user?.userId);
+    olvidarTransporte(b.id);
     // Un buzón quitado ya no se lee: su aviso de «no se puede leer» sobra (CRM#1261).
     await lectura.retirarAvisos(b.id, 'buzon_quitado')
       .catch((err) => logger.warn({ err: err.message, buzon: b.id }, 'No se pudo retirar el aviso del buzón quitado'));
     logger.info({ buzon: b.id, por: req.user?.userId }, 'Buzón de correo quitado');
+    await anotar(req, ACCIONES.BORRAR, { servicio: 'correo_imap', projectId: b.project_id, id: b.id });
+    if (teniaSmtp) await anotar(req, ACCIONES.BORRAR, { servicio: 'correo_smtp', projectId: b.project_id, id: b.id });
     res.json({ success: true });
   } catch (e) { next(e); }
 }
@@ -237,6 +299,45 @@ export async function probar(req, res, next) {
     // lectura programada deja de esperar y lo lee en el siguiente pase (CRM#1261).
     const conLoGuardado = !d.clave && !d.host && !d.puerto && !d.usuario && !d.direccion;
     if (guardado && r.ok && conLoGuardado) await lectura.quitarEspera(guardado.id);
+    if (guardado) {
+      await anotar(req, ACCIONES.PROBAR, { servicio: 'correo_imap', projectId: guardado.project_id, id: guardado.id });
+    }
+    res.json({ success: true, data: r });
+  } catch (e) { next(e); }
+}
+
+/**
+ * «Probar envío» (CRM#1274): manda un correo de prueba a quien lo pide, con el
+ * SMTP guardado del buzón. No guarda nada; si el buzón no tiene SMTP propio,
+ * 400. Respeta el freno de correo (`email-freno.service.js`): fuera de
+ * producción, solo si el propio correo de quien prueba está en la lista blanca.
+ */
+export async function probarEnvio(req, res, next) {
+  try {
+    const b = await buzonVisible(req, req.params.id);
+    await exigirTocable(req, b);
+    if (!b.smtp_configurado) {
+      throw new AppError('Este buzón todavía no tiene un servidor de salida configurado', 400, 'SIN_SMTP');
+    }
+    const para = req.user?.email;
+    if (!para) throw new AppError('No se sabe a qué correo mandar la prueba', 400, 'SIN_DESTINO');
+    const freno = dejaPasar(para);
+    if (!freno.pasa) {
+      throw new AppError(
+        `No se manda fuera de producción a ${para}: no está en la lista blanca`,
+        400,
+        'FUERA_DE_LISTA_BLANCA',
+      );
+    }
+    const r = await mandarDesdeBuzon({
+      remitente: b.direccion,
+      to: para,
+      subject: 'Prueba de envío · 360 CRM',
+      htmlContent: `<p>Esto es una prueba del buzón <strong>${b.nombre}</strong> (${b.direccion}). `
+        + 'Si te llega, el servidor de salida está bien.</p>',
+      textContent: `Prueba del buzón ${b.nombre} (${b.direccion}). Si te llega, el servidor de salida está bien.`,
+    });
+    await anotar(req, ACCIONES.PROBAR, { servicio: 'correo_smtp', projectId: b.project_id, id: b.id });
     res.json({ success: true, data: r });
   } catch (e) { next(e); }
 }

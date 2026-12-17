@@ -343,6 +343,7 @@ alcance —qué campus, qué prospectos— no cambia quién entra y va al final.
 | cambiar | `PATCH /api/correos/buzones/:id` | (no existía) | (ruta nueva) | `correos.buzones` |
 | quitar | `DELETE /api/correos/buzones/:id` | (no existía) | (ruta nueva) | `correos.buzones` |
 | probar | `POST /api/correos/buzones/:id/probar` | (no existía) | (ruta nueva) | `correos.buzones` |
+| probarEnvio | `POST /api/correos/buzones/:id/probar-envio` | (no existía) | (ruta nueva) | `correos.buzones` |
 | usarComoCorreoDeEmpresa | `POST /api/correos/buzones/:id/correo-de-empresa` | (no existía) | (ruta nueva) | `correos.buzones` |
 | uno | `GET /api/correos/:id` | sesión · roleGuard(admin, superadmin) +superadmin +soporte por el atajo | superadmin, admin, soporte | `correos.view` |
 

@@ -1,5 +1,7 @@
 import nodemailer from 'nodemailer';
 import { logger } from '../utils/logger.js';
+import { descifrarConexion } from './correo-entrante.service.js';
+import { porDireccion } from '../../modules/correos/buzones.model.js';
 
 /**
  * Salida por el buzon propio, hablando SMTP con Hostinger.
@@ -34,50 +36,92 @@ import { logger } from '../utils/logger.js';
  * buzon; lo demas —avisos de lead, bienvenidas, lo que va en volumen— sigue por
  * donde iba. Y sin credenciales configuradas, esto no existe y todo se comporta
  * como antes.
+ *
+ * ─────────────────────────────────────────────────────────────────────────────
+ * VARIOS BUZONES, CADA UNO CON SU PROPIO SMTP (CRM#1274)
+ *
+ * Hasta aqui habia UN buzon de salida, el del `.env`. Ahora cada fila de
+ * `correo_buzones` puede tener su propia conexion SMTP (cifrada igual que la
+ * de lectura, `cifrarConexion`/`descifrarConexion` de correo-entrante.service).
+ * Al mandar un correo firmado por una direccion, se busca el buzon de esa
+ * direccion en la base; si tiene SMTP propio, se usa ese; si no hay fila en la
+ * base para esa direccion (el caso de siempre, de antes de la #1032), se sigue
+ * con el `.env` como unico buzon posible — eso no cambia.
+ *
+ * Un buzon SIN SMTP propio (`smtp_cifrado` vacio) no manda nada por aqui,
+ * aunque SI lea correos: igual que antes de esta tarea.
  */
 
-const HOST = process.env.SMTP_HOST || 'smtp.hostinger.com';
-const PUERTO = Number(process.env.SMTP_PORT || 465);
-// El mismo buzon que ya se usa para dejar la copia en «Enviados»: es una sola
-// cuenta de correo y pedir las credenciales dos veces solo sirve para que un dia
-// una este cambiada y la otra no.
-const USUARIO = process.env.SMTP_USER || process.env.IMAP_USER || '';
-const CLAVE = process.env.SMTP_PASSWORD || process.env.IMAP_PASSWORD || '';
-
-/** ¿Hay buzon de salida configurado? */
-export function haySalidaPropia() {
-  return Boolean(USUARIO && CLAVE);
+/** El buzón del `.env`, o `null`. Se lee al llamar, no al importar (para las pruebas). */
+function conexionDelEnv() {
+  const usuario = process.env.SMTP_USER || process.env.IMAP_USER || '';
+  const clave = process.env.SMTP_PASSWORD || process.env.IMAP_PASSWORD || '';
+  if (!usuario || !clave) return null;
+  return {
+    buzonId: null,
+    host: process.env.SMTP_HOST || 'smtp.hostinger.com',
+    puerto: Number(process.env.SMTP_PORT || 465),
+    usuario,
+    clave,
+  };
 }
 
 /**
- * ¿Sale ESTE correo por el buzon?
- *
- * Solo si va firmado por la direccion del buzon. No es una preferencia: es lo
- * unico que se puede hacer. Un servidor SMTP autentica al remitente, y mandar
- * desde `facturacion@` un correo que dice venir de otra direccion es
- * exactamente lo que los filtros estan mirando.
+ * La conexión de salida para ESTA dirección: la del buzón de la base si tiene
+ * SMTP propio, o la del `.env` si esa dirección es la suya (compatibilidad,
+ * igual que antes de la #1032/#1274). `null` si no hay por dónde mandar.
  */
-export function saleDelBuzon(remitente) {
-  if (!haySalidaPropia()) return false;
-  return String(remitente || '').trim().toLowerCase() === USUARIO.toLowerCase();
+async function conexionParaMandar(remitente) {
+  const direccion = String(remitente || '').trim().toLowerCase();
+  if (!direccion) return null;
+  const fila = await porDireccion(direccion);
+  if (fila?.smtp_cifrado) {
+    const c = descifrarConexion({ cifrado: fila.smtp_cifrado, iv: fila.smtp_iv, auth_tag: fila.smtp_auth_tag });
+    return { buzonId: fila.id, ...c };
+  }
+  const env = conexionDelEnv();
+  if (env && env.usuario.toLowerCase() === direccion) return env;
+  return null;
 }
 
-// Una sola conexion reutilizada. Abrir un TLS nuevo por correo funciona, pero
-// con varios avisos seguidos son varios saludos completos al servidor para
-// nada, y Hostinger cuenta conexiones.
-let transporte = null;
-function elTransporte() {
-  if (!transporte) {
-    transporte = nodemailer.createTransport({
-      host: HOST,
-      port: PUERTO,
-      secure: PUERTO === 465,
-      auth: { user: USUARIO, pass: CLAVE },
+/** ¿Hay por dónde mandar ESTE correo? */
+export async function haySalidaPropia(remitente) {
+  return Boolean(await conexionParaMandar(remitente));
+}
+
+/** ¿Sale ESTE correo por el buzón? Lo mismo que `haySalidaPropia`, con el nombre que ya usa `brevo.service.js`. */
+export async function saleDelBuzon(remitente) {
+  return haySalidaPropia(remitente);
+}
+
+// Un transporte por buzón (o por el `.env`, con la clave `'env'`), reutilizado:
+// abrir un TLS nuevo por correo funciona, pero con varios avisos seguidos son
+// varios saludos completos al servidor para nada, y Hostinger cuenta conexiones.
+const transportes = new Map();
+
+function elTransporte(conexion) {
+  const clave = conexion.buzonId ?? 'env';
+  if (!transportes.has(clave)) {
+    transportes.set(clave, nodemailer.createTransport({
+      host: conexion.host,
+      port: conexion.puerto,
+      secure: Number(conexion.puerto) === 465,
+      auth: { user: conexion.usuario, pass: conexion.clave },
       pool: true,
       maxConnections: 2,
-    });
+    }));
   }
-  return transporte;
+  return transportes.get(clave);
+}
+
+/**
+ * Se olvida el transporte de un buzón (CRM#1274): la próxima vez que mande, se
+ * abre uno con la conexión que haya ahora. Hay que llamarlo al cambiar o
+ * quitar el SMTP de un buzón (`buzones.controller.js`) — si no, seguiría
+ * mandando con la contraseña vieja hasta reiniciar el servidor.
+ */
+export function olvidarTransporte(buzonId) {
+  transportes.delete(buzonId ?? 'env');
 }
 
 /** Los adjuntos vienen en el formato de Brevo; aqui se dicen de la otra forma. */
@@ -94,16 +138,21 @@ function comoAdjuntos(attachment) {
  * NO lanza: quien llama tiene a Brevo detras y un fallo aqui debe poder caer
  * hacia alla, no tumbar el aviso.
  */
-export async function mandarDesdeBuzon({ to, subject, htmlContent, textContent, fromName, replyTo, attachment } = {}) {
-  if (!haySalidaPropia()) return { sent: false, reason: 'SIN_BUZON' };
+export async function mandarDesdeBuzon({
+  remitente, to, subject, htmlContent, textContent, fromName, replyTo, attachment,
+} = {}) {
+  const conexion = await conexionParaMandar(remitente);
+  if (!conexion) return { sent: false, reason: 'SIN_BUZON' };
 
   const destinos = Array.isArray(to)
     ? to.map((d) => (d?.name ? `"${d.name}" <${d.email}>` : (d?.email || d))).filter(Boolean).join(', ')
     : (to?.email || to || '');
 
   try {
-    const r = await elTransporte().sendMail({
-      from: fromName ? { name: fromName, address: USUARIO } : USUARIO,
+    const r = await elTransporte(conexion).sendMail({
+      // El remitente que ve quien recibe es SIEMPRE la dirección del buzón, no el
+      // login SMTP (`conexion.usuario`): con algunos proveedores son distintos.
+      from: fromName ? { name: fromName, address: remitente } : remitente,
       to: destinos,
       subject,
       html: htmlContent,
@@ -115,7 +164,7 @@ export async function mandarDesdeBuzon({ to, subject, htmlContent, textContent, 
     });
     return { sent: true, messageId: r.messageId };
   } catch (err) {
-    logger.error({ err: err.message, host: HOST, to: destinos, subject }, 'Buzon: no se pudo mandar');
+    logger.error({ err: err.message, host: conexion.host, to: destinos, subject }, 'Buzon: no se pudo mandar');
     return { sent: false, reason: 'SMTP_ERROR', details: err.message };
   }
 }

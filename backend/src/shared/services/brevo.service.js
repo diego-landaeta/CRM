@@ -4,7 +4,7 @@ import { getDecryptedValue } from '../../modules/credentials/credentials.model.j
 import { query } from '../config/db.js';
 import { yaSeEnvio, registrar } from './email-log.service.js';
 import { dejaPasar, porQueSeParo } from './email-freno.service.js';
-import { guardarEnEnviados, hayBuzon } from './copia-en-enviados.service.js';
+import { guardarEnEnviados } from './copia-en-enviados.service.js';
 import { mandarDesdeBuzon, saleDelBuzon } from './correo-buzon.service.js';
 import { marcaDeLaPersona as marcaDeLaPersonaComun, remitenteDe } from './marca.service.js';
 
@@ -79,9 +79,9 @@ const esperar = (ms) => new Promise((r) => setTimeout(r, ms));
  * registro y punto.
  */
 function dejarCopiaEnEnviados({ de, deNombre, para, asunto, html, messageId }) {
-  if (!hayBuzon()) return;
   guardarEnEnviados({ de, deNombre, para, asunto, html, messageId })
-    .then((ok) => { if (!ok) logger.info({ para, asunto }, 'Copia en Enviados: no se guardo'); });
+    .then((ok) => { if (!ok) logger.info({ para, asunto }, 'Copia en Enviados: no se guardo'); })
+    .catch((err) => logger.warn({ err: err.message }, 'Copia en Enviados: fallo inesperado'));
 }
 
 /**
@@ -168,9 +168,9 @@ async function sendEmail({ to, subject, htmlContent, textContent, tags = [], pro
   // Lo que se gana: sin `List-Unsubscribe`, sin `Feedback-ID`, sin enlaces
   // reescritos — las cabeceras que hacen que Gmail lo archive en Promociones.
   // Ver `correo-buzon.service.js`, que lo cuenta con las cabeceras delante.
-  if (saleDelBuzon(remitente)) {
+  if (await saleDelBuzon(remitente)) {
     const r = await mandarDesdeBuzon({
-      to, subject, htmlContent, textContent,
+      remitente, to, subject, htmlContent, textContent,
       fromName: fromName || FROM_NAME, replyTo, attachment,
     });
     if (r.sent) {

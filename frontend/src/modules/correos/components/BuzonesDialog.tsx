@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useId, useRef, useState } from 'react';
 import {
   X, Plus, PlugsConnected, PencilSimple, Trash, CheckCircle, WarningCircle, CaretDown, EnvelopeSimple,
+  PaperPlaneTilt,
 } from '@phosphor-icons/react';
 import Portal from '@/shared/components/ui/portal';
 import ConfirmDialog from '@/shared/components/ui/ConfirmDialog';
@@ -129,6 +130,7 @@ export default function BuzonesDialog({ onCerrar, onCambio, senalado = null }: P
   const [oferta, setOferta] = useState<(OfertaCorreoEmpresa & { buzonId: number }) | null>(null);
   const [ocupado, setOcupado] = useState(false);
   const [probando, setProbando] = useState<number | null>(null);
+  const [probandoEnvio, setProbandoEnvio] = useState<number | null>(null);
 
   useModalAccesible(ref, { open: !quitando && !oferta, onClose: onCerrar, bloqueado: ocupado });
 
@@ -159,6 +161,22 @@ export default function BuzonesDialog({ onCerrar, onCambio, senalado = null }: P
     } catch (e) {
       toast({ title: 'No se pudo probar', description: (e as Error).message, variant: 'destructive' });
     } finally { setProbando(null); }
+  }
+
+  /** Manda un correo de prueba a quien lo pide, por el SMTP guardado (CRM#1274). No guarda nada. */
+  async function probarEnvioGuardado(b: Buzon) {
+    setProbandoEnvio(b.id);
+    try {
+      const r = await correosApi.probarEnvio(b.id);
+      if (r.data.sent) toast({ title: `Prueba mandada desde «${b.nombre}»`, description: 'Revisa tu correo en unos segundos.' });
+      else toast({
+        title: `«${b.nombre}» no pudo mandar`,
+        description: r.data.details || (r.data.reason === 'SIN_BUZON' ? 'No tiene salida propia.' : r.data.reason),
+        variant: 'destructive',
+      });
+    } catch (e) {
+      toast({ title: 'No se pudo probar el envío', description: (e as Error).message, variant: 'destructive' });
+    } finally { setProbandoEnvio(null); }
   }
 
   async function quitar() {
@@ -256,6 +274,11 @@ export default function BuzonesDialog({ onCerrar, onCambio, senalado = null }: P
                             Facturación · {b.empresa_nombre}
                           </span>
                         )}
+                        {b.smtp_configurado && (
+                          <span className="text-[11px] px-1.5 py-0.5 rounded bg-success/10 text-success inline-flex items-center gap-1">
+                            <PaperPlaneTilt size={11} weight="fill" /> Manda por aquí
+                          </span>
+                        )}
                         {!falla(b) && <EstadoLectura b={b} onCambiar={() => setEditando(b)} />}
                         <span className="text-[11px] text-muted-foreground">· {b.recibidos} recibidos</span>
                       </div>
@@ -265,6 +288,12 @@ export default function BuzonesDialog({ onCerrar, onCambio, senalado = null }: P
                         className="h-8 px-2.5 rounded-md border border-border text-xs font-medium inline-flex items-center gap-1.5 hover:bg-muted disabled:opacity-50">
                         <PlugsConnected size={13} weight="bold" /> {probando === b.id ? 'Probando…' : 'Probar'}
                       </button>
+                      {b.smtp_configurado && (
+                        <button type="button" onClick={() => probarEnvioGuardado(b)} disabled={probandoEnvio === b.id}
+                          className="h-8 px-2.5 rounded-md border border-border text-xs font-medium inline-flex items-center gap-1.5 hover:bg-muted disabled:opacity-50">
+                          <PaperPlaneTilt size={13} weight="bold" /> {probandoEnvio === b.id ? 'Probando…' : 'Probar envío'}
+                        </button>
+                      )}
                       <button type="button" onClick={() => setEditando(b)} aria-label={`Cambiar ${b.nombre}`}
                         className="h-8 w-8 rounded-md border border-border inline-flex items-center justify-center hover:bg-muted">
                         <PencilSimple size={13} weight="bold" />
@@ -340,6 +369,15 @@ function FormBuzon({ buzon, onCancelar, onGuardado }: {
   const [host, setHost] = useState('');
   const [puerto, setPuerto] = useState('');
   const [usuario, setUsuario] = useState('');
+  // La salida (SMTP) de este buzón, opcional (CRM#1274). Al editar uno que ya
+  // manda, empieza abierto para que se vea que está activado.
+  const [smtpOn, setSmtpOn] = useState(buzon?.smtp_configurado ?? false);
+  const [smtpMismo, setSmtpMismo] = useState(false);
+  const [smtpHost, setSmtpHost] = useState('');
+  const [smtpPuerto, setSmtpPuerto] = useState('');
+  const [smtpUsuario, setSmtpUsuario] = useState('');
+  const [smtpClave, setSmtpClave] = useState('');
+  const [copiarEnEnviados, setCopiarEnEnviados] = useState(buzon?.copiar_en_enviados ?? false);
   const [empresas, setEmpresas] = useState<Empresa[]>([]);
   const [guardando, setGuardando] = useState(false);
   const [probando, setProbando] = useState(false);
@@ -365,6 +403,17 @@ function FormBuzon({ buzon, onCancelar, onGuardado }: {
     if (usuario.trim()) d.usuario = usuario.trim();
     d.project_id = projectId ? Number(projectId) : null;
     d.empresa_id = empresaId ? Number(empresaId) : null;
+    // La salida SMTP (CRM#1274): si se apagó y antes estaba configurada, se quita.
+    if (smtpOn) {
+      if (smtpMismo) d.smtp_mismo = true;
+      if (smtpHost.trim()) d.smtp_host = smtpHost.trim();
+      if (smtpPuerto.trim()) d.smtp_puerto = Number(smtpPuerto);
+      if (smtpUsuario.trim()) d.smtp_usuario = smtpUsuario.trim();
+      if (smtpClave) d.smtp_clave = smtpClave;
+      d.copiar_en_enviados = copiarEnEnviados;
+    } else if (cambio && buzon?.smtp_configurado) {
+      d.quitar_smtp = true;
+    }
     return d;
   }
 
@@ -372,7 +421,12 @@ function FormBuzon({ buzon, onCancelar, onGuardado }: {
     setProbando(true);
     setPrueba(null);
     try {
-      const { nombre: _n, project_id: _p, empresa_id: _e, ...conexion } = datos();
+      const {
+        nombre: _n, project_id: _p, empresa_id: _e,
+        smtp_mismo: _sm, smtp_host: _sh, smtp_puerto: _sp, smtp_usuario: _su, smtp_clave: _sc,
+        quitar_smtp: _qs, copiar_en_enviados: _ce,
+        ...conexion
+      } = datos();
       const r = await correosApi.probarBuzon(conexion, buzon?.id);
       setPrueba(r.data.ok
         ? { ok: true, texto: `Conecta. ${r.data.mensajes ?? 0} correos en la bandeja de entrada.` }
@@ -386,6 +440,10 @@ function FormBuzon({ buzon, onCancelar, onGuardado }: {
     e.preventDefault();
     if (!cambio && !clave) {
       toast({ title: 'Falta la contraseña del buzón', variant: 'destructive' });
+      return;
+    }
+    if (smtpOn && !smtpMismo && !smtpClave && !(cambio && buzon?.smtp_configurado)) {
+      toast({ title: 'Falta la contraseña del SMTP', description: 'O marca «misma clave que el buzón».', variant: 'destructive' });
       return;
     }
     setGuardando(true);
@@ -478,6 +536,60 @@ function FormBuzon({ buzon, onCancelar, onGuardado }: {
           )}
         </div>
 
+        <div className="border border-border rounded-lg">
+          <div className="flex items-center justify-between px-3 h-9">
+            <span className="text-xs font-semibold text-muted-foreground">Salida por este buzón (SMTP)</span>
+            <label className="inline-flex items-center gap-1.5 text-xs font-medium cursor-pointer">
+              <input type="checkbox" checked={smtpOn} onChange={(e) => setSmtpOn(e.target.checked)} />
+              Mandar correos firmados por esta dirección desde aquí
+            </label>
+          </div>
+          {smtpOn && (
+            <div className="p-3 pt-0 space-y-3">
+              {cambio && buzon?.smtp_configurado && (
+                <p className="text-[11px] text-muted-foreground">
+                  Ya tiene un servidor de salida guardado. Para cambiarlo, escribe la contraseña del SMTP
+                  (o marca «misma clave») si cambias el servidor o el puerto.
+                </p>
+              )}
+              <label className="flex items-center gap-1.5 text-xs cursor-pointer">
+                <input type="checkbox" checked={smtpMismo} onChange={(e) => setSmtpMismo(e.target.checked)} />
+                Usar la misma contraseña que el buzón (IMAP)
+              </label>
+              <div className="grid gap-4 sm:grid-cols-3">
+                <label className="block sm:col-span-2">
+                  <span className={ROTULO}>Servidor SMTP</span>
+                  <input value={smtpHost} onChange={(e) => setSmtpHost(e.target.value)} autoComplete="off"
+                    placeholder={cambio && buzon?.smtp_configurado ? 'El guardado' : 'smtp.hostinger.com'} className={CAMPO} />
+                </label>
+                <label className="block">
+                  <span className={ROTULO}>Puerto</span>
+                  <input inputMode="numeric" value={smtpPuerto} onChange={(e) => setSmtpPuerto(e.target.value.replace(/\D/g, ''))}
+                    placeholder={cambio && buzon?.smtp_configurado ? 'El guardado' : '465'} className={CAMPO} />
+                </label>
+                <label className="block sm:col-span-3">
+                  <span className={ROTULO}>Usuario</span>
+                  <input value={smtpUsuario} onChange={(e) => setSmtpUsuario(e.target.value)} autoComplete="off"
+                    placeholder={cambio && buzon?.smtp_configurado ? 'El guardado' : 'Si no es la dirección del buzón'} className={CAMPO} />
+                </label>
+              </div>
+              {!smtpMismo && (
+                <label className="block">
+                  <span className={ROTULO}>Contraseña del SMTP</span>
+                  <input type="password" value={smtpClave} onChange={(e) => setSmtpClave(e.target.value)}
+                    autoComplete="new-password"
+                    placeholder={cambio && buzon?.smtp_configurado ? 'Déjala en blanco para no cambiarla' : 'La del SMTP, si es distinta'}
+                    className={`${CAMPO} font-mono`} />
+                </label>
+              )}
+              <label className="flex items-center gap-1.5 text-xs cursor-pointer">
+                <input type="checkbox" checked={copiarEnEnviados} onChange={(e) => setCopiarEnEnviados(e.target.checked)} />
+                Guardar copia en «Enviados» al mandar por este buzón
+              </label>
+            </div>
+          )}
+        </div>
+
         {prueba && (
           <p role="status" className={`text-sm flex items-start gap-1.5 ${prueba.ok ? 'text-success' : 'text-destructive'}`}>
             {prueba.ok ? <CheckCircle size={16} weight="fill" className="shrink-0 mt-0.5" /> : <WarningCircle size={16} weight="fill" className="shrink-0 mt-0.5" />}
@@ -517,10 +629,11 @@ function GuiaBuzon({ nuevo }: { nuevo: boolean }) {
         <><Ruta>Dirección del buzón</Ruta> y <Ruta>Contraseña</Ruta>: las mismas con que se entra en el webmail de Hostinger.</>,
         <><Ruta>Campus</Ruta>: de quién es. Solo lo verá quien tenga ese campus. <Ruta>Empresa de facturación</Ruta>: elígela si por este buzón salen las facturas de esa empresa; si no, déjalo en «No es de facturación».</>,
         <>Si el correo no es de Hostinger, abre <Ruta>Servidor (si no es Hostinger)</Ruta> y pon el servidor IMAP y el puerto que da tu proveedor (en Gmail, <code>imap.gmail.com</code>, 993, y una «contraseña de aplicación» en lugar de la normal).</>,
+        <>Si además quieres MANDAR correos desde este buzón (y no solo leerlos), abre <Ruta>Salida por este buzón (SMTP)</Ruta>. Con Hostinger, marca <Ruta>Usar la misma contraseña que el buzón</Ruta> y ya está: el servidor y el puerto (465) los pone solo. Si quieres guardar también una copia en la carpeta «Enviados», marca esa casilla.</>,
         <>Pulsa <Ruta>Probar conexión</Ruta> antes de guardar y, si entra, <Ruta>Conectar</Ruta>.</>,
       ]}
       alGuardar={<>La contraseña se guarda cifrada y no se vuelve a enseñar, ni a ti; para cambiarla, escribe la nueva al editar el buzón. Desde ese momento la Bandeja lee este buzón en vez del que hubiera en el servidor.</>}
-      comprobar={<>«Probar conexión» dice si entra o por qué no (contraseña, servidor o puerto). Después, el buzón sale en esta lista con cuándo se leyó por última vez y en el selector de la Bandeja; mándale un correo de prueba y debe aparecer en unos minutos.</>}
+      comprobar={<>«Probar conexión» dice si entra o por qué no (contraseña, servidor o puerto). Después, el buzón sale en esta lista con cuándo se leyó por última vez y en el selector de la Bandeja; mándale un correo de prueba y debe aparecer en unos minutos. Si activaste la salida, «Probar envío» te manda a ti mismo una prueba por ese SMTP.</>}
     />
   );
 }
