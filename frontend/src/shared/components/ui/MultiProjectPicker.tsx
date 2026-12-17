@@ -13,6 +13,8 @@ interface Props {
   onChange: (ids: number[]) => void;
   activeProjectId?: number | null;
   className?: string;
+  /** Como campo de un formulario (pasada 1): a todo el ancho y con la altura y el fondo de los demás campos. */
+  campo?: boolean;
 }
 
 // Selector multi-proyecto con búsqueda y checkboxes.
@@ -23,6 +25,7 @@ export default function MultiProjectPicker({
   onChange,
   activeProjectId,
   className = '',
+  campo = false,
 }: Props) {
   const [open, setOpen] = useState(false);
   const [q, setQ] = useState('');
@@ -53,15 +56,17 @@ export default function MultiProjectPicker({
       : `${selected.length} proyecto${selected.length > 1 ? 's' : ''}`;
 
   return (
-    <div ref={wrapRef} className={`relative ${className}`}>
+    <div ref={wrapRef} className={`relative ${campo ? 'w-full' : ''} ${className}`}>
       <button
         type="button"
         onClick={() => setOpen((v) => !v)}
-        className="h-9 inline-flex items-center gap-2 px-3 rounded-md border border-border bg-muted/40 text-sm hover:bg-muted/60 focus:outline-none focus:ring-2 focus:ring-primary/20"
+        className={campo
+          ? 'h-8 w-full inline-flex items-center justify-between gap-2 rounded-[7px] border border-border bg-card px-2.5 text-[13px] hover:bg-muted/40 focus:outline-none focus:border-ring focus:ring-2 focus:ring-ring/20'
+          : 'h-9 inline-flex items-center gap-2 px-3 rounded-md border border-border bg-muted/40 text-sm hover:bg-muted/60 focus:outline-none focus:ring-2 focus:ring-primary/20'}
         aria-expanded={open}
       >
-        <span className="text-foreground">{label}</span>
-        <CaretDown size={11} weight="bold" className="text-muted-foreground" />
+        <span className="truncate text-foreground">{label}</span>
+        <CaretDown size={11} weight="bold" className="flex-shrink-0 text-muted-foreground" />
       </button>
       {open && (
         <div className="absolute top-full left-0 mt-1 bg-card border border-border rounded-md shadow-popover z-40 w-72 max-w-[calc(100vw-1.5rem)] max-h-96 flex flex-col">

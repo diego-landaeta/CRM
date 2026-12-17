@@ -420,6 +420,7 @@ export default function LeadsFiltersBar(props: Props) {
                         selected={selectedProjectIds}
                         onChange={(ids) => setSelectedProjectIds(ids)}
                         activeProjectId={activeProject?.id}
+                        campo
                       />
                     </Fila>
                   )}
