@@ -31,6 +31,7 @@ import VerRecorrido from '@/shared/components/ui/VerRecorrido';
 import VerComoFunciona from '@/shared/components/ui/VerComoFunciona';
 import { toast } from '@/shared/hooks/useToast';
 import usePermission from '@/shared/hooks/usePermission';
+import Pestanas from '@/shared/components/ui/Pestanas';
 import { nifEstrictoPara } from '@/shared/lib/nifCliente';
 
 /** Valor del desplegable de estado para el filtro «Faltan datos» (CRM#1396). */
@@ -479,14 +480,16 @@ export default function InvoicesPage() {
           el 360 comparte la barra con el selector de campus: con cuatro botones
           caía en dos filas y cortaba el título. Como «Otras vistas» de Ingresos. */}
       <div className="flex flex-wrap items-center justify-between gap-3">
-        {/* Pestañas: facturas fiscales vs proformas (presupuestos) */}
-        <div role="group" aria-label="Tipo de documento" className="inline-flex max-w-full overflow-x-auto rounded-lg border border-border bg-muted/30 p-1 text-sm font-semibold" data-recorrido="facturas-pestanas">
-          {([['facturas', 'Facturas', Receipt], ['proformas', 'Proformas', FileText], ['abonos', 'Abonos', ArrowCounterClockwise]] as const).map(([k, label, Icon]) => (
-            <button key={k} type="button" onClick={() => setTab(k)} aria-pressed={tab === k}
-              className={`inline-flex items-center gap-1.5 px-4 h-8 rounded-md transition ${tab === k ? 'bg-primary text-primary-foreground shadow' : 'text-muted-foreground hover:text-foreground'}`}>
-              <Icon size={14} weight="bold" /> {label}
-            </button>
-          ))}
+        {/* Pestañas: facturas fiscales vs proformas (presupuestos). Pasada 2: la pestaña
+            subrayada de todo el CRM, no píldoras azules que compiten con «Nueva factura». */}
+        <div data-recorrido="facturas-pestanas" className="min-w-0 max-w-full">
+          <Pestanas
+            etiqueta="Tipo de documento"
+            className="border-b-0"
+            activa={tab}
+            onCambiar={setTab}
+            pestanas={[{ clave: 'facturas', texto: 'Facturas' }, { clave: 'proformas', texto: 'Proformas' }, { clave: 'abonos', texto: 'Abonos' }]}
+          />
         </div>
         {(can('facturas.automatica') || can('facturas.configurar')) && (
           <nav aria-label="Otras pantallas de Facturas" className="ml-auto inline-flex items-center gap-4 text-sm font-semibold">

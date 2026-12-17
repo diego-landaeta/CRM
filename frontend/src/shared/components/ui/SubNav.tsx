@@ -89,7 +89,7 @@ export function BarraDePestanas({ tabs, sectionLabel, sectionIcon: Icon, hueco }
             )
           }
         >
-          {tab.icon && <tab.icon size={14} />}
+          {/* Pasada 2: las pestañas van sin icono, como las de Prospectos. */}
           {tab.label}
         </NavLink>
       ))}
