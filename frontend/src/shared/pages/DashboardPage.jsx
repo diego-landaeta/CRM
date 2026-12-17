@@ -317,9 +317,13 @@ export default function DashboardPage() {
             <div className="min-w-0">
               <NecesitaTuAtencion />
               {muestra('para_hoy') && <ParaHoyYManana projectId={proyectoReal} projectIds={campusCsv} />}
+              {/* El equipo, debajo de lo que toca (pasada 1): la columna de la derecha
+                  llegaba 225 px más abajo y dejaba un hueco vacío. Si «Cómo voy» está
+                  quitado en «Mi vista», se queda a la derecha para no dejarla vacía. */}
+              {muestra('como_voy') && <EquipoHoy projectId={proyectoReal} projectIds={campusCsv} enColumnaAncha />}
             </div>
             <aside aria-label="El equipo" className="min-w-0 border-border max-lg:border-t lg:border-l">
-              <EquipoHoy projectId={proyectoReal} projectIds={campusCsv} />
+              {!muestra('como_voy') && <EquipoHoy projectId={proyectoReal} projectIds={campusCsv} />}
               {/* CÓMO VOY, ARRIBA Y A LA VISTA (Diego, 24/11/2026: «no pueden ver su posición de
                   ranking como estaba en la versión anterior; eso no se tocaba»). Su puesto (y, a
                   quien dirige, el podio y el ranking de gestoras), por lo cobrado (Diego, 12/11). */}
