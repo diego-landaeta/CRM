@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { useLocation } from 'react-router-dom';
-import { Compass, CaretDown } from '@phosphor-icons/react';
+import { Compass, CaretDown, Question, BookOpen } from '@phosphor-icons/react';
 import { useAuth } from '@/contexts/AuthContext';
 import { useProjectContext } from '@/contexts/ProjectContext';
 import usePermission from '@/shared/hooks/usePermission';
@@ -70,9 +70,13 @@ const ES_PC = '(min-width: 1024px)';
 // lista sin desplegable: una fila por recorrido de esta pantalla y otra para el
 // general. `claseFila` es la de las filas del «Más»; `alElegirDePantalla` cierra el
 // «Más» antes de abrir uno de la pantalla, que señala lo que hay debajo.
-export default function BotonRecorrido({ className, lateral = false, extraGeneral = null, enFilas = false, claseFila = '', alElegirDePantalla }: {
+// `alManual` (pasada 1): en el pie del PC, el botón es el de la ayuda («?») y el
+// manual va al final de la misma lista, como «Ayuda y manual» en el «Más» del
+// móvil. Un icono menos en el pie, para que se lea el nombre de quien entra.
+export default function BotonRecorrido({ className, lateral = false, extraGeneral = null, enFilas = false, claseFila = '', alElegirDePantalla, alManual }: {
   className?: string; lateral?: boolean; extraGeneral?: React.ReactNode;
   enFilas?: boolean; claseFila?: string; alElegirDePantalla?: () => void;
+  alManual?: () => void;
 }) {
   const { pathname } = useLocation();
   const { user, view } = useAuth() as { user: Usuario; view?: { rutas_escondidas?: string[] } | null };
@@ -198,6 +202,16 @@ export default function BotonRecorrido({ className, lateral = false, extraGenera
           </button>
           {extraGeneral}
         </div>
+        {alManual && (
+          <>
+            <div className="my-1.5 border-t border-border" aria-hidden="true" />
+            <button type="button" role="menuitem" tabIndex={-1} className={cn(item, 'flex items-center gap-2')}
+              onClick={() => { setAbierto(false); alManual(); }}>
+              <BookOpen size={16} weight="regular" aria-hidden="true" className="flex-shrink-0 text-muted-foreground" />
+              El manual del CRM
+            </button>
+          </>
+        )}
       </div>
   );
 
@@ -230,14 +244,19 @@ export default function BotonRecorrido({ className, lateral = false, extraGenera
           ref={flecha}
           type="button"
           onClick={() => setAbierto((v) => !v)}
-          aria-label="Recorrido"
+          aria-label={alManual ? 'Ayuda: recorridos y manual' : 'Recorrido'}
           aria-haspopup="menu"
           aria-expanded={abierto}
           aria-controls="menu-recorrido"
-          title={`Recorridos: ${queAbre}`}
-          className="grid h-6 w-6 place-items-center rounded-md text-tenue transition-colors hover:bg-lienzo hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          title={alManual ? 'Ayuda: los recorridos y el manual del CRM' : `Recorridos: ${queAbre}`}
+          className={cn(
+            'grid h-6 w-6 place-items-center rounded-md text-tenue transition-colors hover:bg-lienzo hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
+            abierto && 'bg-lienzo text-foreground',
+          )}
         >
-          <Compass size={16} weight="regular" aria-hidden="true" />
+          {alManual
+            ? <Question size={16} weight="regular" aria-hidden="true" />
+            : <Compass size={16} weight="regular" aria-hidden="true" />}
         </button>
         {abierto && menu('bottom-full left-0 mb-1.5')}
       </div>

@@ -90,8 +90,22 @@ describe('en el PC, el rayo va en el pie del menú lateral', () => {
     expect(pie).not.toBeNull();
     expect(pie.className).toMatch(/\bmt-auto\b/);
     expect(within(pie).getByRole('button', { name: 'Ajustes' })).toBeInTheDocument();
-    expect(within(pie).getByRole('button', { name: 'Ayuda: el manual del CRM' })).toBeInTheDocument();
+    // Pasada 1: la ayuda reúne los recorridos y el manual (antes, brújula y «?» por
+    // separado); con cuatro iconos se cortaba el nombre.
+    expect(within(pie).getByRole('button', { name: 'Ayuda: recorridos y manual' })).toBeInTheDocument();
+    expect(within(pie).queryByRole('button', { name: 'Recorrido' })).toBeNull();
     expect(rayo.closest('aside')).toHaveAttribute('aria-label', 'Menu principal');
+  });
+
+  it('la ayuda del pie abre los recorridos y, al final, el manual', () => {
+    pantalla(true);
+    montar({ onToggleCollapsed: () => {} });
+    fireEvent.click(screen.getByRole('button', { name: 'Ayuda: recorridos y manual' }));
+    const menu = screen.getByRole('menu', { name: 'Recorridos' });
+    const opciones = within(menu).getAllByRole('menuitem');
+    expect(opciones[opciones.length - 1]).toHaveTextContent('El manual del CRM');
+    fireEvent.click(opciones[opciones.length - 1]);
+    expect(screen.getByTestId('ruta')).toHaveTextContent('/manual');
   });
 
   it('abre la lista filtrada por rol, hacia arriba y dentro de la pantalla, y navega', () => {

@@ -2288,18 +2288,27 @@ export default function Sidebar({ onNavigate, collapsed = false, onToggleCollaps
         {!collapsed && (
           <span className="flex flex-shrink-0 items-center text-tenue">
             {esPC && !onNavigate && <BotonAtajos />}
-            {/* «Recorrido» (CRM#1012): en el PC, aquí; en el móvil, en la barra de arriba. */}
-            {esPC && !onNavigate && <BotonRecorrido lateral extraGeneral={conRecorrido ? <VerRecorrido id="menu-bloques" comoOpcion /> : null} />}
             {botonAjustes}
-            <button
-              type="button"
-              onClick={() => { navigate('/manual'); onNavigate?.(); }}
-              aria-label="Ayuda: el manual del CRM"
-              title="Ayuda: el manual del CRM"
-              className="grid h-6 w-6 place-items-center rounded-md text-tenue transition-colors hover:bg-lienzo hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-            >
-              <Question size={16} weight="regular" />
-            </button>
+            {/* La ayuda, al final (pasada 1). En el PC, un solo «?» con los recorridos
+                (CRM#1012) y el manual, como «Ayuda y manual» en el «Más» del móvil:
+                con cuatro iconos, el nombre de quien entra se cortaba. */}
+            {esPC && !onNavigate ? (
+              <BotonRecorrido
+                lateral
+                extraGeneral={conRecorrido ? <VerRecorrido id="menu-bloques" comoOpcion /> : null}
+                alManual={() => navigate('/manual')}
+              />
+            ) : (
+              <button
+                type="button"
+                onClick={() => { navigate('/manual'); onNavigate?.(); }}
+                aria-label="Ayuda: el manual del CRM"
+                title="Ayuda: el manual del CRM"
+                className="grid h-6 w-6 place-items-center rounded-md text-tenue transition-colors hover:bg-lienzo hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              >
+                <Question size={16} weight="regular" />
+              </button>
+            )}
           </span>
         )}
       </div>

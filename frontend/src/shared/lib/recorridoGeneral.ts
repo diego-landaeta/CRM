@@ -113,7 +113,7 @@ export function pasosDelRecorridoGeneral({ roles, bloques, nombre }: {
     {
       donde: anclaje('cabecera-recorrido'),
       titulo: 'El recorrido de cada pantalla',
-      texto: 'Cada pantalla que lo tiene, con sus botones y sus filtros de verdad: entra en ella y pulsa «Recorrido» (la brújula de abajo, junto a tu nombre; en el móvil, en «Más» › «Ayuda y manual»). Ahí eliges entre el de la pantalla y este general. Ninguno se abre solo.',
+      texto: 'Cada pantalla que lo tiene, con sus botones y sus filtros de verdad: entra en ella y pulsa la ayuda (el «?» de abajo, junto a tu nombre; en el móvil, «Más» › «Ayuda y manual»). Ahí eliges entre el de la pantalla y este general. Ninguno se abre solo.',
     },
     { titulo: 'Y listo', texto: FINAL_RECORRIDO },
   );
