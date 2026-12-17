@@ -6,7 +6,7 @@ import PageHeader from '@/shared/components/ui/PageHeader';
 import client from '@/shared/api/client';
 import { CURRENCIES } from '../currencies';
 import { invoicesApi, NO_SE_CAMBIA_EMITIDA } from '../api/invoices.api';
-import AvisoFechaEnOrden, { motivoFueraDeOrden, type MargenFecha } from '../components/AvisoFechaEnOrden';
+import AvisoFechaEnOrden, { motivoFueraDeOrden, type MargenFecha, type HuecoSerie } from '../components/AvisoFechaEnOrden';
 import type { Issuer, InvoiceItem } from '../api/invoices.api';
 import { emitirPreguntandoSiPasa } from '../lib/masQueLoCobrado';
 import { conversionsApi, type Conversion } from '@/modules/conversions/api/conversions.api';
@@ -23,9 +23,15 @@ import Select from '@/shared/components/ui/Select';
 import { lista } from '@/shared/lib/lista';
 import usePermission from '@/shared/hooks/usePermission';
 import { paisDelCliente } from '../lib/paisDelCliente';
+import { errorNifEscrito, limpiarNif } from '@/shared/lib/nifCliente';
 
 type Tipo = 'persona' | 'empresa' | 'contado';
 interface LeadHit { id: number; nombre: string; email?: string | null; telefono?: string | null }
+
+// #1391: los importes, como en el resto del CRM («360,00 €»). Con `toFixed`
+// salían con punto («360.00 €») justo en la pantalla donde se hace la factura.
+const importe = (n: number | string | null | undefined) =>
+  (Number(n) || 0).toLocaleString('es-ES', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
 export default function InvoiceCreatePage() {
   const { activeProject, projects } = useProjectContext() as {
@@ -88,6 +94,15 @@ export default function InvoiceCreatePage() {
   // como para CORREGIR una factura ya emitida/pagada (IVA, datos, concepto).
   const editId = new URLSearchParams(loc.search).get('editId');
   const [editEstado, setEditEstado] = useState<string | null>(null);
+  // QA (#1443): cómo va la carga de la factura que se edita. Sin esto, una que
+  // no existe (o el servidor caído) dejaba el formulario vacío con «Guardar
+  // cambios», sin decir nada.
+  const [cargaEdit, setCargaEdit] = useState<'ok' | 'cargando' | 'fallo' | 'no-existe'>(editId ? 'cargando' : 'ok');
+  const [intentoEdit, setIntentoEdit] = useState(0);
+  // #1391: el número que YA tiene la factura que se edita. Sin esto la casilla
+  // enseñaba el siguiente libre («se usará ese si lo dejas vacío») editando la
+  // 2026/0005, y no se usaba: la factura conserva el suyo.
+  const [editPropio, setEditPropio] = useState<{ numero: number | null; codigo: string | null } | null>(null);
   // Una EMITIDA no se cambia (CRM#793): se enseña, pero no se guarda.
   const [editEmitida, setEditEmitida] = useState(false);
   // Si lo que se esta corrigiendo es un abono: cambia el rotulo y el signo.
@@ -98,6 +113,20 @@ export default function InvoiceCreatePage() {
   const [fechaPago, setFechaPago] = useState('');
   const [fechasIniciales, setFechasIniciales] = useState({ emision: '', pago: '' });
   const [margenFecha, setMargenFecha] = useState<MargenFecha>(null);
+  const [huecosSerie, setHuecosSerie] = useState<HuecoSerie[]>([]);
+  const [numeroEditado, setNumeroEditado] = useState<number | null>(null);
+  // Al cambiar el número en la edición, el margen de fechas es el del número
+  // NUEVO: número y fecha se cambian en un solo guardado (Diego, 09/12/2026).
+  useEffect(() => {
+    if (!editId || numeroEditado == null) return;
+    const n = Number(numeroManual);
+    const t = setTimeout(() => {
+      invoicesApi.getOne(Number(editId), n > 0 && n !== numeroEditado ? n : undefined)
+        .then((r) => { if (r.success && r.data) setMargenFecha(r.data.margen_fecha ?? null); })
+        .catch(() => {});
+    }, 350);
+    return () => clearTimeout(t);
+  }, [editId, numeroManual, numeroEditado]);
 
   const [tipo, setTipo] = useState<Tipo>('persona');
   const [leadId, setLeadId] = useState<number | null>(null);
@@ -118,6 +147,9 @@ export default function InvoiceCreatePage() {
   // Datos cliente
   const [nombre, setNombre] = useState('');
   const [nif, setNif] = useState('');
+  // El NIF con el que llegó la factura al editarla: si no se toca, no se vuelve
+  // a mirar (CRM#1396; corregir el concepto de una vieja con «0000» sigue igual).
+  const [nifOriginal, setNifOriginal] = useState<string | null>(null);
   const [direccion, setDireccion] = useState('');
   const [ciudad, setCiudad] = useState('');
   const [cp, setCp] = useState('');
@@ -287,8 +319,9 @@ export default function InvoiceCreatePage() {
   const missing: string[] = [];
   if (tipo !== 'contado') {
     if (!nombre.trim()) missing.push(tipo === 'empresa' ? 'Razón social' : 'Nombre');
-    // En proforma (presupuesto) el NIF/DNI no es obligatorio.
-    if (!esProforma && !nif.trim()) missing.push(tipo === 'empresa' ? 'NIF/CIF' : 'DNI/NIF');
+    // El NIF/DNI no es obligatorio para emitir ni para editar (Diego, 09/12/2026):
+    // sin él la factura se guarda y pide «Completar datos» antes de descargarse
+    // o enviarse. Uno mal escrito sí se rechaza (`errorNif`, CRM#1396).
   }
   if (!items.some((it) => it.descripcion.trim() && Number(it.precio_unitario) > 0)) missing.push('Al menos un concepto con precio');
 
@@ -298,7 +331,16 @@ export default function InvoiceCreatePage() {
   const simboloMoneda = (CURRENCIES.find((x) => x.code === moneda)?.symbol) || moneda;
   const totalConceptos = items.reduce((sum, it) => sum + (Number(it.cantidad) || 0) * (Number(it.precio_unitario) || 0), 0);
 
+  // Un NIF de relleno o con la letra mal no se guarda (CRM#1396, punto 2).
+  const errorNif = editId && nifOriginal !== null && limpiarNif(nif) === limpiarNif(nifOriginal)
+    ? null
+    : errorNifEscrito(nif, pais);
+
   async function generar(saltarAvisoVenta = false) {
+    if (errorNif) {
+      toast({ title: 'Revisa el NIF', description: errorNif, variant: 'destructive' });
+      return;
+    }
     // Documento nuevo para un cliente pero sin venta elegida -> se avisa primero.
     if (!saltarAvisoVenta && !editId && leadId && !assocConvId) { setAvisoVenta(true); return; }
     // Todo lo que falta, de una vez (#106): el total en euros va en la misma lista.
@@ -409,10 +451,13 @@ export default function InvoiceCreatePage() {
   // Modo edición: cargar el borrador y precargar todos los campos del formulario.
   useEffect(() => {
     if (!editId) return;
+    setCargaEdit('cargando');
     invoicesApi.getOne(Number(editId)).then((res) => {
-      if (!res.success || !res.data) return;
+      if (!res.success || !res.data) { setCargaEdit('fallo'); return; }
+      setCargaEdit('ok');
       const f = res.data as import('../api/invoices.api').Invoice;
       setEditEstado(f.estado || null);
+      setEditPropio({ numero: f.numero ?? null, codigo: f.codigo ?? null });
       // Diego, 19/11/2026: el admin corrige también una emitida (la ruta exige su permiso).
       setEditEmitida(false);
         const d10 = (v?: string | null) => (v ? String(v).slice(0, 10) : '');
@@ -420,11 +465,14 @@ export default function InvoiceCreatePage() {
         setFechaPago(d10(f.fecha_pago));
         setFechasIniciales({ emision: d10(f.fecha_emision), pago: d10(f.fecha_pago) });
         setMargenFecha(f.margen_fecha ?? null);
+        setHuecosSerie(f.huecos_serie ?? []);
+        setNumeroEditado(f.numero ?? null);
       setDocTipo(f.tipo === 'proforma' ? 'proforma' : 'factura');
       const noVal = (v?: string | null) => !v || v === '—';
       setTipo(f.cliente_tipo === 'empresa' ? 'empresa' : 'persona');
       setNombre(f.cliente_nombre === '(por completar)' ? '' : (f.cliente_nombre || ''));
       setNif(noVal(f.cliente_nif) ? '' : (f.cliente_nif || ''));
+      setNifOriginal(noVal(f.cliente_nif) ? '' : (f.cliente_nif || ''));
       setDireccion(noVal(f.cliente_direccion) ? '' : (f.cliente_direccion || ''));
       setCiudad(noVal(f.cliente_ciudad) ? '' : (f.cliente_ciudad || ''));
       setCp(noVal(f.cliente_cp) ? '' : (f.cliente_cp || ''));
@@ -457,9 +505,9 @@ export default function InvoiceCreatePage() {
       if (f.issuer_id) setIssuerId(f.issuer_id);
       if (f.project_id) setProjectId(f.project_id);
       setRegimenAuto(false); // en edición no pisar el IVA con el motor automático
-    }).catch(() => {});
+    }).catch((e: unknown) => setCargaEdit((e as { status?: number })?.status === 404 ? 'no-existe' : 'fallo'));
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [editId]);
+  }, [editId, intentoEdit]);
 
   // Cargar facturas rectificables de la sociedad emisora (normales, ya emitidas).
   useEffect(() => {
@@ -558,6 +606,30 @@ export default function InvoiceCreatePage() {
         )}
       />
 
+      {editId && cargaEdit !== 'ok' && (
+        <div role={cargaEdit === 'cargando' ? 'status' : 'alert'} className="rounded-lg border border-border bg-card p-6 text-center text-sm">
+          {cargaEdit === 'cargando' && <p className="text-muted-foreground">Cargando la factura…</p>}
+          {cargaEdit === 'no-existe' && (
+            <>
+              <p className="font-semibold">Esta factura no existe o ya no está.</p>
+              <Link to={`${invBase}/facturas`} className="mt-3 inline-flex min-h-9 items-center gap-1.5 rounded-md border border-border bg-card px-3 font-semibold hover:bg-muted">
+                <ArrowLeft size={14} weight="bold" /> Volver a Facturas
+              </Link>
+            </>
+          )}
+          {cargaEdit === 'fallo' && (
+            <>
+              <p className="font-semibold">No se ha podido cargar la factura.</p>
+              <p className="mt-1 text-muted-foreground">No se ha cambiado nada. Prueba otra vez en un momento.</p>
+              <button type="button" onClick={() => setIntentoEdit((n) => n + 1)} className="mt-3 inline-flex min-h-9 items-center rounded-md border border-border bg-card px-3 font-semibold hover:bg-muted">
+                Reintentar
+              </button>
+            </>
+          )}
+        </div>
+      )}
+
+      {(!editId || cargaEdit === 'ok') && (<>
       {editEmitida && (
         <div role="alert" className="rounded-lg border border-warning/30 bg-warning-soft p-3 text-sm text-warning-soft-foreground">
           <b>Esta factura ya está emitida: no se puede cambiar.</b> Ni el importe, ni el número, ni el cliente,
@@ -569,13 +641,13 @@ export default function InvoiceCreatePage() {
       {/* Tipo de documento: factura fiscal vs proforma (presupuesto).
           En EDICIÓN el tipo es FIJO (no se puede convertir una factura emitida en
           proforma al editarla); solo se muestra como etiqueta. */}
-      <div className="inline-flex flex-wrap rounded-lg border border-border bg-muted/30 p-1 text-sm font-semibold">
+      <div role="group" aria-label="Tipo de documento" className="inline-flex flex-wrap rounded-lg border border-border bg-muted/30 p-1 text-sm font-semibold">
         {editId ? (
           <span className="px-4 h-8 inline-flex items-center rounded-md bg-primary text-primary-foreground shadow">
             {esProforma ? 'Proforma' : esRect ? 'Abono' : 'Factura'}
           </span>
         ) : ([['factura', 'Factura'], ['proforma', 'Proforma'], ['rectificativa', 'Abono']] as const).map(([k, label]) => (
-          <button key={k} type="button" onClick={() => setDocTipo(k)}
+          <button key={k} type="button" onClick={() => setDocTipo(k)} aria-pressed={docTipo === k}
             className={`px-4 h-8 rounded-md transition ${docTipo === k ? 'bg-primary text-primary-foreground shadow' : 'text-muted-foreground hover:text-foreground'}`}>
             {label}
           </button>
@@ -625,11 +697,20 @@ export default function InvoiceCreatePage() {
           </Field>
 
           {/* EL NUMERO. Vacio = el siguiente libre, que es lo de siempre. Se
-              puede escribir otro para cuadrar con el Excel o rellenar un hueco;
-              si ese numero ya existe, el servidor dice QUIEN lo tiene. */}
-          {!esProforma && !esRect && (
+              puede escribir otro para rellenar un hueco (el Excel copia el del CRM, #1451);
+              si ese numero ya existe, el servidor dice QUIEN lo tiene.
+
+              #1391 · Al EDITAR: una emitida enseña SU número (vacío = lo
+              conserva); un borrador no lo enseña, porque el número se le pone
+              al emitirlo («Validar y emitir») y aquí no hacía nada. */}
+          {!esProforma && !esRect && !(editId && (!editEstado || editEstado === 'borrador')) && (() => {
+            const propio = editId && editPropio?.numero != null ? editPropio : null;
+            const cambiado = !!numeroManual && (propio
+              ? Number(numeroManual) !== Number(propio.numero)
+              : !!sugerido && Number(numeroManual) !== sugerido.siguiente);
+            return (
             <div className="mt-3">
-              <Field label="Número de factura" htmlFor="factura-numero">
+              <Field label={propio ? 'Número de esta factura' : 'Número de factura'} htmlFor="factura-numero">
                 <div className="flex flex-wrap items-center gap-2">
                   {/* El ancho, en la envoltura: `inputClass` ya trae `w-full`. */}
                   <div className="w-32">
@@ -637,21 +718,28 @@ export default function InvoiceCreatePage() {
                       id="factura-numero"
                       value={numeroManual}
                       onChange={(e) => setNumeroManual(e.target.value.replace(/[^0-9]/g, ''))}
-                      placeholder={sugerido ? String(sugerido.siguiente) : 'automático'}
+                      placeholder={propio ? String(propio.numero) : (sugerido ? String(sugerido.siguiente) : 'automático')}
                       inputMode="numeric"
                       className={`${inputClass} tabular-nums`}
                     />
                   </div>
-                  {numeroManual && sugerido && Number(numeroManual) !== sugerido.siguiente && (
+                  {cambiado && (
                     <button type="button" onClick={() => setNumeroManual('')}
                       className="h-8 px-2 rounded-md border border-border text-secundario hover:bg-muted/60">
-                      usar el siguiente
+                      {propio ? 'dejar el suyo' : 'usar el siguiente'}
                     </button>
                   )}
                 </div>
                 {/* La ayuda, debajo de la casilla y con el estilo de la de Field
                     (#106). Va aquí porque lleva el número en negrita. */}
-                {sugerido && (
+                {propio ? (
+                  <p className="mt-1 px-1 text-secundario text-muted-foreground">
+                    Esta factura es la <b className="text-foreground tabular-nums">{propio.codigo || propio.numero}</b>.
+                    {cambiado
+                      ? ' Si lo cambias, su número de ahora queda como un hueco en la serie.'
+                      : ' Déjalo vacío para que lo siga siendo.'}
+                  </p>
+                ) : sugerido && (
                   <p className="mt-1 px-1 text-secundario text-muted-foreground">
                     El siguiente disponible es <b className="text-foreground tabular-nums">{sugerido.codigo}</b>
                     {!numeroManual && ' — se usará ese si lo dejas vacío'}
@@ -665,7 +753,8 @@ export default function InvoiceCreatePage() {
                 </p>
               )}
             </div>
-          )}
+            );
+          })()}
           {fiscalMissing && !esProforma && (
             <div className={`mt-2 flex items-start gap-2 rounded-md px-3 py-2 text-xs border ${fiscalBlock ? 'bg-destructive/10 border-destructive/30 text-destructive-soft-foreground' : 'bg-warning/10 border-warning/30 text-warning-soft-foreground'}`}>
               <span className="font-bold">{fiscalBlock ? '⛔' : '⚠'}</span>
@@ -773,7 +862,7 @@ export default function InvoiceCreatePage() {
                     const pend = Number(c.importe_total) - Number(c.importe_pagado);
                     return {
                       value: c.id,
-                      label: `${c.producto_contratado} · pendiente ${pend.toFixed(2)}€${Number(c.importe_pagado) <= 0 ? ' (sin pago)' : ''}`,
+                      label: `${c.producto_contratado} · pendiente ${importe(pend)} €${Number(c.importe_pagado) <= 0 ? ' (sin pago)' : ''}`,
                     };
                   }),
                 ]}
@@ -783,7 +872,7 @@ export default function InvoiceCreatePage() {
 
           <FilaCampos>
             <CampoTexto label={tipo === 'empresa' ? 'Razón social' : 'Nombre y apellido'} value={nombre} onChange={(v) => { setNombre(v); if (v !== search) setSearch(v); }} required />
-            <CampoTexto label={tipo === 'empresa' ? 'NIF / CIF' : 'DNI / NIF'} value={nif} onChange={setNif} required />
+            <CampoTexto label={tipo === 'empresa' ? 'NIF / CIF' : 'DNI / NIF'} value={nif} onChange={setNif} error={errorNif} />
             <CampoTexto label="Dirección" value={direccion} onChange={setDireccion} full />
             <CampoTexto label="Ciudad" value={ciudad} onChange={setCiudad} />
             <CampoTexto label="Código postal" value={cp} onChange={setCp} />
@@ -806,38 +895,39 @@ export default function InvoiceCreatePage() {
 
       {/* Conceptos */}
       <div className="bg-card border border-border rounded-lg p-4 space-y-2">
-        <p className="mb-1.5 px-1 text-tabla uppercase text-muted-foreground">Conceptos</p>
+        <p className="mb-1.5 px-1 text-tabla uppercase text-muted-foreground sm:hidden">Conceptos</p>
         {/* Cabecera de columnas para que se entienda qué es cada campo. En el
             móvil sobra: cada línea va en dos filas (el concepto arriba; la
             cantidad, el precio y el subtotal debajo) y los campos dicen qué son
             (#106). */}
         <div className="hidden sm:grid grid-cols-12 gap-fila items-center px-0.5">
-          <span className="col-span-6 text-tabla uppercase text-muted-foreground">Concepto</span>
+          <span className="col-span-5 text-tabla uppercase text-muted-foreground">Concepto</span>
           <span className="col-span-2 text-tabla uppercase text-muted-foreground text-center">Cantidad</span>
           <span className="col-span-2 text-tabla uppercase text-muted-foreground text-right">Precio unit.</span>
           <span className="col-span-2 text-tabla uppercase text-muted-foreground text-right">Subtotal</span>
+          <span className="col-span-1" aria-hidden="true" />
         </div>
         {items.map((it, idx) => {
           const subtotal = (Number(it.cantidad) || 0) * (Number(it.precio_unitario) || 0);
           return (
-          <div key={idx} className="grid grid-cols-7 sm:grid-cols-12 gap-fila items-center">
-            <input autoComplete="off" value={it.descripcion} onChange={(e) => setItems(items.map((x, i) => i === idx ? { ...x, descripcion: e.target.value } : x))} placeholder="Ej: Producto/servicio: servicio académico, [programa]" aria-label={`Concepto ${idx + 1}`} className={`${inputClass} col-span-7 sm:col-span-6 min-w-0`} />
-            <input autoComplete="off" type="number" min="1" value={it.cantidad} onChange={(e) => setItems(items.map((x, i) => i === idx ? { ...x, cantidad: Number(e.target.value) } : x))} placeholder="1" aria-label={`Cantidad del concepto ${idx + 1}`} className={`${inputClass} col-span-2 min-w-0 text-center`} />
-            <div className="col-span-2 relative min-w-0">
+          <div key={idx} data-testid="fila-concepto" className="grid grid-cols-12 gap-fila items-center">
+            <input autoComplete="off" value={it.descripcion} onChange={(e) => setItems(items.map((x, i) => i === idx ? { ...x, descripcion: e.target.value } : x))} placeholder="Ej: Producto/servicio: servicio académico, [programa]" aria-label={`Concepto ${idx + 1}`} className={`${inputClass} col-span-10 sm:col-span-5 min-w-0`} />
+            <input autoComplete="off" type="number" min="1" value={it.cantidad} onChange={(e) => setItems(items.map((x, i) => i === idx ? { ...x, cantidad: Number(e.target.value) } : x))} placeholder="1" aria-label={`Cantidad del concepto ${idx + 1}`} className={`${inputClass} col-span-3 sm:col-span-2 max-sm:order-1 max-sm:px-1 min-w-0 text-center`} />
+            <div className="col-span-5 sm:col-span-2 max-sm:order-1 relative min-w-0">
               <input autoComplete="off" type="number" step="0.01" min="0" value={it.precio_unitario} onChange={(e) => setItems(items.map((x, i) => i === idx ? { ...x, precio_unitario: Number(e.target.value) } : x))} placeholder="0,00" aria-label={`Precio unitario del concepto ${idx + 1}`} className={`${inputClass} pr-6 text-right`} />
               <span className="absolute right-2 top-1/2 -translate-y-1/2 text-xs text-muted-foreground pointer-events-none">{simboloMoneda}</span>
             </div>
-            <span className="col-span-2 sm:col-span-1 text-sm text-right tabular-nums font-medium">{subtotal.toFixed(2)}&nbsp;{simboloMoneda}</span>
-            <button onClick={() => setItems(items.length > 1 ? items.filter((_, i) => i !== idx) : items)} title="Quitar línea" className="col-span-1 text-muted-foreground hover:text-destructive text-lg leading-none">×</button>
+            <span className="col-span-4 sm:col-span-2 max-sm:order-1 min-w-0 text-sm text-right tabular-nums font-medium [overflow-wrap:anywhere]">{importe(subtotal)}&nbsp;{simboloMoneda}</span>
+            <button onClick={() => setItems(items.length > 1 ? items.filter((_, i) => i !== idx) : items)} title="Quitar línea" aria-label={`Quitar el concepto ${idx + 1}`} className="col-span-2 sm:col-span-1 min-h-8 text-muted-foreground hover:text-destructive text-lg leading-none">×</button>
           </div>
           );
         })}
         {/* Total de conceptos (suma de subtotales). El IVA se aplica más abajo. */}
         <div className="flex justify-end pt-1 border-t border-border mt-1">
-          <span className="text-sm font-bold tabular-nums">Total conceptos: {items.reduce((s, it) => s + (Number(it.cantidad) || 0) * (Number(it.precio_unitario) || 0), 0).toFixed(2)} {simboloMoneda}</span>
+          <span className="text-sm font-bold tabular-nums">Total conceptos: {importe(items.reduce((s, it) => s + (Number(it.cantidad) || 0) * (Number(it.precio_unitario) || 0), 0))} {simboloMoneda}</span>
         </div>
         <div className="flex flex-wrap items-center gap-3 pt-1">
-          <button onClick={() => setItems([...items, { descripcion: '', cantidad: 1, precio_unitario: 0 }])} className="text-xs text-primary hover:underline">+ añadir concepto</button>
+          <button onClick={() => setItems([...items, { descripcion: '', cantidad: 1, precio_unitario: 0 }])} className="inline-flex min-h-8 items-center text-xs text-primary hover:underline">+ añadir concepto</button>
           {products.length > 0 && (
             <div className="flex flex-wrap items-center gap-1.5 text-secundario">
               <span className="text-muted-foreground">o añade un curso:</span>
@@ -942,7 +1032,7 @@ export default function InvoiceCreatePage() {
               <p className="px-1 text-secundario text-warning-soft-foreground">
                 Los conceptos van en <strong>{moneda}</strong> (importes manuales, sin conversión automática).
                 Indica también el total en euros: es el que cuenta para la contabilidad y los reportes.
-                En la factura saldrá <strong>{totalConceptos.toFixed(2)} {moneda} ({(Number(totalEur) || 0).toFixed(2)} €)</strong>.
+                En la factura saldrá <strong>{importe(totalConceptos)} {moneda} ({importe(totalEur)} €)</strong>.
               </p>
               <Field label="Total en euros" required htmlFor="factura-total-eur">
                 <input autoComplete="off" id="factura-total-eur" type="number" step="0.01" min="0" value={totalEur} onChange={(e) => setTotalEur(e.target.value)}
@@ -963,7 +1053,10 @@ export default function InvoiceCreatePage() {
             </FilaCampos>
           )}
           {editId && puedeFechas && (
-            <AvisoFechaEnOrden margen={margenFecha} fecha={fechaEmision} original={fechasIniciales.emision} />
+            <AvisoFechaEnOrden margen={margenFecha} fecha={fechaEmision} original={fechasIniciales.emision}
+              huecos={huecosSerie} numeroActual={Number(numeroManual) || numeroEditado}
+              onUsarHueco={esProforma || esRect ? undefined : (n) => setNumeroManual(String(n))}
+              onUsarFecha={(f) => setFechaEmision(f)} />
           )}
           <Field label="Pie de pago" htmlFor="factura-pie">
             <textarea autoComplete="off" id="factura-pie" value={piePago} onChange={(e) => setPiePago(e.target.value)} rows={2} placeholder="IBAN, vencimiento…" className={`${inputClass} h-auto py-2 resize-none`} />
@@ -1002,7 +1095,7 @@ export default function InvoiceCreatePage() {
                       className="w-full text-left p-2.5 rounded-md border border-border hover:bg-muted/50">
                       <div className="text-sm font-medium truncate">{c.producto_contratado || 'Venta'}</div>
                       <div className="text-[11px] text-muted-foreground">
-                        {Number(c.importe_total || 0).toFixed(2)} € · cobrado {Number(c.importe_pagado || 0).toFixed(2)} €
+                        {importe(c.importe_total)} € · cobrado {importe(c.importe_pagado)} €
                       </div>
                     </button>
                   ))}
@@ -1024,6 +1117,7 @@ export default function InvoiceCreatePage() {
           </div>
         </div>
       )}
+      </>)}
     </div>
   );
 }
@@ -1035,17 +1129,17 @@ function enfocarAlAparecer(el: HTMLDivElement | null) {
   el?.querySelector<HTMLButtonElement>('button')?.focus();
 }
 
-function CampoTexto({ label, value, onChange, required, full }: { label: string; value: string; onChange: (v: string) => void; required?: boolean; full?: boolean }) {
+function CampoTexto({ label, value, onChange, required, full, error }: { label: string; value: string; onChange: (v: string) => void; required?: boolean; full?: boolean; error?: string | null }) {
   // Un id propio para que la etiqueta enfoque su campo (#106).
   const id = useId();
   return (
-    <Field label={label} required={required} className={full ? 'sm:col-span-2' : undefined} htmlFor={id}>
+    <Field label={label} required={required} className={full ? 'sm:col-span-2' : undefined} htmlFor={id} error={error || undefined}>
       <input autoComplete="off"
         id={id}
         value={value}
         onChange={(e) => onChange(e.target.value)}
-        aria-invalid={required && !value ? true : undefined}
-        className={cn(inputClass, required && !value && 'border-destructive/50')}
+        aria-invalid={(required && !value) || error ? true : undefined}
+        className={cn(inputClass, ((required && !value) || error) && 'border-destructive/50')}
       />
     </Field>
   );

@@ -6,7 +6,7 @@ import PaymentDialog from './PaymentDialog';
 import RefundDialog from './RefundDialog';
 import InstallmentsDialog from './InstallmentsDialog';
 import EditConversionDialog from './EditConversionDialog';
-import { Plus, Receipt, CreditCard, Trash, WarningCircle, CheckCircle, ArrowCounterClockwise, Coins, PencilSimple, Warning } from '@phosphor-icons/react';
+import { Plus, Receipt, CreditCard, Trash, WarningCircle, CheckCircle, ArrowCounterClockwise, Coins, PencilSimple, Warning, UserMinus, X } from '@phosphor-icons/react';
 import ConfirmDialog from '@/shared/components/ui/ConfirmDialog';
 import EmptyState from '@/shared/components/ui/EmptyState';
 import InvoiceButton from '@/modules/invoices/components/InvoiceButton';
@@ -15,6 +15,8 @@ import { invoicesApi, type Invoice } from '@/modules/invoices/api/invoices.api';
 import SendInvoiceDialog from '@/modules/invoices/components/SendInvoiceDialog';
 import { formatCurrency, formatDate } from '@/shared/lib/format';
 import AccionNoPermitida from '@/shared/components/ui/AccionNoPermitida';
+import BajaAlumnoCard from '@/modules/sales/components/BajaAlumnoCard';
+import { hoyEnMadrid } from '@/shared/lib/fechas';
 import { motivoParaNoBorrar, avisoNuevo, COBRO_NO_SE_BORRA, VENTA_NO_SE_BORRA } from '../api/cobroBloqueo';
 
 // Un cobro con factura vigente no se borra (CRM#1228 + CRM#1230): la regla y el
@@ -47,6 +49,15 @@ export default function ConversionsTab({ lead, projectId, canManage, porQueNo, p
   const [refundDialogConv, setRefundDialogConv] = useState<Conversion | null>(null);
   const [installmentsDialogConv, setInstallmentsDialogConv] = useState<Conversion | null>(null);
   const [editDialogConv, setEditDialogConv] = useState<Conversion | null>(null);
+  // CRM#1455: «Dar de baja» desde la ficha del cliente, en cada compra.
+  const [bajaConv, setBajaConv] = useState<Conversion | null>(null);
+  // Escape cierra el diálogo de la baja, como el resto de capas.
+  useEffect(() => {
+    if (!bajaConv) return undefined;
+    const alPulsar = (e: KeyboardEvent) => { if (e.key === 'Escape') setBajaConv(null); };
+    window.addEventListener('keydown', alPulsar);
+    return () => window.removeEventListener('keydown', alPulsar);
+  }, [bajaConv]);
   const [pendingPayment, setPendingPayment] = useState<number | null>(null);
   const [pendingConversion, setPendingConversion] = useState<number | null>(null);
   const [deleteReason, setDeleteReason] = useState<string>('duplicada');
@@ -97,6 +108,12 @@ export default function ConversionsTab({ lead, projectId, canManage, porQueNo, p
   }
 
   useEffect(() => { load(); }, [lead?.id]);
+  // CRM#1438: un pago apuntado desde «Otros pagadores» (o asociado al añadir uno) cambia las ventas.
+  useEffect(() => {
+    const alCambiar = () => { load(); setInstallmentsReload((n) => n + 1); };
+    window.addEventListener('ventas:cambiadas', alCambiar);
+    return () => window.removeEventListener('ventas:cambiadas', alCambiar);
+  }, [lead?.id]);
 
   // Tras cargar conversiones, traemos las devoluciones de cada una (suelen ser pocas).
   useEffect(() => {
@@ -149,13 +166,18 @@ export default function ConversionsTab({ lead, projectId, canManage, porQueNo, p
     }
     try {
       await conversionsApi.remove(pendingConversion, { reason: deleteReason, motivo: deleteMotivo.trim() || null });
+      // El diálogo se cierra en cuanto contesta el servidor, no al acabar de
+      // recargar: con la lista lenta se quedaba abierto encima del aviso.
+      setPendingConversion(null);
       toast({ title: 'Conversión eliminada', description: 'Queda registro en el historial del lead' });
       await load();
     } catch (err: any) {
       if (VENTA_NO_SE_BORRA.includes(err?.data?.code)) {
         // Con facturas sin anular o comisiones pagadas no se borra (CRM#1234): el
         // servidor dice cuáles; se enseña tal cual y se recarga por si cambió.
-        toast({ title: 'No se puede eliminar esta compra', description: err.data.error, variant: 'destructive' });
+        // Dice qué facturas anular, con su número: se deja 10 s para poder leerlo.
+        setPendingConversion(null);
+        toast({ title: 'No se puede eliminar esta compra', description: err.data.error, variant: 'destructive', duration: 10000 });
         await load();
         return;
       }
@@ -253,12 +275,21 @@ export default function ConversionsTab({ lead, projectId, canManage, porQueNo, p
                     En pantallas estrechas baja debajo y salta de línea; en el
                     PC sigue a la derecha, en una línea. */}
                 <div className="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between mb-3">
-                  <div className="min-w-0">
+                  {/* CRM#1455: con «Dar de baja» la fila de botones aplastaba el nombre del
+                      curso (una palabra por línea). El título guarda un ancho mínimo y los
+                      botones bajan de línea cuando no caben. */}
+                  <div className="min-w-0 sm:flex-1 sm:min-w-[12rem]">
                     <div className="flex flex-wrap items-center gap-2 mb-1">
                       <h3 className="font-semibold">{c.producto_contratado}</h3>
                       {pagado && <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-success-soft text-success-soft-foreground"><CheckCircle size={10} weight="fill" /> Pagado</span>}
                       {vencido && <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-destructive-soft text-destructive-soft-foreground"><WarningCircle size={10} weight="fill" /> Vencido</span>}
                       {!pagado && !vencido && <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold bg-warning-soft text-warning-soft-foreground">Pendiente</span>}
+                      {c.baja_fecha && (
+                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-muted text-muted-foreground"
+                          title={`Alumno de baja desde el ${formatDate(c.baja_fecha)}`}>
+                          <UserMinus size={10} weight="bold" /> {String(c.baja_fecha).slice(0, 10) > hoyEnMadrid() ? 'Baja programada' : 'De baja'}
+                        </span>
+                      )}
                     </div>
                     <div className="text-xs text-muted-foreground">
                       {formatDate(c.fecha_conversion)} {c.metodo_pago ? `• ${c.metodo_pago}` : ''}
@@ -267,7 +298,7 @@ export default function ConversionsTab({ lead, projectId, canManage, porQueNo, p
                     </div>
                   </div>
                   {canManage && (
-                    <div className="flex flex-wrap gap-1 sm:flex-nowrap sm:flex-shrink-0">
+                    <div className="flex flex-wrap gap-1 sm:justify-end sm:max-w-[65%]">
                       {!pagado && (
                         <button
                           onClick={() => setPaymentDialogConv(c)}
@@ -306,6 +337,14 @@ export default function ConversionsTab({ lead, projectId, canManage, porQueNo, p
                       >
                         <Coins size={14} weight="bold" />
                         {c.metodo_pago === 'fraccionado' ? 'Cuotas' : 'Fraccionar'}
+                      </button>
+                      <button
+                        onClick={() => setBajaConv(c)}
+                        className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-muted text-foreground text-xs font-semibold hover:bg-muted/70"
+                        title={c.baja_fecha ? 'Ver, cambiar o deshacer la baja del alumno' : 'Dar de baja al alumno: deja el curso o no pagará más'}
+                      >
+                        <UserMinus size={14} weight="bold" />
+                        {c.baja_fecha ? 'Baja' : 'Dar de baja'}
                       </button>
                       {Number(c.importe_pagado) > 0 && (
                         <button
@@ -552,6 +591,19 @@ export default function ConversionsTab({ lead, projectId, canManage, porQueNo, p
           </div>
         </div>
       )}
+      {bajaConv && (
+        <div className="fixed inset-0 !m-0 z-[80] flex items-center justify-center p-4" onClick={() => setBajaConv(null)}>
+          <div className="fixed inset-0 bg-black/60 backdrop-blur-sm" />
+          <div role="dialog" aria-modal="true" aria-label={`Baja del alumno: ${bajaConv.producto_contratado}`}
+            className="relative w-full max-w-lg max-h-[90vh] overflow-y-auto" onClick={(e) => e.stopPropagation()}>
+            <button type="button" onClick={() => setBajaConv(null)} aria-label="Cerrar"
+              className="absolute right-2 top-2 z-10 p-1.5 rounded-md text-muted-foreground hover:bg-muted">
+              <X size={16} weight="bold" />
+            </button>
+            <BajaAlumnoCard conversionId={bajaConv.id} producto={bajaConv.producto_contratado} onCambio={() => load()} />
+          </div>
+        </div>
+      )}
       <InstallmentsDialog
         conversion={installmentsDialogConv}
         onClose={() => setInstallmentsDialogConv(null)}
@@ -596,10 +648,12 @@ function PaymentsList({ conversionId, onDelete, canManage, markInitial, refreshK
   return (
     <ul className="mt-2 space-y-1">
       {payments.map(p => (
-        <li key={p.id} className="flex items-center justify-between gap-2 bg-muted/30 rounded px-2 py-1.5">
+        // En el móvil la factura y la papelera bajan a otra línea en vez de
+        // partir la fecha en dos («04 / nov 2026») detrás del número de factura.
+        <li key={p.id} className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1 bg-muted/30 rounded px-2 py-1.5">
           <div className="min-w-0">
-            <span className="font-semibold tabular-nums">{formatCurrency(p.importe)}</span>
-            <span className="text-muted-foreground ml-2">{formatDate(p.fecha)}</span>
+            <span className="font-semibold tabular-nums whitespace-nowrap">{formatCurrency(p.importe)}</span>
+            <span className="text-muted-foreground ml-2 whitespace-nowrap">{formatDate(p.fecha)}</span>
             {p.id === initialId && (
               <span className="ml-2 inline-flex items-center rounded bg-primary/10 px-1.5 py-0.5 text-[10px] font-bold text-primary">
                 Inicial pagada
@@ -610,10 +664,13 @@ function PaymentsList({ conversionId, onDelete, canManage, markInitial, refreshK
                 Pagado por Stripe
               </span>
             )}
-            {p.cuota_numero && <span className="text-muted-foreground ml-2">· Cuota {p.cuota_numero}</span>}
-            {p.notas && <span className="text-muted-foreground ml-2">• {p.notas}</span>}
+            {p.cuota_numero && <span className="text-muted-foreground ml-2 whitespace-nowrap">· Cuota {p.cuota_numero}</span>}
+            {/* La nota que pone el CRM al cobrar una cuota es «Cuota N»: ya sale arriba. */}
+            {p.notas && !(p.cuota_numero && p.notas.trim() === `Cuota ${p.cuota_numero}`) && (
+              <span className="text-muted-foreground ml-2">• {p.notas}</span>
+            )}
           </div>
-          <div className="flex items-center gap-1.5 flex-shrink-0">
+          <div className="flex items-center gap-1.5 flex-shrink-0 ml-auto">
             {/* Factura de ESTE pago */}
             <PaymentInvoiceCell src={p} onChanged={reload} />
             {canManage && (
@@ -701,7 +758,7 @@ function PaymentInvoiceCell({ src, onChanged }: { src: FacturaSrc; onChanged: ()
           onClose={() => setEmitOpen(false)}
           onEmitted={(codigo, id) => {
             setEmitOpen(false);
-            toast({ title: '✓ Factura lista', description: codigo });
+            toast({ title: 'Factura lista', description: codigo });
             invoicesApi.openPdf(id).catch(() => {});
             onChanged();
           }}
@@ -746,16 +803,18 @@ function CuotasInline({ conversionId, canManage, refreshKey, onManage }:
           const vence = q.fecha_vencimiento ? new Date(q.fecha_vencimiento) : null;
           const vencida = !pagada && vence !== null && vence < hoy;
           return (
-            <li key={q.id} className="flex items-center justify-between gap-2 rounded px-2 py-1.5 text-xs bg-muted/30">
+            // Como el historial: en el móvil la factura baja a otra línea y la
+            // fecha no se parte («Pagada 03 / nov 2026»).
+            <li key={q.id} className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1 rounded px-2 py-1.5 text-xs bg-muted/30">
               <div className="min-w-0 flex items-center gap-2 flex-wrap">
                 <span className="inline-flex items-center justify-center min-w-[22px] h-[18px] px-1 rounded bg-primary/10 text-primary font-bold text-[10px]">#{q.numero}</span>
                 <span className="font-semibold tabular-nums">{formatCurrency(Number(pagada ? (q.importe_cobrado ?? q.importe_previsto) : q.importe_previsto))}</span>
                 {pagada ? (
-                  <span className="text-success inline-flex items-center gap-1">
+                  <span className="text-success inline-flex items-center gap-1 whitespace-nowrap">
                     <CheckCircle size={11} weight="fill" /> Pagada {formatDate(q.fecha_cobro!)}
                   </span>
                 ) : (
-                  <span className={vencida ? 'text-destructive font-medium' : 'text-muted-foreground'}>
+                  <span className={`whitespace-nowrap ${vencida ? 'text-destructive font-medium' : 'text-muted-foreground'}`}>
                     Vence {formatDate(q.fecha_vencimiento)}{vencida ? ' · vencida' : ''}
                   </span>
                 )}
@@ -765,7 +824,7 @@ function CuotasInline({ conversionId, canManage, refreshKey, onManage }:
                   </span>
                 )}
               </div>
-              <div className="flex items-center gap-1.5 flex-shrink-0">
+              <div className="flex items-center gap-1.5 flex-shrink-0 ml-auto">
                 {pagada ? (
                   <PaymentInvoiceCell src={q} onChanged={reload} />
                 ) : canManage && (

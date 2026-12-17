@@ -9,6 +9,7 @@ import { toast } from '@/shared/hooks/useToast';
 import VerRecorrido from '@/shared/components/ui/VerRecorrido';
 import { ErrorDeCarga, datosDe, mensajeDe } from '../components/EstadoDeCarga';
 import { estadoMeta, objetivoMeta, optimizacionMeta } from '../lib/textosMeta';
+import { hoyEnMadrid } from '@/shared/lib/fechas';
 
 /** Lo que se pide a la vez para el rango: cada uno puede fallar por su cuenta. */
 type Bloque = 'dashboard' | 'campaigns' | 'roi' | 'products';
@@ -80,7 +81,7 @@ export default function MetaAdsPage() {
   const [associateAdSetOpen, setAssociateAdSetOpen] = useState<MetaAdSet | null>(null);
 
   // Rango de fechas — default últimos 30 días
-  const today = new Date().toISOString().slice(0, 10);
+  const today = hoyEnMadrid();
   const def30 = new Date(Date.now() - 30 * 86400000).toISOString().slice(0, 10);
   const [dateFrom, setDateFrom] = useState(def30);
   const [dateTo, setDateTo] = useState(today);
@@ -262,14 +263,18 @@ export default function MetaAdsPage() {
           </div>
           <div className="min-w-0 flex-1">
             {accounts.length > 1 ? (
-              <div className="relative inline-block">
+              /* `max-w-full`: el desplegable mide lo que su opción más larga; en el
+                 móvil se salía de la pantalla (399 px a 375). La caja ocupa su columna
+                 (w-full, tope de 448 px) y el desplegable la llena: con inline-block
+                 seguía midiendo su opción más larga y en el PC tapaba «Ver recorrido». */
+              <div className="relative flex w-full sm:max-w-md">
                 <select
                   value={filterAccountId ?? 'all'}
                   onChange={(e) => setFilterAccountId(e.target.value === 'all' ? null : parseInt(e.target.value))}
-                  className="appearance-none h-7 pl-2 pr-6 rounded-md border border-border bg-card text-base font-bold tracking-tight max-w-md truncate cursor-pointer hover:bg-muted"
+                  className="appearance-none h-7 pl-2 pr-6 rounded-md border border-border bg-card text-base font-bold tracking-tight w-full min-w-0 truncate cursor-pointer hover:bg-muted"
                   title="Filtrar por cuenta — 'Todas' suma cross-cuentas"
                 >
-                  <option value="all">📊 Todas las cuentas ({accounts.length})</option>
+                  <option value="all">Todas las cuentas ({accounts.length})</option>
                   {accounts.map((a) => (
                     <option key={a.id} value={a.id}>
                       {a.ad_account_nombre || a.ad_account_id}

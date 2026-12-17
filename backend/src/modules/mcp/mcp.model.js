@@ -1,4 +1,5 @@
 import { query, getClient } from '../../shared/config/db.js';
+import { veTodoElCrm } from '../../shared/utils/ambito.js';
 import { registrarCambio } from '../permissions/permissions.model.js';
 import { getReceivable } from '../accounting/accounting.model.js';
 import { RIGE_HOY, formacionesSinTutor } from '../tutores/tutor.model.js';
@@ -43,18 +44,22 @@ export async function findUserById(id) {
 }
 
 /**
- * Los campus de una persona. Super admin: todos los activos. El resto: los de
+ * Los campus de una persona. Super admin: todos los activos. Con `pantalla`
+ * (una pantalla del CRM, no Claude), también soporte, con el mismo criterio que
+ * el resto del CRM (`veTodoElCrm`): sin eso se quedaba sin «Actividad
+ * comercial» ni Moodle (16/12/2026). Por el MCP, soporte sigue con lo suyo.
+ * El resto: los de
  * `user_projects` — igual que `getUserProjects` en auth, que es lo que ven en
  * el selector de proyecto. Los de prueba no entran: un curso inventado con
  * ventas falsas no es una respuesta.
  */
-export async function proyectosDeLaPersona(user, { conPruebas = false } = {}) {
+export async function proyectosDeLaPersona(user, { conPruebas = false, pantalla = false } = {}) {
   const cols = `p.id, p.nombre, p.type AS tipo, p.sociedad_emisora_id AS sociedad_id, s.razon_social AS sociedad_nombre`;
   // `conPruebas`: para una pantalla en la que se ha ELEGIDO un campus o una
   // empresa (migración 148: «un proyecto de pruebas solo se ve si lo eliges»).
   // Claude no lo pasa nunca.
   const pruebas = conPruebas ? '' : 'AND NOT COALESCE(p.es_prueba, false)';
-  if (user.role === 'superadmin') {
+  if (user.role === 'superadmin' || (pantalla && veTodoElCrm(user))) {
     const { rows } = await query(
       `SELECT ${cols}
          FROM projects p
@@ -725,6 +730,7 @@ export async function listarPagosStripe(filtros) {
                    WHEN 'auto_email' THEN 'por el correo'
                    WHEN 'auto_dedup' THEN 'por el correo (cobro ya apuntado)'
                    WHEN 'auto_suscripcion' THEN 'por la suscripción'
+                   WHEN 'auto_pagador' THEN 'por otro pagador de la ficha'
                    WHEN 'auto_compra_directa' THEN 'compra directa en la web (venta creada por el CRM)'
                    WHEN 'manual' THEN 'a mano'
                    WHEN 'manual_dedup' THEN 'a mano (cobro ya apuntado)'
