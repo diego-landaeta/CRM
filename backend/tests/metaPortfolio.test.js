@@ -190,6 +190,23 @@ describe('asignar una cuenta descubierta (#212)', () => {
     const [fila] = await q(`SELECT estado FROM meta_portfolio_discovered_accounts WHERE id = $1`, [fail.id]);
     expect(fila.estado).toBe('sin_acceso');
   });
+
+  it('si el token del portfolio no se puede descifrar, da un error claro, no un 500 crudo (Diego, 16/12)', async () => {
+    const [rota] = await q(
+      `INSERT INTO meta_business_portfolios (business_id, nombre, access_token_enc)
+       VALUES ($1, 'Portfolio con token roto', 'no-es-un-token-cifrado-valido') RETURNING id`,
+      [`${BIZ}-roto`]
+    );
+    const [d] = await q(
+      `INSERT INTO meta_portfolio_discovered_accounts (portfolio_id, ad_account_id, nombre, estado)
+       VALUES ($1, $2, $3, 'nueva') RETURNING id`,
+      [rota.id, `act_${N}9`, `${MARCA} Token Roto`]
+    );
+    await expect(service.assignDiscoveredAccount(d.id, { projectId: P, userId: ADMIN.id }))
+      .rejects.toMatchObject({ code: 'PORTFOLIO_TOKEN_INVALIDO', statusCode: 400 });
+    await q(`DELETE FROM meta_portfolio_discovered_accounts WHERE id = $1`, [d.id]);
+    await q(`DELETE FROM meta_business_portfolios WHERE id = $1`, [rota.id]);
+  });
 });
 
 describe('ignorar es definitivo (#212)', () => {
