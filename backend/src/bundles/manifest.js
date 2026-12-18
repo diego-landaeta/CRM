@@ -8,8 +8,7 @@ export const BUNDLES = {
   core: {
     label: 'Core (obligatorio)',
     description: 'Auth, users, projects. Siempre activo.',
-    modules: ['auth', 'users', 'projects', 'credentials', 'field-definitions', 'project-channels', 'permissions', 'connectors', 'webhooks-salientes', 'asignacion', 'messages', 'notifications', 'registro', 'correos', 'novedades', 'mcp', 'certifex', 'tasks', 'soporte', 'incidencias', 'moodle', 'diploma-confirmacion', 'tareas-programadas'],
-    requires: [],
+    modules: ['auth', 'users', 'projects', 'credentials', 'field-definitions', 'project-channels', 'permissions', 'connectors', 'webhooks-salientes', 'asignacion', 'messages', 'notifications', 'registro', 'correos', 'novedades', 'mcp', 'certifex', 'tasks', 'soporte', 'incidencias', 'moodle', 'diploma-confirmacion', 'tareas-programadas', 'avisos-sistema'],    requires: [],
   },
   leads: {
     label: 'Leads / Captacion',
