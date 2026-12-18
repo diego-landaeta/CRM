@@ -138,16 +138,18 @@ export default function ClientDetailPage() {
   const avance = useAvanceMoodle(id);
 
   // Dos condiciones, y hacen falta las dos: que el rol tenga el permiso, y que
-  // el cliente sea suyo. El permiso dice QUE puede hacer; ser el responsable
-  // dice SOBRE QUIEN. Un gestor sin `conversions.edit` no toca ni los propios.
+  // el cliente entre en su alcance. El permiso dice QUE puede hacer; el alcance,
+  // SOBRE QUIEN. El alcance lo decide el servidor (`puede_gestionar_venta`, con
+  // el equipo de una líder incluido: gemela de CRM-ISEIE#1225); aquí no se
+  // recalcula, para no repetir el fallo de CRM#1220 con la venta.
   const canManage = can('conversions.edit')
     && (user?.role === 'admin'
       || user?.role === 'superadmin'
-      || lead?.responsable_id === user?.id);
+      || !!lead?.puede_gestionar_venta);
   // Y si no, por qué (CRM#1341): falta el permiso, o es de otra gestora.
   const porQueNoDe = usePorQueNo();
   const porQueNoGestionar = canManage ? null
-    : (porQueNoDe('conversions.edit', 'editar ventas') || 'Es una venta de otra gestora: la gestiona ella o un admin de su campus. Si hay que cambiar algo, pídeselo.');
+    : (porQueNoDe('conversions.edit', 'editar ventas') || lead?.motivo_no_gestionar_venta || 'Es una venta de otra gestora: la gestiona ella o un admin de su campus. Si hay que cambiar algo, pídeselo.');
 
   // Token de request: evita que la respuesta lenta de un cliente anterior pise
   // los datos del cliente actual al navegar rápido entre fichas.

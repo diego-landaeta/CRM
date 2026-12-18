@@ -79,6 +79,9 @@ export interface Lead {
   /** CRM#1220: si quien pide la lista puede eliminarlo. CRM#1341: y si no, por qué. */
   puede_eliminar?: boolean;
   motivo_no_eliminar?: string;
+  /** Gemela de CRM-ISEIE#1225: si quien abre la ficha puede gestionar su venta (dar de baja, registrar un pago...), y si no, por qué. */
+  puede_gestionar_venta?: boolean;
+  motivo_no_gestionar_venta?: string;
   project_id: number;
   proyecto_nombre?: string;
   nombre: string;
