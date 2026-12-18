@@ -13,6 +13,9 @@ import { esDeLaGestora } from '../conversions/parteDeGestora.js';
 import { frenarSiPosibleDuplicada, vieneConfirmada, normalizarNif } from './posible-duplicada.js';
 import { logger } from '../../shared/utils/logger.js';
 import { hoyEnMadrid, anoEnMadrid, DIA_DE_HOY_SQL } from '../../shared/utils/diaDeMadrid.js';
+// Una proforma con número cuenta como facturado, igual que en Reportes y el
+// Dashboard: una sola definición (CRM#1324, 15/12).
+import { FACTURA_QUE_CUENTA } from '../reports/report.model.js';
 // Los datos fiscales que dio el alumno (#764): la fuente de toda factura de su venta.
 import { datosParaFacturar } from '../factura-automatica/factura-automatica.model.js';
 // La pausa de la auditoria de facturacion (#765). Apagada, no hace nada.
@@ -862,6 +865,10 @@ export async function getStats({ projectId, projectIds, issuerId, from, to, esta
                         WHERE ${FACTURA_DE(`$${idx++}`)})`);
     params.push(personas.map(Number));
   }
+  // El total de arriba deja fuera toda proforma (`tipo <> 'proforma'`); una
+  // con número sí cuenta como facturado (ver el import de arriba), así que se
+  // suma aparte, con los mismos filtros de proyecto/sociedad/fecha/persona.
+  const condsProforma = [`${FACTURA_QUE_CUENTA} AND i.tipo = 'proforma'`, ...conds.slice(1)];
   const { rows } = await query(
     `SELECT
        COUNT(*) FILTER (WHERE estado <> 'borrador')::int AS total,
@@ -870,7 +877,9 @@ export async function getStats({ projectId, projectIds, issuerId, from, to, esta
        COUNT(*) FILTER (WHERE estado = 'enviada')::int AS enviadas,
        COUNT(*) FILTER (WHERE estado = 'pagada')::int  AS pagadas,
        COUNT(*) FILTER (WHERE estado = 'cancelada')::int AS canceladas,
-       COALESCE(SUM(total) FILTER (WHERE estado <> 'borrador'),0) AS total_facturado,
+       COALESCE(SUM(total) FILTER (WHERE estado <> 'borrador'),0)
+         + (SELECT COALESCE(SUM(i.total),0) FROM invoices i
+             WHERE ${condsProforma.join(' AND ')}) AS total_facturado,
        COALESCE(SUM(total) FILTER (WHERE estado = 'pagada'),0) AS total_cobrado,
        COALESCE(SUM(iva_importe) FILTER (WHERE estado <> 'borrador'),0) AS total_iva
      FROM invoices WHERE ${conds.join(' AND ')}`,
