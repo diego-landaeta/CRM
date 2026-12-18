@@ -9,7 +9,7 @@ import { MemoryRouter, useLocation } from 'react-router-dom';
  * «Pendientes», y recargar en otra pestaña volvía a «Pendientes».
  */
 const { get } = vi.hoisted(() => ({ get: vi.fn() }));
-vi.mock('@/shared/lib/certifexPanel', () => ({ CERTIFEX_PANEL: true }));
+vi.mock('@/shared/lib/certifexPanel', () => ({ useCertifexPanel: () => true }));
 vi.mock('@/contexts/ProjectContext', () => ({ useProjectContextOpcional: () => null, useProjectContext: () => ({ activeProject: { id: 3, nombre: 'ISEIH' } }) }));
 vi.mock('@/shared/hooks/usePermission', () => ({ default: () => ({ can: () => true, tieneRol: () => true }) }));
 vi.mock('@/shared/api/client', () => ({ default: { get, post: vi.fn(), patch: vi.fn() }, API_BASE_URL: '/crm/api' }));
