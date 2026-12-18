@@ -1062,7 +1062,10 @@ const FEC_VENTA = `(SELECT i.fecha_emision FROM invoices i
     medir sin IVA basta con cambiar esta línea por `i.base_imponible`.
   · Por la fecha de EMISIÓN, sin importar cuándo se cobró ni cuándo se vendió.
   · Los abonos (rectificativas) restan: van en negativo y conservan su venta.
-  · No cuentan proformas, borradores ni anuladas.
+  · Una proforma con número cuenta igual que una normal (Diego, 19/11, CRM#1324
+    15/12): es una factura de la serie fiscal, pendiente de cobro. Si no paga,
+    se anula con su abono y entre las dos queda en cero. Sin número (borrador,
+    esperando aprobación) no cuenta: no gastó un hueco en la serie.
   · A cada gestora, su parte (`conversion_reparto`: la vendedora, o si no la
     responsable del cliente; en una venta compartida, su porcentaje).
   · Una factura que no cuelga de ninguna venta no cuenta: no tiene gestora.
@@ -1074,7 +1077,7 @@ const FEC_VENTA = `(SELECT i.fecha_emision FROM invoices i
   definición; si se cambia esta línea, cambian el informe y el Dashboard a la vez.
 */
 export const IMPORTE_FACTURADO = 'i.total';
-export const FACTURA_QUE_CUENTA = `i.tipo IN ('normal', 'rectificativa')
+export const FACTURA_QUE_CUENTA = `i.tipo IN ('normal', 'rectificativa', 'proforma')
           AND i.estado NOT IN ('cancelada', 'borrador') AND i.numero IS NOT NULL`;
 
 /*

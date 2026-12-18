@@ -24,6 +24,7 @@ import jwt from 'jsonwebtoken';
 const { default: pool } = await import('../src/shared/config/db.js');
 const { default: modulo } = await import('../src/modules/invoices/index.js');
 const { errorHandler } = await import('../src/shared/middleware/errorHandler.js');
+const { getStats } = await import('../src/modules/invoices/invoices.model.js');
 
 const app = express();
 app.use(express.json());
@@ -164,5 +165,23 @@ describe('#1324 · se borra solo por «emitida por error»', () => {
     expect(r.status).toBe(409);
     expect(r.body.code).toBe('NO_SE_PUEDE_ELIMINAR');
     expect(await factura(id)).toBeTruthy();
+  });
+});
+
+// Numero alto a propósito: va al final del archivo para no descolocar la
+// numeración secuencial de la SERIE que usan los tests de arriba (#4-7).
+describe('#1324 · con número, cuenta como facturado (Diego, 15/12): Reportes, Dashboard y Facturación, por la misma regla', () => {
+  it('proforma de 121 €: +121 en «Facturado»; su abono: vuelve a 0', async () => {
+    const antes = await getStats({ projectId: P });
+    const id = await nuevaProforma({ numero: 50 });
+
+    const conNumero = await getStats({ projectId: P });
+    expect(Number(conNumero.total_facturado) - Number(antes.total_facturado)).toBe(121);
+
+    const r = await request.post(`/api/invoices/${id}/anular`).set(como(ADMIN)).send({ motivo: 'Cliente equivocado' });
+    expect(r.status, JSON.stringify(r.body)).toBe(200);
+
+    const conAbono = await getStats({ projectId: P });
+    expect(Number(conAbono.total_facturado) - Number(antes.total_facturado)).toBe(0);
   });
 });
