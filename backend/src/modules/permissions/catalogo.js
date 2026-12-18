@@ -783,7 +783,7 @@ export const SECCIONES = [
           a('revelar', 'Revelar una clave', 'Ver el valor de una clave guardada.', SOPORTE, { requiere: ['credentials.view'] }),
         ],
       },
-{
+      {
         clave: 'documents', nombre: 'Documentos', acciones: [
           a('view', 'Ver documentos', 'Los documentos generados y descargarlos.', TODOS),
           a('create', 'Generar documentos', 'Generar, regenerar y reenviar documentos.', ADMIN_SOPORTE),

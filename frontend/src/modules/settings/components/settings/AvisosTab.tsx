@@ -29,6 +29,7 @@ function Campo({ ajuste, valor, onCambio, onQuitar }: {
   ajuste: AvisoAjuste; valor: string; onCambio: (v: string) => void; onQuitar: () => void;
 }) {
   const id = `aviso-${ajuste.clave}`;
+  const esBooleano = ajuste.tipo === 'booleano';
   const pie = ajuste.origen === 'pantalla'
     ? `Puesto en el CRM${ajuste.cambiadoPor ? ` por ${ajuste.cambiadoPor}` : ''}${ajuste.cambiadoAt ? ` el ${cuando(ajuste.cambiadoAt)}` : ''}. Sin él: ${ajuste.servidor ? `${ajuste.servidor} (del servidor)` : 'no sale nada (sin configurar)'}.`
     : ajuste.origen === 'servidor'
@@ -42,9 +43,18 @@ function Campo({ ajuste, valor, onCambio, onQuitar }: {
         <span className={`text-[10px] px-1.5 py-0.5 rounded-full font-semibold ${ajuste.origen === 'pantalla'
           ? 'bg-primary/10 text-primary' : 'bg-muted text-muted-foreground'}`}
         >{ORIGEN[ajuste.origen]}</span>
-        <input id={id} type="text" value={valor} onChange={(e) => onCambio(e.target.value)}
-          placeholder="correo@empresa.com, otro@empresa.com"
-          className="h-8 w-full sm:w-96 px-2 rounded-md border border-border bg-background text-sm" />
+        {esBooleano ? (
+          <label className="inline-flex items-center gap-2 h-8">
+            <input id={id} type="checkbox" checked={valor === 'true'}
+              onChange={(e) => onCambio(e.target.checked ? 'true' : 'false')}
+              className="h-4 w-4 rounded border-border" />
+            <span className="text-sm">{valor === 'true' ? 'Encendido' : 'Apagado'}</span>
+          </label>
+        ) : (
+          <input id={id} type="text" value={valor} onChange={(e) => onCambio(e.target.value)}
+            placeholder="correo@empresa.com, otro@empresa.com"
+            className="h-8 w-full sm:w-96 px-2 rounded-md border border-border bg-background text-sm" />
+        )}
         {ajuste.origen === 'pantalla' && (
           <button type="button" onClick={onQuitar} title="Quitarlo del CRM: vuelve a mandar el servidor"
             className="inline-flex items-center gap-1 h-8 px-2 rounded-md border border-border text-xs hover:bg-muted">

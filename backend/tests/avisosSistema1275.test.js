@@ -24,7 +24,7 @@ const { default: pool } = await import('../src/shared/config/db.js');
 const { errorHandler } = await import('../src/shared/middleware/errorHandler.js');
 const { default: avisosSistema } = await import('../src/modules/avisos-sistema/index.js');
 const ajustes = await import('../src/modules/avisos-sistema/avisos.ajustes.js');
-const { textoAviso, ponerAjustesDePantalla } = await import('../src/modules/avisos-sistema/avisos.config.js');
+const { textoAviso, avisoActivo, ponerAjustesDePantalla } = await import('../src/modules/avisos-sistema/avisos.config.js');
 const { dejaPasar } = await import('../src/shared/services/email-freno.service.js');
 
 const app = express();
@@ -128,6 +128,28 @@ describe('se valida lo que se guarda', () => {
   it('rechaza MCP_AVISO_EMAIL: no se guarda aquí', async () => {
     const r = await poner(SUPER, { MCP_AVISO_EMAIL: 'alguien@test.test' });
     expect(r.status).toBe(400);
+  });
+});
+
+describe('tipo "booleano", preparado para futuros interruptores (Diego, 16/12)', () => {
+  it('interpretar: "true"/"false" se entienden, cualquier otra cosa no', () => {
+    expect(ajustes.interpretar({ tipo: 'booleano' }, 'true')).toBe('true');
+    expect(ajustes.interpretar({ tipo: 'booleano' }, 'false')).toBe('false');
+    expect(ajustes.interpretar({ tipo: 'booleano' }, 'cualquier-cosa')).toBeUndefined();
+  });
+
+  it('avisoActivo: pantalla manda sobre el servidor, y si no hay nada, el valor de serie', () => {
+    delete process.env.UN_INTERRUPTOR_DE_PRUEBA;
+    expect(avisoActivo('UN_INTERRUPTOR_DE_PRUEBA', false)).toBe(false);
+    expect(avisoActivo('UN_INTERRUPTOR_DE_PRUEBA', true)).toBe(true);
+
+    process.env.UN_INTERRUPTOR_DE_PRUEBA = 'true';
+    expect(avisoActivo('UN_INTERRUPTOR_DE_PRUEBA', false)).toBe(true);
+
+    ponerAjustesDePantalla({ UN_INTERRUPTOR_DE_PRUEBA: 'false' });
+    expect(avisoActivo('UN_INTERRUPTOR_DE_PRUEBA', false)).toBe(false);
+
+    delete process.env.UN_INTERRUPTOR_DE_PRUEBA;
   });
 });
 

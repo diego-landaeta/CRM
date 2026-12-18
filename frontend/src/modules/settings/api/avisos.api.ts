@@ -9,7 +9,7 @@ import client from '@/shared/api/client';
 
 export interface AvisoAjuste {
   clave: string;
-  tipo: 'correos' | 'correosODominios';
+  tipo: 'correos' | 'correosODominios' | 'booleano';
   etiqueta: string;
   descripcion: string;
   valor: string;

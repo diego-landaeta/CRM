@@ -57,6 +57,9 @@ export function interpretar(ajuste, texto) {
   if (ajuste.tipo === 'correos' || ajuste.tipo === 'correosODominios') {
     return t.split(',').map((s) => s.trim()).filter(Boolean).join(', ');
   }
+  if (ajuste.tipo === 'booleano') {
+    return t === 'true' ? 'true' : t === 'false' ? 'false' : undefined;
+  }
   return undefined;
 }
 
@@ -68,6 +71,12 @@ export function validar(clave, valor) {
   const a = POR_CLAVE.get(clave);
   if (!a) throw new AppError(`«${clave}» no es un aviso del sistema.`, 400, 'AVISO_DESCONOCIDO');
   if (valor === null) return null;
+  if (a.tipo === 'booleano') {
+    if (valor !== true && valor !== false && valor !== 'true' && valor !== 'false') {
+      throw new AppError(`«${clave}» tiene que ser sí o no.`, 400, 'VALIDATION_ERROR');
+    }
+    return valor === true || valor === 'true' ? 'true' : 'false';
+  }
   const lista = String(valor ?? '').split(',').map((s) => s.trim()).filter(Boolean);
   if (a.tipo === 'correos') {
     const malo = lista.find((c) => !CORREO.test(c));

@@ -6,6 +6,6 @@ import { z } from 'zod';
 export const avisosSchema = z.object({
   cambios: z.record(
     z.enum(['SOPORTE_EMAIL', 'SUSCRIPCION_AVISO_PARA', 'EMAIL_LISTA_BLANCA']),
-    z.union([z.string().max(2000), z.null()])
+    z.union([z.string().max(2000), z.boolean(), z.null()])
   ),
 });

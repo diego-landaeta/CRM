@@ -31,3 +31,14 @@ export function textoAviso(nombre, porDefecto = '', { env = process.env } = {}) 
   const v = env[nombre];
   return v === undefined || v === '' ? porDefecto : String(v);
 }
+
+/**
+ * El sí/no de un aviso de tipo 'booleano' (avisos.ajustes.js lo guarda como
+ * texto 'true'/'false'): pantalla, `.env`/`env`, o `porDefecto`.
+ */
+export function avisoActivo(nombre, porDefecto = false, { env = process.env } = {}) {
+  const p = deLaPantalla.get(nombre);
+  if (p !== undefined && p !== '') return p === 'true';
+  const v = env[nombre];
+  return v === undefined || v === '' ? porDefecto : String(v) === 'true';
+}
