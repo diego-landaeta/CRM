@@ -66,7 +66,7 @@ import {
   // que una de sus filas, deja de ordenar y pasa a confundir.
   Flask, House, Funnel, Books, ChalkboardTeacher, Bank, Shuffle, ChartPieSlice, EnvelopeSimple, LinkSimple,
   Bell, Sliders, MoneyWavy,
-  UploadSimple,
+  UploadSimple, Desktop,
 } from '@phosphor-icons/react';
 import { linksPagoEncendidos } from '@/shared/lib/linksPago';
 import { funcionEncendida } from '@/shared/lib/funcionesDelServidor';
@@ -229,6 +229,8 @@ export function construirSecciones(certifexPanel = CERTIFEX_PANEL) {
           // la deja tocar el suyo. Estaba solo para administradores, asi que la
           // pantalla existia pero ninguna gestora podia llegar a ella.
           { label: 'Conexión', to: '/whatsapp/conexion', detail: 'Enlazar tu número', icon: QrCode, permiso: 'whatsapp.usar' },
+          // La app de Windows que manda los chats cada noche (CRM#1572): bajarla, su código y cómo va.
+          { label: 'App de escritorio', to: '/whatsapp/app-escritorio', detail: 'Tus chats, cada noche', icon: Desktop, permiso: 'whatsapp.usar' },
           // La guia, en el menu y no escondida: si hay que preguntar donde esta,
           // ya se ha perdido a quien tenia que leerla.
           { label: 'Cómo se usa', to: '/whatsapp/ayuda', detail: 'La guía, paso a paso', icon: BookOpen },

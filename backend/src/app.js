@@ -15,6 +15,7 @@ import dossiersModule from './modules/dossiers/index.js';
 import conversionsModule from './modules/conversions/index.js';
 import salesModule from './modules/sales/index.js';
 import whatsappModule from './modules/whatsapp/index.js';
+import whatsappAppModule from './modules/whatsapp-app/index.js';
 import zadarmaModule from './modules/zadarma/index.js';
 import tutoresModule from './modules/tutores/index.js';
 import consultasModule from './modules/consultas/index.js';
@@ -235,6 +236,12 @@ app.use('/api/stripe-webhook', express.raw({ type: 'application/json', limit: '2
 // Igual el de PayPal (#766): la firma se comprueba con el cuerpo tal cual llegó.
 app.use('/api/paypal-webhook', express.raw({ type: 'application/json', limit: '1mb' }));
 
+// El archivo de un mensaje que sube la app de escritorio (CRM#1572), en bruto y
+// sea del tipo que sea (un .json de un alumno no puede pasar por express.json).
+// 19 MB: por debajo de los 20 MB de Nginx, como la admisión, para que lo que no
+// quepa lo diga la app («demasiado grande») y no un 413 de Nginx.
+app.use('/api/whatsapp-app/app/adjunto', express.raw({ type: () => true, limit: '19mb' }));
+
 app.use(express.json({ limit: '5mb' }));
 app.use(express.urlencoded({ extended: true, limit: '5mb' }));  // Elementor envía form-encoded
 app.use(cookieParser());
@@ -350,6 +357,8 @@ const ALL_MODULES = [
   { name: 'conversions', mod: conversionsModule },
   { name: 'sales', mod: salesModule },
   { name: 'whatsapp', mod: whatsappModule },
+  // La app de escritorio de WhatsApp de los comerciales (CRM#1572): su clave y los chats que manda.
+  { name: 'whatsapp-app', mod: whatsappAppModule },
   // Zadarma (#137): llamar por la centralita, el registro de cada llamada y su
   // reporte. Migración 384. Apagado en cada campus sin credenciales.
   { name: 'zadarma', mod: zadarmaModule },
