@@ -61,7 +61,8 @@ let n = 0;
 const texto = (t, { fromMe = false } = {}) => ({
   key: { id: `${MARCA}-T${++n}`, remoteJid: JID, fromMe },
   message: { conversation: t }, pushName: fromMe ? 'Yo' : 'Ana Prueba',
-  messageTimestamp: Math.floor(Date.now() / 1000) - 3600,
+  // Uno por segundo: con la misma hora, el orden de dos mensajes en la base es al azar.
+  messageTimestamp: Math.floor(Date.now() / 1000) - 3600 + n,
 });
 const foto = () => ({
   key: { id: `${MARCA}-F${++n}`, remoteJid: JID, fromMe: false },
