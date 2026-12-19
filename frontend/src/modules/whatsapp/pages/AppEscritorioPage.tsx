@@ -113,7 +113,12 @@ export default function AppEscritorioPage() {
             {cuando(mia.ultimo_envio_at)}
             {mia.ultimo_envio_at && ` · ${mia.ultimo_envio_mensajes ?? 0} mensajes, ${mia.ultimo_envio_archivos ?? 0} archivos`}
           </div>
-          {mia.ultimo_error && <div className="basis-full text-destructive text-xs">{mia.ultimo_error}</div>}
+          {mia.ultimo_error && (
+            <div className="basis-full text-xs">
+              <span className="font-semibold">Lo que dice la comprobación de tu app:</span>{' '}
+              <span className="text-destructive">{mia.ultimo_error}</span>
+            </div>
+          )}
         </div>
       )}
 
@@ -229,7 +234,11 @@ export default function AppEscritorioPage() {
                   {equipo.map((e) => (
                     <tr key={e.user_id} className="border-b border-border/60">
                       <td className="py-1.5 pr-2">{e.nombre}</td>
-                      <td className="py-1.5 px-2 text-xs"><Salud e={e} /></td>
+                      <td className="py-1.5 px-2 text-xs">
+                        <Salud e={e} />
+                        {/* Lo que dice el comprobador de la app (falta WhatsApp para Windows, reloj, disco…). */}
+                        {e.ultimo_error && <div className="text-[11px] text-muted-foreground max-w-[28rem]" title={e.ultimo_error}>{e.ultimo_error}</div>}
+                      </td>
                       <td className="py-1.5 px-2 text-xs">{e.numero ? `+${e.numero}` : '—'}</td>
                       <td className="py-1.5 px-2 text-xs">{cuando(e.ultimo_envio_at)}</td>
                       <td className="py-1.5 px-2 text-right tabular-nums">{e.ultimo_envio_mensajes ?? '—'}</td>
