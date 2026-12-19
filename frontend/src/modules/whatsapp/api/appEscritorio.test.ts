@@ -21,11 +21,12 @@ describe('el código de la app de escritorio', () => {
 describe('cómo va la app de alguien', () => {
   const ahora = new Date('2026-12-20T10:00:00Z');
   const base = { prefijo: 'wap_abcdef', vinculada: true, ultimo_latido_at: '2026-12-20T09:30:00Z', ultimo_envio_at: '2026-12-19T23:51:00Z' };
-  it('al día, atrasada, callada, sin vincular y sin app', () => {
+  it('al día, atrasada, callada, sin vincular, pendiente y sin app', () => {
     expect(saludDe(base, ahora)).toBe('al_dia');
     expect(saludDe({ ...base, ultimo_envio_at: '2026-12-18T10:00:00Z' }, ahora)).toBe('atrasada');
     expect(saludDe({ ...base, ultimo_envio_at: null, ultimo_latido_at: '2026-12-17T10:00:00Z' }, ahora)).toBe('callada');
     expect(saludDe({ ...base, vinculada: false }, ahora)).toBe('sin_vincular');
     expect(saludDe({ ...base, prefijo: null }, ahora)).toBe('sin_app');
+    expect(saludDe({ ...base, ultimo_latido_at: null, ultimo_envio_at: null }, ahora)).toBe('pendiente');
   });
 });

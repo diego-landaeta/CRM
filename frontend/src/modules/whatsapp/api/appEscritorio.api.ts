@@ -50,10 +50,12 @@ export function formarCodigoApp(urlApi: string, clave: string): string {
 }
 
 /** Cómo está la app de alguien, en una palabra para la tabla y la tarjeta. */
-export type SaludApp = 'sin_app' | 'sin_vincular' | 'al_dia' | 'atrasada' | 'callada';
+export type SaludApp = 'sin_app' | 'pendiente' | 'sin_vincular' | 'al_dia' | 'atrasada' | 'callada';
 
 export function saludDe(e: Pick<EstadoAppEscritorio, 'prefijo' | 'vinculada' | 'ultimo_envio_at' | 'ultimo_latido_at'>, ahora = new Date()): SaludApp {
-  if (!e.prefijo || !e.ultimo_latido_at) return 'sin_app';
+  if (!e.prefijo) return 'sin_app';
+  // Código generado, pero la app aún no ha llamado al CRM.
+  if (!e.ultimo_latido_at) return 'pendiente';
   if (!e.vinculada) return 'sin_vincular';
   const horas = (iso: string | null) => (iso ? (ahora.getTime() - new Date(iso).getTime()) / 3_600_000 : Infinity);
   // Manda cada noche: más de un día y medio sin envío es que algo falla.
