@@ -33,6 +33,7 @@ import DatosFiscalesVenta, { DATOS_FISCALES_VACIOS, aDatosFiscales, deLaFicha as
 import { useModoPorEnviar } from '@/modules/factura-automatica/hooks/useFacturaAutomatica';
 import { useFacturaAutomaticaActiva } from '@/modules/factura-automatica/hooks/useFacturaAutomatica';
 import { NUMERO_LO_DA_EL_CRM } from '@/modules/invoices/lib/numeroLoDaElCrm';
+import { primeraCuotaPorDefecto } from '../lib/primeraCuota';
 
 const FiscalDataDialog = lazy(() => import('@/modules/invoices/components/FiscalDataDialog'));
 const EmitirBorradorDialog = lazy(() => import('@/modules/invoices/components/EmitirBorradorDialog'));
@@ -229,6 +230,9 @@ function FormularioConversion({ open, onClose, lead, projectId, onCreated, produ
   const [metodoInicial, setMetodoInicial] = useState<MetodoPago>('tarjeta');
   const [numCuotas, setNumCuotas] = useState(3);
   const [fechaPrimeraCuota, setFechaPrimeraCuota] = useState<string>(hoyEnMadrid());
+  // Si la gestora cambió la fecha a mano, ya no se propone otra (CRM#1570).
+  const [primeraTocada, setPrimeraTocada] = useState(false);
+  useEffect(() => { if (open) setPrimeraTocada(false); }, [open]);
   const [installments, setInstallments] = useState<Installment[]>([]);
   const [installmentsDirty, setInstallmentsDirty] = useState(false);
 
@@ -425,6 +429,15 @@ function FormularioConversion({ open, onClose, lead, projectId, onCreated, produ
   const pendienteFrac = Math.max(0, Number((calc.total - pagadoInicial).toFixed(2)));
   // La inicial que se cobra con link: cuota 1, hoy; el resto, en las cuotas.
   const inicialLink = inicialConLink ? Math.max(0, Number(Number(form.importe_pagado || 0).toFixed(2))) : 0;
+
+  // Con pago inicial, ese pago es el de este mes: la primera cuota del resto va
+  // al mes siguiente (CRM#1570). Antes se proponía hoy y el plan quedaba un mes
+  // adelantado respecto a los cobros de Stripe.
+  const hayPagoInicialEnPlan = pagadoInicial > 0 || inicialLink > 0;
+  useEffect(() => {
+    if (primeraTocada) return;
+    setFechaPrimeraCuota(primeraCuotaPorDefecto(hoyEnMadrid(), hayPagoInicialEnPlan, form.fecha_conversion));
+  }, [primeraTocada, hayPagoInicialEnPlan, form.fecha_conversion]);
 
   // Recalcular cuotas si: estoy en fraccionado, las cuotas NO han sido editadas a mano.
   // Se reparte el PENDIENTE neto (total − pago inicial). Las cuotas deben sumar el
@@ -1502,12 +1515,14 @@ function FormularioConversion({ open, onClose, lead, projectId, onCreated, produ
                     />
                   </Field>
                   <Field label={inicialLink > 0 ? 'Fecha de la cuota 2' : 'Fecha primera cuota'} htmlFor="venta-primera-cuota"
-                    hint="Las siguientes, el mismo día de cada mes (p. ej. el 25). Cada fecha se puede cambiar abajo.">
+                    hint={hayPagoInicialEnPlan
+                      ? 'Con pago inicial, se propone un mes después de la venta: el pago inicial es el de este mes. Las siguientes, el mismo día de cada mes. Cada fecha se puede cambiar abajo.'
+                      : 'Las siguientes, el mismo día de cada mes (p. ej. el 25). Cada fecha se puede cambiar abajo.'}>
                     <input
                       id="venta-primera-cuota"
                       type="date"
                       value={fechaPrimeraCuota}
-                      onChange={e => { setFechaPrimeraCuota(e.target.value); setInstallmentsDirty(false); }}
+                      onChange={e => { setFechaPrimeraCuota(e.target.value); setPrimeraTocada(true); setInstallmentsDirty(false); }}
                       className={inputClass}
                     />
                   </Field>
