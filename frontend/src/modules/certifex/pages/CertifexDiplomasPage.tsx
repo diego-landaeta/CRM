@@ -15,7 +15,7 @@ import PromptDialog from '@/shared/components/ui/PromptDialog';
 import Select from '@/shared/components/ui/Select';
 import SearchableSelect from '@/shared/components/ui/SearchableSelect';
 import Portal from '@/shared/components/ui/portal';
-import { Button } from '@/shared/components/ui/button';
+import { Button, buttonVariants } from '@/shared/components/ui/button';
 import { cn } from '@/shared/lib/utils';
 import { copyToClipboard } from '@/shared/lib/clipboard';
 import { runExport, type ExportColumn } from '@/shared/lib/export';
@@ -3176,7 +3176,7 @@ export function DialogoEditar({ c, alCerrar, alGuardar, alCambiarFirma, puedeSin
           <div className="flex flex-wrap items-center justify-end gap-2 border-t border-border bg-muted/20 p-4">
             <span className="mr-auto text-xs text-muted-foreground">No se avisa al alumno. Queda a tu nombre.</span>
             <button type="button" onClick={intentarCerrar} disabled={guardando} className="inline-flex h-9 items-center rounded-md border border-border bg-card px-4 text-sm font-medium hover:bg-muted">Cancelar</button>
-            <button type="submit" disabled={!listo} className="inline-flex h-9 items-center rounded-md bg-primary px-4 text-sm font-semibold text-primary-foreground hover:bg-primary/90 disabled:opacity-50">
+            <button type="submit" disabled={!listo} className={buttonVariants()}>
               {guardando ? 'Guardando…' : 'Guardar'}
             </button>
           </div>
@@ -3276,7 +3276,7 @@ export function DialogoCorregir({ d, campo = 'alumno_nombre', ocupado, error, al
           </div>
           <div className="flex justify-end gap-2 border-t border-border bg-muted/20 p-4">
             <button type="button" onClick={alCancelar} disabled={ocupado} className="inline-flex h-9 items-center rounded-md border border-border bg-card px-4 text-sm font-medium hover:bg-muted">Cancelar</button>
-            <button type="submit" disabled={!listo} className="inline-flex h-9 items-center rounded-md bg-primary px-4 text-sm font-semibold text-primary-foreground hover:bg-primary/90 disabled:opacity-50">
+            <button type="submit" disabled={!listo} className={buttonVariants()}>
               {ocupado ? 'Procesando…' : 'Corregir'}
             </button>
           </div>

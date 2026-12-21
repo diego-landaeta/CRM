@@ -11,6 +11,7 @@ import { POR_DEFECTO_WIDGET } from '../lib/porDefecto';
 import PulsacionesDelBoton from '../components/PulsacionesDelBoton';
 // El recorrido guiado de la pantalla (#941, tanda H).
 import VerRecorrido from '@/shared/components/ui/VerRecorrido';
+import { buttonVariants } from '@/shared/components/ui/button';
 
 type OtroIdioma = Exclude<IdiomaWidget, 'es'>;
 
@@ -282,7 +283,7 @@ export default function WhatsappWidgetPage() {
         </div>
 
         <button onClick={saveConfig} disabled={saving}
-          className="inline-flex items-center gap-1.5 h-9 px-3 rounded-md bg-primary text-primary-foreground text-sm font-semibold hover:bg-primary/90 disabled:opacity-50">
+          className={buttonVariants()}>
           <FloppyDisk size={14} weight="bold" /> {saving ? 'Guardando…' : 'Guardar configuración'}
         </button>
       </div>

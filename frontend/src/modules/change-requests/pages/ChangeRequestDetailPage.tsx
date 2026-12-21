@@ -5,6 +5,7 @@ import { ArrowLeft, PaperPlaneTilt, FloppyDisk, FilePdf, Trash, PaperclipHorizon
 import { useAuth } from '@/contexts/AuthContext';
 import { rfcApi, RfcDetail, ESTADO_LABELS, ESTADO_COLORS } from '../api/changeRequests.api';
 import { toast } from '@/shared/hooks/useToast';
+import { buttonVariants } from '@/shared/components/ui/button';
 
 const SignaturePad = lazy(() => import('../components/SignaturePad'));
 const RfcPrintTemplate = lazy(() => import('../components/RfcPrintTemplate'));
@@ -196,7 +197,7 @@ export default function ChangeRequestDetailPage() {
         <div className="flex gap-2 flex-shrink-0">
           {hasChanges && (
             <button onClick={save} disabled={saving}
-              className="h-9 px-3 rounded-md bg-primary text-primary-foreground text-sm font-semibold hover:bg-primary/90 disabled:opacity-50 inline-flex items-center gap-1.5">
+              className={buttonVariants()}>
               <FloppyDisk size={14} weight="bold" /> {saving ? 'Guardando…' : 'Guardar cambios'}
             </button>
           )}

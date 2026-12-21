@@ -15,6 +15,7 @@ import {
 import PageHeader from '@/shared/components/ui/PageHeader';
 import PreviewFilterBar, { PreviewMetricsRow } from '../components/PreviewFilterBar';
 import { cn } from '@/shared/lib/utils';
+import { buttonVariants } from '@/shared/components/ui/button';
 
 const SORT_OPTIONS = [
   { value: 'priority', label: 'Prioridad' },
@@ -282,7 +283,7 @@ export default function GenericUiPreviewPage({ area }) {
             <button
               type="button"
               onClick={() => navigate(config.currentPath)}
-              className="h-9 inline-flex items-center gap-2 rounded-md bg-primary px-3 text-sm font-semibold text-primary-foreground hover:bg-primary/90 transition-colors"
+              className={buttonVariants()}
             >
               Vista actual
               <ArrowRight size={14} weight="bold" />

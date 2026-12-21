@@ -4,6 +4,7 @@ import { toast } from '@/shared/hooks/useToast';
 import usePermission from '@/shared/hooks/usePermission';
 import { facturaAutomaticaApi, type EnvioDeLaVenta } from '../api/facturaAutomatica.api';
 import EnvioFacturaCampos, { aEnvioFactura, envioInicial, faltaConfirmar, type EnvioEnEdicion } from './EnvioFacturaCampos';
+import { buttonVariants } from '@/shared/components/ui/button';
 
 /*
   La factura automática de UNA venta (#764, 24/11), en su ficha.
@@ -142,7 +143,7 @@ export default function FacturaAutomaticaVentaCard({ conversionId }: { conversio
           {cambiado && (
             <div className="flex justify-end">
               <button type="button" onClick={guardar} disabled={guardando}
-                className="h-8 px-3 rounded-md bg-primary text-primary-foreground text-[12px] font-semibold disabled:opacity-50">
+                className={buttonVariants()}>
                 {guardando ? 'Guardando…' : 'Guardar'}
               </button>
             </div>

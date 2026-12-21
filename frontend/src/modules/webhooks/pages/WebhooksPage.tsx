@@ -10,6 +10,7 @@ import { toast } from '@/shared/hooks/useToast';
 import usePermission from '@/shared/hooks/usePermission';
 import WebhookCard from '../components/WebhookCard';
 import type { Webhook } from '../lib/types';
+import { buttonVariants } from '@/shared/components/ui/button';
 
 const ConfirmDialog = lazy(() => import('@/shared/components/ui/ConfirmDialog'));
 
@@ -122,7 +123,7 @@ export default function WebhooksPage() {
             onClick={createNew}
             disabled={creating}
             aria-label="Nuevo webhook"
-            className="flex items-center gap-1 h-9 px-3 sm:px-4 rounded-xl bg-primary text-primary-foreground text-sm font-bold disabled:opacity-50"
+            className={buttonVariants()}
           >
             <Plus size={14} weight="bold" /> <span className="hidden sm:inline">Nuevo webhook</span>
           </button>
@@ -140,7 +141,7 @@ export default function WebhooksPage() {
             <button
               onClick={createNew}
               disabled={creating}
-              className="flex items-center gap-1 h-9 px-4 rounded-xl bg-primary text-primary-foreground text-sm font-bold disabled:opacity-50"
+              className={buttonVariants()}
             >
               <Plus size={14} weight="bold" /> Nuevo webhook
             </button>

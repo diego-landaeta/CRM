@@ -15,6 +15,7 @@ import {
 import {
   ResponsiveContainer, LineChart, Line, BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ReferenceLine,
 } from 'recharts';
+import { buttonVariants } from '@/shared/components/ui/button';
 
 type Numeric = number | null | undefined;
 
@@ -97,7 +98,7 @@ export default function IADashboardPage() {
               </p>
               <Link
                 to="/finanzas/integraciones"
-                className="mt-4 inline-flex h-9 items-center gap-1.5 rounded-md bg-primary px-3 text-sm font-semibold text-primary-foreground hover:bg-primary/90"
+                className={buttonVariants({ className: 'mt-4' })}
               >
                 Ir a Integraciones <ArrowRight size={14} weight="bold" />
               </Link>

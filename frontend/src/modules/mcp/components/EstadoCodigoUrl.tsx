@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { CheckCircle, Clock, Copy, LockKey, LockKeyOpen, Prohibit, XCircle } from '@phosphor-icons/react';
 import { toast } from '@/shared/hooks/useToast';
 import { mcpApi, type McpCodigo, type McpConexionClaude, type McpEstadoCodigo } from '../api/mcp.api';
+import { buttonVariants } from '@/shared/components/ui/button';
 
 /**
  * El estado de una URL con el código para Claude, y cada Claude conectado con
@@ -186,7 +187,7 @@ export function FilaConexion({ conexion: c, onCambio, deOtraPersona = false }: {
             type="button"
             onClick={() => decidir('autorizar')}
             disabled={ocupado}
-            className="inline-flex h-6 items-center gap-1 rounded-md bg-primary px-2 font-bold text-primary-foreground hover:opacity-90 disabled:opacity-50"
+            className={buttonVariants({ className: 'h-6' })}
           ><CheckCircle size={12} weight="bold" /> Autorizar</button>
         )}
         <button

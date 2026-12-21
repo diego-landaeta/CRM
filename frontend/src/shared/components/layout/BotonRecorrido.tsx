@@ -282,7 +282,7 @@ export default function BotonRecorrido({ className, lateral = false, extraGenera
           data-abre={deLaPantalla.length === 1 ? 'pantalla' : deLaPantalla.length === 0 ? 'general' : 'menu'}
           className="inline-flex items-center gap-1.5 rounded-l-md px-2.5 text-[13px] font-medium hover:bg-muted"
         >
-          <Compass size={16} weight="bold" aria-hidden="true" />
+          <Compass size={16} aria-hidden="true" />
           <span className="hidden sm:inline">Recorrido</span>
         </button>
         <button
@@ -296,7 +296,7 @@ export default function BotonRecorrido({ className, lateral = false, extraGenera
           title="Elegir: el de esta pantalla o el general"
           className="inline-flex items-center rounded-r-md border-l border-border px-1.5 hover:bg-muted"
         >
-          <CaretDown size={11} weight="bold" aria-hidden="true" className={cn('transition-transform', abierto && 'rotate-180')} />
+          <CaretDown size={11} aria-hidden="true" className={cn('transition-transform', abierto && 'rotate-180')} />
         </button>
       </div>
       {abierto && menu('right-0 top-full mt-1.5')}

@@ -252,9 +252,9 @@ export default function NotificationsBell({ collapsed = false, className = '', e
           open ? 'bg-primary/10 text-primary' : 'text-muted-foreground hover:text-foreground hover:bg-secondary/60',
           collapsed && 'w-full flex justify-center',
           // Móvil (#1441): un cuadro de 32 px con borde; el toque alcanza 40 px.
-          enMovil && 'max-lg:flex max-lg:h-8 max-lg:w-8 max-lg:items-center max-lg:justify-center max-lg:rounded-[7px] max-lg:border max-lg:border-border max-lg:bg-card max-lg:p-0 max-lg:before:absolute max-lg:before:-inset-1 max-lg:before:content-[""]',
+          enMovil && 'max-lg:flex max-lg:h-8 max-lg:w-8 max-lg:items-center max-lg:justify-center max-lg:rounded-md max-lg:border max-lg:border-border max-lg:bg-card max-lg:p-0 max-lg:before:absolute max-lg:before:-inset-1 max-lg:before:content-[""]',
           // PC (#1441): al lado del buscador, el mismo cuadro de 32 px con borde.
-          enLateral && 'flex h-8 w-8 items-center justify-center rounded-[7px] border border-border bg-lienzo p-0',
+          enLateral && 'flex h-8 w-8 items-center justify-center rounded-md border border-border bg-lienzo p-0',
           className,
         )}
       >
@@ -273,7 +273,7 @@ export default function NotificationsBell({ collapsed = false, className = '', e
             role="dialog"
             aria-label="Notificaciones"
             style={{ position: 'fixed', top: pos.top, left: pos.left, width: pos.width }}
-            className="bg-card border border-border rounded-xl shadow-popover z-[60] overflow-hidden animate-in fade-in zoom-in-95 duration-150"
+            className="bg-card border border-border rounded-lg shadow-popover z-[60] overflow-hidden animate-in fade-in zoom-in-95 duration-150"
           >
             <header className="flex items-center gap-2 px-4 pb-1 pt-3">
               <h3 className="text-sm font-semibold">Avisos</h3>
@@ -324,7 +324,7 @@ export default function NotificationsBell({ collapsed = false, className = '', e
                             'grid h-7 w-7 place-items-center rounded-full bg-muted',
                             it.kind === 'overdue' || it.kind === 'urgent' ? 'text-destructive-text' : 'text-muted-foreground',
                           )}>
-                            <IconoFila size={14} />
+                            <IconoFila size={16} />
                           </span>
                           <div className="min-w-0">
                             <p className={cn('leading-snug', sinLeer ? 'font-semibold' : 'font-medium')}>{it.title}</p>

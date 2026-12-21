@@ -65,7 +65,7 @@ export default function SearchableSelect({
         aria-label={ariaLabel}
         aria-expanded={open}
         className={campo
-          ? 'flex h-8 w-full items-center gap-2 rounded-[7px] border border-border bg-card px-2.5 text-left text-[13px] focus:border-ring focus:outline-none focus:ring-2 focus:ring-ring/20'
+          ? 'flex h-8 w-full items-center gap-2 rounded-md border border-border bg-card px-2.5 text-left text-[13px] focus:border-ring focus:outline-none focus:ring-2 focus:ring-ring/20'
           : 'h-9 w-full pl-3 pr-8 rounded-md border border-border bg-muted/40 text-sm text-left flex items-center gap-2 focus:outline-none focus:border-primary focus:ring-2 focus:ring-primary/20 hover:bg-muted/60'}
       >
         <span className={`truncate flex-1 ${value ? 'text-foreground' : campo ? 'text-tenue' : 'text-muted-foreground'}`}>{selectedLabel}</span>
@@ -78,18 +78,18 @@ export default function SearchableSelect({
             className="text-muted-foreground hover:text-foreground p-0.5 -mr-1"
             aria-label="Limpiar"
           >
-            <X size={12} weight="bold" />
+            <X size={16} />
           </span>
         )}
         {campo
           ? <CaretDown size={16} className="flex-shrink-0 text-tenue" aria-hidden="true" />
-          : <CaretDown size={11} weight="bold" className="text-muted-foreground" />}
+          : <CaretDown size={11} className="text-muted-foreground" />}
       </button>
       {open && (
         <div className="absolute top-full left-0 right-0 mt-1 bg-card border border-border rounded-md shadow-popover z-40 max-h-80 overflow-hidden flex flex-col" style={{ minWidth: maxWidth }}>
           <div className="p-2 border-b border-border">
             <div className="relative">
-              <MagnifyingGlass size={12} className="absolute left-2.5 top-1/2 -translate-y-1/2 text-muted-foreground" />
+              <MagnifyingGlass size={16} className="absolute left-2.5 top-1/2 -translate-y-1/2 text-muted-foreground" />
               <input
                 ref={inputRef}
                 type="text"

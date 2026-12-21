@@ -14,6 +14,7 @@ import VerRecorrido from '@/shared/components/ui/VerRecorrido';
 import BarraDePasos from '../components/BarraDePasos';
 import ApostillaDialog from '../components/ApostillaDialog';
 import CifrasApostillas from '../components/CifrasApostillas';
+import { buttonVariants } from '@/shared/components/ui/button';
 
 /*
   Clientes › Apostillas de La Haya (CRM#1130 / CRM-ISEIE#786).
@@ -141,7 +142,7 @@ export default function ApostillasPage() {
             )}
             {puedeAsociar && (
               <button type="button" data-recorrido="apostillas-nueva" onClick={() => setNueva(nueva ? null : { projectId: '', leadId: '', formacion: '' })}
-                className="h-8 px-3 inline-flex items-center gap-1.5 rounded-md bg-primary text-primary-foreground text-[12px] font-semibold">
+                className={buttonVariants()}>
                 <Plus size={14} weight="bold" /> Nueva apostilla
               </button>
             )}
@@ -188,7 +189,7 @@ export default function ApostillasPage() {
           </div>
           <div className="flex justify-end gap-2">
             <button type="button" onClick={() => setNueva(null)} className="h-8 px-3 rounded-md border border-border text-[12px] font-semibold hover:bg-muted">Cancelar</button>
-            <button type="button" onClick={crear} className="h-8 px-3 rounded-md bg-primary text-primary-foreground text-[12px] font-semibold">Crear</button>
+            <button type="button" onClick={crear} className={buttonVariants()}>Crear</button>
           </div>
         </section>
       )}

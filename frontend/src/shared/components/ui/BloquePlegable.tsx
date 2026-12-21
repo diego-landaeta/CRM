@@ -76,7 +76,7 @@ export default function BloquePlegable({
         >
           <CaretDown
             size={11}
-            weight="bold"
+           
             className={cn('transition-transform duration-150', abierto ? '' : '-rotate-90')}
           />
           {titulo}

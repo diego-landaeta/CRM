@@ -8,6 +8,7 @@ import {
 } from '@phosphor-icons/react';
 import usePermission from '@/shared/hooks/usePermission';
 import { createTicket, personasParaReportar, TICKET_SEVERITY } from '../lib/tickets';
+import { buttonVariants } from '@/shared/components/ui/button';
 
 /** «General (sin campus)» en el desplegable de campus (CRM#1307). */
 const GENERAL = 'general';
@@ -335,7 +336,7 @@ export default function CreateTicketForm({ onSubmitted }: { onSubmitted?: () => 
       </div>
 
       <div className="pt-3 border-t border-border flex justify-end">
-        <button type="submit" disabled={enviando} className="inline-flex items-center gap-1.5 h-9 px-3 rounded-md bg-primary text-primary-foreground text-sm font-semibold hover:opacity-90 disabled:opacity-50">
+        <button type="submit" disabled={enviando} className={buttonVariants()}>
           <PaperPlaneRight size={14} weight="bold" /> {enviando ? 'Enviando…' : 'Enviar ticket'}
         </button>
       </div>

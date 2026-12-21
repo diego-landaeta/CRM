@@ -18,6 +18,7 @@ import StatusBadge, { STATUS_LABELS } from '@/shared/components/ui/StatusBadge';
 import ChannelBadge from '@/shared/components/ui/ChannelBadge';
 import PreviewFilterBar, { PreviewMetricsRow } from '../components/PreviewFilterBar';
 import { cn } from '@/shared/lib/utils';
+import { buttonVariants } from '@/shared/components/ui/button';
 
 const STATUS_FILTERS = [
   { key: '', label: 'Todos los estados' },
@@ -369,7 +370,7 @@ export default function LeadsUiPreviewPage() {
             <button
               type="button"
               onClick={() => navigate('/prospectos?new=1')}
-              className="h-9 inline-flex items-center gap-2 rounded-md bg-primary px-3 text-sm font-semibold text-primary-foreground hover:bg-primary/90 transition-colors"
+              className={buttonVariants()}
             >
               <Plus size={15} weight="bold" />
               Nuevo prospecto
@@ -599,7 +600,7 @@ export default function LeadsUiPreviewPage() {
                 <button
                   type="button"
                   onClick={() => navigate(`/prospectos/${selectedLead.id}`)}
-                  className="h-9 w-full inline-flex items-center justify-center gap-2 rounded-md bg-primary text-sm font-semibold text-primary-foreground hover:bg-primary/90 transition-colors"
+                  className={buttonVariants({ className: 'w-full' })}
                 >
                   Abrir ficha actual
                   <ArrowRight size={14} weight="bold" />

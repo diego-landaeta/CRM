@@ -60,7 +60,7 @@ export default function AccesosClave({
             title={detail}
             className="inline-flex h-7 items-center gap-1.5 rounded-md px-2 font-medium text-foreground transition-colors hover:bg-muted focus:outline-none focus:ring-2 focus:ring-ring/40"
           >
-            <Icon size={15} weight="regular" className="text-muted-foreground" aria-hidden="true" />
+            <Icon size={16} weight="regular" className="text-muted-foreground" aria-hidden="true" />
             {label}
             {typeof badge === 'number' && badge > 0 && (
               <span className="rounded-full bg-warning-soft px-1.5 text-[11px] font-bold text-warning-soft-foreground">{badge}</span>

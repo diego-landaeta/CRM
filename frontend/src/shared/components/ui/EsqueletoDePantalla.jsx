@@ -20,7 +20,7 @@ export function EsqueletoDePantalla() {
       <div className="mt-5 flex gap-2">
         {[24, 20, 28, 16].map((w, i) => <div key={i} className={`${barra} h-8`} style={{ width: `${w * 4}px` }} />)}
       </div>
-      <div className="mt-4 overflow-hidden rounded-[10px] border border-border bg-card">
+      <div className="mt-4 overflow-hidden rounded-lg border border-border bg-card">
         {Array.from({ length: 7 }).map((_, i) => (
           <div key={i} className="flex items-center gap-3 border-b border-border px-4 py-3 last:border-b-0">
             <div className="h-7 w-7 shrink-0 rounded-full bg-muted" />

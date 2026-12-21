@@ -7,6 +7,7 @@ import { apiPublicUrl } from '@/shared/lib/direccionesPublicas';
 import { toast } from '@/shared/hooks/useToast';
 import ConfirmDialog from '@/shared/components/ui/ConfirmDialog';
 import { getEstado, getExtensiones, guardarExtensiones, type ExtensionDePersona } from '../api/zadarma.api';
+import { buttonVariants } from '@/shared/components/ui/button';
 
 /**
  * Zadarma en Integraciones (#137), con el mismo trato que Stripe: la clave y el
@@ -322,7 +323,7 @@ export default function ZadarmaCard({ projectId }: { projectId: number }) {
 
         <div className="flex flex-wrap gap-2 pt-2 border-t border-border">
           <button type="button" onClick={guardar} disabled={guardando}
-            className="inline-flex items-center gap-1.5 h-9 px-3 rounded-md bg-primary text-primary-foreground text-sm font-semibold hover:bg-primary/90 disabled:opacity-50">
+            className={buttonVariants()}>
             <FloppyDisk size={14} weight="bold" aria-hidden="true" /> {guardando ? 'Guardando…' : 'Guardar'}
           </button>
           <button type="button" onClick={probar} disabled={probando || !data?.has_secret}

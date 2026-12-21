@@ -12,6 +12,7 @@ import ListenModePanel from '../components/ListenModePanel';
 import PayloadMapper from '../components/PayloadMapper';
 import EventsHistory from '../components/EventsHistory';
 import type { Webhook, WebhookDestination, WebhookFieldMapping } from '../lib/types';
+import { buttonVariants } from '@/shared/components/ui/button';
 
 const ConfirmDialog = lazy(() => import('@/shared/components/ui/ConfirmDialog'));
 
@@ -209,7 +210,7 @@ export default function WebhookDetailPage() {
               onClick={save}
               disabled={!dirty || saving}
               aria-label="Guardar"
-              className="flex items-center gap-1 h-9 px-3 rounded-lg bg-primary text-primary-foreground text-sm font-bold disabled:opacity-50"
+              className={buttonVariants()}
             >
               <FloppyDisk size={14} weight="bold" /> <span className="hidden sm:inline">{saving ? 'Guardando...' : 'Guardar'}</span>
             </button>

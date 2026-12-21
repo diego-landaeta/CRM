@@ -607,7 +607,7 @@ const BLOQUES_DEL_MENU = {
   Más: { icon: DotsThreeCircle },
   Ajustes: { icon: Gear },
   'Avisos y ayuda': { icon: Info },
-  // Los iconos de las entradas, con el trazo de la propuesta (iconosDelMenu).
+  // Los iconos de las entradas (iconosDelMenu): Phosphor en regular, como todo el CRM.
   'Hoy › Hoy': { icon: IconoHoy },
   'Hoy › WhatsApp': { icon: IconoWhatsApp },
   'Hoy › Tareas': { icon: IconoTareas },
@@ -1209,7 +1209,7 @@ export function EntradaProximamente({ label, icon: Icon, collapsed = false, comp
         !compacta && (collapsed ? 'justify-center h-9' : 'gap-2.5 px-3 py-1.5'),
       )}
     >
-      {!compacta && Icon && <Icon size={movil ? 16 : 18} weight="regular" />}
+      {!compacta && Icon && <Icon size={16} weight="regular" />}
       {!collapsed && (
         <>
           <span className="truncate">{label}</span>
@@ -1248,11 +1248,11 @@ function ExternalPanelItem({ panel, collapsed, onClick, movil = false }) {
           collapsed ? 'justify-center h-9' : 'gap-2.5 px-2.5 h-8',
         )}
       >
-        <Icon size={movil ? 16 : 18} weight="regular" className={movil ? 'text-tenue' : undefined} />
+        <Icon size={16} weight="regular" className={movil ? 'text-tenue' : undefined} />
         {!collapsed && (
           <>
             <span className="truncate">{panel.label}</span>
-            <ArrowSquareOut size={11} weight="bold" className="ml-auto text-muted-foreground/60 flex-shrink-0" />
+            <ArrowSquareOut size={11} className="ml-auto text-muted-foreground/60 flex-shrink-0" />
           </>
         )}
       </a>
@@ -1309,7 +1309,7 @@ const MOSTRAR_SUBTITULOS = false;
 // pastilla, como un número más de la fila.
 // PC (#1441): filas de 32 px, letra de 14 y peso 500; el icono, apagado. La elegida,
 // en blanco con su borde, como una hoja encima del menú. La cuenta, un número azul.
-const ITEM_PC = 'relative flex items-center rounded-[6px] text-sm font-medium transition-colors';
+const ITEM_PC = 'relative flex items-center rounded-md text-sm font-medium transition-colors';
 const ITEM_PC_ABIERTO = 'gap-[9px] px-2 h-8';
 const ITEM_PC_ON = 'bg-lienzo text-foreground shadow-sm ring-1 ring-border';
 const ITEM_PC_OFF = 'text-muted-foreground hover:bg-lienzo/70 hover:text-foreground';
@@ -1913,7 +1913,7 @@ export default function Sidebar({ onNavigate, collapsed = false, onToggleCollaps
           aria-expanded={isOpen}
           className="group flex w-full select-none items-center gap-1.5 rounded-md px-2 pb-1 pt-3.5 text-xs font-medium text-tenue transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
         >
-          <CaretDown size={12} weight="bold" className={cn('shrink-0 transition-transform duration-150', !isOpen && '-rotate-90')} />
+          <CaretDown size={16} className={cn('shrink-0 transition-transform duration-150', !isOpen && '-rotate-90')} />
           <span className="truncate">{sectionLabel}</span>
           {/* Plegado, cuántas entradas guarda: se sabe qué hay sin abrirlo. */}
           {!isOpen && <span className="ml-auto tabular-nums">{entradas.length}</span>}
@@ -2029,7 +2029,7 @@ export default function Sidebar({ onNavigate, collapsed = false, onToggleCollaps
                   aria-expanded={isOpen}
                   className="group flex w-full select-none items-center gap-1.5 rounded-md px-2 pb-1 pt-3.5 text-xs font-medium text-tenue transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                 >
-                  <CaretDown size={12} weight="bold" className={cn('shrink-0 transition-transform duration-150', !isOpen && '-rotate-90')} />
+                  <CaretDown size={16} className={cn('shrink-0 transition-transform duration-150', !isOpen && '-rotate-90')} />
                   <span className="truncate">Registros</span>
                   {!isOpen && <span className="ml-auto tabular-nums">{todas.length}</span>}
                 </button>
@@ -2212,7 +2212,7 @@ export default function Sidebar({ onNavigate, collapsed = false, onToggleCollaps
             <ProjectAvatar project={activeProject} size="sm" />
           ) : (
             <div className="w-7 h-7 rounded-md bg-foreground flex items-center justify-center text-background flex-shrink-0">
-              <Package size={14} weight="bold" />
+              <Package size={16} />
             </div>
           )
         ) : (
@@ -2226,7 +2226,7 @@ export default function Sidebar({ onNavigate, collapsed = false, onToggleCollaps
             title={collapsed ? 'Expandir (Ctrl+B)' : 'Contraer (Ctrl+B)'}
             className="hidden lg:flex w-7 h-7 rounded-md items-center justify-center text-tenue hover:bg-lienzo hover:text-foreground transition-colors flex-shrink-0"
           >
-            {collapsed ? <CaretRight size={14} weight="bold" /> : <SidebarSimple size={16} weight="regular" />}
+            {collapsed ? <CaretRight size={16} /> : <SidebarSimple size={16} weight="regular" />}
           </button>
         )}
       </div>
@@ -2239,7 +2239,7 @@ export default function Sidebar({ onNavigate, collapsed = false, onToggleCollaps
             type="button"
             data-recorrido="menu-buscar"
             onClick={() => window.dispatchEvent(new Event('crm:open-palette'))}
-            className="min-w-0 flex-1 h-8 px-[9px] rounded-[7px] border border-border bg-lienzo text-tenue hover:text-foreground transition-colors group flex items-center gap-2 text-[13px]"
+            className="min-w-0 flex-1 h-8 px-[9px] rounded-md border border-border bg-lienzo text-tenue hover:text-foreground transition-colors group flex items-center gap-2 text-[13px]"
             aria-label="Abrir buscador (Cmd+K)"
           >
             <MagnifyingGlass size={16} weight="regular" className="flex-shrink-0" />
@@ -2448,7 +2448,7 @@ export default function Sidebar({ onNavigate, collapsed = false, onToggleCollaps
                   onClick={() => setUserMenuView('main')}
                   className="w-full flex items-center gap-2 px-4 py-2 text-xs font-medium text-muted-foreground hover:text-foreground transition-colors"
                 >
-                  <CaretLeft size={12} weight="bold" /> Volver
+                  <CaretLeft size={16} /> Volver
                 </button>
                 <p className="px-4 pb-2 text-[11px] text-muted-foreground leading-relaxed">
                   Elige cuanto tiempo quedaran ocultas. Puedes restaurarlas desde aqui o desde el icono que aparecera en la esquina.
@@ -2522,7 +2522,7 @@ function UserMenuItem({ icon: Icon, label, onClick, tone = 'default' }) {
       )}
       style={{ width: 'calc(100% - 8px)' }}
     >
-      <Icon size={15} weight="regular" className="flex-shrink-0 text-muted-foreground" />
+      <Icon size={16} weight="regular" className="flex-shrink-0 text-muted-foreground" />
       <span>{label}</span>
     </button>
   );

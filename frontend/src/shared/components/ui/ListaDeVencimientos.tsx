@@ -90,7 +90,7 @@ export default function ListaDeVencimientos({
             onClick={onVerTodos}
             className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-md border border-border bg-card px-3 text-secundario font-semibold hover:bg-muted"
           >
-            {textoVerTodos} <ArrowRight size={12} weight="bold" />
+            {textoVerTodos} <ArrowRight size={16} />
           </button>
         )}
       </div>
@@ -124,7 +124,7 @@ export default function ListaDeVencimientos({
 
       {cola.length === 0 ? (
         <div className="mt-4 flex flex-1 flex-col items-center justify-center gap-2 py-6 text-center">
-          <CheckCircle size={28} weight="duotone" className="text-success" />
+          <CheckCircle size={28} className="text-success" />
           <p className="text-secundario text-muted-foreground">{textoVacio}</p>
         </div>
       ) : (

@@ -20,6 +20,7 @@ import ParaQuien from '../components/ParaQuien';
 import { lista } from '@/shared/lib/lista';
 import PanelMapeo from '../components/PanelMapeo';
 import usePermission from '@/shared/hooks/usePermission';
+import { buttonVariants } from '@/shared/components/ui/button';
 
 /**
  * Conectores (#6). Desde el 29/09 en Conexión → Conectores, no en Captación:
@@ -291,7 +292,7 @@ export default function ConnectorsPage() {
               <ArrowClockwise size={15} className={cargando ? 'animate-spin' : ''} /> Actualizar
             </button>
             <button type="button" onClick={() => setEditando(null)}
-              className="inline-flex h-8 items-center gap-1.5 rounded-md bg-primary px-3 text-xs font-bold text-primary-foreground hover:opacity-90">
+              className={buttonVariants()}>
               <Plus size={15} weight="bold" /> Nuevo conector
             </button>
           </div>
@@ -314,7 +315,7 @@ export default function ConnectorsPage() {
             description="Un conector va a buscar a otro sitio lo que ya tienes escrito allí y lo trae al CRM. Por ejemplo: los cursos de tu tienda WooCommerce pasan al catálogo sin copiarlos a mano, uno por uno."
             action={
               <button type="button" onClick={() => setEditando(null)}
-                className="inline-flex h-8 items-center gap-1.5 rounded-md bg-primary px-3 text-xs font-bold text-primary-foreground hover:opacity-90">
+                className={buttonVariants()}>
                 <Plus size={15} weight="bold" /> Crear el primero
               </button>
             }
@@ -372,7 +373,7 @@ export default function ConnectorsPage() {
                     <MagicWand size={12} /> Probar y mapear
                   </button>
                   <button type="button" onClick={() => importar(c)} disabled={importando === c.id}
-                    className="inline-flex h-7 items-center gap-1 rounded-md bg-primary px-2 text-[11px] font-bold text-primary-foreground hover:opacity-90 disabled:opacity-50">
+                    className={buttonVariants({ size: 'sm' })}>
                     <DownloadSimple size={12} /> {importando === c.id ? 'Importando…' : 'Importar'}
                   </button>
                 </div>

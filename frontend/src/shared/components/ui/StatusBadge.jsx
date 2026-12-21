@@ -90,7 +90,7 @@ export default function StatusBadge({ status, showIcon = false, className = '' }
         className,
       )}
     >
-      {showIcon && Icon && <Icon size={11} weight="bold" />}
+      {showIcon && Icon && <Icon size={11} />}
       {label}
     </span>
   );

@@ -151,7 +151,7 @@ export default function Select<T>({
           // El mismo fondo, borde y esquinas que `inputClass` (#106): al lado de una
           // casilla de texto, el desplegable salía casi blanco y más redondeado,
           // y dos campos de la misma fila no se veían iguales.
-          'w-full flex items-center rounded-[7px] border border-border bg-card text-foreground transition-colors',
+          'w-full flex items-center rounded-md border border-border bg-card text-foreground transition-colors',
           'focus:outline-none focus:ring-2 focus:ring-ring/40 focus:border-primary',
           'hover:bg-muted/40 disabled:opacity-50 disabled:cursor-not-allowed',
           triggerCls,
@@ -162,7 +162,7 @@ export default function Select<T>({
         </span>
         <CaretDown
           size={size === 'sm' ? 10 : 12}
-          weight="bold"
+         
           className={cn('text-muted-foreground transition-transform flex-shrink-0', open && 'rotate-180')}
         />
       </button>
@@ -202,7 +202,7 @@ export default function Select<T>({
                 )}
               >
                 <span className="flex-1 truncate">{opt.label}</span>
-                {isSelected && <Check size={size === 'sm' ? 10 : 12} weight="bold" className="text-primary flex-shrink-0" />}
+                {isSelected && <Check size={size === 'sm' ? 10 : 12} className="text-primary flex-shrink-0" />}
               </li>
             );
           })}

@@ -8,6 +8,7 @@ import {
   X,
 } from '@phosphor-icons/react';
 import { cn } from '@/shared/lib/utils';
+import { buttonVariants } from '@/shared/components/ui/button';
 
 const PERIOD_OPTIONS = [
   { value: '7d', label: 'Ultimos 7 dias' },
@@ -283,7 +284,7 @@ export default function PreviewFilterBar({
                 <button
                   type="button"
                   onClick={() => setOpen(false)}
-                  className="h-8 rounded-md bg-primary px-3 text-xs font-semibold text-primary-foreground hover:bg-primary/90"
+                  className={buttonVariants()}
                 >
                   Aplicar
                 </button>
@@ -335,7 +336,7 @@ export default function PreviewFilterBar({
           <button
             type="button"
             onClick={onRefresh}
-            className="h-10 inline-flex items-center gap-1.5 rounded-md bg-primary px-3 text-sm font-semibold text-primary-foreground hover:bg-primary/90 transition-colors"
+            className={buttonVariants({ size: 'lg' })}
           >
             <ArrowClockwise size={14} weight="bold" />
             Actualizar

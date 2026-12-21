@@ -5,6 +5,7 @@ import { Plus, GitMerge, MagnifyingGlass } from '@phosphor-icons/react';
 import { useAuth } from '@/contexts/AuthContext';
 import { rfcApi, RfcSummary, ESTADO_LABELS, ESTADO_COLORS } from '../api/changeRequests.api';
 import { toast } from '@/shared/hooks/useToast';
+import { buttonVariants } from '@/shared/components/ui/button';
 
 // Lista de solicitudes de cambio (RFCs). Cualquier user ve las suyas;
 // admin/PM/superadmin ven todas.
@@ -104,7 +105,7 @@ export default function ChangeRequestsPage() {
           <button
             onClick={handleCreate}
             disabled={creating}
-            className="h-10 px-4 rounded-md bg-primary text-primary-foreground text-sm font-semibold hover:bg-primary/90 disabled:opacity-50 inline-flex items-center gap-1.5 whitespace-nowrap"
+            className={buttonVariants({ size: 'lg' })}
           >
             <Plus size={14} weight="bold" /> {creating ? 'Creando…' : 'Crear'}
           </button>

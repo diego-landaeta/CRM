@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Key, ArrowsClockwise, Plugs, Warning, CheckCircle, Info, ArrowSquareOut, Copy, Eye, EyeSlash } from '@phosphor-icons/react';
 import { metaApi, MetaAccount } from '../api/metaAds.api';
 import { toast } from '@/shared/hooks/useToast';
+import { buttonVariants } from '@/shared/components/ui/button';
 
 interface Props {
   projectId: number;
@@ -129,7 +130,7 @@ function TokenSection({ account, onChanged }: { projectId: number; account: Meta
 
       <div className="flex justify-end gap-2 pt-2 border-t border-border">
         <button onClick={handleRotate} disabled={saving || !newToken}
-          className="h-9 px-4 rounded-md bg-primary text-primary-foreground text-sm font-semibold hover:bg-primary/90 disabled:opacity-50 flex items-center gap-1.5">
+          className={buttonVariants()}>
           <ArrowsClockwise size={14} weight="bold" className={saving ? 'animate-spin' : ''} />
           {saving ? 'Validando con Meta…' : 'Rotar token'}
         </button>
@@ -246,7 +247,7 @@ function AdvancedSection({ projectId, account, onDisconnect, onChanged }: { proj
             </div>
             <div className="flex justify-end">
               <button onClick={handleReconnect} disabled={saving}
-                className="h-8 px-3 rounded-md bg-primary text-primary-foreground text-xs font-semibold hover:bg-primary/90 disabled:opacity-50">
+                className={buttonVariants()}>
                 {saving ? 'Cambiando…' : 'Borrar actual y conectar nueva'}
               </button>
             </div>

@@ -8,6 +8,7 @@ import PageHeader from '@/shared/components/ui/PageHeader';
 import NombreGestora from '@/modules/users/components/NombreGestora';
 // El recorrido guiado de la pantalla (#941): señala, paso a paso, cada parte.
 import VerRecorrido from '@/shared/components/ui/VerRecorrido';
+import Segmentado from '@/shared/components/ui/Segmentado';
 import EmptyState from '@/shared/components/ui/EmptyState';
 import { useProyectosDelAmbito } from '@/shared/hooks/useAmbito';
 import SkeletonTable from '@/shared/components/ui/SkeletonTable';
@@ -151,15 +152,20 @@ export default function ReceivablePage() {
         subtitle={isGestor ? 'Tus cobros pendientes y sus vencimientos' : 'Cobros pendientes por gestora, proyecto y periodo'}
         actions={<>
           <VerRecorrido id="por-cobrar" listo={!loading} />
-          <div data-recorrido="cobrar-vista" className="inline-flex rounded-md border border-border overflow-hidden">
-            {/* Lo elegido, en gris marcado y no en azul: el azul queda para la acción principal. */}
-            <button onClick={() => setView('lista')} aria-pressed={view === 'lista'} className={`inline-flex items-center gap-1.5 h-9 px-3 text-sm font-medium ${view === 'lista' ? 'bg-muted text-foreground font-semibold' : 'bg-card text-muted-foreground hover:bg-muted'}`}>
-              <ListBullets size={14} weight="bold" /> Lista
-            </button>
-            <button onClick={verMesEnCalendario} aria-pressed={view === 'calendario'} className={`inline-flex items-center gap-1.5 h-9 px-3 text-sm font-medium border-l border-border ${view === 'calendario' ? 'bg-muted text-foreground font-semibold' : 'bg-card text-muted-foreground hover:bg-muted'}`}>
-              <CalendarBlank size={14} weight="bold" /> Calendario
-            </button>
-          </div>
+          {/* Lo elegido, en gris marcado y no en azul: el azul queda para la acción principal.
+              En el móvil, solo los iconos: la cabecera cabe en una línea (pasada 2). */}
+          <Segmentado
+            etiqueta="Vista"
+            recorrido="cobrar-vista"
+            alto="h-8"
+            soloIconoEnMovil
+            valor={view}
+            onCambiar={(k) => (k === 'lista' ? setView('lista') : verMesEnCalendario())}
+            opciones={[
+              { clave: 'lista', texto: 'Lista', icono: <ListBullets size={16} /> },
+              { clave: 'calendario', texto: 'Calendario', icono: <CalendarBlank size={16} /> },
+            ]}
+          />
         </>}
       />
 
