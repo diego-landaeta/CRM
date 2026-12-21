@@ -467,7 +467,7 @@ export const RECORRIDOS_COBROS: Record<IdRecorridoCobros, RecorridoCobros> = {
       },
       {
         donde: anclaje('ventas-tarjetas'),
-        titulo: 'Las tarjetas',
+        titulo: 'Las cifras',
         texto: '«Ventas»: las ventas nuevas de esas fechas. «Importe vendido»: lo que suman. «Cobrado de esas ventas»: lo que han pagado hasta hoy, aunque sea fuera de las fechas. No tienen por qué coincidir: una venta a plazos se cobra durante meses.',
       },
       {
@@ -483,7 +483,7 @@ export const RECORRIDOS_COBROS: Record<IdRecorridoCobros, RecorridoCobros> = {
       {
         donde: anclaje('ventas-por-proyecto'),
         titulo: 'Por proyecto',
-        texto: 'Con una empresa elegida, cada campus con sus ventas y sus cuotas facturadas. La fila «Total» es lo de las tarjetas. Pulsa un proyecto para ver solo ese.',
+        texto: 'Con una empresa elegida, cada campus con sus ventas y sus cuotas facturadas. La fila «Total» es lo de las cifras de arriba. Pulsa un proyecto para ver solo ese.',
       },
       {
         donde: anclaje('ventas-esperan-factura'),

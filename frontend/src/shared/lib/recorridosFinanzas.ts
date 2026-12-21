@@ -76,8 +76,8 @@ export const RECORRIDOS_FINANZAS: Record<IdRecorridoFinanzas, RecorridoFinanzas>
       },
       {
         donde: anclaje('dashboard-tarjetas'),
-        titulo: 'Las tarjetas',
-        texto: '«Ingresos cobrados»: lo que ha entrado. «Facturado»: las facturas emitidas. «Por cobrar» y «Vencido»: lo que deben las ventas y lo que ya pasó de fecha. «Egresos» y «Balance neto»: lo gastado y lo que queda.',
+        titulo: 'Las cifras',
+        texto: '«Ingresos cobrados»: lo que ha entrado. «Facturado (emitido)»: las facturas emitidas. «Por cobrar» y «Vencido»: lo que deben las ventas y lo que ya pasó de fecha. «Egresos» y «Balance neto»: lo gastado y lo que queda.',
       },
       {
         donde: anclaje('dashboard-evolucion'),
@@ -97,7 +97,7 @@ export const RECORRIDOS_FINANZAS: Record<IdRecorridoFinanzas, RecorridoFinanzas>
       {
         donde: anclaje('dashboard-por-cobrar'),
         titulo: 'Cuentas por cobrar',
-        texto: 'Las ventas con dinero pendiente, las que antes vencen primero; en rojo, las vencidas. Pulsa una para abrir la ficha del prospecto. «Ver todas» lleva a Cuentas por cobrar.',
+        texto: 'Las ventas con dinero pendiente, las que antes vencen primero; las vencidas, con su importe en rojo. Pulsa una para abrir la ficha del prospecto. «Ver todas» lleva a Cuentas por cobrar.',
       },
       { titulo: 'Y listo', texto: FINAL },
     ],
@@ -126,7 +126,7 @@ export const RECORRIDOS_FINANZAS: Record<IdRecorridoFinanzas, RecorridoFinanzas>
       },
       {
         donde: anclaje('ventas-tarjetas'),
-        titulo: 'Las tarjetas',
+        titulo: 'Las cifras',
         texto: 'Las ventas nuevas de esas fechas, lo que suman y lo cobrado de ellas hasta hoy. Una venta a plazos se cobra durante meses: por eso vendido y cobrado no coinciden.',
       },
       {
@@ -246,17 +246,17 @@ export const RECORRIDOS_FINANZAS: Record<IdRecorridoFinanzas, RecorridoFinanzas>
       {
         donde: anclaje('cobrar-vista'),
         titulo: 'Lista o calendario',
-        texto: 'La lista enseña los cobros pendientes uno a uno; el calendario, cuánto vence cada día del mes.',
+        texto: 'Arriba a la derecha. La lista enseña los cobros pendientes uno a uno; el calendario, cuánto vence cada día del mes.',
       },
       {
         donde: anclaje('cobrar-tarjetas'),
-        titulo: 'Las tarjetas',
+        titulo: 'Las cifras',
         texto: 'Cuántos cobros quedan y cuánto suman; y de ellos, los que ya pasaron de fecha (vencidas) y su importe.',
       },
       {
         donde: anclaje('cobrar-filtros'),
         titulo: 'Los filtros',
-        texto: 'Proyecto, gestora y fechas de vencimiento. «Este mes», «Próx. mes» y «Todas» cambian las fechas de un clic; «Solo vencidas» deja las que ya pasaron.',
+        texto: '«Solo vencidas» deja las que ya pasaron. Luego, proyecto, gestora y fechas de vencimiento: «Este mes», «Próx. mes» y «Todas» las cambian de un clic, y a la derecha van desde y hasta.',
       },
       {
         donde: anclaje('cobrar-lista'),
@@ -521,12 +521,12 @@ export const RECORRIDOS_FINANZAS: Record<IdRecorridoFinanzas, RecorridoFinanzas>
       {
         donde: anclaje('analisis-filtros'),
         titulo: 'Los filtros',
-        texto: 'Valen para las tres vistas: fechas (con atajos como «Este mes»), ventas compartidas o de una sola gestora, y una búsqueda por cliente, email o programa. «Quitar filtros» los quita todos.',
+        texto: 'Debajo de las pestañas, y valen para las tres: fechas (con atajos como «Este mes»), ventas compartidas o de una sola gestora, y una búsqueda por cliente, email o programa. «Quitar filtros» los quita todos.',
       },
       {
         donde: anclaje('analisis-vistas'),
         titulo: 'Tres vistas',
-        texto: '«Resumen», «Por asesora» y «Por cliente». Cambia aquí: los filtros se mantienen.',
+        texto: 'Las pestañas de arriba: «Resumen», «Por asesora» y «Por cliente». Cambia aquí: los filtros se mantienen.',
       },
       {
         donde: anclaje('analisis-tarjetas'),
