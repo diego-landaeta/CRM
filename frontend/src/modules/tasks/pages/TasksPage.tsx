@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useMemo, useState, type DragEvent } from 'react';
-import { useNavigate, useSearchParams } from 'react-router-dom';
+import { useSearchParams } from 'react-router-dom';
 import {
   Plus, MagnifyingGlass, ArrowsClockwise, Warning, X, SlidersHorizontal, ArrowClockwise, Compass,
-  CaretLeft, CaretRight, ChartBar, ClockCounterClockwise,
+  CaretLeft, CaretRight, ChartBar,
 } from '@phosphor-icons/react';
 import { useAuth } from '@/contexts/AuthContext';
 import { useProjectContext } from '@/contexts/ProjectContext';
@@ -94,7 +94,6 @@ export default function TasksPage() {
   const { user } = useAuth();
   const { projects, activeIssuerId, activeProject } = useProjectContext();
   const { can } = usePermission();
-  const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
 
   const yo: number = user?.id ?? 0;
@@ -141,6 +140,7 @@ export default function TasksPage() {
   const [personasVistas, setPersonasVistas] = useState<Array<{ id: number; nombre: string }>>([]);
 
   const [verCifras, setVerCifras] = useState(false);
+  const [masFiltros, setMasFiltros] = useState(false);
   const [cifrasPor, setCifrasPor] = useState<'persona' | 'area'>('persona');
   const [metricas, setMetricas] = useState<TeamMemberMetric[]>([]);
   const [metricasArea, setMetricasArea] = useState<AreaMetric[]>([]);
@@ -418,6 +418,12 @@ export default function TasksPage() {
     );
   }
 
+  // «Más filtros» (pasada 3): lo que menos se usa, plegado en una segunda fila. Se
+  // abre solo si ya hay algo puesto ahí: un filtro escondido se olvida puesto.
+  const nMasFiltros = [filtros.tipoEquipo, pestanas.length === 0 ? filtros.equipo : '', filtros.areaId, filtros.tag,
+    filtros.priority, filtros.projectId, filtros.externalProjectId].filter(Boolean).length;
+  const verMas = masFiltros || nMasFiltros > 0;
+
   const subtitulo = ver === 'mias' ? 'Lo que llevas, lo que supervisas y lo que creaste'
       : ver === 'equipo' ? 'Lo tuyo y lo de tus equipos' : 'Todo lo que puedes ver del equipo';
 
@@ -430,17 +436,9 @@ export default function TasksPage() {
         actions={(
           <div className="flex flex-wrap items-center gap-2">
             {/* Sin contador: no hay nada «por aprobar» (CRM#707).
-                Historial y Configurar, solo con su icono: el nombre ya está en las
-                pestañas de justo debajo, y con texto eran cinco botones en fila.
-                El recorrido, como en el resto del CRM: la brújula sola. */}
-            <Button variant="outline" size="icon" onClick={() => navigate('/tareas/historial')} data-recorrido="historial" aria-label="Historial de tareas" title="Historial de tareas">
-              <ClockCounterClockwise size={16} aria-hidden="true" />
-            </Button>
-            {canManage && (
-              <Button variant="outline" size="icon" onClick={() => navigate('/tareas/configurar')} data-recorrido="configurar" aria-label="Configurar tablero" title="Configurar tablero">
-                <SlidersHorizontal size={16} aria-hidden="true" />
-              </Button>
-            )}
+                Historial y Configurar ya no van aquí (pasada 3): son las pestañas de
+                justo debajo, y tenerlos dos veces eran cuatro iconos en fila. El
+                recorrido los señala en las pestañas. La brújula, como en el resto. */}
             <Button variant="outline" size="icon" onClick={() => setRecorrido(true)} title="Un recorrido por el tablero, paso a paso" aria-label="Recorrido">
               <Compass size={16} aria-hidden="true" />
             </Button>
@@ -477,7 +475,7 @@ export default function TasksPage() {
       <div className="space-y-2 border-b border-border bg-card px-4 py-3 lg:px-6" data-recorrido="filtros">
         {/* Los filtros, en una sola fila (se parte en el móvil) y combinables. */}
         <div className="flex flex-wrap items-center gap-2 max-sm:grid max-sm:grid-cols-2" role="group" aria-label="Filtros del tablero">
-          <div className="relative flex-1 min-w-44 max-sm:col-span-2">
+          <div className="relative min-w-44 flex-1 lg:max-w-sm max-sm:col-span-2">
             <MagnifyingGlass size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" />
             <input value={busqueda} onChange={(e) => setBusqueda(e.target.value)} placeholder="Buscar en título o descripción…"
               aria-label="Buscar" className={`${inputClass} pl-9`} />
@@ -492,6 +490,22 @@ export default function TasksPage() {
             disabled={soloLoSuyo}
             ariaLabel="Persona" size="sm" className="w-44 max-sm:w-full"
           />
+          {/* Pulsado, en gris marcado y no en azul lleno (pasada 1): es un filtro, no la acción. */}
+          <Button type="button" variant="outline" size="sm" className={filtros.vencidas ? 'h-8 bg-muted text-foreground font-semibold' : 'h-8'} aria-pressed={filtros.vencidas}
+            onClick={() => setFiltros((f) => ({ ...f, vencidas: !f.vencidas }))}>
+            <Warning size={16} /> Solo vencidas
+          </Button>
+          <Button type="button" variant="outline" size="sm" className={verMas ? 'h-8 bg-muted text-foreground' : 'h-8'}
+            aria-expanded={verMas} aria-controls="tareas-mas-filtros"
+            onClick={() => setMasFiltros((v) => !v)} disabled={nMasFiltros > 0}
+            title={nMasFiltros > 0 ? 'Quita esos filtros para plegarlos' : 'Equipo, área, etiqueta, prioridad, campus y proyecto propio'}>
+            <SlidersHorizontal size={16} aria-hidden="true" /> Más filtros{nMasFiltros > 0 ? ` · ${nMasFiltros}` : ''}
+          </Button>
+
+        </div>
+
+        {verMas && (
+        <div id="tareas-mas-filtros" className="flex flex-wrap items-center gap-2 max-sm:grid max-sm:grid-cols-2" role="group" aria-label="Más filtros">
           {opcionesTipo.length > 0 && (
             <span data-recorrido="equipos" className="inline-flex max-sm:w-full">
               <Select<'' | TipoEquipo>
@@ -548,14 +562,14 @@ export default function TasksPage() {
               ariaLabel="Proyecto propio" size="sm" className="w-48 max-sm:w-full"
             />
           )}
-          {/* Pulsado, en gris marcado y no en azul lleno (pasada 1): es un filtro, no la acción. */}
-          <Button type="button" variant="outline" size="sm" className={filtros.vencidas ? 'h-8 bg-muted text-foreground font-semibold' : 'h-8'} aria-pressed={filtros.vencidas}
-            onClick={() => setFiltros((f) => ({ ...f, vencidas: !f.vencidas }))}>
-            <Warning size={16} /> Solo vencidas
-          </Button>
+        </div>
+        )}
 
-          {/* El periodo: la «vista por día, semana y mes». */}
-          <div className="flex flex-wrap items-center gap-1.5 max-sm:col-span-2" data-recorrido="periodo">
+        {/* Lo que hay: el periodo y sus cuentas, y los filtros activos. */}
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-2 text-xs">
+          {/* El periodo: la «vista por día, semana y mes». En la línea de lo que se ve (pasada 3):
+              es el contexto del tablero, y así los filtros caben en una fila. */}
+          <div className="flex flex-wrap items-center gap-1.5 " data-recorrido="periodo">
             <div role="tablist" aria-label="Periodo" className="inline-flex bg-muted p-0.5 rounded-md text-xs">
               {PERIODOS.map((p) => (
                 <button key={p.value} type="button" role="tab" aria-selected={tipoPeriodo === p.value}
@@ -589,10 +603,6 @@ export default function TasksPage() {
                 className={`${inputClass} !h-8`} />
             </div>
           </div>
-        </div>
-
-        {/* Lo que hay: el periodo y sus cuentas, y los filtros activos. */}
-        <div className="flex flex-wrap items-center gap-2 text-xs">
           <p className="text-muted-foreground" aria-live="polite" data-testid="resumen-periodo">
             {cargando ? 'Cargando…' : textoDelPeriodo(tipoPeriodo, rango, tasks)}
           </p>

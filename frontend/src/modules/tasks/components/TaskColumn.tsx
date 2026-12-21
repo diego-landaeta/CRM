@@ -66,7 +66,7 @@ export function TaskColumn({
   return (
     <section
       aria-label={label}
-      className={`snap-start flex-shrink-0 w-[85vw] sm:w-[280px] flex flex-col rounded-lg transition-all ${
+      className={`snap-start flex-shrink-0 w-[85vw] sm:w-[260px] lg:w-auto lg:min-w-[220px] lg:flex-1 lg:basis-0 flex flex-col rounded-lg transition-all ${
         dropIndex !== null ? 'ring-2 ring-primary/40 bg-muted/30' : ''
       }`}
       onDragLeave={(e) => {
@@ -76,8 +76,8 @@ export function TaskColumn({
       {/* Cabecera sin teñir (pasada 2, G13): el color de la columna queda solo en el
           punto. El que llegue en `head` (los colores propios del tablero) ya no pinta
           la cabecera; separar columnas con color es adorno, no significado. */}
-      <div className="mb-2 rounded-md bg-muted/60 px-3 py-2 text-foreground">
-        <div className="flex items-center justify-between">
+      <div className="mb-2 border-b border-border px-1 pb-2 pt-1 text-foreground">
+        <div className="flex h-7 items-center justify-between">
           <div className="flex items-center gap-2">
             <span className={`w-2 h-2 rounded-full ${dot}`} aria-hidden="true" />
             <span className="text-[13px] font-semibold">{label}</span>
