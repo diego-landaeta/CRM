@@ -135,7 +135,8 @@ describe('Ficha del alumno: sin hueco muerto abajo (el rayo ya no flota, 17/12)'
       </MemoryRouter>,
     );
     const nombre = await screen.findAllByText('María Alumna');
-    const ficha = nombre[0].closest('div[class*="max-w-[1100px]"]');
+    // Pasada 2: la ficha va de borde a borde dentro de `Pantalla` (la del margen negativo).
+    const ficha = nombre[0].closest('div[class*="-mx-4"]');
     expect(ficha).not.toBeNull();
     expect(ficha.className).not.toMatch(/\bpb-24\b/);
     expect(ficha.className).not.toMatch(/\bpb-8\b/);
