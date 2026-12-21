@@ -24,12 +24,15 @@ import { RECORRIDOS_LINKS, type IdRecorridoLinks } from '@/shared/lib/recorridos
 import { RECORRIDOS_CUENTA_MOODLE, type IdRecorridoCuentaMoodle } from '@/shared/lib/recorridosCuentaMoodle';
 // Impagos y suspensiones, la pantalla y la tarjeta de la ficha (CRM#1439), en su propio fichero.
 import { RECORRIDOS_IMPAGOS, type IdRecorridoImpagos } from '@/shared/lib/recorridosImpagos';
+import { RECORRIDOS_SUBIR_CAMPUS, type IdRecorridoSubirCampus } from '@/shared/lib/recorridosSubirCampus';
 import { RECORRIDOS_APOSTILLAS, type IdRecorridoApostillas } from '@/shared/lib/recorridosApostillas';
 import { RECORRIDOS_SOPORTE, type IdRecorridoSoporte } from '@/shared/lib/recorridosSoporte';
 // Supervisión de tutores y la ficha de una formación (UX del 28/11, CRM#1266), en su propio fichero.
 import { RECORRIDOS_ACADEMICO, type IdRecorridoAcademico } from '@/shared/lib/recorridosAcademico';
 // Qué documento lleva cada cuota de la venta (CRM#1338), en su propio fichero.
 import { RECORRIDOS_CUOTAS_Y_FACTURAS, type IdRecorridoCuotasYFacturas } from '@/shared/lib/recorridosCuotasYFacturas';
+// Diplomas: revisar el temario, aprobar y emitir (CRM#1340), en su propio fichero.
+import { RECORRIDOS_DIPLOMAS, type IdRecorridoDiplomas } from '@/shared/lib/recorridosDiplomas';
 
 /**
  * LOS RECORRIDOS DE STRIPE Y DE LOS COBROS (Diego, 18/11: «deben haber tutorial
@@ -92,7 +95,9 @@ export type IdRecorridoCobros =
   | IdRecorridoAcademico
   | IdRecorridoCuotasYFacturas
   | IdRecorridoCuentaMoodle
-  | IdRecorridoImpagos;
+  | IdRecorridoDiplomas
+  | IdRecorridoImpagos
+  | IdRecorridoSubirCampus;
 
 export interface RecorridoCobros {
   id: IdRecorridoCobros;
@@ -556,7 +561,11 @@ export const RECORRIDOS_COBROS: Record<IdRecorridoCobros, RecorridoCobros> = {
   ...RECORRIDOS_CUOTAS_Y_FACTURAS,
   // ─── 14 · Cuenta de Moodle en la ficha de Usuarios (CRM#1263): `recorridosCuentaMoodle.ts` ───
   ...RECORRIDOS_CUENTA_MOODLE,
-  // ─── 15 · Impagos y suspensiones (CRM#1439): `recorridosImpagos.ts` ───
+  // ─── 15 · Diplomas: revisar el temario, aprobar y emitir (CRM#1340): `recorridosDiplomas.ts` ───
+  ...RECORRIDOS_DIPLOMAS,
+  // ─── 16 · Impagos y suspensiones (CRM#1439): `recorridosImpagos.ts` ───
   ...RECORRIDOS_IMPAGOS,
+  // ─── 16 · Subir al campus, para las tutoras redactoras (Diego, 14/12): `recorridosSubirCampus.ts` ───
+  ...RECORRIDOS_SUBIR_CAMPUS,
 };
 
