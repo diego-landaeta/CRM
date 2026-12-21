@@ -73,7 +73,8 @@ export function CifraFranja({ titulo, cifra, detalle, ayuda, tono = 'neutro', on
       {...(onClick && activo !== undefined ? { 'aria-pressed': activo } : {})}
       className={cn(
         'block min-w-0 px-4 py-3.5 text-left lg:px-6',
-        onClick && 'transition-colors hover:bg-muted/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring',
+        // Un botón centra su contenido en vertical; la cifra va arriba, como las demás.
+        onClick && 'flex flex-col justify-start transition-colors hover:bg-muted/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring',
         activo && 'bg-muted/60',
         className,
       )}
