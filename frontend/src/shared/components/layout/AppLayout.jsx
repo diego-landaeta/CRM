@@ -727,8 +727,8 @@ export default function AppLayout() {
           margen y con las esquinas de arriba redondeadas, para que las tablas no
           vayan pegadas al menú. El scroll sigue siendo el de la ventana: los menús
           flotantes y los recorridos se colocan con él. */}
-      <div className={cn('transition-[margin] duration-200 lg:px-2 lg:pt-2', collapsed ? 'lg:ml-16' : 'lg:ml-[248px]')}>
-        <div className="min-h-screen bg-lienzo lg:min-h-[calc(100vh-0.5rem)] lg:rounded-t-xl lg:border lg:border-b-0 lg:border-border lg:shadow-[0_1px_3px_rgba(0,0,0,0.04)]">
+      <div className={cn('transition-[margin] duration-200 lg:px-3 lg:pt-3', collapsed ? 'lg:ml-16' : 'lg:ml-[248px]')}>
+        <div className="min-h-screen bg-lienzo lg:min-h-[calc(100vh-0.75rem)] lg:rounded-t-xl lg:border lg:border-b-0 lg:border-border lg:shadow-[0_1px_3px_rgba(0,0,0,0.04)]">
         <Topbar />
         {/* El recorrido que se pide con «Recorrido» en la cabecera (CRM#1012). */}
         <PresentadorRecorrido />
