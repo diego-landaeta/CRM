@@ -7,10 +7,10 @@ import { useEffect, useMemo, useState } from 'react';
 import client from '@/shared/api/client';
 import { MagnifyingGlass, FileCsv } from '@phosphor-icons/react';
 import Dialogo from '@/shared/components/ui/Dialogo';
+import { formatCurrency } from '@/shared/lib/format';
 
-const fmtEur = (n) => new Intl.NumberFormat('es-ES', {
-  style: 'currency', currency: 'EUR', minimumFractionDigits: 2, maximumFractionDigits: 2,
-}).format(Number(n || 0));
+// Columna de una tabla: con dos decimales siempre, para que las cifras alineen.
+const fmtEur = formatCurrency;
 
 function fecha(d) {
   if (!d) return '—';

@@ -27,6 +27,7 @@ import { rolesDe } from '@/shared/lib/roles';
 import client from '@/shared/api/client';
 import { abrirChatCrm } from '@/shared/lib/abrirChatCrm';
 import Iniciales from '@/shared/components/ui/Iniciales';
+import { euros as importe } from '@/shared/lib/format';
 import { STATUS_LABELS, STATUS_STYLES } from '@/shared/components/ui/StatusBadge';
 import {
   MagnifyingGlass,
@@ -684,7 +685,7 @@ export default function CommandPalette() {
         })),
       });
     }
-    const euros = (n) => (n != null && n !== '' ? `${Number(n).toLocaleString('es-ES', { maximumFractionDigits: 2 })} €` : '');
+    const euros = (n) => (n != null && n !== '' ? importe(n) : '');
     const grupo = (label, filas, item) => { if (filas.length) out.push({ label, items: filas.map(item) }); };
     grupo('Ventas', otros.ventas, (v) => ({
       type: 'venta', label: `Venta ${v.id}`, icon: Receipt, to: destinoDeVenta(v), projectId: v.project_id,

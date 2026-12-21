@@ -15,10 +15,10 @@ import { GlobeHemisphereWest, ListChecks, FileCsv, Signpost, CaretRight, CaretDo
 import DetalleMetricaDialog from '@/shared/components/DetalleMetricaDialog';
 import Segmentado from '@/shared/components/ui/Segmentado';
 import { ponerAmbito } from '@/shared/lib/ambitoInforme';
+import { euros, formatCurrency } from '@/shared/lib/format';
 
-const fmtMoney = (n) => new Intl.NumberFormat('es-ES', {
-  style: 'currency', currency: 'EUR', minimumFractionDigits: 2, maximumFractionDigits: 2,
-}).format(Number(n || 0));
+// En las columnas, con dos decimales siempre (alinean); en el total, el formato común.
+const fmtMoney = formatCurrency;
 const fmtNum = (n) => new Intl.NumberFormat('es-ES').format(Number(n || 0));
 
 // Las categorías fijas del informe de canales (#48): el servidor agrupa los
@@ -181,7 +181,7 @@ export default function RankingsPanel({ from, to }) {
           className="h-8 px-2.5 rounded-md border border-border bg-background text-xs flex-1 min-w-[180px]"
         />
         <span className="text-[11px] text-muted-foreground tabular-nums">
-          {visibles.length} filas · {fmtNum(total.ventas)} ventas · {fmtMoney(total.vendido)}
+          {visibles.length} filas · {fmtNum(total.ventas)} ventas · {euros(total.vendido)}
         </span>
         <button
           type="button"

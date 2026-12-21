@@ -11,11 +11,12 @@ import {
 import { Users, Receipt, CurrencyEur, ChartLineUp, TrendUp, TrendDown } from '@phosphor-icons/react';
 import client from '@/shared/api/client';
 import { ponerAmbito } from '@/shared/lib/ambitoInforme';
+import { euros, formatCurrencyShort } from '@/shared/lib/format';
 
 const fmt = (n) => new Intl.NumberFormat('es-ES', { maximumFractionDigits: 0 }).format(Number(n || 0));
-const fmtMoney = (n) => new Intl.NumberFormat('es-ES', {
-  style: 'currency', currency: 'EUR', maximumFractionDigits: 0,
-}).format(Number(n || 0));
+// La cifra, en el formato común («1.800 €», decimales solo si los hay); el eje de la
+// gráfica, redondeado.
+const fmtMoney = euros;
 
 function Sparkline({ data, color = 'currentColor', height = 28 }) {
   const series = useMemo(() => (data || []).map((v, i) => ({ i, v: Number(v || 0) })), [data]);
@@ -128,7 +129,7 @@ export default function PanelResumen({ projectId, issuerId, projectName, from, t
       nota: 'por su fecha de entrada' },
     ventas: { label: 'Ventas', campo: 'ventas', color: 'hsl(160 84% 39%)', fmt,
       nota: 'cerradas en el periodo, por fecha de venta' },
-    ingresos: { label: 'Ingresos', campo: 'ingresos', color: 'hsl(258 90% 66%)', fmt: fmtMoney,
+    ingresos: { label: 'Ingresos', campo: 'ingresos', color: 'hsl(258 90% 66%)', fmt: formatCurrencyShort,
       nota: 'dinero que ENTRÓ en el periodo, incluidas cuotas de ventas anteriores' },
     tasa: { label: 'Tasa conv.', campo: 'tasa', color: 'hsl(43 96% 56%)', fmt: (v) => `${Math.round(v)}%`,
       nota: 'ventas del periodo sobre prospectos del periodo' },

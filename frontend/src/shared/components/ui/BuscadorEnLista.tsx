@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { MagnifyingGlass, X } from '@phosphor-icons/react';
 import { casaPorTrozos } from '@/shared/lib/buscarPorTrozos';
+import { euros as importe } from '@/shared/lib/format';
 
 // Elegir UNO de una lista larga, escribiendo.
 //
@@ -27,8 +28,8 @@ export interface Elegible {
   nota?: string | number | null;
 }
 
-const euros = (n: string | number | undefined) =>
-  n == null ? '' : Number(n).toLocaleString('es-ES', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' €';
+// El importe de la nota, en el formato común: «1.800 €» (pasada 2).
+const euros = (n: string | number | undefined) => (n == null ? '' : importe(n));
 
 export default function BuscadorEnLista({
   opciones, valor, onElegir, excluir = [], autoFocus = false, id,
