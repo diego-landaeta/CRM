@@ -175,10 +175,10 @@ export default function Dialogo({
           className={cn(
             'relative flex w-full flex-col bg-card text-card-foreground',
             // Móvil: hoja que sube desde abajo, a todo lo ancho, sobre la zona segura.
-            'max-h-[92dvh] rounded-t-xl border-t border-border pb-[env(safe-area-inset-bottom)]',
+            'max-h-[92dvh] rounded-t-2xl border-t border-border pb-[env(safe-area-inset-bottom)]',
             'max-sm:animate-in max-sm:slide-in-from-bottom-8 max-sm:duration-200 motion-reduce:animate-none',
             // Tableta y PC: centrado, con su borde; la esquina y la sombra las pone index.css.
-            'sm:max-h-[92vh] sm:rounded-lg sm:border sm:pb-0',
+            'sm:max-h-[92vh] sm:rounded-2xl sm:border sm:pb-0',
             ANCHOS[ancho],
             className,
           )}

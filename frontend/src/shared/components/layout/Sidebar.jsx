@@ -1309,7 +1309,7 @@ const MOSTRAR_SUBTITULOS = false;
 // pastilla, como un número más de la fila.
 // PC (#1441): filas de 32 px, letra de 14 y peso 500; el icono, apagado. La elegida,
 // en blanco con su borde, como una hoja encima del menú. La cuenta, un número azul.
-const ITEM_PC = 'relative flex items-center rounded-[6px] text-sm font-medium transition-colors';
+const ITEM_PC = 'relative flex items-center rounded-md text-sm font-medium transition-colors';
 const ITEM_PC_ABIERTO = 'gap-[9px] px-2 h-8';
 const ITEM_PC_ON = 'bg-lienzo text-foreground shadow-sm ring-1 ring-border';
 const ITEM_PC_OFF = 'text-muted-foreground hover:bg-lienzo/70 hover:text-foreground';
@@ -2239,7 +2239,7 @@ export default function Sidebar({ onNavigate, collapsed = false, onToggleCollaps
             type="button"
             data-recorrido="menu-buscar"
             onClick={() => window.dispatchEvent(new Event('crm:open-palette'))}
-            className="min-w-0 flex-1 h-8 px-[9px] rounded-[7px] border border-border bg-lienzo text-tenue hover:text-foreground transition-colors group flex items-center gap-2 text-[13px]"
+            className="min-w-0 flex-1 h-8 px-[9px] rounded-md border border-border bg-lienzo text-tenue hover:text-foreground transition-colors group flex items-center gap-2 text-[13px]"
             aria-label="Abrir buscador (Cmd+K)"
           >
             <MagnifyingGlass size={16} weight="regular" className="flex-shrink-0" />

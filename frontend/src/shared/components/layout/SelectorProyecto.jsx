@@ -38,7 +38,7 @@ function MarcaLateral({ proyecto, empresa }) {
   useEffect(() => { setFallo(false); }, [logoEmpresa]);
   if (empresa && logoEmpresa && !fallo) {
     return (
-      <span aria-hidden="true" className="flex h-6 w-6 flex-none items-center justify-center overflow-hidden rounded-[6px] bg-white ring-1 ring-black/5 dark:ring-white/10">
+      <span aria-hidden="true" className="flex h-6 w-6 flex-none items-center justify-center overflow-hidden rounded-md bg-white ring-1 ring-black/5 dark:ring-white/10">
         <img src={logoEmpresa} alt="" width={18} height={18} className="h-full w-full object-contain p-[2px]" onError={() => setFallo(true)} />
       </span>
     );
@@ -46,7 +46,7 @@ function MarcaLateral({ proyecto, empresa }) {
   if (!empresa && proyecto && proyecto.id !== -1) {
     return <span aria-hidden="true" className="flex-none"><ProjectAvatar project={proyecto} size="xs" soloIniciales /></span>;
   }
-  return <span aria-hidden="true" className="grid h-6 w-6 flex-none place-items-center rounded-[6px] bg-foreground text-[9px] font-bold tracking-tight text-background">{LOGO}</span>;
+  return <span aria-hidden="true" className="grid h-6 w-6 flex-none place-items-center rounded-md bg-foreground text-[9px] font-bold tracking-tight text-background">{LOGO}</span>;
 }
 
 // `chip`: el del «Más» del móvil (#1441), una píldora de una línea, sin logo.
@@ -168,7 +168,7 @@ export default function SelectorProyecto({ compacto = false, chip = false, later
           'outline-none transition-colors hover:bg-muted',
           'focus:border-ring focus:ring-2 focus:ring-ring/20',
           lateral ? 'h-9 w-full min-w-0 gap-[9px] border-transparent bg-transparent px-1.5 text-sm font-semibold hover:bg-lienzo/70'
-          : filtro ? 'h-8 min-w-0 gap-[7px] rounded-[7px] px-3'
+          : filtro ? 'h-8 min-w-0 gap-[7px] rounded-md px-3'
           : chip ? 'h-7 min-w-0 gap-1.5 px-2.5 font-normal text-muted-foreground'
             : compacto ? 'h-8 w-8 justify-center' : 'min-h-8 min-w-0 gap-2 py-0.5 pl-1 pr-2',
         )}

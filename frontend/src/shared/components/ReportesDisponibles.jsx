@@ -66,7 +66,7 @@ export default function ReportesDisponibles() {
         {CATEGORIAS.map((cat) => {
           const c = ACCENT[cat.accent];
           return (
-            <div key={cat.title} className="rounded-xl border border-border bg-card p-4">
+            <div key={cat.title} className="rounded-lg border border-border bg-card p-4">
               <div className={`w-9 h-9 rounded-lg ${c.bg} ${c.text} flex items-center justify-center mb-3`}>
                 <cat.icon size={17} weight="duotone" />
               </div>

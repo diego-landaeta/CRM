@@ -23,7 +23,7 @@ interface ChipProps extends Omit<ButtonHTMLAttributes<HTMLButtonElement>, 'child
   children: ReactNode;
 }
 
-const CAJA = 'inline-flex h-7 flex-shrink-0 items-center gap-1.5 whitespace-nowrap rounded-[7px] border text-[13px] transition-colors';
+const CAJA = 'inline-flex h-7 flex-shrink-0 items-center gap-1.5 whitespace-nowrap rounded-md border text-[13px] transition-colors';
 const TONO = (activo: boolean) => (activo
   ? 'border-primary bg-info-soft text-primary'
   : 'border-border bg-card text-muted-foreground hover:text-foreground');
@@ -50,7 +50,7 @@ export default function Chip({
   }
   return (
     <span className={cn(CAJA, TONO(activo), 'pl-2.5 pr-1', className)}>
-      <button type={type} className={cn('inline-flex h-full items-center gap-1.5 rounded-[6px]', FOCO)} {...resto}>
+      <button type={type} className={cn('inline-flex h-full items-center gap-1.5 rounded-md', FOCO)} {...resto}>
         {dentro}
       </button>
       <button

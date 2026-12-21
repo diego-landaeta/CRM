@@ -780,7 +780,7 @@ export default function CommandPalette() {
     <div role="dialog" aria-label="Búsqueda rápida" className="fixed inset-0 !m-0 z-[60] flex items-start justify-center pt-[110px] max-sm:pt-[12vh]">
       {/* El velo, del color del texto al 32 %: oscurece sin tapar del todo lo de detrás. */}
       <div className="absolute inset-0 bg-foreground/[.32]" onClick={() => setOpen(false)} />
-      <div className="relative mx-4 w-full max-w-[640px] overflow-hidden rounded-xl border border-border bg-card shadow-dialog">
+      <div className="relative mx-4 w-full max-w-[640px] overflow-hidden rounded-2xl border border-border bg-card shadow-dialog">
         {/* La búsqueda: 52 px, letra de 15 y la lupa a 18. */}
         <div className="flex h-[52px] items-center gap-2.5 border-b border-border px-3 sm:px-[18px]">
           <MagnifyingGlass size={18} className="flex-shrink-0 text-tenue" />
@@ -849,7 +849,7 @@ export default function CommandPalette() {
                       {/* Rediseño #1441: una línea por resultado; el estado junto al nombre y el detalle, a la derecha. */}
                       <span className="min-w-0 truncate text-left">{item.label}</span>
                       {item.estado && (
-                        <span className={`ml-1 inline-flex flex-shrink-0 items-center rounded-[10px] px-2 py-px text-xs font-medium ${STATUS_STYLES[item.estado] || 'bg-muted text-muted-foreground'}`}>
+                        <span className={`ml-1 inline-flex flex-shrink-0 items-center rounded-full px-2 py-px text-xs font-medium ${STATUS_STYLES[item.estado] || 'bg-muted text-muted-foreground'}`}>
                           {STATUS_LABELS[item.estado] || item.estado}
                         </span>
                       )}

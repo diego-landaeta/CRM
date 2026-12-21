@@ -90,11 +90,21 @@ export default {
         // El azul de la acción como letra (enlaces): en oscuro, más claro (#1441).
         primary: { DEFAULT: 'hsl(var(--primary-text))' },
       },
+      // Dos radios (rediseño, pasada 2): uno para las superficies y otro para los
+      // controles. Había cinco (6, 7, 8, 10 y 12 px) para esas dos cosas.
+      //
+      //   rounded-lg   superficie: tarjeta, panel, menú            8 px
+      //   rounded-md   control: botón, campo, chip, desplegable     7 px (el de Button)
+      //   rounded-2xl  solo diálogos y hojas                         12 px
+      //
+      // `xl` vale lo mismo que `lg`, así que una tarjeta escrita con `rounded-xl`
+      // se ve como `Card` sin tocarla; y `md` sube a 7 para que los controles
+      // hechos a mano igualen a `Button` y a `Chip`.
       borderRadius: {
         '2xl': 'calc(var(--radius) + 4px)',
-        xl: 'calc(var(--radius) + 2px)',
+        xl: 'var(--radius)',
         lg: 'var(--radius)',
-        md: 'calc(var(--radius) - 2px)',
+        md: 'calc(var(--radius) - 1px)',
         sm: 'calc(var(--radius) - 4px)',
       },
 

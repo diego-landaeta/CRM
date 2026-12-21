@@ -146,7 +146,7 @@ export default function RankingsPanel({ from, to }) {
   }
 
   return (
-    <section className="rounded-xl border border-border bg-card p-4 sm:p-5">
+    <section className="rounded-lg border border-border bg-card p-4 sm:p-5">
       <div className="flex items-start justify-between gap-3 flex-wrap mb-3">
         <div>
           <h2 className="text-base font-semibold flex items-center gap-2">

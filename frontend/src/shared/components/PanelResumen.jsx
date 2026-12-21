@@ -43,7 +43,7 @@ function Kpi({ icon: Icon, label, value, trend, spark, accent = 'sky' }) {
     ? 'text-emerald-600 bg-emerald-50 dark:bg-emerald-950/30 dark:text-emerald-400'
     : 'text-rose-600 bg-rose-50 dark:bg-rose-950/30 dark:text-rose-400';
   return (
-    <div className="rounded-xl border border-border bg-card p-4">
+    <div className="rounded-lg border border-border bg-card p-4">
       <div className="flex items-center justify-between mb-2">
         <div className={`w-8 h-8 rounded-md ${c.bg} ${c.text} flex items-center justify-center`}>
           <Icon size={15} weight="duotone" />
@@ -179,7 +179,7 @@ export default function PanelResumen({ projectId, issuerId, projectName, from, t
     : 'text-rose-700 bg-rose-50 dark:bg-rose-950/40 dark:text-rose-300 border-rose-200/60 dark:border-rose-900/60';
 
   return (
-    <div className="rounded-2xl border border-border bg-card p-5 sm:p-6">
+    <div className="rounded-lg border border-border bg-card p-5 sm:p-6">
       <div className="flex items-start justify-between mb-4">
         <div>
           <h2 className="font-semibold tracking-tight">Resumen del periodo</h2>
@@ -193,7 +193,7 @@ export default function PanelResumen({ projectId, issuerId, projectName, from, t
 
       {cargando ? (
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-          {[1, 2, 3, 4].map((i) => <div key={i} className="h-32 rounded-xl bg-muted/40 animate-pulse" />)}
+          {[1, 2, 3, 4].map((i) => <div key={i} className="h-32 rounded-lg bg-muted/40 animate-pulse" />)}
         </div>
       ) : (
         <>
@@ -204,7 +204,7 @@ export default function PanelResumen({ projectId, issuerId, projectName, from, t
             <Kpi icon={ChartLineUp} label="Tasa conv." value={`${Math.round(Number(tasa.value || 0))}%`} trend={tasa.trend} spark={tasa.spark} accent="amber" />
           </div>
 
-          <div className="relative rounded-2xl border border-border bg-gradient-to-br from-card via-card to-muted/20 overflow-hidden">
+          <div className="relative rounded-lg border border-border bg-gradient-to-br from-card via-card to-muted/20 overflow-hidden">
             <div className="flex items-start justify-between gap-3 px-5 pt-5 pb-4 flex-wrap">
               <div className="space-y-1">
                 <div className="flex items-center gap-2">

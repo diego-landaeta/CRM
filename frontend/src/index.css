@@ -182,8 +182,10 @@
 
   Lo que se sigue a partir de ahora:
 
-    rounded-lg     tarjetas, paneles y diálogos      (usar <Card>)
-    rounded-md     controles: campos, botones, menús
+    rounded-lg     tarjetas y paneles               (usar <Card>)      8 px
+    rounded-md     controles: campos, botones, chips                    7 px
+    rounded-2xl    solo diálogos y hojas                               12 px
+    (`rounded-xl` vale lo mismo que `lg` desde la pasada 2: dos radios.)
     rounded-full   chips, puntos y avatares
     rounded-sm     detalles pequeños dentro de un control
 

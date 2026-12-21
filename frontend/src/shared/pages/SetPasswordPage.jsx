@@ -64,13 +64,13 @@ export default function SetPasswordPage() {
       <div className="w-full max-w-[400px]">
         {/* Logo */}
         <div className="flex flex-col items-center mb-8">
-          <div className="w-12 h-12 rounded-xl bg-success text-success-foreground flex items-center justify-center shadow-sm mb-4">
+          <div className="w-12 h-12 rounded-lg bg-success text-success-foreground flex items-center justify-center shadow-sm mb-4">
             <ShieldCheck size={22} weight="bold" />
           </div>
           <h1 className="font-semibold text-base">{MARCA}</h1>
         </div>
 
-        <div className="bg-card rounded-xl border border-border p-7">
+        <div className="bg-card rounded-lg border border-border p-7">
           <div className="mb-6">
             <h2 className="text-lg font-semibold">Establece tu contraseña</h2>
             <p className="text-muted-foreground text-sm mt-1">Crea una contraseña segura para acceder al CRM.</p>

@@ -61,7 +61,7 @@ export default function MultiProjectPicker({
         type="button"
         onClick={() => setOpen((v) => !v)}
         className={campo
-          ? 'h-8 w-full inline-flex items-center justify-between gap-2 rounded-[7px] border border-border bg-card px-2.5 text-[13px] hover:bg-muted/40 focus:outline-none focus:border-ring focus:ring-2 focus:ring-ring/20'
+          ? 'h-8 w-full inline-flex items-center justify-between gap-2 rounded-md border border-border bg-card px-2.5 text-[13px] hover:bg-muted/40 focus:outline-none focus:border-ring focus:ring-2 focus:ring-ring/20'
           : 'h-9 inline-flex items-center gap-2 px-3 rounded-md border border-border bg-muted/40 text-sm hover:bg-muted/60 focus:outline-none focus:ring-2 focus:ring-primary/20'}
         aria-expanded={open}
       >
