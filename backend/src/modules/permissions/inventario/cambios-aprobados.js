@@ -818,6 +818,17 @@ export const CAMBIOS_DE_MENU = [
     rutas: { 'Principal › WhatsApp › App de escritorio': 'GET /api/whatsapp-app/mia' },
     aprobadoPor: 'Diego, 19/12',
   },
+  {
+    id: 'menu-cifras-1441',
+    que: '«Más › Informes › Cifras»: el ranking del equipo, los productos vendidos, el embudo y la actividad que antes iban plegados debajo de «Hoy». Los mismos datos y los mismos permisos que «Hoy»; la gestora llega desde el enlace «Ver cifras» de su «Hoy».',
+    motivo: 'Rediseño (CRM#1441, pasada 3): «Hoy» se queda con lo del día y lo demás pasa a su pantalla. No cambia el acceso: la pantalla usa las mismas consultas que «Hoy».',
+    // Solo menú: la página pide lo mismo que «Hoy», sin ruta nueva en el servidor.
+    soloMenu: true,
+    perfiles: Object.fromEntries(['superadmin', 'admin', 'soporte', 'gestora+admin']
+      .map((perfil) => [perfil, ['+ Más › Informes › Cifras']])),
+    rutas: { 'Más › Informes › Cifras': null },
+    aprobadoPor: 'Pendiente de Diego (CRM#1441)',
+  },
 ];
 
 /**
