@@ -9,3 +9,4 @@ export const avisosSchema = z.object({
     z.union([z.string().max(2000), z.boolean(), z.null()])
   ),
 });
+
