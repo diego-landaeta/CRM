@@ -21,11 +21,19 @@ import {
   ListBullets, CalendarBlank,
 } from '@phosphor-icons/react';
 
-function fmt(n: number) {
-  return new Intl.NumberFormat('es-ES', { style: 'currency', currency: 'EUR', minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(Number(n || 0));
+// «1.800 €», como la propuesta (pasada 2): con el punto de los miles siempre (es-ES
+// no lo pone a cuatro cifras: «6750 €») y los céntimos solo cuando los hay.
+const EUR_0 = new Intl.NumberFormat('es-ES', { style: 'currency', currency: 'EUR', useGrouping: 'always', maximumFractionDigits: 0 } as unknown as Intl.NumberFormatOptions);
+const EUR_2 = new Intl.NumberFormat('es-ES', { style: 'currency', currency: 'EUR', useGrouping: 'always', minimumFractionDigits: 2, maximumFractionDigits: 2 } as unknown as Intl.NumberFormatOptions);
+function formatEuros(n: unknown) {
+  const v = Number(n || 0);
+  return Math.round(v * 100) % 100 === 0 ? EUR_0.format(v) : EUR_2.format(v);
 }
-// Con centimos: es dinero pendiente de cobro, tiene que cuadrar al centimo.
-const fmt0 = (n: number) => new Intl.NumberFormat('es-ES', { style: 'currency', currency: 'EUR', minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(Number(n || 0));
+
+// «1.800 €» con el punto de los miles y los céntimos solo cuando los hay (pasada 2):
+// sigue cuadrando al céntimo, que es dinero pendiente de cobro.
+const fmt = (n: number) => formatEuros(n);
+const fmt0 = fmt;
 function formatDate(d: string | null) { return d ? new Date(d + (String(d).length <= 10 ? 'T00:00:00' : '')).toLocaleDateString('es-ES', { day: '2-digit', month: 'short', year: 'numeric' }) : '—'; }
 // Fecha local YYYY-MM-DD sin desfase de huso.
 function ymd(dt: Date) { return `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, '0')}-${String(dt.getDate()).padStart(2, '0')}`; }
@@ -149,7 +157,9 @@ export default function ReceivablePage() {
   ];
 
   const nVencidas = resumen?.count_vencidas ?? 0;
-  const CAMPO = 'h-8 w-full rounded-md border border-border bg-card px-2 text-[13px] sm:w-auto';
+  // Los filtros, como pastillas de la propuesta (28 de alto): el nombre va dentro
+  // (la primera opción) y en el `aria-label`, sin etiqueta encima.
+  const CAMPO = 'h-7 w-full rounded-md border border-border bg-card px-2.5 text-[13px] text-secundario sm:w-auto';
 
   return (
     /* La forma nueva (pasada 2): cifras de borde a borde, filtros sin recuadro y la
@@ -189,66 +199,55 @@ export default function ReceivablePage() {
 
       {/* Filtros: sin recuadro, en la fila de la página. Lo vencido, primero (J5): es a lo
           que se viene aquí. */}
-      <div data-recorrido="cobrar-filtros" className="flex flex-wrap items-end gap-3 border-b border-border px-4 py-3 lg:px-6">
+      <div data-recorrido="cobrar-filtros" className="flex flex-wrap items-center gap-2 border-b border-border px-4 py-2.5 lg:px-6">
         {view === 'lista' && (
-          <div className="flex flex-col gap-1 max-sm:w-full">
-            <span className="text-xs text-muted-foreground" aria-hidden="true">Mostrar</span>
+          <>
+            {/* Las pastillas de la propuesta: «Todas» y «Vencidas · N», la que filtra. */}
+            <Chip activo={!soloVencidas} onClick={() => setSoloVencidas(false)} aria-pressed={!soloVencidas}>Todas</Chip>
             <Chip
               activo={soloVencidas}
               onClick={() => setSoloVencidas((v) => !v)}
               aria-pressed={soloVencidas}
               cuenta={nVencidas}
-              className={`h-8 self-start ${nVencidas > 0 && !soloVencidas ? '[&>b]:text-destructive' : ''}`}
+              className={nVencidas > 0 && !soloVencidas ? '[&>b]:text-destructive' : ''}
             >
               Solo vencidas
             </Chip>
-          </div>
+          </>
         )}
-        <div className="flex flex-col gap-1 max-sm:w-full">
-          <label className="text-xs text-muted-foreground">Proyecto</label>
-          <select value={projectId} onChange={e => setProjectId(e.target.value)} className={`${CAMPO} sm:min-w-40`}>
-            <option value="">{activeProject?.nombre || 'Proyecto activo'}</option>
-            {campusDelAmbito.map((p) => <option key={p.id} value={p.id}>{p.nombre}</option>)}
-          </select>
-        </div>
+        <select aria-label="Proyecto" value={projectId} onChange={e => setProjectId(e.target.value)} className={`${CAMPO} sm:max-w-52`}>
+          <option value="">{activeProject?.nombre || 'Proyecto activo'}</option>
+          {campusDelAmbito.map((p) => <option key={p.id} value={p.id}>{p.nombre}</option>)}
+        </select>
         {!isGestor && (
-          <div className="flex flex-col gap-1 max-sm:w-full">
-            <label className="text-xs text-muted-foreground">Gestora</label>
-            <select value={gestoraId} onChange={e => setGestoraId(e.target.value)} className={`${CAMPO} sm:min-w-36`}>
-              <option value="">Todas</option>
-              {gestoras.map(g => <option key={g.id} value={g.id}>{g.nombre}</option>)}
-            </select>
-          </div>
+          <select aria-label="Gestora" value={gestoraId} onChange={e => setGestoraId(e.target.value)} className={`${CAMPO} sm:max-w-44`}>
+            <option value="">Todas las gestoras</option>
+            {gestoras.map(g => <option key={g.id} value={g.id}>{g.nombre}</option>)}
+          </select>
         )}
         {view === 'lista' && (
           <>
-            {/* En el móvil, Desde y Hasta de dos en dos: la lista sube media pantalla. */}
-            <div className="grid grid-cols-2 gap-3 max-sm:w-full sm:contents">
-              <div className="flex flex-col gap-1">
-                <label className="text-xs text-muted-foreground">Desde</label>
-                <input type="date" value={from} onChange={e => setFrom(e.target.value)} className={CAMPO} />
-              </div>
-              <div className="flex flex-col gap-1">
-                <label className="text-xs text-muted-foreground">Hasta</label>
-                <input type="date" value={to} onChange={e => setTo(e.target.value)} className={CAMPO} />
-              </div>
-            </div>
             {/* Un solo grupo, como Lista/Calendario: lo elegido en gris marcado. */}
-            <div role="group" aria-label="Periodo" className="inline-flex rounded-md border border-border overflow-hidden">
+            <div role="group" aria-label="Periodo" className="inline-flex h-7 overflow-hidden rounded-md border border-border">
               {PERIODOS.map((b, i) => {
                 const activo = from === b.desde && to === b.hasta;
                 return (
                   <button key={b.l} type="button" onClick={() => { setFrom(b.desde); setTo(b.hasta); }} aria-pressed={activo}
-                    className={`h-8 px-3 text-xs ${i ? 'border-l border-border ' : ''}${activo ? 'bg-muted text-foreground font-semibold' : 'bg-card text-muted-foreground font-medium hover:bg-muted'}`}>
+                    className={`px-2.5 text-[13px] ${i ? 'border-l border-border ' : ''}${activo ? 'bg-muted text-foreground font-medium' : 'bg-card text-secundario hover:bg-muted'}`}>
                     {b.l}
                   </button>
                 );
               })}
             </div>
+            {/* Desde y hasta, a la derecha como el buscador de la propuesta; en el móvil, de dos en dos. */}
+            <div className="grid grid-cols-2 gap-2 max-sm:w-full sm:ml-auto sm:flex sm:items-center">
+              <input type="date" aria-label="Desde" title="Desde" value={from} onChange={e => setFrom(e.target.value)} className={CAMPO} />
+              <input type="date" aria-label="Hasta" title="Hasta" value={to} onChange={e => setTo(e.target.value)} className={CAMPO} />
+            </div>
           </>
         )}
         {view === 'calendario' && (
-          <p className="text-xs text-muted-foreground self-center">El calendario muestra todas las cuotas por su fecha de cobro. Usa las flechas para cambiar de mes.</p>
+          <p className="text-xs text-muted-foreground">El calendario muestra todas las cuotas por su fecha de cobro. Usa las flechas para cambiar de mes.</p>
         )}
       </div>
 
@@ -342,13 +341,16 @@ export default function ReceivablePage() {
                     </Td>
                     <Td className="text-muted-foreground">{r.proyecto_nombre}</Td>
                     <Td className="text-muted-foreground">{r.responsable_id ? <NombreGestora id={r.responsable_id} nombre={r.gestora_nombre || '—'} /> : (r.gestora_nombre || '—')}</Td>
-                    <Td numero className={`font-semibold ${r.vencido ? 'text-destructive' : 'text-foreground'}`}>{fmt(r.importe)}</Td>
+                    {/* El importe en negro, como la propuesta; lo vencido lo dice la pastilla roja de al lado. */}
+                    <Td numero className="font-medium text-foreground">{fmt(r.importe)}</Td>
                     <Td>
                       {r.vence ? (
-                        <span className={r.vencido ? 'text-destructive font-semibold' : ''}>
-                          {r.vencido && <WarningCircle size={16} weight="fill" className="inline mr-1 align-[-3px]" />}
-                          {formatDate(r.vence)}
-                        </span>
+                        r.vencido ? (
+                          <span className="inline-flex items-center gap-1 whitespace-nowrap rounded-full bg-destructive/10 px-2 text-xs font-medium text-destructive">
+                            <WarningCircle size={12} weight="fill" aria-hidden="true" />
+                            Vencida · {formatDate(r.vence)}
+                          </span>
+                        ) : formatDate(r.vence)
                       ) : <span className="text-muted-foreground">Sin fecha</span>}
                     </Td>
                   </Fila>
@@ -366,7 +368,7 @@ export default function ReceivablePage() {
                     <div className="font-semibold truncate">{r.cliente} {r.cuota_numero ? <span className="text-xs font-medium text-muted-foreground">· Cuota {r.cuota_numero}</span> : ''}<MarcaCancelada r={r} /></div>
                     <div className="text-xs text-muted-foreground truncate">{r.producto} · {r.proyecto_nombre}</div>
                   </div>
-                  <span className={`tabular-nums font-semibold flex-shrink-0 ${r.vencido ? 'text-destructive' : 'text-foreground'}`}>{fmt(r.importe)}</span>
+                  <span className={`tabular-nums font-medium flex-shrink-0 text-foreground`}>{fmt(r.importe)}</span>
                 </div>
                 <div className="flex items-center justify-between text-xs">
                   <span className="text-muted-foreground">{r.responsable_id ? <NombreGestora id={r.responsable_id} nombre={r.gestora_nombre || '—'} /> : (r.gestora_nombre || '—')}</span>

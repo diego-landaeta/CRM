@@ -410,6 +410,8 @@ describe('pintadas de verdad, se recorren enteras sin saltarse ningún paso', ()
 
 /* Pasada 1 del rediseño: en Por cobrar el ámbar no estaba para nada. */
 describe('Por cobrar: el importe no vencido no va en ámbar (pasada 1)', () => {
+  // Pasada 2: el importe va siempre en el color del texto, como la propuesta; lo
+  // vencido lo dice en rojo la pastilla «Vencida · fecha» de su fila.
   it('lo no vencido, en el color del texto; lo vencido, en rojo; la cuota, en gris', async () => {
     permisos.add('accounting.por_cobrar');
     const datos = RESPUESTAS['/accounting/receivable'].data;
@@ -426,7 +428,9 @@ describe('Por cobrar: el importe no vencido no va en ámbar (pasada 1)', () => {
     const importe = (tr) => tr.querySelector('td.text-right');
     expect(importe(fila('Cliente Al Dia')).className).not.toMatch(/warning|orange/);
     expect(importe(fila('Cliente Al Dia'))).toHaveClass('text-foreground');
-    expect(importe(fila('Cliente Vencido'))).toHaveClass('text-destructive');
+    expect(importe(fila('Cliente Vencido'))).toHaveClass('text-foreground');
+    expect(within(fila('Cliente Vencido')).getByText(/Vencida ·/)).toHaveClass('text-destructive');
+    expect(within(fila('Cliente Al Dia')).queryByText(/Vencida ·/)).toBeNull();
     expect(within(fila('Cliente Al Dia')).getByText(/Cuota 2/)).toHaveClass('bg-muted');
   });
 });
