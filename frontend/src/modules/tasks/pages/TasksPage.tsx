@@ -114,7 +114,7 @@ export default function TasksPage() {
   const ambitoClave = JSON.stringify(ambitoComoObjeto({ activeIssuerId, activeProject }));
   const ambito = useMemo<tasksApi.Ambito>(() => JSON.parse(ambitoClave), [ambitoClave]);
 
-  // Al entrar: «Mis tareas» (Diego, 26/10/2026); admin y superadmin, «Todo» del
+  // Al entrar: «Mis tareas» (Diego, 26/10 y 21/12/2026); el superadmin, «Todo» del
   // mes en curso (27/10/2026). No se recuerda la última elección.
   const [inicio] = useState(() => vistaInicialDe(user));
   const [ver, setVer] = useState<VerTablero>(inicio.ver);
