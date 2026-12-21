@@ -1,5 +1,5 @@
 import { useState, type DragEvent } from 'react';
-import { Plus, ListChecks } from '@phosphor-icons/react';
+import { Plus } from '@phosphor-icons/react';
 import { TaskCard } from './TaskCard';
 import type { Task, TaskStatus } from '../types';
 
@@ -32,7 +32,7 @@ interface TaskColumnProps {
  * se calcula por la mitad de la tarjeta que hay debajo del cursor.
  */
 export function TaskColumn({
-  status, label, dot, head, tasks, dragging, canCreate, canDragTask, showAssignee, conEquipos = false, vieneDe,
+  status, label, dot, head: _head, tasks, dragging, canCreate, canDragTask, showAssignee, conEquipos = false, vieneDe,
   onOpen, onAdd, onDragStart, onDragEnd, onDropAt,
 }: TaskColumnProps) {
   const [dropIndex, setDropIndex] = useState<number | null>(null);
@@ -73,16 +73,17 @@ export function TaskColumn({
         if (!e.currentTarget.contains(e.relatedTarget as Node)) setDropIndex(null);
       }}
     >
-      <div className={`rounded-lg px-3 py-2 mb-2 ${head}`}>
+      {/* Cabecera sin teñir (pasada 2, G13): el color de la columna queda solo en el
+          punto. El que llegue en `head` (los colores propios del tablero) ya no pinta
+          la cabecera; separar columnas con color es adorno, no significado. */}
+      <div className="mb-2 rounded-md bg-muted/60 px-3 py-2 text-foreground">
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-2">
-            <span className={`w-2.5 h-2.5 rounded-full ${dot}`} />
+            <span className={`w-2 h-2 rounded-full ${dot}`} aria-hidden="true" />
             <span className="text-[13px] font-semibold">{label}</span>
+            <span className="text-xs text-tenue tabular-nums">{tasks.length}</span>
           </div>
           <div className="flex items-center gap-1">
-            <span className="text-[12px] font-semibold bg-card border border-border rounded-md px-2 py-0.5 tabular-nums">
-              {tasks.length}
-            </span>
             {canCreate && status !== 'hecha' && (
               <button
                 type="button"
@@ -90,7 +91,7 @@ export function TaskColumn({
                 aria-label={`Nueva tarea en ${label}`}
                 className="p-1 rounded-md hover:bg-card text-muted-foreground hover:text-foreground"
               >
-                <Plus size={14} weight="bold" />
+                <Plus size={16} />
               </button>
             )}
           </div>
@@ -119,11 +120,16 @@ export function TaskColumn({
           </div>
         ))}
         {dropIndex === tasks.length && tasks.length > 0 && linea}
+        {/* Vacía: una línea, no una caja (J4). La raya discontinua solo sale mientras
+            se arrastra, para ver dónde se suelta; el `min-h` sigue dejando sitio. */}
         {tasks.length === 0 && (
-          <div className="border-2 border-dashed border-border rounded-lg p-6 text-center text-[13px] text-muted-foreground">
-            <ListChecks size={20} className="mx-auto mb-1 opacity-40" />
-            {dropIndex !== null ? 'Suelta aquí' : 'Sin tareas'}
-          </div>
+          dropIndex !== null ? (
+            <div className="rounded-md border border-dashed border-primary/50 py-6 text-center text-[13px] text-muted-foreground">
+              Suelta aquí
+            </div>
+          ) : (
+            <p className="px-2 py-3 text-[13px] text-tenue">Sin tareas</p>
+          )
         )}
       </div>
     </section>
