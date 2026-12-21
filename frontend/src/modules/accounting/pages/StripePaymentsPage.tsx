@@ -461,7 +461,7 @@ export default function StripePaymentsPage() {
                       <button onClick={() => setDisputeDialog(p)} data-recorrido="stripe-disputa"
                         className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-warning-soft text-warning-soft-foreground hover:bg-warning-soft/70"
                         title="Ver detalle de disputa">
-                        DISPUTA ↗
+                        DISPUTA
                       </button>
                     ) : (
                       <StatusBadge status={p.status} disputed={false} refunded={p.refunded} />
@@ -606,7 +606,7 @@ function DisputeDialog({ payment, onClose, onUpdated }: { payment: Payment; onCl
           {/* Banner deadline */}
           {dueBy && (
             <div className={`p-3 rounded-lg border ${overdue ? 'bg-destructive-soft border-destructive/30 text-destructive-soft-foreground' : daysLeft! <= 2 ? 'bg-warning-soft border-warning/30 text-warning-soft-foreground' : 'bg-info-soft border-info/30 text-info-soft-foreground'}`}>
-              <p className="font-semibold text-xs">⏰ Fecha límite para responder a Stripe:</p>
+              <p className="font-semibold text-xs">Fecha límite para responder a Stripe:</p>
               <p className="text-lg font-bold tabular-nums">{fmtDate(payment.dispute_evidence_due_by)}</p>
               <p className="text-xs">{overdue ? 'VENCIDO — Stripe ya decidió o pronto lo hará' : `Quedan ${daysLeft} días (${hoursLeft}h)`}</p>
             </div>

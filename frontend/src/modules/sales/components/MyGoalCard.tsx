@@ -93,7 +93,7 @@ export default function MyGoalCard({ projectId, issuerId = null, className = '',
   }
 
   if (loading) {
-    return <div className={`bg-card border border-border rounded-lg p-4 h-32 animate-pulse ${className}`} />;
+    return <div className={`h-32 animate-pulse rounded-md bg-muted/40 ${className}`} />;
   }
   if (!stats) return null;
 
@@ -103,7 +103,7 @@ export default function MyGoalCard({ projectId, issuerId = null, className = '',
 
   return (
     // `data-recorrido`: el paso «Mi meta del mes» del recorrido de Ventas (#941).
-    <div data-recorrido="mi-meta" className={`bg-card border border-border rounded-lg p-4 ${className}`}>
+    <div data-recorrido="mi-meta" className={`py-4 ${className}`}>
       <div className="flex items-center justify-between mb-3">
         <h3 className="text-sm font-semibold flex items-center gap-2">
           <Target size={16} weight="duotone" className="text-success" />

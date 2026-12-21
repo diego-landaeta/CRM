@@ -324,7 +324,7 @@ export const RECORRIDOS_FINANZAS: Record<IdRecorridoFinanzas, RecorridoFinanzas>
       {
         donde: anclaje('comisiones-periodo'),
         titulo: 'El periodo',
-        texto: 'Un mes concreto o todo el histórico. «Mes anterior» y «Mes actual» te llevan de un clic. La lista y las tarjetas cuentan lo de ese periodo; a la derecha, cuántas comisiones hay.',
+        texto: 'Un mes concreto o todo el histórico. «Mes anterior» y «Mes actual» te llevan de un clic. La lista y las cifras de arriba cuentan lo de ese periodo; a la derecha, cuántas comisiones hay.',
       },
       {
         donde: anclaje('comisiones-tarjetas'),

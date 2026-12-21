@@ -124,7 +124,6 @@ export default function WhatsappWidgetPage() {
       />
 
       <div className="bg-warning-soft border border-warning/30 rounded-md p-3 flex items-start gap-2 text-xs">
-        <span className="text-warning text-base leading-none mt-0.5">⏱</span>
         <div>
           <strong className="text-warning-soft-foreground">Los cambios se reflejan en ~1 minuto</strong>
           <p className="text-warning-soft-foreground mt-0.5">
@@ -235,7 +234,7 @@ export default function WhatsappWidgetPage() {
               <div>
                 <label className="text-xs font-semibold text-muted-foreground">Texto de la burbuja</label>
                 <input value={welcome} onChange={e => poner('welcome', e.target.value)}
-                  placeholder={defecto?.welcome || '¿Hablamos? 👋'} maxLength={500}
+                  placeholder={defecto?.welcome || '¿Hablamos?'} maxLength={500}
                   className="w-full h-9 px-3 mt-1 rounded-md border border-border bg-background text-sm" />
               </div>
 
@@ -308,7 +307,7 @@ export default function WhatsappWidgetPage() {
                 <tr>
                   <th className="px-3 py-2 text-left text-[11px] text-muted-foreground">Gestora (interno)</th>
                   <th className="px-3 py-2 text-left text-[11px] text-muted-foreground">WhatsApp (sin +)</th>
-                  <th className="px-3 py-2 text-left text-[11px] text-muted-foreground">Nombre visible en el botón ⭐</th>
+                  <th className="px-3 py-2 text-left text-[11px] text-muted-foreground">Nombre visible en el botón</th>
                   <th className="px-3 py-2 text-center text-[11px] text-muted-foreground">En widget (todos proyectos)</th>
                   <th className="px-3 py-2 text-center text-[11px] text-muted-foreground">Excluir solo aquí</th>
                 </tr>

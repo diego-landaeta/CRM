@@ -17,7 +17,7 @@ interface ResultsHeaderProps {
 
 export function ResultsHeader({ totalCount, loading, meetsMinimum, filename, onDownload, onMetaUpload, downloadLoading, metaInFlight }: ResultsHeaderProps) {
   return (
-    <div className="bg-card border border-border rounded-lg p-4">
+    <div className="border-b border-border py-4">
       <div className="flex items-start justify-between gap-3 flex-wrap">
         <div className="min-w-0">
           <p className="text-xs text-muted-foreground">Audiencia resultante</p>
@@ -78,7 +78,7 @@ export function BreakdownCard({ title, data, colors }: BreakdownCardProps) {
   const total = Object.values(data).reduce((a, b) => a + b, 0) || 1;
   const entries = Object.entries(data).filter(([, v]) => v > 0).sort((a, b) => b[1] - a[1]);
   return (
-    <div className="bg-card border border-border rounded-lg p-4">
+    <div className="border-b border-border py-4">
       <h3 className="font-semibold mb-3 text-sm">{title}</h3>
       <div className="space-y-2.5">
         {entries.length === 0 ? (
@@ -103,7 +103,7 @@ export function BreakdownCard({ title, data, colors }: BreakdownCardProps) {
 
 export function SampleTable({ sample, totalCount }: { sample: AudienceLeadSample[]; totalCount: number }) {
   return (
-    <div className="bg-card border border-border rounded-lg overflow-hidden">
+    <div className="border-y border-border">
       <div className="px-4 py-3 border-b border-border flex items-center justify-between gap-2">
         <h3 className="font-semibold text-sm">Muestra ({sample.length} de {fmtNum(totalCount)})</h3>
         <span className="text-[11px] text-muted-foreground">Email/teléfono se hashean SHA-256 al exportar</span>

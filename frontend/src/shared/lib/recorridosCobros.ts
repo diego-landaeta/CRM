@@ -27,6 +27,7 @@ import { RECORRIDOS_IMPAGOS, type IdRecorridoImpagos } from '@/shared/lib/recorr
 import { RECORRIDOS_SUBIR_CAMPUS, type IdRecorridoSubirCampus } from '@/shared/lib/recorridosSubirCampus';
 import { RECORRIDOS_APOSTILLAS, type IdRecorridoApostillas } from '@/shared/lib/recorridosApostillas';
 import { RECORRIDOS_SOPORTE, type IdRecorridoSoporte } from '@/shared/lib/recorridosSoporte';
+import { RECORRIDOS_REPORTES, type IdRecorridoReportes } from '@/shared/lib/recorridosReportes';
 // Supervisión de tutores y la ficha de una formación (UX del 28/11, CRM#1266), en su propio fichero.
 import { RECORRIDOS_ACADEMICO, type IdRecorridoAcademico } from '@/shared/lib/recorridosAcademico';
 // Qué documento lleva cada cuota de la venta (CRM#1338), en su propio fichero.
@@ -92,6 +93,7 @@ export type IdRecorridoCobros =
   | IdRecorridoLinks
   | IdRecorridoApostillas
   | IdRecorridoSoporte
+  | IdRecorridoReportes
   | IdRecorridoAcademico
   | IdRecorridoCuotasYFacturas
   | IdRecorridoCuentaMoodle
@@ -557,5 +559,7 @@ export const RECORRIDOS_COBROS: Record<IdRecorridoCobros, RecorridoCobros> = {
   ...RECORRIDOS_IMPAGOS,
   // ─── 16 · Subir al campus, para las tutoras redactoras (Diego, 14/12): `recorridosSubirCampus.ts` ───
   ...RECORRIDOS_SUBIR_CAMPUS,
+  // ─── 17 · Reportes (rediseño #1441): `recorridosReportes.ts` ───
+  ...RECORRIDOS_REPORTES,
 };
 

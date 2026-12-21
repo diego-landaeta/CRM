@@ -34,6 +34,9 @@ import { hoyEnMadrid } from '@/shared/lib/fechas';
 import ComoSeCuenta from '@/shared/components/ui/ComoSeCuenta';
 
 import { formatCurrency } from '@/shared/lib/format';
+
+// Los porcentajes en español y con un decimal como mucho.
+const pct = (v) => `${Number(v || 0).toLocaleString('es-ES', { maximumFractionDigits: 1 })}%`;
 function fmtMoney(n) {
   // Con decimales: sin ellos los importes no cuadraban con las facturas.
   return formatCurrency(Number(n || 0));
@@ -295,7 +298,7 @@ export default function AsesorasPanel({ from, to }) {
                 <span className="text-[11px] text-info">
                   <Num tipo="cobros-cuotas" mes={m.mes}>{m.cuotas.toLocaleString('es-ES')}</Num> cuotas
                 </span>
-                <span className="text-[11px] text-muted-foreground tabular-nums">{tasa.toFixed(2)}%</span>
+                <span className="text-[11px] text-muted-foreground tabular-nums">{pct(tasa)}</span>
                 {/* De dónde viene lo cobrado del mes: ventas del mes, ventas
                     anteriores y cuotas. */}
                 {m.cobrado > 0 && (
@@ -306,7 +309,7 @@ export default function AsesorasPanel({ from, to }) {
                     <span className="bg-info" style={{ width: `${Math.max(0, m.cobradoEnCuotas / m.cobrado) * 100}%` }} />
                   </span>
                 )}
-                <span className="text-sm font-bold text-success w-28 text-right">
+                <span className="text-sm font-bold w-28 text-right">
                   <Num tipo="cobros" mes={m.mes}>{fmtMoney(m.cobrado)}</Num>
                 </span>
               </div>
@@ -353,18 +356,18 @@ export default function AsesorasPanel({ from, to }) {
                             <td className="px-3 py-2 text-right">
                               <Num tipo="leads" mes={m.mes} asesora={a}>{Number(a.leads).toLocaleString('es-ES')}</Num>
                             </td>
-                            <td className="px-3 py-2 text-right text-success">
+                            <td className="px-3 py-2 text-right">
                               <Num tipo="leads-convertidos" mes={m.mes} asesora={a}>{Number(a.leads_convertidos || 0).toLocaleString('es-ES')}</Num>
                             </td>
                             <td className="px-3 py-2 text-right font-semibold">
                               <Num tipo="ventas" mes={m.mes} asesora={a}>{Number(a.ventas || 0).toLocaleString('es-ES')}</Num>
                             </td>
-                            <td className="px-3 py-2 text-right tabular-nums">{Number(a.tasa_conversion).toFixed(2)}%</td>
+                            <td className="px-3 py-2 text-right tabular-nums">{pct(a.tasa_conversion)}</td>
                             <td className="px-3 py-2 text-right">
                               <Num tipo="ventas" mes={m.mes} asesora={a}>{fmtMoney(a.vendido)}</Num>
                             </td>
                             <td className="px-3 py-2 text-right tabular-nums">{fmtMoney(a.facturado)}</td>
-                            <td className="px-3 py-2 text-right font-semibold text-success">
+                            <td className="px-3 py-2 text-right font-semibold">
                               <Num tipo="cobros" mes={m.mes} asesora={a}>{fmtMoney(a.cobrado)}</Num>
                             </td>
                             <td className="px-3 py-2 text-right">
@@ -396,18 +399,18 @@ export default function AsesorasPanel({ from, to }) {
                         <td className="px-3 py-2 text-right">
                           <Num tipo="leads" mes={m.mes}>{m.leads.toLocaleString('es-ES')}</Num>
                         </td>
-                        <td className="px-3 py-2 text-right text-success">
+                        <td className="px-3 py-2 text-right">
                           <Num tipo="leads-convertidos" mes={m.mes}>{m.convertidos.toLocaleString('es-ES')}</Num>
                         </td>
                         <td className="px-3 py-2 text-right">
                           <Num tipo="ventas" mes={m.mes}>{m.ventas.toLocaleString('es-ES')}</Num>
                         </td>
-                        <td className="px-3 py-2 text-right tabular-nums">{tasa.toFixed(2)}%</td>
+                        <td className="px-3 py-2 text-right tabular-nums">{pct(tasa)}</td>
                         <td className="px-3 py-2 text-right">
                           <Num tipo="ventas" mes={m.mes}>{fmtMoney(m.vendido)}</Num>
                         </td>
                         <td className="px-3 py-2 text-right tabular-nums">{fmtMoney(m.facturado)}</td>
-                        <td className="px-3 py-2 text-right text-success">
+                        <td className="px-3 py-2 text-right">
                           <Num tipo="cobros" mes={m.mes}>{fmtMoney(m.cobrado)}</Num>
                         </td>
                         <td className="px-3 py-2 text-right">

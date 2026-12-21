@@ -299,7 +299,7 @@ export default function ProductsPage() {
       )}
       {syncStatus?.status === 'success' && syncStatus.finished_at && Date.now() - new Date(syncStatus.finished_at).getTime() < 60000 && (
         <div className="p-3 rounded-lg border bg-success/10 border-success/30 text-sm">
-          ✅ Sync OK · <strong>{syncStatus.total_fetched}</strong> productos
+          Sync OK · <strong>{syncStatus.total_fetched}</strong> productos
           ({syncStatus.total_created} nuevos, {syncStatus.total_updated} actualizados)
           en {syncStatus.elapsed_seconds}s
         </div>

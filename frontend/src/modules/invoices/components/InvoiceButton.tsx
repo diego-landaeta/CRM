@@ -229,7 +229,7 @@ export default function InvoiceButton({ projectId, leadId, conversionId, items, 
                 </span>
               )}
               <span className="block text-[11px] text-warning-soft-foreground mt-1.5">
-                ⚠ {NUMERO_LO_DA_EL_CRM}
+                {NUMERO_LO_DA_EL_CRM}
               </span>
             </label>
 
@@ -260,7 +260,7 @@ export default function InvoiceButton({ projectId, leadId, conversionId, items, 
                 </span>
               )}
               <span className="block text-[11px] text-warning-soft-foreground mt-1.5">
-                ⚠ {NUMERO_LO_DA_EL_CRM}
+                {NUMERO_LO_DA_EL_CRM}
               </span>
             </label>
 

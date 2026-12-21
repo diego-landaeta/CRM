@@ -7,6 +7,7 @@ import { useAuth } from '@/contexts/AuthContext';
 import usePermission from '@/shared/hooks/usePermission';
 import client from '@/shared/api/client';
 import PageHeader from '@/shared/components/ui/PageHeader';
+import VerRecorrido from '@/shared/components/ui/VerRecorrido';
 import { Pantalla, BLOQUES_PLANOS } from '@/shared/components/ui/Seccion';
 import { FranjaCifras, CifraFranja } from '@/shared/components/ui/FranjaCifras';
 import EmptyState from '@/shared/components/ui/EmptyState';
@@ -339,7 +340,8 @@ function PantallaDeReportes() {
         ) : null}
         actions={
           tab === 'crm' && data ? (
-            <div className="flex items-center gap-1">
+            <div className="flex items-center gap-1" data-recorrido="reportes-exportar">
+              <VerRecorrido id="reportes" listo={!!data} />
               <button
                 type="button"
                 onClick={() => exportReportCSV(data, nombreAmbito, range, panelResumen, panelSeguimiento, panelFeedback)}
@@ -397,7 +399,7 @@ function PantallaDeReportes() {
       {/* Pasada 3: UNA fila de filtros bajo la cabecera, como en Ventas y Cobros.
           El periodo en pastillas, el rango a medida al lado y, a la derecha,
           el periodo dicho con palabras (#325). */}
-      <div className="flex flex-wrap items-center gap-2 border-b border-border bg-card px-4 py-2.5 lg:px-6">
+      <div data-recorrido="reportes-periodo" className="flex flex-wrap items-center gap-2 border-b border-border bg-card px-4 py-2.5 lg:px-6">
               {/* Se puede bajar al campus, pero hay que pedirlo: el que
                   manda es el conjunto. Solo sale cuando hay mas de uno. */}
               {socDelProyecto && !activeIssuerId && campusDeLaSociedad.length > 1 && (
@@ -448,7 +450,7 @@ function PantallaDeReportes() {
       </div>
 
       {/* Lo primero, las cifras del periodo, de borde a borde. */}
-      <FranjaCifras etiqueta="Cifras del periodo">
+      <FranjaCifras etiqueta="Cifras del periodo" recorrido="reportes-cifras">
         <CifraFranja titulo="Total prospectos" cifra={data.leads.total} />
         {/* Aquí había una tarjeta «Tasa conversión» (`data.tasa_conversion`, los
             leads marcados a mano): al lado de la tasa de cierre daban dos
@@ -461,7 +463,7 @@ function PantallaDeReportes() {
 
       {/* Cada bloque del informe, de borde a borde y separado por una línea:
           sin tarjetas (pasada 3). La regla está en BLOQUES_PLANOS. */}
-      <div className={BLOQUES_PLANOS}>
+      <div className={BLOQUES_PLANOS} data-recorrido="reportes-bloques">
       {/* Actividad por comercial (#203, parte B): arriba del todo, «es lo
           primero que se mira por la mañana». Con sus propios atajos (Ayer por
           defecto), aparte del periodo del resto del informe. */}

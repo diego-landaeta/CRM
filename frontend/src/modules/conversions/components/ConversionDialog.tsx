@@ -964,7 +964,7 @@ function FormularioConversion({ open, onClose, lead, projectId, onCreated, produ
                       className={`${inputClass} tabular-nums bg-muted/40`} />
                   </Field>
                   <p className="mt-1.5 px-1 text-secundario text-warning-soft-foreground">
-                    ⚠ {NUMERO_LO_DA_EL_CRM}
+                    {NUMERO_LO_DA_EL_CRM}
                   </p>
                 </div>
               ) : null}
