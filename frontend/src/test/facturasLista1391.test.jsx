@@ -179,7 +179,7 @@ describe('#1391 · Facturas, la lista', () => {
   it('en el móvil las cifras de las tarjetas bajan de tamaño y pueden partir de línea', async () => {
     await pintar();
     const c = screen.getByTestId('facturas-totales').className;
-    expect(c).toMatch(/max-sm:\[&_h3\]:text-lg/);
+    expect(c).toMatch(/max-sm:\[&_\.text-xl\]:text-lg/);
     expect(c).toMatch(/overflow-wrap:anywhere/);
   });
 });

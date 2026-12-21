@@ -66,7 +66,7 @@ describe('Facturación automática (#1391)', () => {
 
   it('el reparto de las facturas solas va en una línea bajo las tarjetas, no en la pastilla', async () => {
     await abrir(RESUMEN);
-    const tarjeta = screen.getByText('Facturas solas').closest('div[class*="rounded"]');
+    const tarjeta = screen.getByText('Facturas solas').closest('div[class*="rounded"], div[class*="py-3.5"]');
     expect(tarjeta.textContent).not.toMatch(/PDF/);
     expect(screen.getByTestId('fa-reparto').textContent)
       .toBe('4 facturas emitidas solas: 3 con el PDF enviado al alumno · 1 la envía la gestora.');
