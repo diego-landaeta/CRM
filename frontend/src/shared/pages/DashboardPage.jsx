@@ -375,8 +375,8 @@ export default function DashboardPage({ vista = 'hoy' }) {
               panel en blanco hasta abajo. */}
           <div className="grid items-start border-b border-border lg:grid-cols-[minmax(0,1fr)_380px]">
             <div className="min-w-0">
-              <NecesitaTuAtencion />
-              {muestra('para_hoy') && <ParaHoyYManana projectId={proyectoReal} projectIds={campusCsv} />}
+              <NecesitaTuAtencion sinGestora={stats?.sin_asignar} />
+              {muestra('para_hoy') && <ParaHoyYManana projectId={proyectoReal} projectIds={campusCsv} conLista onAbrir={setDrawerLeadId} />}
             </div>
             <aside aria-label="El equipo" className="min-w-0 border-border max-lg:border-t lg:border-l">
               <EquipoHoy projectId={proyectoReal} projectIds={campusCsv} />
@@ -414,7 +414,7 @@ export default function DashboardPage({ vista = 'hoy' }) {
           )}
         >
           {/* Con borde: el azul de la gestora es el de su fila elegida (pasada 1). */}
-          <NecesitaTuAtencion sinPrimario />
+          <NecesitaTuAtencion sinPrimario sinGestora={stats?.sin_asignar} />
           {/* Las cifras del mes, los tramos y el equipo pasan a la columna ancha (J1):
               ocupan el hueco que dejaba la cola y la columna de la derecha queda para la
               persona. No se ha quitado ninguno, y «Mi vista» sigue mandando en cada uno. */}

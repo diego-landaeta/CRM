@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Warning, Sun, CalendarBlank, CalendarCheck } from '@phosphor-icons/react';
-import { traerResumen, type ResumenCola } from '@/modules/proceso/api/agenda.api';
+import { traerResumen, traerCola, type ResumenCola, type PasoEnCola } from '@/modules/proceso/api/agenda.api';
 import { cn } from '@/shared/lib/utils';
 
 /**
@@ -39,6 +39,8 @@ type Tramo = {
   urge?: boolean;
 };
 
+const MAX_LISTA = 6;
+
 const TRAMOS: Tramo[] = [
   { clave: 'atrasados', rotulo: 'Atrasados', icono: Warning, campo: 'atrasados', urge: true },
   { clave: 'hoy', rotulo: 'Para hoy', icono: Sun, campo: 'hoy' },
@@ -49,22 +51,42 @@ const TRAMOS: Tramo[] = [
 // `projectIds` es la lista de campus cuando hay una EMPRESA puesta: la cola
 // del proceso ya sabia recibir varios, lo que faltaba era pasarselos.
 export default function ParaHoyYManana(
-  { projectId, projectIds = null, enPanel: _enPanel = false }: {
+  { projectId, projectIds = null, enPanel: _enPanel = false, conLista = false, onAbrir }: {
     projectId?: number | null; projectIds?: string | null;
     /** En la columna de la derecha. Desde la pasada 2 va en la columna ancha y la franja es la misma; se acepta por compatibilidad. */
     enPanel?: boolean;
+    /**
+     * Debajo de la fila de tramos, las primeras personas de lo atrasado y de hoy
+     * (pasada 3): el número solo obligaba a abrir la cola para saber quiénes son.
+     * Solo en el Hoy de quien dirige; la gestora ya tiene su cola al lado.
+     */
+    conLista?: boolean;
+    /** Abre la ficha de la persona, como en la cola. */
+    onAbrir?: (leadId: number) => void;
   },
 ) {
   const navigate = useNavigate();
   const [resumen, setResumen] = useState<ResumenCola | null>(null);
+  const [personas, setPersonas] = useState<PasoEnCola[]>([]);
 
   useEffect(() => {
     let vivo = true;
     traerResumen({ projectId, projectIds })
       .then((r) => { if (vivo) setResumen(r); })
       .catch(() => { if (vivo) setResumen(null); });
+    if (conLista) {
+      // Lo atrasado primero y después lo de hoy; como mucho MAX_LISTA filas.
+      Promise.all([
+        traerCola({ projectId, projectIds, tramo: 'atrasados', limite: MAX_LISTA }).catch(() => ({ filas: [] as PasoEnCola[] })),
+        traerCola({ projectId, projectIds, tramo: 'hoy', limite: MAX_LISTA }).catch(() => ({ filas: [] as PasoEnCola[] })),
+      ]).then(([a, h]) => {
+        if (vivo) setPersonas([...a.filas, ...h.filas].slice(0, MAX_LISTA));
+      });
+    } else {
+      setPersonas([]);
+    }
     return () => { vivo = false; };
-  }, [projectId, projectIds]);
+  }, [projectId, projectIds, conLista]);
 
   if (!resumen) return null;
 
@@ -78,7 +100,8 @@ export default function ParaHoyYManana(
     // Pasada 2 (J9, y la propuesta de Hoy): una fila compacta de enlaces con su
     // número, bajo «Necesita tu atención», y no cuatro cajas grandes. Un cero se
     // calla (gris tenue) y lo atrasado va en rojo. La ayuda va al pasar el ratón.
-    <div data-recorrido="hoy-lo-que-toca" className="flex flex-wrap items-center gap-x-1 gap-y-1 border-b border-border/60 bg-card px-4 py-2.5 lg:px-6">
+    <section data-recorrido="hoy-lo-que-toca" aria-label="Lo que toca" className="border-b border-border/60 bg-card">
+    <div className="flex flex-wrap items-center gap-x-1 gap-y-1 px-4 py-2.5 lg:px-6">
       <h2 className="mr-2 text-[13px] font-semibold">Lo que toca</h2>
       {TRAMOS.map(({ clave, rotulo, icono: Icono, urge, campo }) => {
         const n = Number(resumen[campo] ?? 0);
@@ -102,5 +125,30 @@ export default function ParaHoyYManana(
         );
       })}
     </div>
+    {personas.length > 0 && (
+      <ul className="border-t border-border/60">
+        {personas.map((p) => {
+          const tarde = Number(p.dias_de_retraso || 0) > 0;
+          const que = [p.paso_nombre, p.producto].filter(Boolean).join(' · ');
+          return (
+            <li key={`${p.lead_id}-${p.paso_id ?? p.clave}`}>
+              <button
+                type="button"
+                onClick={() => (onAbrir ? onAbrir(p.lead_id) : navigate(`/prospectos/${p.lead_id}`))}
+                className="grid w-full grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 px-4 py-2 text-left transition-colors hover:bg-muted/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring sm:grid-cols-[minmax(0,11rem)_minmax(0,1fr)_7rem_auto] lg:px-6"
+              >
+                <span className="truncate text-sm font-medium">{p.lead_nombre || 'Sin nombre'}</span>
+                <span title={que || undefined} className="truncate text-[13px] text-muted-foreground max-sm:hidden">{que || '—'}</span>
+                <span className="truncate text-[13px] text-muted-foreground max-sm:hidden">{p.gestora || 'Sin gestora'}</span>
+                <span className={cn('whitespace-nowrap text-[13px] tabular-nums', tarde ? 'text-destructive' : 'text-muted-foreground')}>
+                  {tarde ? `${p.dias_de_retraso} ${Number(p.dias_de_retraso) === 1 ? 'día' : 'días'} tarde` : 'Hoy'}
+                </span>
+              </button>
+            </li>
+          );
+        })}
+      </ul>
+    )}
+    </section>
   );
 }
