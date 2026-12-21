@@ -60,7 +60,7 @@ const claveTelefono = (col) => {
  * número de parámetro libre. Devuelve la condición, sus parámetros y el
  * siguiente número libre; sin término, null.
  */
-export function condicionDeBusqueda(search, { col = '', idx }) {
+export function condicionDeBusqueda(search, { col = '', idx, conNif = false }) {
   // El termino se recorta SIEMPRE. Los nombres se pegan desde WhatsApp y vienen
   // con un espacio delante o detras; sin recortarlo el patron queda
   // "% Javier Alfonso%", que no casa con un nombre que empieza en "Javier", y la
@@ -75,6 +75,10 @@ export function condicionDeBusqueda(search, { col = '', idx }) {
     `${col}telefono ILIKE $${idx}`,
     `unaccent(COALESCE(${col}whatsapp_usuario, '')) ILIKE unaccent($${idx})`,
   ];
+  // Y el NIF, SOLO si se pide (`conNif`, 21/12/2026): con él se busca al
+  // cliente de una factura para asociarla a su venta. Por defecto no: el MCP
+  // usa esta misma búsqueda y nunca toca el NIF.
+  if (conNif) conds.push(`${col}identificacion_fiscal ILIKE $${idx}`);
   let siguiente = idx + 1;
   // Diego, 02/11: teléfonos con espacios. Solo si lo escrito es un teléfono
   // (cifras, espacios, +, guiones, paréntesis): «F-2026/123» o «Ana 3» no deben
@@ -939,7 +943,7 @@ export const FILTROS_RAPIDOS = {
   get 'sin-actividad'() { return SIN_ACTIVIDAD('l'); },
 };
 
-export async function findAll({ projectId, projectIds, status, seguimiento, pasoProceso, responsableId, unassigned, canal, paisEntrada = null, productId, search, page, limit, includeConverted, dateFrom, dateTo, sort, dir, duplicated, reincidente, conConversion, installmentStatus, estadoPago, qf, suspendidoMoodle }) {
+export async function findAll({ projectId, projectIds, status, seguimiento, pasoProceso, responsableId, unassigned, canal, paisEntrada = null, productId, search, page, limit, includeConverted, dateFrom, dateTo, sort, dir, duplicated, reincidente, conConversion, installmentStatus, estadoPago, qf, suspendidoMoodle, porNif = false }) {
   const conditions = [];
   const params = [];
   let paramIdx = 1;
@@ -1091,7 +1095,7 @@ export async function findAll({ projectId, projectIds, status, seguimiento, paso
     paramIdx++;
     params.push(productId);
   }
-  const busqueda = condicionDeBusqueda(search, { col: 'l.', idx: paramIdx });
+  const busqueda = condicionDeBusqueda(search, { col: 'l.', idx: paramIdx, conNif: porNif === true });
   if (busqueda) {
     conditions.push(busqueda.sql);
     params.push(...busqueda.params);
