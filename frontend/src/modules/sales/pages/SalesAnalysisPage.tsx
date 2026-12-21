@@ -1,6 +1,13 @@
 // Ventas: resumen consolidado, por asesora y por cliente. Comparten filtros
 // (proyecto activo, rango de fechas y busqueda) para que los tres cuadren entre si.
-import { useEffect, useState } from 'react';
+import { lazy, Suspense, useEffect, useState } from 'react';
+import usePermission from '@/shared/hooks/usePermission';
+import { esProyectoIA } from '@/shared/lib/proyectosIA';
+import { mesDe } from '../components/FiltroPeriodo';
+// Lo que antes iba debajo de las cifras de Ventas (rediseño #1441, pasada 3): allí queda la lista.
+const MyGoalCard = lazy(() => import('../components/MyGoalCard'));
+const TopProductsCard = lazy(() => import('../components/TopProductsCard'));
+const GestoresStatsTable = lazy(() => import('../components/GestoresStatsTable'));
 import RangoRapido from '@/shared/components/ui/RangoRapido';
 import { useNavigate } from 'react-router-dom';
 import client from '@/shared/api/client';
@@ -98,6 +105,13 @@ export default function SalesAnalysisPage() {
   // Todas · Solo compartidas · Solo enteras (#163), junto a los filtros que ya
   // había. Con una gestora, la compartida le sigue contando la mitad.
   const compartidas = repartoDeUrl(filtros.reparto);
+  // «Mi meta», los programas más vendidos y el equipo de ventas (pasada 3), con el mismo
+  // campus y las mismas fechas que el resto del resumen. El equipo, por permiso (25/11).
+  const { can, veGestoras } = usePermission();
+  const veEquipo = veGestoras && can('ventas.view_equipo');
+  const esIA = esProyectoIA(activeProject);
+  const projectIdParam = activeProject?.id && activeProject.id !== -1 ? activeProject.id : null;
+  const issuerIdParam = activeIssuerId ?? null;
   const page = enteroDeUrl(filtros.pagina) ?? 1;
   // Lo que se escribe en la caja; se busca al pulsar «Buscar».
   const [search, setSearch] = useState(buscado);
@@ -320,6 +334,29 @@ export default function SalesAnalysisPage() {
                 </FranjaCifras>
               )}
             </Seccion>
+
+            {/* Venían de Ventas (pasada 3): la meta, lo más vendido y el equipo. */}
+            <div className="space-y-6 px-4 py-6 lg:px-6">
+              <div className={`grid grid-cols-1 gap-4 ${esIA ? '' : 'lg:grid-cols-2'}`}>
+                {!esIA && (
+                  <Suspense fallback={null}>
+                    <MyGoalCard projectId={projectIdParam} />
+                  </Suspense>
+                )}
+                <Suspense fallback={null}>
+                  <TopProductsCard projectId={projectIdParam} issuerId={issuerIdParam}
+                    from={rango.from || null} to={rango.to || null}
+                    compartidas={compartidas === 'todas' ? null : compartidas} days={null} limit={5} title="Programas más vendidos" />
+                </Suspense>
+              </div>
+              {veEquipo && !esIA && (
+                <Suspense fallback={null}>
+                  <GestoresStatsTable projectId={projectIdParam} issuerId={issuerIdParam}
+                    periodo={mesDe(rango.from, rango.to)}
+                    from={rango.from || null} to={rango.to || null} canEdit={true} />
+                </Suspense>
+              )}
+            </div>
           </>
         )
       ) : tab === 'asesora' ? (

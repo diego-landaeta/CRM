@@ -9,7 +9,8 @@ import EmptyState from '@/shared/components/ui/EmptyState';
 import SkeletonTable from '@/shared/components/ui/SkeletonTable';
 import { Tabla, Th, Td, Fila } from '@/shared/components/ui/Tabla';
 import { RANGO_EN_GRIS } from '@/shared/lib/pastillas';
-import { CurrencyEur, WarningCircle, Plus, CaretDown, User, Users, Robot } from '@phosphor-icons/react';
+import { CurrencyEur, WarningCircle, Plus, CaretDown, User, Users, Robot, FunnelSimple } from '@phosphor-icons/react';
+import Chip from '@/shared/components/ui/Chip';
 import usePermission from '@/shared/hooks/usePermission';
 import { formatDate } from '@/shared/lib/format';
 // Los nombres de curso guardados antes del #234 llevan «&amp;»: se enseñan con la letra.
@@ -49,9 +50,8 @@ function formatEuros(n: unknown) {
   const v = Number(n || 0);
   return Math.round(v * 100) % 100 === 0 ? EUR_0.format(v) : EUR_2.format(v);
 }
-const TopProductsCard = lazy(() => import('@/modules/sales/components/TopProductsCard'));
-const MyGoalCard = lazy(() => import('@/modules/sales/components/MyGoalCard'));
-const GestoresStatsTable = lazy(() => import('@/modules/sales/components/GestoresStatsTable'));
+// «Mi meta», «Programas más vendidos» y «Equipo de ventas» están en Análisis de ventas
+// (rediseño #1441, pasada 3): aquí, la lista.
 
 // «1.800 €» (pasada 2): el punto de los miles siempre y los céntimos solo si los hay.
 function fmt(n) {
@@ -176,6 +176,9 @@ export default function IncomePage({ title = 'Ingresos', subtitlePrefix = 'Todas
   const puedeDeOtra = can('leads.assign');
   const [modoVenta, setModoVenta] = useState<'existing' | 'otra_gestora' | 'sin_gestora'>('existing');
   const [menuVenta, setMenuVenta] = useState(false);
+  // «Filtros» (pasada 3): el campus, la gestora, el curso, el reparto y las fechas, en un panel;
+  // a la vista, el periodo y una pastilla por cada filtro puesto.
+  const [verFiltros, setVerFiltros] = useState(false);
   // Pulsar fuera lo cierra. Con un clic en el documento y no con una capa
   // `fixed` encima: en la cabecera (#79 punto 3) el `backdrop-blur` del Topbar
   // encierra esa capa en la propia cabecera y el resto de la pantalla no la toca.
@@ -439,7 +442,7 @@ export default function IncomePage({ title = 'Ingresos', subtitlePrefix = 'Todas
               onClick={() => setMenuVenta((v) => !v)}
               aria-haspopup="menu"
               aria-expanded={menuVenta}
-              className="inline-flex items-center justify-center gap-1.5 h-9 px-3 rounded-md bg-primary text-primary-foreground text-sm font-semibold hover:bg-primary/90"
+              className="inline-flex items-center justify-center gap-1.5 h-8 px-3 rounded-[7px] bg-primary text-primary-foreground text-[13px] font-medium hover:bg-primary/90"
             >
               <Plus size={14} weight="bold" />
               Nueva venta
@@ -514,6 +517,28 @@ export default function IncomePage({ title = 'Ingresos', subtitlePrefix = 'Todas
       {(
         // Sin recuadro (pasada 2): los filtros van en la fila de la página, como en Por cobrar.
         <div data-recorrido="ventas-filtros" className="flex flex-wrap items-center gap-2 border-b border-border bg-card px-4 py-2.5 lg:px-6">
+          {/* Una sola fila (pasada 3, como Cobros en la propuesta): el periodo en pastillas,
+              «Filtros» con lo demás dentro y, por cada filtro puesto, su pastilla con «×». */}
+          <RangoRapido valor={rango} alElegir={setRango} className={RANGO_EN_GRIS} />
+          <div className="relative">
+            <Chip
+              activo={verFiltros}
+              icono={<FunnelSimple size={14} aria-hidden="true" />}
+              aria-haspopup="dialog"
+              aria-expanded={verFiltros}
+              onClick={() => setVerFiltros((v) => !v)}
+            >
+              Filtros
+            </Chip>
+            {/* El panel queda montado y oculto: los filtros siguen en la página (y en sus pruebas) aunque esté cerrado. */}
+            <>
+            {/* Pulsar fuera lo cierra. */}
+            {verFiltros && <div className="fixed inset-0 z-10" aria-hidden="true" onClick={() => setVerFiltros(false)} />}
+            <div hidden={!verFiltros}
+              role="dialog"
+              aria-label="Filtros de las ventas"
+              className={`absolute left-0 z-20 mt-1 ${verFiltros ? 'flex' : 'hidden'} w-[min(22rem,calc(100vw-2rem))] flex-col gap-3 rounded-[10px] border border-border bg-card p-3 shadow-popover [&>span]:flex [&>span]:flex-col [&>span]:items-stretch [&>span]:gap-1 [&_label]:not-sr-only [&_label]:text-[12px] [&_label]:text-muted-foreground [&_select]:h-8 [&_select]:w-full [&_select]:max-w-none [&_input]:h-8 [&_input]:w-full`}
+            >
           {/*
             Empresa y proyecto, aquí dentro.
 
@@ -656,6 +681,25 @@ export default function IncomePage({ title = 'Ingresos', subtitlePrefix = 'Todas
             <input id="ingresos-hasta" type="date" value={rango.to} onChange={(e) => setRango({ ...rango, to: e.target.value })}
               className="h-7 rounded-md border border-border bg-card px-2.5 text-[13px] text-secundario" />
           </span>
+            </div>
+            </>
+          </div>
+          {/* Lo puesto, a la vista: un filtro escondido se olvida puesto. */}
+          {viewUserId !== 'all' && (
+            <Chip activo onQuitar={() => setViewUserId('all')} quitarEtiqueta="Quitar el filtro de gestora" onClick={() => setVerFiltros(true)}>
+              {gestores.find((g) => String(g.user_id) === String(viewUserId))?.nombre || 'Gestora'}
+            </Chip>
+          )}
+          {filterCurso !== 'all' && (
+            <Chip activo onQuitar={() => setFilterCurso('all')} quitarEtiqueta="Quitar el filtro de curso" onClick={() => setVerFiltros(true)}>
+              {decodificarEntidades(filterCurso).length > 28 ? `${decodificarEntidades(filterCurso).slice(0, 27)}…` : decodificarEntidades(filterCurso)}
+            </Chip>
+          )}
+          {filterCompartidas !== 'todas' && (
+            <Chip activo onQuitar={() => setFiltros({ reparto: 'todas' })} quitarEtiqueta="Quitar el filtro de reparto" onClick={() => setVerFiltros(true)}>
+              {filterCompartidas === 'solo' ? 'Solo compartidas' : 'Solo de una gestora'}
+            </Chip>
+          )}
           {(viewUserId !== 'all' || filterCurso !== 'all' || filterCompartidas !== 'todas' || rango.from !== rangoPorDefecto.from || rango.to !== rangoPorDefecto.to) && (
             // Limpia también la dirección (el campus no: ese se cambia arriba).
             <button type="button" onClick={() => setFiltros.reset()} className="text-[13px] text-primary hover:underline">
@@ -675,15 +719,6 @@ export default function IncomePage({ title = 'Ingresos', subtitlePrefix = 'Todas
             </nav>
           )}
 
-          {/* Atajos. Van en su propia fila y ocupando el ancho para que no
-              queden escondidos al final de una fila larga de filtros. */}
-          <div className="basis-full flex flex-wrap items-center gap-1.5">
-            <span className="mr-0.5 text-xs text-tenue">Rápido:</span>
-            {/* El componente compartido. Antes esta pantalla tenia su propia
-                copia de los seis atajos, con las mismas cuentas escritas otra
-                vez: tres copias en el CRM era lo que el ticket pedia evitar. */}
-            <RangoRapido valor={rango} alElegir={setRango} className={RANGO_EN_GRIS} />
-          </div>
         </div>
       )}
 
@@ -925,29 +960,8 @@ export default function IncomePage({ title = 'Ingresos', subtitlePrefix = 'Todas
         </div>
       )}
 
-      <div className={`grid grid-cols-1 gap-4 ${esIA ? '' : 'lg:grid-cols-2'}`}>
-        {!esIA && (
-        <Suspense fallback={null}>
-          <MyGoalCard projectId={projectIdParam} />
-        </Suspense>
-        )}
-        <Suspense fallback={null}>
-          <TopProductsCard projectId={projectIdParam} issuerId={issuerIdParam}
-            from={rango.from || null} to={rango.to || null}
-            responsableId={effectiveResponsableId} compartidas={filterCompartidas === 'todas' ? null : filterCompartidas} days={null} limit={5} title={effectiveResponsableId ? `Programas vendidos por ${gestores.find(g => g.user_id === effectiveResponsableId)?.nombre || 'gestor'}` : 'Programas más vendidos'} />
-        </Suspense>
-      </div>
-
-      {isAdmin && !esIA && (
-        <Suspense fallback={null}>
-          {/* El mes ES el del filtro de arriba. Sin pasarlo, la tabla cogia
-              siempre el mes en curso: con el filtro en agosto decia
-              «Equipo de ventas — 2026-09» y todos a cero (#100 · 4). */}
-          <GestoresStatsTable projectId={projectIdParam} issuerId={issuerIdParam}
-            periodo={mesDe(rango.from, rango.to)}
-            from={rango.from || null} to={rango.to || null} canEdit={true} />
-        </Suspense>
-      )}
+      {/* «Mi meta», «Programas más vendidos» y «Equipo de ventas» pasan a Análisis de ventas
+          (pasada 3): aquí, después de las cifras, va la lista. */}
       </div>
 
       {/* La lista, sin caja: de borde a borde, con la primera columna a 24 del borde. */}
@@ -964,7 +978,7 @@ export default function IncomePage({ title = 'Ingresos', subtitlePrefix = 'Todas
           <EmptyState icon={CurrencyEur} title={conFechas ? 'Sin ventas ni cuotas en estas fechas' : 'Sin ventas'} description={conFechas ? 'Ni se vendió ni se facturó ninguna cuota en el periodo elegido' : 'Las conversiones aparecerán aquí cuando un lead compre'} />
         </div>
       ) : (
-        <div data-recorrido="ventas-lista" className="border-y border-border bg-card overflow-hidden lg:[&_td:first-child]:pl-6 lg:[&_th:first-child]:pl-6">
+        <div data-recorrido="ventas-lista" className="border-y border-border bg-card overflow-hidden lg:[&_td:first-child]:pl-6 lg:[&_th:first-child]:pl-6 lg:[&_td:last-child]:pr-6 lg:[&_th:last-child]:pr-6">
           {/* Desktop table */}
           <div className="hidden md:block overflow-x-auto">
             <Tabla envolver={false} className="tabla-cifras">

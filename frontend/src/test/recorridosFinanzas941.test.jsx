@@ -252,7 +252,8 @@ describe('pintadas de verdad, se recorren enteras sin saltarse ningún paso', ()
     ['conversiones', RevenuePage, {}, ['conversions.view'], 'Conversiones recientes', []],
     ['egresos', ExpensesPage, {}, ['expenses.view', 'expenses.create'], 'Licencia de software', []],
     ['finanzas-dashboard', AccountingDashboardPage, {}, ['accounting.view'], 'Ventas por vendedora', []],
-    ['ingresos', IncomePage, { title: 'Ingresos' }, ['conversions.view'], 'Mi meta del mes', []],
+    // «Mi meta del mes» ya no está en Ventas (pasó a Análisis, #1441): se espera a la lista.
+    ['ingresos', IncomePage, { title: 'Ingresos' }, ['conversions.view'], 'Ingresos', []],
     // Abre en la lista: el paso del calendario no tiene dónde ir y se salta.
     ['por-cobrar', ReceivablePage, {}, ['accounting.por_cobrar'], 'Ana Pérez', ['El calendario']],
     ['por-pagar', AccountsPayablePage, {}, ['accounts_payable.view', 'accounts_payable.create'], 'Proveedor de prueba', []],
@@ -369,7 +370,8 @@ describe('pintadas de verdad, se recorren enteras sin saltarse ningún paso', ()
     await screen.findAllByText(nombre, {}, { timeout: 5000 });
     expect(document.querySelectorAll('[data-recorrido="analisis-tabla"]')).toHaveLength(1);
     fireEvent.click(screen.getByRole('button', { name: 'Ver recorrido: Análisis de ventas' }));
-    const fuera = ['El resumen', 'Cobrado de más', 'Cobro fraccionado'];
+    // «Mi meta del mes» y «Programas más vendidos» también son del resumen (#1441).
+    const fuera = ['El resumen', 'Cobrado de más', 'Cobro fraccionado', 'Mi meta del mes', 'Programas más vendidos'];
     const titulos = RECORRIDOS_FINANZAS['analisis-ventas'].pasos.map((p) => p.titulo).filter((t) => !fuera.includes(t));
     expect(titulos).toContain('Por asesora o por cliente');
     expect(recorrer(titulos.length)).toEqual(titulos);

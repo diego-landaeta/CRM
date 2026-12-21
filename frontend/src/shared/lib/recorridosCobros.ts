@@ -452,9 +452,9 @@ export const RECORRIDOS_COBROS: Record<IdRecorridoCobros, RecorridoCobros> = {
     pantalla: [
       'modules/links-pago/components/AccionesCobroVenta.tsx',
       'modules/accounting/pages/IncomePage.tsx',
-      'modules/sales/components/MyGoalCard.tsx',
-      'modules/sales/components/TopProductsCard.tsx',
     ],
+    // Rediseño #1441 (pasada 3): «Mi meta del mes» y «Programas más vendidos» pasaron
+    // al resumen de Análisis de ventas, con sus pasos.
     pasos: [
       {
         titulo: 'Las ventas del periodo',
@@ -494,16 +494,6 @@ export const RECORRIDOS_COBROS: Record<IdRecorridoCobros, RecorridoCobros> = {
         donde: anclaje('ventas-facturas-de-antes'),
         titulo: 'Facturas que no son ventas de ahora',
         texto: 'Son cuotas de ventas anteriores: una venta a plazos emite una factura por cada cobro, y cae en el mes en que se cobra. Las dos cifras son correctas. «Ver las cuotas» te dice cuáles son y de qué venta.',
-      },
-      {
-        donde: anclaje('mi-meta'),
-        titulo: 'Mi meta del mes',
-        texto: 'Tus ventas y lo que has cobrado este mes, frente a tu meta. La barra se pone verde al llegar. La meta la pones tú o tu admin; si no hay, dice «Sin meta configurada».',
-      },
-      {
-        donde: anclaje('programas-mas-vendidos'),
-        titulo: 'Programas más vendidos',
-        texto: 'Los cinco programas con más ventas en estas fechas. Si arriba eliges una gestora, son los suyos.',
       },
       {
         donde: anclaje('ventas-lista'),

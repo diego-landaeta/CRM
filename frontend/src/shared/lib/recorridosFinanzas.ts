@@ -512,11 +512,15 @@ export const RECORRIDOS_FINANZAS: Record<IdRecorridoFinanzas, RecorridoFinanzas>
     rutas: ['/finanzas/ventas-analisis'],
     titulo: 'Análisis de ventas',
     permiso: 'ventas.view_equipo',
-    pantalla: ['modules/sales/pages/SalesAnalysisPage.tsx'],
+    pantalla: [
+      'modules/sales/pages/SalesAnalysisPage.tsx',
+      'modules/sales/components/MyGoalCard.tsx',
+      'modules/sales/components/TopProductsCard.tsx',
+    ],
     pasos: [
       {
         titulo: 'Análisis de ventas',
-        texto: 'Las ventas del campus o la empresa elegidos arriba, de tres maneras: un resumen, por asesora y por cliente. Son {pasos} pasos.',
+        texto: 'Las ventas del campus o la empresa elegidos arriba, de tres maneras, con las pestañas de arriba: un resumen, por asesora y por cliente. Al cambiar de pestaña los filtros se mantienen. Son {pasos} pasos.',
       },
       {
         donde: anclaje('analisis-filtros'),
@@ -524,24 +528,24 @@ export const RECORRIDOS_FINANZAS: Record<IdRecorridoFinanzas, RecorridoFinanzas>
         texto: 'Debajo de las pestañas, y valen para las tres: fechas (con atajos como «Este mes»), ventas compartidas o de una sola gestora, y una búsqueda por cliente, email o programa. «Quitar filtros» los quita todos.',
       },
       {
-        donde: anclaje('analisis-vistas'),
-        titulo: 'Tres vistas',
-        texto: 'Las pestañas de arriba: «Resumen», «Por asesora» y «Por cliente». Cambia aquí: los filtros se mantienen.',
-      },
-      {
         donde: anclaje('analisis-tarjetas'),
         titulo: 'El resumen',
-        texto: 'Ventas y clientes, importe vendido y ticket medio, lo cobrado (y cuántas están liquidadas) y lo que queda por cobrar.',
-      },
-      {
-        donde: anclaje('analisis-cobrado-de-mas'),
-        titulo: 'Cobrado de más',
-        texto: 'Ventas con más cobrado que su importe. Suele ser un cobro repetido o un importe mal puesto: hay que revisarlas una a una.',
+        texto: 'Ventas y clientes, importe vendido y ticket medio, lo cobrado (y cuántas están liquidadas) y lo que queda por cobrar. Si alguna venta tiene más cobrado que su importe, sale un aviso «Cobrado de más» para revisarla.',
       },
       {
         donde: anclaje('analisis-fraccionado'),
         titulo: 'Cobro fraccionado',
         texto: 'Las ventas a plazos: cuotas cobradas y pendientes, lo que queda por cobrar y lo vencido.',
+      },
+      {
+        donde: anclaje('mi-meta'),
+        titulo: 'Mi meta del mes',
+        texto: 'Tus ventas y lo que has cobrado este mes, frente a tu meta. La barra se pone verde al llegar. La meta la pones tú o tu admin; si no hay, dice «Sin meta configurada».',
+      },
+      {
+        donde: anclaje('programas-mas-vendidos'),
+        titulo: 'Programas más vendidos',
+        texto: 'Los cinco programas con más ventas en estas fechas. Antes estaban en Ventas; ahora van aquí, en el resumen.',
       },
       {
         donde: anclaje('analisis-tabla'),
