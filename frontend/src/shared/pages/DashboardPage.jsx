@@ -354,27 +354,29 @@ export default function DashboardPage() {
           {muestra('cifras_hoy') && <CifrasDeHoy stats={stats} today={today} />}
 
           {/* Debajo, dos columnas: a la izquierda lo que espera a alguien y lo que
-              toca de la cola (#130); a la derecha, 380 px con el equipo y «Cómo voy». */}
-          <div className="grid lg:grid-cols-[minmax(0,1fr)_380px]">
+              toca de la cola (#130); a la derecha, 380 px con «El equipo hoy», como la
+              propuesta. `items-start`: si una columna es más corta, no se estira un
+              panel en blanco hasta abajo. */}
+          <div className="grid items-start border-b border-border lg:grid-cols-[minmax(0,1fr)_380px]">
             <div className="min-w-0">
               <NecesitaTuAtencion />
               {muestra('para_hoy') && <ParaHoyYManana projectId={proyectoReal} projectIds={campusCsv} />}
             </div>
             <aside aria-label="El equipo" className="min-w-0 border-border max-lg:border-t lg:border-l">
-              {/* «El equipo hoy» arriba de la columna de la derecha, como la propuesta
-                  (pasada 2); debajo, «Cómo voy», que sigue a la vista sin plegar. */}
               <EquipoHoy projectId={proyectoReal} projectIds={campusCsv} />
-              {/* CÓMO VOY, ARRIBA Y A LA VISTA (Diego, 24/11/2026: «no pueden ver su posición de
-                  ranking como estaba en la versión anterior; eso no se tocaba»). Su puesto (y, a
-                  quien dirige, el podio y el ranking de gestoras), por lo cobrado (Diego, 12/11). */}
-              {muestra('como_voy') && (
-                <div className={COMO_VOY_EN_COLUMNA}>
-                  {/* Sin los totales del mes si «CifrasDeHoy» ya los enseña (pasada 1). */}
-                  <ComoVoy sinTotales={muestra('cifras_hoy')} />
-                </div>
-              )}
             </aside>
           </div>
+          {/* CÓMO VOY, A LA VISTA Y SIN PLEGAR (Diego, 24/11/2026: «no pueden ver su posición de
+              ranking como estaba en la versión anterior; eso no se tocaba»). Su puesto (y, a
+              quien dirige, el podio y el ranking de gestoras), por lo cobrado (Diego, 12/11).
+              Pasada 2: a lo ancho, debajo de las dos columnas, para que la derecha sea solo
+              «El equipo hoy» y las dos acaben a la par. */}
+          {muestra('como_voy') && (
+            <div className={COMO_VOY_EN_COLUMNA}>
+              {/* Sin los totales del mes si «CifrasDeHoy» ya los enseña (pasada 1). */}
+              <ComoVoy sinTotales={muestra('cifras_hoy')} />
+            </div>
+          )}
         </>
       ) : (
         // Una gestora: a la izquierda su cola; a la derecha (420 px), su puesto, las

@@ -3,7 +3,6 @@ import { useNavigate } from 'react-router-dom';
 import { Warning, Sun, CalendarBlank, CalendarCheck } from '@phosphor-icons/react';
 import { traerResumen, type ResumenCola } from '@/modules/proceso/api/agenda.api';
 import { cn } from '@/shared/lib/utils';
-import { FranjaCifras } from '@/shared/components/ui/FranjaCifras';
 
 /**
  * «Para hoy / para mañana» (#130, parte 2).
@@ -76,41 +75,32 @@ export default function ParaHoyYManana(
 
   return (
     // `data-recorrido`: lo señala el recorrido de «Hoy» (#928).
-    // Rediseño #1441: un bloque sin tarjeta, como los de la columna (16 arriba, 24 a
-    // los lados; 22 dentro de la columna de la derecha), con raya fina debajo.
-    // Pasada 2 (J9): los cuatro tramos en una franja, como las cifras de Hoy, y no en
-    // cuatro cajas iguales. Un cero se calla (gris tenue) y lo atrasado va en rojo.
-    // La ayuda («pulsa un tramo…») va al pasar el ratón por cada uno.
-    <div data-recorrido="hoy-lo-que-toca" className="border-b border-border/60 bg-card">
-      <h2 className="px-4 pb-1.5 pt-4 text-sm font-semibold lg:px-6">Lo que toca</h2>
-
-      <FranjaCifras etiqueta="Lo que toca, por tramos" className="border-b-0 border-t border-border/60">
-        {TRAMOS.map(({ clave, rotulo, icono: Icono, urge, campo }) => {
-          const n = Number(resumen[campo] ?? 0);
-          const tarde = urge && n > 0;
-          return (
-            <button
-              key={clave}
-              type="button"
-              onClick={() => navigate(`/prospectos/cola?tramo=${clave}`)}
-              aria-label={`${rotulo}: ${n}. Abrir la cola en este tramo`}
-              title="Del proceso comercial. Pulsa y la cola se abre con este tramo puesto."
-              className="block min-w-0 px-4 py-3 text-left transition-colors hover:bg-muted/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring lg:px-6"
-            >
-              <span className={cn('flex items-center gap-1.5 text-[12.5px]', tarde ? 'text-destructive' : 'text-muted-foreground')}>
-                <Icono size={16} aria-hidden="true" />
-                <span className="truncate">{rotulo}</span>
-              </span>
-              <span className={cn(
-                'mt-0.5 block text-xl font-semibold tabular-nums leading-tight',
-                tarde ? 'text-destructive' : n === 0 ? 'text-tenue' : 'text-foreground',
-              )}>
-                {n}
-              </span>
-            </button>
-          );
-        })}
-      </FranjaCifras>
+    // Pasada 2 (J9, y la propuesta de Hoy): una fila compacta de enlaces con su
+    // número, bajo «Necesita tu atención», y no cuatro cajas grandes. Un cero se
+    // calla (gris tenue) y lo atrasado va en rojo. La ayuda va al pasar el ratón.
+    <div data-recorrido="hoy-lo-que-toca" className="flex flex-wrap items-center gap-x-1 gap-y-1 border-b border-border/60 bg-card px-4 py-2.5 lg:px-6">
+      <h2 className="mr-2 text-[13px] font-semibold">Lo que toca</h2>
+      {TRAMOS.map(({ clave, rotulo, icono: Icono, urge, campo }) => {
+        const n = Number(resumen[campo] ?? 0);
+        const tarde = urge && n > 0;
+        return (
+          <button
+            key={clave}
+            type="button"
+            onClick={() => navigate(`/prospectos/cola?tramo=${clave}`)}
+            aria-label={`${rotulo}: ${n}. Abrir la cola en este tramo`}
+            title="Del proceso comercial. Pulsa y la cola se abre con este tramo puesto."
+            className={cn(
+              'inline-flex h-7 items-center gap-1.5 rounded-md px-2 text-[13px] transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
+              tarde ? 'text-destructive' : n === 0 ? 'text-tenue' : 'text-secundario',
+            )}
+          >
+            <Icono size={16} aria-hidden="true" />
+            {rotulo}
+            <b className={cn('font-semibold tabular-nums', tarde ? 'text-destructive' : n === 0 ? 'text-tenue' : 'text-foreground')}>{n}</b>
+          </button>
+        );
+      })}
     </div>
   );
 }
