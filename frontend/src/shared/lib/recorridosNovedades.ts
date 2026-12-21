@@ -130,7 +130,7 @@ export const RECORRIDOS_NOVEDADES: Record<IdRecorridoNovedades, RecorridoNovedad
       {
         donde: anclaje('hoy-atencion'),
         titulo: 'Necesita tu atención',
-        texto: 'Lo que está esperando a alguien en otras pantallas: diplomas por aprobar, movimientos del banco por conciliar, disputas de Stripe, consultas de alumnos sin responder y ventas sin facturar. Cada fila lleva un botón a donde se resuelve, y el reloj la pospone hasta mañana. Solo sale lo que tu permiso te deja ver y lo que tiene algo pendiente.',
+        texto: 'Lo que espera a alguien en otras pantallas: diplomas por aprobar, movimientos del banco por conciliar, disputas de Stripe, consultas de alumnos sin responder y ventas sin facturar. Cada fila lleva un botón a donde se resuelve; el reloj la deja para mañana. Solo sale lo que tu permiso te deja ver y tiene algo pendiente.',
       },
       {
         donde: anclaje('hoy-equipo'),
