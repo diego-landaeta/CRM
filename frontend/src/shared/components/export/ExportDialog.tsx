@@ -279,7 +279,7 @@ export default function ExportDialog<T>({
             onClick={() => setShowSaveTpl(true)}
             className="inline-flex items-center gap-1.5 text-xs font-medium text-primary hover:underline"
           >
-            <FloppyDisk size={12} weight="bold" /> Guardar configuración como plantilla
+            <FloppyDisk size={12} /> Guardar configuración como plantilla
           </button>
         ) : (
           <div className="flex items-center gap-2 p-3 bg-muted/30 rounded-md border border-border">

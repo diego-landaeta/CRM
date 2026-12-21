@@ -150,7 +150,7 @@ export default function RankingsPanel({ from, to }) {
       <div className="flex items-start justify-between gap-3 flex-wrap mb-3">
         <div>
           <h2 className="text-base font-semibold flex items-center gap-2">
-            <conf.icon size={18} weight="regular" /> {conf.titulo || `${conf.etiqueta} más vendidos`}
+            <conf.icon size={16} className="text-muted-foreground" aria-hidden="true" /> {conf.titulo || `${conf.etiqueta} más vendidos`}
           </h2>
           <p className="text-xs text-muted-foreground max-w-2xl">{conf.ayuda}</p>
           {!conf.sinDetalle && (
@@ -189,7 +189,7 @@ export default function RankingsPanel({ from, to }) {
           disabled={!visibles.length}
           className="inline-flex items-center gap-1.5 h-8 px-3 rounded-md border border-border text-xs font-semibold hover:bg-muted disabled:opacity-40"
         >
-          <FileCsv size={14} weight="bold" /> Descargar CSV
+          <FileCsv size={14} /> Descargar CSV
         </button>
       </div>
 
@@ -242,7 +242,7 @@ export default function RankingsPanel({ from, to }) {
                                   });
                                 }}
                                 className="inline-flex items-center gap-1 font-semibold hover:text-primary">
-                                {abiertas.has(f[c.k]) ? <CaretDown size={11} weight="bold" /> : <CaretRight size={11} weight="bold" />}
+                                {abiertas.has(f[c.k]) ? <CaretDown size={11} /> : <CaretRight size={11} />}
                                 {etiquetaCanal(f[c.k])}
                                 <span className="font-normal text-muted-foreground">({f.desglose.length})</span>
                               </button>

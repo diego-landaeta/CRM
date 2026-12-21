@@ -62,7 +62,7 @@ export default function RepartoEnBarras({
             onClick={accion.onClick}
             className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-md border border-border bg-card px-3 text-secundario font-semibold hover:bg-muted"
           >
-            {accion.texto} <ArrowRight size={12} weight="bold" />
+            {accion.texto} <ArrowRight size={16} />
           </button>
         )}
       </div>

@@ -28,14 +28,14 @@ export default function NotFoundPage() {
             onClick={() => navigate(-1)}
             className="inline-flex items-center gap-1.5 h-9 px-3 rounded-md border border-border bg-card text-sm font-semibold hover:bg-muted transition-colors"
           >
-            <ArrowLeft size={14} weight="bold" /> Volver atrás
+            <ArrowLeft size={14} /> Volver atrás
           </button>
           <button
             type="button"
             onClick={() => window.dispatchEvent(new Event('crm:open-palette'))}
             className="inline-flex items-center gap-1.5 h-9 px-3 rounded-md bg-primary text-primary-foreground text-sm font-semibold hover:bg-primary/90 transition-colors"
           >
-            <MagnifyingGlass size={14} weight="bold" /> Buscar (⌘K)
+            <MagnifyingGlass size={14} /> Buscar (⌘K)
           </button>
         </div>
 

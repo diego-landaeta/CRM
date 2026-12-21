@@ -32,7 +32,7 @@ import PageHeader from '@/shared/components/ui/PageHeader';
   subtitle="12 leads activos en Psiko Aprende"
   actions={
     <button onClick={...} className="...">
-      <Plus size={14} weight="bold" /> Nuevo
+      <Plus size={16} /> Nuevo
     </button>
   }
 />

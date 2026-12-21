@@ -70,7 +70,7 @@ export function BarraDePestanas({ tabs, sectionLabel, sectionIcon: Icon, hueco }
       {sectionLabel && (
         // El nombre de la sección ya es el título de la cabecera: aquí, solo para lectores de pantalla.
         <span className="sr-only">
-          {Icon && <Icon size={14} weight="bold" />}
+          {Icon && <Icon size={16} />}
           {sectionLabel}
         </span>
       )}

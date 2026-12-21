@@ -344,7 +344,7 @@ export default function ProfilePage() {
             {/* El aspecto */}
             <section aria-label="Aspecto" className="order-3 bg-card p-5 rounded-lg border border-border">
               <div className="flex items-center gap-2 mb-3">
-                {theme === 'dark' ? <Moon size={18} weight="regular" className="text-primary" /> : <Sun size={18} weight="regular" className="text-primary" />}
+                {theme === 'dark' ? <Moon size={16} className="text-muted-foreground" /> : <Sun size={16} className="text-muted-foreground" />}
                 <h3 className="text-base font-semibold">Aspecto</h3>
               </div>
               <p className="text-sm font-medium">Tema de la interfaz</p>
@@ -363,7 +363,7 @@ export default function ProfilePage() {
           {/* Los datos y el correo */}
           <section className="order-2 lg:order-none lg:col-span-2 bg-card p-5 rounded-lg border border-border">
             <div className="flex items-center gap-2 mb-4">
-              <User size={18} weight="regular" className="text-primary" />
+              <User size={16} className="text-muted-foreground" />
               <h3 className="text-base font-semibold">Información básica</h3>
             </div>
             <form onSubmit={handleProfile(onSaveProfile)} className="space-y-4">
@@ -448,7 +448,7 @@ export default function ProfilePage() {
       {pestana === 'clave' && (
         <section role="tabpanel" id="cuenta-panel-clave" aria-labelledby="cuenta-pestana-clave" className="bg-card p-5 rounded-lg border border-border max-w-2xl">
           <div className="flex items-center gap-2 mb-1">
-            <Lock size={18} weight="regular" className="text-primary" />
+            <Lock size={16} className="text-muted-foreground" />
             <h3 className="text-base font-semibold">Cambiar contraseña</h3>
           </div>
           <p className="text-sm text-muted-foreground mb-4">Mínimo 8 caracteres, con al menos una mayúscula y un número.</p>

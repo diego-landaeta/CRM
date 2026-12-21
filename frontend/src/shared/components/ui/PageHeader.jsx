@@ -55,7 +55,7 @@ export default function PageHeader({
       to={backTo}
       className="inline-flex items-center gap-1 -ml-1 px-1 rounded text-secundario font-medium text-muted-foreground hover:text-foreground transition-colors focus:outline-none focus:ring-2 focus:ring-primary/40"
     >
-      <CaretLeft size={12} weight="bold" />
+      <CaretLeft size={16} />
       {backLabel}
     </Link>
   );

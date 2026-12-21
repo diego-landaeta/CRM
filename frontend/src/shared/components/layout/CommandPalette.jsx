@@ -783,7 +783,7 @@ export default function CommandPalette() {
       <div className="relative mx-4 w-full max-w-[640px] overflow-hidden rounded-2xl border border-border bg-card shadow-dialog">
         {/* La búsqueda: 52 px, letra de 15 y la lupa a 18. */}
         <div className="flex h-[52px] items-center gap-2.5 border-b border-border px-3 sm:px-[18px]">
-          <MagnifyingGlass size={18} className="flex-shrink-0 text-tenue" />
+          <MagnifyingGlass size={20} className="flex-shrink-0 text-tenue" />
           <input
             ref={inputRef}
             value={query}

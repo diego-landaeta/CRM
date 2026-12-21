@@ -69,7 +69,7 @@ export default function LoginPage() {
         {/* Logo */}
         <div className="flex items-center justify-center gap-2.5 pt-8 lg:pt-12">
           <div className="w-9 h-9 rounded-lg bg-primary text-primary-foreground flex items-center justify-center shadow-sm">
-            <Package size={18} weight="bold" />
+            <Package size={18} />
           </div>
           <span className="font-semibold text-base">{MARCA}</span>
         </div>

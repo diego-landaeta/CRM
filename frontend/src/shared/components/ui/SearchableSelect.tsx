@@ -78,18 +78,18 @@ export default function SearchableSelect({
             className="text-muted-foreground hover:text-foreground p-0.5 -mr-1"
             aria-label="Limpiar"
           >
-            <X size={12} weight="bold" />
+            <X size={16} />
           </span>
         )}
         {campo
           ? <CaretDown size={16} className="flex-shrink-0 text-tenue" aria-hidden="true" />
-          : <CaretDown size={11} weight="bold" className="text-muted-foreground" />}
+          : <CaretDown size={11} className="text-muted-foreground" />}
       </button>
       {open && (
         <div className="absolute top-full left-0 right-0 mt-1 bg-card border border-border rounded-md shadow-popover z-40 max-h-80 overflow-hidden flex flex-col" style={{ minWidth: maxWidth }}>
           <div className="p-2 border-b border-border">
             <div className="relative">
-              <MagnifyingGlass size={12} className="absolute left-2.5 top-1/2 -translate-y-1/2 text-muted-foreground" />
+              <MagnifyingGlass size={16} className="absolute left-2.5 top-1/2 -translate-y-1/2 text-muted-foreground" />
               <input
                 ref={inputRef}
                 type="text"

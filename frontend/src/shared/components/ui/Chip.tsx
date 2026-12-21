@@ -60,7 +60,7 @@ export default function Chip({
         title="Quitar"
         className={cn('grid h-5 w-5 place-items-center rounded hover:bg-primary/10', FOCO)}
       >
-        <X size={13} aria-hidden="true" />
+        <X size={16} aria-hidden="true" />
       </button>
     </span>
   );

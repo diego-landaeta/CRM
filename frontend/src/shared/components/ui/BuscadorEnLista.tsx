@@ -108,7 +108,7 @@ export default function BuscadorEnLista({
         )}
         <button type="button" onClick={() => onElegir(null)} aria-label="Quitar"
           className="text-muted-foreground hover:text-foreground shrink-0">
-          <X size={14} weight="bold" />
+          <X size={16} />
         </button>
       </div>
     );
@@ -119,7 +119,7 @@ export default function BuscadorEnLista({
       {/* Como `inputClass` (#106): el mismo fondo y el mismo foco que el resto de
           campos del formulario (la caja era blanca al lado de casillas grises). */}
       <div className="flex items-center gap-2 h-8 px-2.5 rounded-md border border-border bg-card text-[13px] transition-colors focus-within:border-primary focus-within:ring-2 focus-within:ring-ring/40">
-        <MagnifyingGlass size={14} className="text-muted-foreground shrink-0" />
+        <MagnifyingGlass size={16} className="text-muted-foreground shrink-0" />
         <input autoComplete="off"
           id={id}
           value={texto}
@@ -138,7 +138,7 @@ export default function BuscadorEnLista({
         {texto && (
           <button type="button" onClick={() => setTexto('')} aria-label="Limpiar"
             className="text-muted-foreground hover:text-foreground shrink-0">
-            <X size={13} weight="bold" />
+            <X size={16} />
           </button>
         )}
       </div>

@@ -162,7 +162,7 @@ export default function Select<T>({
         </span>
         <CaretDown
           size={size === 'sm' ? 10 : 12}
-          weight="bold"
+         
           className={cn('text-muted-foreground transition-transform flex-shrink-0', open && 'rotate-180')}
         />
       </button>
@@ -202,7 +202,7 @@ export default function Select<T>({
                 )}
               >
                 <span className="flex-1 truncate">{opt.label}</span>
-                {isSelected && <Check size={size === 'sm' ? 10 : 12} weight="bold" className="text-primary flex-shrink-0" />}
+                {isSelected && <Check size={size === 'sm' ? 10 : 12} className="text-primary flex-shrink-0" />}
               </li>
             );
           })}

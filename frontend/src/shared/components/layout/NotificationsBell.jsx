@@ -324,7 +324,7 @@ export default function NotificationsBell({ collapsed = false, className = '', e
                             'grid h-7 w-7 place-items-center rounded-full bg-muted',
                             it.kind === 'overdue' || it.kind === 'urgent' ? 'text-destructive-text' : 'text-muted-foreground',
                           )}>
-                            <IconoFila size={14} />
+                            <IconoFila size={16} />
                           </span>
                           <div className="min-w-0">
                             <p className={cn('leading-snug', sinLeer ? 'font-semibold' : 'font-medium')}>{it.title}</p>

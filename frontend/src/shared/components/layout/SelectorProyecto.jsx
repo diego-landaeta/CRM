@@ -182,12 +182,12 @@ export default function SelectorProyecto({ compacto = false, chip = false, later
           <>
             <MarcaLateral proyecto={activeProject} empresa={activeIssuer} />
             <span className="min-w-0 truncate">{etiquetaActual}</span>
-            <CaretDown size={14} weight="regular" className="shrink-0 text-tenue" />
+            <CaretDown size={16} weight="regular" className="shrink-0 text-tenue" />
           </>
         ) : chip ? (
           <>
             <span className="min-w-0 max-w-[12rem] truncate">{etiquetaActual}</span>
-            <CaretDown size={14} weight="regular" className="shrink-0" />
+            <CaretDown size={16} weight="regular" className="shrink-0" />
           </>
         ) : <ProjectAvatar project={activeProject} size="sm" />}
         {!compacto && !chip && !lateral && !filtro && (
@@ -204,7 +204,7 @@ export default function SelectorProyecto({ compacto = false, chip = false, later
                 </span>
               )}
             </span>
-            <CaretDown size={12} weight="bold" className="shrink-0 text-muted-foreground" />
+            <CaretDown size={16} className="shrink-0 text-muted-foreground" />
           </>
         )}
       </button>

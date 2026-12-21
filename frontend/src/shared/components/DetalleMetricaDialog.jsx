@@ -204,7 +204,7 @@ export default function DetalleMetricaDialog({ abierto, onClose, consulta, subti
         </span>
         <button type="button" onClick={descargarCsv} disabled={!visibles.length}
           className="inline-flex items-center gap-1.5 h-9 px-3 rounded-md border border-border text-sm font-semibold hover:bg-muted disabled:opacity-40">
-          <FileCsv size={14} weight="bold" /> CSV
+          <FileCsv size={14} /> CSV
         </button>
       </div>
 

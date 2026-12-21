@@ -43,7 +43,7 @@ export default function BetaDisclaimer({
     <>
       {/* Banner permanente arriba */}
       <div className="bg-warning-soft text-warning-soft-foreground border-b border-border px-4 py-2 flex items-center gap-2 text-xs">
-        <WarningCircle size={14} weight="fill" className="flex-shrink-0" />
+        <WarningCircle size={16} weight="fill" className="flex-shrink-0" />
         <span className="font-semibold">EN PRUEBAS</span>
         <span className="truncate opacity-90">
           · {description}

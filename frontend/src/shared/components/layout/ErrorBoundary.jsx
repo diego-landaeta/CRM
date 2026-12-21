@@ -98,7 +98,7 @@ export default class ErrorBoundary extends Component {
               onClick={this.handleReload}
               className="inline-flex items-center gap-1.5 h-9 px-3 rounded-md bg-primary text-primary-foreground text-sm font-semibold hover:bg-primary/90 transition-colors"
             >
-              <ArrowClockwise size={14} weight="bold" /> Recargar
+              <ArrowClockwise size={16} /> Recargar
             </button>
           </div>
         </div>

@@ -12,13 +12,6 @@ import { Users, Receipt, CurrencyEur, ChartLineUp, TrendUp, TrendDown } from '@p
 import client from '@/shared/api/client';
 import { ponerAmbito } from '@/shared/lib/ambitoInforme';
 
-const ACCENT = {
-  sky: { bg: 'bg-sky-50 dark:bg-sky-950/40', text: 'text-sky-600 dark:text-sky-400' },
-  emerald: { bg: 'bg-emerald-50 dark:bg-emerald-950/40', text: 'text-emerald-600 dark:text-emerald-400' },
-  violet: { bg: 'bg-violet-50 dark:bg-violet-950/40', text: 'text-violet-600 dark:text-violet-400' },
-  amber: { bg: 'bg-amber-50 dark:bg-amber-950/40', text: 'text-amber-600 dark:text-amber-400' },
-};
-
 const fmt = (n) => new Intl.NumberFormat('es-ES', { maximumFractionDigits: 0 }).format(Number(n || 0));
 const fmtMoney = (n) => new Intl.NumberFormat('es-ES', {
   style: 'currency', currency: 'EUR', maximumFractionDigits: 0,
@@ -36,8 +29,8 @@ function Sparkline({ data, color = 'currentColor', height = 28 }) {
   );
 }
 
-function Kpi({ icon: Icon, label, value, trend, spark, accent = 'sky' }) {
-  const c = ACCENT[accent];
+// El icono, en gris y sin cuadrado de color (pasada 2): el color queda para lo que significa.
+function Kpi({ icon: Icon, label, value, trend, spark }) {
   const TrendIcon = trend >= 0 ? TrendUp : TrendDown;
   const trendCls = trend >= 0
     ? 'text-emerald-600 bg-emerald-50 dark:bg-emerald-950/30 dark:text-emerald-400'
@@ -45,12 +38,10 @@ function Kpi({ icon: Icon, label, value, trend, spark, accent = 'sky' }) {
   return (
     <div className="rounded-lg border border-border bg-card p-4">
       <div className="flex items-center justify-between mb-2">
-        <div className={`w-8 h-8 rounded-md ${c.bg} ${c.text} flex items-center justify-center`}>
-          <Icon size={15} weight="duotone" />
-        </div>
+        <Icon size={16} className="text-muted-foreground" aria-hidden="true" />
         {trend != null && (
           <span className={`inline-flex items-center gap-0.5 text-[10px] font-semibold px-1.5 py-0.5 rounded-full ${trendCls}`}>
-            <TrendIcon size={9} weight="bold" />
+            <TrendIcon size={9} />
             {Math.abs(trend)}%
           </span>
         )}
@@ -198,10 +189,10 @@ export default function PanelResumen({ projectId, issuerId, projectName, from, t
       ) : (
         <>
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 mb-5">
-            <Kpi icon={Users} label="Prospectos" value={fmt(leads.value)} trend={leads.trend} spark={leads.spark} accent="sky" />
-            <Kpi icon={Receipt} label="Ventas" value={fmt(ventas.value)} trend={ventas.trend} spark={ventas.spark} accent="emerald" />
-            <Kpi icon={CurrencyEur} label="Ingresos" value={fmtMoney(ingresos.value)} trend={ingresos.trend} spark={ingresos.spark} accent="violet" />
-            <Kpi icon={ChartLineUp} label="Tasa conv." value={`${Math.round(Number(tasa.value || 0))}%`} trend={tasa.trend} spark={tasa.spark} accent="amber" />
+            <Kpi icon={Users} label="Prospectos" value={fmt(leads.value)} trend={leads.trend} spark={leads.spark} />
+            <Kpi icon={Receipt} label="Ventas" value={fmt(ventas.value)} trend={ventas.trend} spark={ventas.spark} />
+            <Kpi icon={CurrencyEur} label="Ingresos" value={fmtMoney(ingresos.value)} trend={ingresos.trend} spark={ingresos.spark} />
+            <Kpi icon={ChartLineUp} label="Tasa conv." value={`${Math.round(Number(tasa.value || 0))}%`} trend={tasa.trend} spark={tasa.spark} />
           </div>
 
           <div className="relative rounded-lg border border-border bg-gradient-to-br from-card via-card to-muted/20 overflow-hidden">
@@ -233,7 +224,7 @@ export default function PanelResumen({ projectId, issuerId, projectName, from, t
                   </span>
                   {trendRango != null && (
                     <span className={`inline-flex items-center gap-0.5 text-[11px] font-semibold px-2 py-0.5 rounded-full border ${deltaCls}`}>
-                      <TrendIcon size={11} weight="bold" />
+                      <TrendIcon size={11} />
                       {trendRango >= 0 ? '+' : ''}{trendRango}%
                       <span className="opacity-60 ml-1">vs periodo anterior</span>
                     </span>
@@ -304,7 +295,7 @@ export default function PanelResumen({ projectId, issuerId, projectName, from, t
                 </ResponsiveContainer>
               ) : (
                 <div className="h-full flex flex-col items-center justify-center text-center px-6">
-                  <ChartLineUp size={32} weight="duotone" className="text-muted-foreground/40 mb-2" />
+                  <ChartLineUp size={32} className="text-muted-foreground/40 mb-2" />
                   <div className="font-medium text-sm">Sin datos para el periodo</div>
                   <p className="text-xs text-muted-foreground max-w-xs mt-1">
                     El gráfico se rellenará cuando haya actividad en {heroActive.label.toLowerCase()}.
