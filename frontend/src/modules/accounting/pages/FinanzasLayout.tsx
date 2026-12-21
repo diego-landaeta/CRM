@@ -75,7 +75,10 @@ export default function FinanzasLayout() {
 
   return (
     <div className="flex flex-col h-full">
-      {conSubmenu && <SubNav tabs={tabs} sectionLabel="Finanzas" sectionIcon={Calculator} />}
+      {/* Rediseño (#1441): solo las pestañas de la entrada del menú en la que se está (Resumen,
+          Cobros, Facturación, Pagos y equipo), no las quince de antes en una fila con scroll.
+          Los proyectos IA siguen con las suyas. */}
+      {conSubmenu && <SubNav conMenu={!esProyectoIA(activeProject)} tabs={tabs} sectionLabel="Finanzas" sectionIcon={Calculator} />}
       <div className="flex-1 overflow-y-auto">
         <Outlet />
       </div>
