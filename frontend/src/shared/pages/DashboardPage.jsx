@@ -45,7 +45,6 @@ import ChannelBadge, { CHANNEL_LABELS } from '@/shared/components/ui/ChannelBadg
 import EmptyState from '@/shared/components/ui/EmptyState';
 import PageHeader from '@/shared/components/ui/PageHeader';
 import ComoVoy from '@/modules/reports/components/ComoVoy';
-import SkeletonTable, { SkeletonCard } from '@/shared/components/ui/SkeletonTable';
 import ConversionFunnel from '@/shared/components/dashboard/ConversionFunnel';
 import PerformanceInsights from '@/shared/components/dashboard/PerformanceInsights';
 const TopProductsCard = lazy(() => import('@/modules/sales/components/TopProductsCard'));
@@ -78,7 +77,7 @@ function CustomTooltip({ active, payload, label, suffix = 'leads' }) {
   // negra sobre fondo negro, y además parecía de otra aplicación — que es
   // justo lo que el #34 viene a quitar.
   return (
-    <div className="rounded-lg border border-border bg-card/95 backdrop-blur shadow-popover px-3 py-2">
+    <div className="rounded-lg border border-border bg-card shadow-popover px-3 py-2">
       <span className="text-secundario font-semibold">{label}: </span>
       <span className="text-secundario font-semibold text-info">{payload[0].value} {suffix}</span>
     </div>
@@ -86,8 +85,54 @@ function CustomTooltip({ active, payload, label, suffix = 'leads' }) {
 }
 
 // «Cómo voy» es una tarjeta en otras pantallas; en la columna de «Hoy» se queda
-// plana, como un bloque más (16 arriba y abajo, 22 a los lados, raya fina debajo).
-const COMO_VOY_EN_COLUMNA = 'empty:hidden [&>section]:rounded-none [&>section]:border-0 [&>section]:border-b [&>section]:border-border/60 [&>section]:px-4 [&>section]:py-4 lg:[&>section]:px-[22px]';
+// plana, como un bloque más (16 arriba y abajo, 24 a los lados, raya fina debajo).
+const COMO_VOY_EN_COLUMNA = 'empty:hidden [&>section]:rounded-none [&>section]:border-0 [&>section]:border-b [&>section]:border-border/60 [&>section]:px-4 [&>section]:py-4 lg:[&>section]:px-6';
+// En una línea (J1), arriba de la columna de la gestora: 12 arriba y abajo.
+const COMO_VOY_EN_LINEA = 'empty:hidden [&>section]:rounded-none [&>section]:border-0 [&>section]:border-b [&>section]:border-border/60 [&>section]:px-4 [&>section]:py-3 lg:[&>section]:px-6';
+
+/**
+ * Mientras carga, la forma de lo que viene (pasada 2, G15): la franja de cifras de
+ * borde a borde y, debajo, las filas de la cola y la columna de la derecha. Antes eran
+ * cuatro tarjetas con un cuadrado de icono y una tabla en caja: el CRM de antes.
+ */
+function EsqueletoDeHoy() {
+  const barra = 'rounded-md bg-muted';
+  return (
+    <div role="status" aria-busy="true" className="motion-safe:animate-pulse">
+      <span className="sr-only">Cargando…</span>
+      <div className="grid grid-cols-2 border-b border-border lg:flex">
+        {[0, 1, 2, 3].map((i) => (
+          <div key={i} className="min-w-0 flex-1 space-y-2 border-border/60 px-4 py-3.5 max-lg:border-b max-lg:odd:border-r lg:px-6 lg:[&+&]:border-l">
+            <div className={`${barra} h-3 w-24`} />
+            <div className={`${barra} h-5 w-20`} />
+          </div>
+        ))}
+      </div>
+      <div className="grid lg:grid-cols-[minmax(0,1fr)_420px]">
+        <div className="min-w-0">
+          {Array.from({ length: 6 }).map((_, i) => (
+            <div key={i} className="flex items-center gap-3 border-b border-border/60 px-4 py-3 lg:px-6">
+              <div className="h-7 w-7 shrink-0 rounded-full bg-muted" />
+              <div className="min-w-0 flex-1 space-y-1.5">
+                <div className={`${barra} h-3.5 w-40`} />
+                <div className={`${barra} h-3 w-64 max-w-full`} />
+              </div>
+              <div className={`${barra} hidden h-7 w-20 sm:block`} />
+            </div>
+          ))}
+        </div>
+        <div className="hidden border-l border-border lg:block">
+          {[0, 1, 2].map((i) => (
+            <div key={i} className="space-y-2 border-b border-border/60 px-6 py-4">
+              <div className={`${barra} h-3.5 w-32`} />
+              <div className={`${barra} h-3 w-48`} />
+            </div>
+          ))}
+        </div>
+      </div>
+    </div>
+  );
+}
 
 function fmtMoney(n) {
   return new Intl.NumberFormat('es-ES', { style: 'currency', currency: 'EUR', maximumFractionDigits: 0 }).format(Number(n || 0));
@@ -200,12 +245,9 @@ export default function DashboardPage() {
 
   if (loading) {
     return (
-      <div className="space-y-8">
-        <PageHeader title="Hoy" subtitle="Cargando datos..." />
-        <div className="grid grid-cols-2 md:grid-cols-2 lg:grid-cols-4 gap-4">
-          {[1, 2, 3, 4].map((i) => <SkeletonCard key={i} />)}
-        </div>
-        <SkeletonTable rows={5} columns={5} />
+      <div className="-m-4 bg-card lg:-m-6">
+        <PageHeader title="Hoy" subtitle="Cargando…" />
+        <EsqueletoDeHoy />
       </div>
     );
   }
@@ -317,13 +359,11 @@ export default function DashboardPage() {
             <div className="min-w-0">
               <NecesitaTuAtencion />
               {muestra('para_hoy') && <ParaHoyYManana projectId={proyectoReal} projectIds={campusCsv} />}
-              {/* El equipo, debajo de lo que toca (pasada 1): la columna de la derecha
-                  llegaba 225 px más abajo y dejaba un hueco vacío. Si «Cómo voy» está
-                  quitado en «Mi vista», se queda a la derecha para no dejarla vacía. */}
-              {muestra('como_voy') && <EquipoHoy projectId={proyectoReal} projectIds={campusCsv} enColumnaAncha />}
             </div>
             <aside aria-label="El equipo" className="min-w-0 border-border max-lg:border-t lg:border-l">
-              {!muestra('como_voy') && <EquipoHoy projectId={proyectoReal} projectIds={campusCsv} />}
+              {/* «El equipo hoy» arriba de la columna de la derecha, como la propuesta
+                  (pasada 2); debajo, «Cómo voy», que sigue a la vista sin plegar. */}
+              <EquipoHoy projectId={proyectoReal} projectIds={campusCsv} />
               {/* CÓMO VOY, ARRIBA Y A LA VISTA (Diego, 24/11/2026: «no pueden ver su posición de
                   ranking como estaba en la versión anterior; eso no se tocaba»). Su puesto (y, a
                   quien dirige, el podio y el ranking de gestoras), por lo cobrado (Diego, 12/11). */}
@@ -349,24 +389,29 @@ export default function DashboardPage() {
           recargar={recargaCola}
           lado={(
           <aside aria-label="Tu mes" className="min-w-0 border-border max-lg:border-t lg:border-l">
-            {/* Arriba, la persona elegida de la cola; debajo, lo de siempre. */}
-            <div className="max-lg:hidden">
-              <PersonaDeHoy tarea={elegida} onContactado={() => setRecargaCola((n) => n + 1)} />
-            </div>
+            {/* CÓMO VOY, ARRIBA Y A LA VISTA, en una línea (pasada 2, J1): antes empezaba
+                hacia los 630 px, debajo de la persona elegida, y parecía un dato suyo. */}
             {muestra('como_voy') && (
-              <div className={COMO_VOY_EN_COLUMNA}>
+              <div className={COMO_VOY_EN_LINEA}>
                 {/* Sin los totales del mes si «CifrasDeHoy» ya los enseña (pasada 1). */}
-                <ComoVoy sinTotales={muestra('cifras_hoy')} />
+                <ComoVoy sinTotales={muestra('cifras_hoy')} enLinea />
               </div>
             )}
-            {muestra('cifras_hoy') && <CifrasDeHoy stats={stats} today={today} enPanel />}
-            {muestra('para_hoy') && <ParaHoyYManana projectId={proyectoReal} projectIds={campusCsv} enPanel />}
-            <EquipoHoy projectId={proyectoReal} projectIds={campusCsv} />
+            {/* Debajo, la persona elegida de la cola, fija mientras se baja por la lista. */}
+            <div className="max-lg:hidden lg:sticky lg:top-0">
+              <PersonaDeHoy tarea={elegida} onContactado={() => setRecargaCola((n) => n + 1)} />
+            </div>
           </aside>
           )}
         >
           {/* Con borde: el azul de la gestora es el de su fila elegida (pasada 1). */}
           <NecesitaTuAtencion sinPrimario />
+          {/* Las cifras del mes, los tramos y el equipo pasan a la columna ancha (J1):
+              ocupan el hueco que dejaba la cola y la columna de la derecha queda para la
+              persona. No se ha quitado ninguno, y «Mi vista» sigue mandando en cada uno. */}
+          {muestra('cifras_hoy') && <CifrasDeHoy stats={stats} today={today} />}
+          {muestra('para_hoy') && <ParaHoyYManana projectId={proyectoReal} projectIds={campusCsv} />}
+          <EquipoHoy projectId={proyectoReal} projectIds={campusCsv} enColumnaAncha />
         </ColaDeHoy>
       )}
 
@@ -378,7 +423,7 @@ export default function DashboardPage() {
 
       {muestra('productos_vendidos') && (
       <div data-recorrido={primerPlegado === 'productos_vendidos' ? 'hoy-plegados' : undefined}>
-        <BloquePlegable clave="dashboard-productos" titulo="Productos vendidos" resumen="Top 10 del mes">
+        <BloquePlegable clave="dashboard-productos" titulo="Productos vendidos" resumen="Lo facturado y los cinco más vendidos">
           <div className="space-y-6">
             {/* Cursos vendidos (hoy / semana / mes / personalizado) + Programas más vendidos.
                 Las dos tarjetas de productos cuentan lo FACTURADO (#224, Diego
@@ -386,7 +431,8 @@ export default function DashboardPage() {
                 arriba, no: desde el 12/11/2026 va por lo cobrado. */}
             <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
               <Suspense fallback={null}>
-                <CursosVendidosCard projectId={proyectoReal} issuerId={activeIssuerId} medida="facturado" />
+                {/* Dentro del plegable, «Por periodo»: el título «Productos vendidos» ya lo da el bloque (J17). */}
+                <CursosVendidosCard projectId={proyectoReal} issuerId={activeIssuerId} medida="facturado" title="Por periodo" />
               </Suspense>
               <Suspense fallback={null}>
                 <TopProductsCard projectId={proyectoReal} issuerId={activeIssuerId} days={null} limit={5} medida="facturado" />

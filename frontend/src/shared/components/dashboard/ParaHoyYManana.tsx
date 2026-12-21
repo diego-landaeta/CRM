@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { Warning, Sun, CalendarBlank, CalendarCheck } from '@phosphor-icons/react';
 import { traerResumen, type ResumenCola } from '@/modules/proceso/api/agenda.api';
 import { cn } from '@/shared/lib/utils';
+import { FranjaCifras } from '@/shared/components/ui/FranjaCifras';
 
 /**
  * «Para hoy / para mañana» (#130, parte 2).
@@ -35,7 +36,7 @@ type Tramo = {
   icono: typeof Warning;
   /** De que campo del resumen sale el numero, cuando no se llama igual. */
   campo: keyof ResumenCola;
-  /** Los atrasados se pintan en ambar: es el unico tramo que ya va tarde. */
+  /** Los atrasados van en rojo cuando los hay: es lo único que ya va tarde (pasada 2, J9). */
   urge?: boolean;
 };
 
@@ -49,9 +50,9 @@ const TRAMOS: Tramo[] = [
 // `projectIds` es la lista de campus cuando hay una EMPRESA puesta: la cola
 // del proceso ya sabia recibir varios, lo que faltaba era pasarselos.
 export default function ParaHoyYManana(
-  { projectId, projectIds = null, enPanel = false }: {
+  { projectId, projectIds = null, enPanel: _enPanel = false }: {
     projectId?: number | null; projectIds?: string | null;
-    /** En la columna de la derecha (la de una gestora): los tramos de dos en dos. */
+    /** En la columna de la derecha. Desde la pasada 2 va en la columna ancha y la franja es la misma; se acepta por compatibilidad. */
     enPanel?: boolean;
   },
 ) {
@@ -77,16 +78,15 @@ export default function ParaHoyYManana(
     // `data-recorrido`: lo señala el recorrido de «Hoy» (#928).
     // Rediseño #1441: un bloque sin tarjeta, como los de la columna (16 arriba, 24 a
     // los lados; 22 dentro de la columna de la derecha), con raya fina debajo.
-    <div data-recorrido="hoy-lo-que-toca" className={cn('border-b border-border/60 bg-card px-4 py-4', enPanel ? 'lg:px-[22px]' : 'lg:px-6')}>
-      <h2 className="text-sm font-semibold">Lo que toca</h2>
-      <p className="mb-2.5 text-xs text-tenue">
-        Del proceso comercial. Pulsa un tramo y la cola se abre con él puesto.
-      </p>
+    // Pasada 2 (J9): los cuatro tramos en una franja, como las cifras de Hoy, y no en
+    // cuatro cajas iguales. Un cero se calla (gris tenue) y lo atrasado va en rojo.
+    // La ayuda («pulsa un tramo…») va al pasar el ratón por cada uno.
+    <div data-recorrido="hoy-lo-que-toca" className="border-b border-border/60 bg-card">
+      <h2 className="px-4 pb-1.5 pt-4 text-sm font-semibold lg:px-6">Lo que toca</h2>
 
-      <div className={cn('grid grid-cols-2 gap-1.5', !enPanel && 'md:grid-cols-4')}>
+      <FranjaCifras etiqueta="Lo que toca, por tramos" className="border-b-0 border-t border-border/60">
         {TRAMOS.map(({ clave, rotulo, icono: Icono, urge, campo }) => {
           const n = Number(resumen[campo] ?? 0);
-          // Solo lo atrasado lleva color, y en pastilla suave: es lo único que ya va tarde.
           const tarde = urge && n > 0;
           return (
             <button
@@ -94,24 +94,23 @@ export default function ParaHoyYManana(
               type="button"
               onClick={() => navigate(`/prospectos/cola?tramo=${clave}`)}
               aria-label={`${rotulo}: ${n}. Abrir la cola en este tramo`}
-              className={cn(
-                'rounded-[7px] border px-3 py-2 text-left transition-colors',
-                tarde
-                  ? 'border-warning/30 bg-warning-soft text-warning-soft-foreground hover:bg-warning-soft/70'
-                  : 'border-border hover:bg-muted/50',
-              )}
+              title="Del proceso comercial. Pulsa y la cola se abre con este tramo puesto."
+              className="block min-w-0 px-4 py-3 text-left transition-colors hover:bg-muted/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring lg:px-6"
             >
-              <div className={cn('flex items-center gap-1.5 text-xs', tarde ? '' : 'text-muted-foreground')}>
-                <Icono size={13} />
+              <span className={cn('flex items-center gap-1.5 text-[12.5px]', tarde ? 'text-destructive' : 'text-muted-foreground')}>
+                <Icono size={16} aria-hidden="true" />
                 <span className="truncate">{rotulo}</span>
-              </div>
-              <div className="text-xl font-semibold tabular-nums leading-tight">
+              </span>
+              <span className={cn(
+                'mt-0.5 block text-xl font-semibold tabular-nums leading-tight',
+                tarde ? 'text-destructive' : n === 0 ? 'text-tenue' : 'text-foreground',
+              )}>
                 {n}
-              </div>
+              </span>
             </button>
           );
         })}
-      </div>
+      </FranjaCifras>
     </div>
   );
 }

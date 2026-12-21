@@ -39,7 +39,7 @@ function iniciales(nombre: string) {
   return nombre.split(/\s+/).filter(Boolean).slice(0, 2).map((p) => p[0]?.toUpperCase()).join('');
 }
 
-export default function EquipoHoy({ projectId = null, projectIds = null, enColumnaAncha = false }: Props) {
+export default function EquipoHoy({ projectId = null, projectIds = null, enColumnaAncha: _enColumnaAncha = false }: Props) {
   const navigate = useNavigate();
   const { activeProject, activeIssuerId } = useProjectContext();
   const { can } = usePermission();
@@ -77,7 +77,7 @@ export default function EquipoHoy({ projectId = null, projectIds = null, enColum
     // Rediseño #1441: sin tarjeta; vive en la columna de la derecha, que ya trae su raya.
     // Título a 16/22, cabecera de 36 px en gris de fondo y filas de 44.
     <section aria-labelledby="hoy-equipo-titulo" data-recorrido="hoy-equipo" className="bg-card">
-      <div className={`flex items-center justify-between px-4 pb-1.5 pt-4 ${enColumnaAncha ? 'lg:px-6' : 'lg:px-[22px]'}`}>
+      <div className={`flex items-center justify-between px-4 pb-1.5 pt-4 lg:px-6`}>
         <h2 id="hoy-equipo-titulo" className="text-sm font-semibold">El equipo hoy</h2>
         {conCola && (
           <button type="button" onClick={() => navigate('/prospectos/cola')} className="text-xs font-medium text-muted-foreground hover:text-foreground">
@@ -88,10 +88,10 @@ export default function EquipoHoy({ projectId = null, projectIds = null, enColum
       <table className="w-full border-collapse text-[13.5px]">
         <thead>
           <tr>
-            <th className={`h-9 whitespace-nowrap border-b border-border bg-background px-3.5 pl-4 text-left text-[12.5px] font-medium text-tenue ${enColumnaAncha ? 'lg:pl-6' : 'lg:pl-[22px]'}`}>Gestora</th>
+            <th className={`h-9 whitespace-nowrap border-b border-border bg-background px-3.5 pl-4 text-left text-[12.5px] font-medium text-tenue lg:pl-6`}>Gestora</th>
             {conCola && <th className="h-9 whitespace-nowrap border-b border-border bg-background px-3.5 text-left text-[12.5px] font-medium text-tenue">Cola</th>}
             {/* La última columna, con el margen de la cabecera de arriba («Ver la cola»): pasada 1. */}
-            <th className={`h-9 whitespace-nowrap border-b border-border bg-background px-3.5 pr-4 text-right text-[12.5px] font-medium text-tenue ${enColumnaAncha ? 'lg:pr-6' : 'lg:pr-[22px]'}`}>Hechas</th>
+            <th className={`h-9 whitespace-nowrap border-b border-border bg-background px-3.5 pr-4 text-right text-[12.5px] font-medium text-tenue lg:pr-6`}>Hechas</th>
           </tr>
         </thead>
         <tbody>
@@ -100,7 +100,7 @@ export default function EquipoHoy({ projectId = null, projectIds = null, enColum
             const pct = total ? Math.round((f.hechas / total) * 100) : 0;
             return (
               <tr key={f.id} className="[&>td]:h-11 [&>td]:border-b [&>td]:border-border/60">
-                <td className={`px-3.5 pl-4 ${enColumnaAncha ? 'lg:pl-6' : 'lg:pl-[22px]'}`}>
+                <td className={`px-3.5 pl-4 lg:pl-6`}>
                   <span className="flex min-w-0 items-center gap-[9px] font-medium">
                     <span className="grid h-6 w-6 flex-shrink-0 place-items-center rounded-full bg-muted text-[10px] font-semibold text-muted-foreground">
                       {iniciales(f.nombre)}
@@ -121,7 +121,7 @@ export default function EquipoHoy({ projectId = null, projectIds = null, enColum
                     )}
                   </td>
                 )}
-                <td className={`whitespace-nowrap px-3.5 pr-4 text-right tabular-nums ${enColumnaAncha ? 'lg:pr-6' : 'lg:pr-[22px]'}`}>
+                <td className={`whitespace-nowrap px-3.5 pr-4 text-right tabular-nums lg:pr-6`}>
                   {total != null ? `${f.hechas} de ${total}` : f.hechas}
                 </td>
               </tr>

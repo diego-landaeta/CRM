@@ -109,7 +109,7 @@ export default function TopProductsCard({ projectId, issuerId = null, responsabl
     <div data-recorrido="programas-mas-vendidos" className={`bg-card border border-border rounded-lg p-4 ${className}`}>
       <div className="flex items-center justify-between mb-3">
         <h3 className="text-sm font-semibold flex items-center gap-2">
-          <Trophy size={16} weight="duotone" className="text-warning" />
+          <Trophy size={16} className="text-muted-foreground" aria-hidden="true" />
           {title}
         </h3>
         <span className="text-[11px] text-muted-foreground">{periodo}</span>

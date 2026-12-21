@@ -22,7 +22,7 @@ import type { TareaDeHoy } from './ColaDeHoy';
  * prospecto y su resumen), con los mismos permisos; la ficha entera, en la flecha.
  */
 
-const BLOQUE = 'border-b border-border/60 px-[22px] py-4';
+const BLOQUE = 'border-b border-border/60 px-4 py-4 lg:px-6';
 const TITULO = 'mb-2.5 text-xs font-semibold text-tenue';
 const PILDORA = 'inline-flex items-center whitespace-nowrap rounded-[10px] px-2 py-px text-xs font-medium';
 
