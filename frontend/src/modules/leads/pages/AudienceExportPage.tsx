@@ -117,7 +117,7 @@ export default function AudienceExportPage() {
           ${filtersOpen ? 'fixed inset-0 !m-0 z-50 bg-black/40' : 'hidden'}
         `}>
           <div className={`
-            bg-card border border-border rounded-lg lg:rounded-lg
+            bg-card lg:bg-transparent lg:border-r lg:border-border lg:pr-4
             ${filtersOpen ? 'fixed right-0 top-0 bottom-0 w-[320px] max-w-[85vw] rounded-none border-l overflow-y-auto' : ''}
             lg:sticky lg:top-4
           `}>
@@ -253,7 +253,7 @@ export default function AudienceExportPage() {
               <SampleTable sample={wizard.preview.sample} totalCount={wizard.totalCount} />
             </>
           ) : !wizard.previewLoading ? (
-            <div className="bg-card border border-border rounded-lg">
+            <div className="border-y border-border">
               <EmptyState icon={Funnel} title="Sin resultados" description="No hay leads que cumplan los filtros actuales. Prueba a relajar los criterios." />
             </div>
           ) : null}
