@@ -443,6 +443,9 @@ export function construirSecciones(certifexPanel = CERTIFEX_PANEL) {
     label: 'Análisis',
     icon: ChartPieSlice,
     items: [
+      // «Cifras» (rediseño #1441, pasada 3): el ranking, los productos vendidos, el embudo
+      // y la actividad, que antes iban plegados debajo de «Hoy». Los mismos datos que «Hoy».
+      { label: 'Cifras', to: '/informes/cifras', detail: 'Ranking, productos y embudo', icon: ChartBar, roles: ['superadmin', 'admin', 'soporte', ...ROLES_DE_GESTORA] },
       { label: 'Reportes', to: '/informes', detail: 'Números descargables', icon: ChartLineUp, roles: ['superadmin', 'admin'], module: 'reports', permiso: 'reports.view' },
       // Por que no compran: enviados, respondidos y motivos (#170).
       { label: 'Feedback', seguirPorRol: true, to: '/informes/feedback', detail: 'Por qué no compran', icon: ChatCircleText, roles: ['superadmin', 'admin'], module: 'reports', permiso: 'feedback.view' },

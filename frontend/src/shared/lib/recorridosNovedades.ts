@@ -136,7 +136,7 @@ export const RECORRIDOS_NOVEDADES: Record<IdRecorridoNovedades, RecorridoNovedad
         donde: anclaje('hoy-equipo'),
         permiso: 'reports.mis_informes',
         titulo: 'El equipo hoy',
-        texto: 'Si llevas equipo, a la derecha: a cuántas personas ha atendido hoy cada gestora frente a lo que le queda en su cola. El ranking del mes va debajo, a lo ancho.',
+        texto: 'Si llevas equipo, a la derecha: a cuántas personas ha atendido hoy cada gestora frente a lo que le queda en su cola. El ranking del mes está en Cifras.',
       },
       {
         donde: anclaje('hoy-lo-que-toca'),
@@ -145,8 +145,8 @@ export const RECORRIDOS_NOVEDADES: Record<IdRecorridoNovedades, RecorridoNovedad
       },
       {
         donde: anclaje('hoy-plegados'),
-        titulo: 'Lo demás, plegado',
-        texto: 'Los productos vendidos (con lo facturado del mes), el embudo, ayer y hoy y los prospectos recientes. Tu puesto en el ranking no se pliega: está siempre a la vista. Ábrelos cuando te hagan falta: cada bloque recuerda cómo lo dejaste.',
+        titulo: 'Lo demás, en Cifras',
+        texto: 'Hoy lleva solo lo del día. El ranking del equipo, los productos vendidos (con lo facturado del mes), el embudo, ayer y hoy y los prospectos recientes están en Cifras: pulsa «Ver cifras» o entra por Informes. Si eres gestora, tu puesto sigue aquí, a la vista.',
       },
       { titulo: 'Y listo', texto: FINAL },
     ],

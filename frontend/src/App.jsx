@@ -472,6 +472,8 @@ function App() {
           <Route path="/configuracion/documentos" element={<DocumentsConfigPage />} />
           <Route path="/configuracion/plantillas-email" element={<EmailTemplatesPage />} />
           <Route path="/informes" element={<ReportsPage />} />
+          {/* «Cifras» (rediseño #1441, pasada 3): lo que iba plegado debajo de «Hoy». */}
+          <Route path="/informes/cifras" element={<DashboardPage vista="cifras" />} />
           {/* Las pantallas de IA del CRM (#30) están apagadas (Diego, 10/11/2026:
               se usa Claude por el MCP). Quien entre por su dirección va al
               inicio, sin error. Se encienden con `PANTALLAS_IA`. */}

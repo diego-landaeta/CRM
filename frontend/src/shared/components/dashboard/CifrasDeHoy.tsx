@@ -1,3 +1,4 @@
+import { formatCurrencyShort } from '@/shared/lib/format';
 import { useEffect, useState, type ReactNode } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { WarningCircle, UserMinus, ClockCountdown } from '@phosphor-icons/react';
@@ -39,9 +40,8 @@ export interface CifrasDeHoyProps {
 
 interface Cifras { cobrado: number; cobros: number; ventas: number; vendido: number }
 
-const euros = (n: number) =>
-  new Intl.NumberFormat('es-ES', { style: 'currency', currency: 'EUR', maximumFractionDigits: 0 })
-    .format(Number(n || 0));
+// El importe con su punto de miles («4.250 €»), como en el resto del CRM (pasada 2).
+const euros = (n: number) => formatCurrencyShort(n);
 const numero = (n: number) => new Intl.NumberFormat('es-ES').format(Number(n || 0));
 const cuantos = (n: number, uno: string, varios: string) => `${numero(n)} ${Number(n) === 1 ? uno : varios}`;
 

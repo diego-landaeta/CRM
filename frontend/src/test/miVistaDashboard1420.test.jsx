@@ -41,21 +41,28 @@ const { default: DashboardPage } = await import('@/shared/pages/DashboardPage');
 const TODOS = ['como_voy', 'cifras_hoy', 'para_hoy', 'productos_vendidos', 'embudo', 'ayer_hoy', 'prospectos_recientes'];
 const pintar = (dashboard_widgets) => {
   auth.valor = { view: { dashboard_widgets, del_rol: { dashboard_widgets: TODOS } } };
-  return render(<MemoryRouter><DashboardPage /></MemoryRouter>);
+  return render(<MemoryRouter><DashboardPage vista="cifras" /></MemoryRouter>);
+};
+
+// «Hoy» y «Cifras» (rediseño #1441, pasada 3) son la misma página: lo que se quitaba
+// de una se comprueba en las dos juntas.
+const pintarAmbas = (dashboard_widgets) => {
+  auth.valor = { view: { dashboard_widgets, del_rol: { dashboard_widgets: TODOS } } };
+  return render(<MemoryRouter><DashboardPage /><DashboardPage vista="cifras" /></MemoryRouter>);
 };
 
 beforeEach(() => { auth.valor = {}; });
 
 describe('el Dashboard lee «Mi vista» (#1420)', () => {
   it('sin quitar nada, todos los bloques y ningún aviso', () => {
-    pintar(TODOS);
+    pintarAmbas(TODOS);
     for (const b of ['como_voy', 'cifras_hoy', 'para_hoy', 'embudo', 'ayer_hoy']) expect(screen.getByText(`[${b}]`)).toBeInTheDocument();
     for (const t of ['Productos vendidos', 'Embudo y orígenes', 'Ayer y hoy', 'Prospectos recientes']) expect(screen.getAllByRole('heading', { name: t }).length).toBeGreaterThan(0);
     expect(screen.queryByText(/bloques? quitados?/)).toBeNull();
   });
 
   it('solo los elegidos; el aviso de huecos en las facturas sale siempre', () => {
-    pintar(['ayer_hoy', 'cifras_hoy']);
+    pintarAmbas(['ayer_hoy', 'cifras_hoy']);
     expect(screen.getByText('[ayer_hoy]')).toBeInTheDocument();
     expect(screen.getByText('[cifras_hoy]')).toBeInTheDocument();
     for (const b of ['como_voy', 'para_hoy', 'embudo']) expect(screen.queryByText(`[${b}]`)).toBeNull();
@@ -85,7 +92,7 @@ describe('el Dashboard lee «Mi vista» (#1420)', () => {
 
   it('sin vista todavía (cargando), todo, como siempre', () => {
     auth.valor = { view: null };
-    render(<MemoryRouter><DashboardPage /></MemoryRouter>);
+    render(<MemoryRouter><DashboardPage vista="cifras" /></MemoryRouter>);
     expect(screen.getByText('[embudo]')).toBeInTheDocument();
     expect(screen.queryByText(/quitados/)).toBeNull();
   });

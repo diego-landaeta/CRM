@@ -84,9 +84,6 @@ function CustomTooltip({ active, payload, label, suffix = 'leads' }) {
   );
 }
 
-// «Cómo voy» es una tarjeta en otras pantallas; en la columna de «Hoy» se queda
-// plana, como un bloque más (16 arriba y abajo, 24 a los lados, raya fina debajo).
-const COMO_VOY_EN_COLUMNA = 'empty:hidden [&>section]:rounded-none [&>section]:border-0 [&>section]:border-b [&>section]:border-border/60 [&>section]:px-4 [&>section]:py-4 lg:[&>section]:px-6';
 // En una línea (J1), arriba de la columna de la gestora: 12 arriba y abajo.
 const COMO_VOY_EN_LINEA = 'empty:hidden [&>section]:rounded-none [&>section]:border-0 [&>section]:border-b [&>section]:border-border/60 [&>section]:px-4 [&>section]:py-3 lg:[&>section]:px-6';
 
@@ -202,7 +199,13 @@ function SaasMonitor({ projectId }) {
   );
 }
 
-export default function DashboardPage() {
+// Rediseño #1441 (pasada 3): «Hoy» se queda con lo del día —las cifras, lo que espera
+// a alguien, la cola y el equipo— y lo demás (el podio del equipo, los productos
+// vendidos, el embudo, ayer y hoy y los prospectos recientes) pasa a «Cifras»
+// (`/informes/cifras`), la misma página con `vista="cifras"`. No se quita nada: cambia
+// de sitio, y «Hoy» lleva un enlace a ella.
+export default function DashboardPage({ vista = 'hoy' }) {
+  const enCifras = vista === 'cifras';
   const navigate = useNavigate();
   const { activeProject, activeIssuer, activeIssuerId } = useProjectContext();
   const { stats, leadsRecientes, today, loading, error, refetch } = useDashboard();
@@ -303,6 +306,16 @@ export default function DashboardPage() {
     // Rediseño #1441: «Hoy» va de borde a borde, como la ficha: franjas y columnas
     // separadas por rayas, sin tarjetas. Lo plegado va debajo, con su margen de siempre.
     <div className="-m-4 bg-card lg:-m-6 [&_[data-recorrido]]:scroll-mt-40 max-sm:[&_[data-recorrido]]:scroll-mt-64">
+      {enCifras ? (
+        <PageHeader
+          title="Cifras"
+          detalle={todayDate}
+          subtitle={`El ranking, los productos vendidos, el embudo y la actividad · ${activeIssuer
+            ? activeIssuer.nombre
+            : (activeProject?.nombre || 'Sin proyecto')}`}
+          actions={<SelectorProyecto filtro className="max-lg:hidden" />}
+        />
+      ) : (
       <PageHeader
         // «Hoy» (#534, parte 5): el nombre y, al lado en gris, el día. En el móvil,
         // donde no cabe la fecha, lo que queda de la cola: «9 de 20».
@@ -339,7 +352,9 @@ export default function DashboardPage() {
           </>
         )}
       />
+      )}
 
+      {!enCifras && (<>
       {/* Si falta algun numero en la serie de facturas, se avisa arriba del
           todo: es lo que mira Hacienda y no puede quedarse escondido dentro
           del formulario de crear una factura. */}
@@ -366,17 +381,8 @@ export default function DashboardPage() {
               <EquipoHoy projectId={proyectoReal} projectIds={campusCsv} />
             </aside>
           </div>
-          {/* CÓMO VOY, A LA VISTA Y SIN PLEGAR (Diego, 24/11/2026: «no pueden ver su posición de
-              ranking como estaba en la versión anterior; eso no se tocaba»). Su puesto (y, a
-              quien dirige, el podio y el ranking de gestoras), por lo cobrado (Diego, 12/11).
-              Pasada 2: a lo ancho, debajo de las dos columnas, para que la derecha sea solo
-              «El equipo hoy» y las dos acaben a la par. */}
-          {muestra('como_voy') && (
-            <div className={COMO_VOY_EN_COLUMNA}>
-              {/* Sin los totales del mes si «CifrasDeHoy» ya los enseña (pasada 1). */}
-              <ComoVoy sinTotales={muestra('cifras_hoy')} />
-            </div>
-          )}
+          {/* El podio y el ranking de gestoras de quien dirige pasan a «Cifras» (pasada 3).
+              La gestora sigue viendo su puesto aquí, a la vista (Diego, 24/11/2026). */}
         </>
       ) : (
         // Una gestora: a la izquierda su cola; a la derecha (420 px), su puesto, las
@@ -417,11 +423,34 @@ export default function DashboardPage() {
         </ColaDeHoy>
       )}
 
-      {/* TODO LO DEMÁS, PLEGADO (#534, parte 5). Arriba queda lo que se mira
-          cada mañana; esto se abre cuando hace falta y cada bloque recuerda
-          cómo lo dejaste. No se ha quitado nada.
-          El recorrido (#928) señala el primero y cuenta los demás. */}
-      <div className="space-y-6 border-t border-border bg-background p-4 lg:p-6">
+      {/* Lo demás está en «Cifras» (pasada 3): una línea que lo dice y lleva allí.
+          El recorrido de «Hoy» (#928) la señala. */}
+      {(['como_voy', 'productos_vendidos', 'embudo', 'ayer_hoy', 'prospectos_recientes'].some(muestra)) && (
+        <div data-recorrido="hoy-plegados" className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 border-b border-border px-4 py-3 lg:px-6">
+          <p className="text-secundario text-muted-foreground">
+            {llevaEquipo ? 'El ranking del equipo, los productos vendidos' : 'Los productos vendidos'}, el embudo y la actividad de ayer, en Cifras.
+          </p>
+          <Link
+            to="/informes/cifras"
+            className="inline-flex items-center gap-1 rounded text-secundario font-medium text-primary hover:underline focus:outline-none focus-visible:ring-2 focus-visible:ring-ring/40"
+          >
+            Ver cifras <ArrowRight size={14} aria-hidden="true" />
+          </Link>
+        </div>
+      )}
+      </>)}
+
+      {/* «CIFRAS»: TODO LO QUE ANTES IBA PLEGADO DEBAJO DE «HOY» (#534, parte 5; pasada 3).
+          Cada bloque se abre o se pliega y recuerda cómo lo dejaste. No se ha quitado nada.
+          Arriba, el podio y el ranking de gestoras de quien dirige, sin plegar. */}
+      {enCifras && (
+      <div className="space-y-6 bg-background p-4 lg:p-6">
+
+      {llevaEquipo && muestra('como_voy') && (
+        // Su puesto (y, a quien dirige, el podio y el ranking de gestoras), por lo
+        // cobrado (Diego, 12/11). Aquí con sus totales: no hay franja de cifras encima.
+        <ComoVoy />
+      )}
 
       {muestra('productos_vendidos') && (
       <div data-recorrido={primerPlegado === 'productos_vendidos' ? 'hoy-plegados' : undefined}>
@@ -647,8 +676,9 @@ export default function DashboardPage() {
       </BloquePlegable>
       </div>
       )}
-      {/* Cierra la caja de «lo demás, plegado» (#1441). */}
+      {/* Cierra la caja de «Cifras» (#1441). */}
       </div>
+      )}
 
       {/* Si se ha quitado algún bloque, se dice y se dice dónde volver a ponerlo
           (QA de #1420): si no, quien no se acuerde cree que han desaparecido. */}
