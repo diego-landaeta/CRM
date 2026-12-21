@@ -4,6 +4,7 @@ import { Receipt, Eye, PaperPlaneTilt, CheckCircle, X, MagnifyingGlass, Gear, Ar
 // Los atajos de fecha. El mismo componente para todas las pantallas con
 // rango: Diego los pidio tres veces en cuatro dias, y eso no son tres tareas.
 import RangoRapido from '@/shared/components/ui/RangoRapido';
+import { RANGO_EN_GRIS } from '@/shared/lib/pastillas';
 import { Link, useLocation } from 'react-router-dom';
 import { useProjectContext } from '@/contexts/ProjectContext';
 import { useAuth } from '@/contexts/AuthContext';
@@ -11,7 +12,8 @@ import PageHeader from '@/shared/components/ui/PageHeader';
 import FacturacionAlDiaCard from '../components/FacturacionAlDiaCard';
 import { colasQueSeVen } from '../lib/colasDeFacturacion';
 import AvisoHuecosFacturas from '../components/AvisoHuecosFacturas';
-import KpiCard from '@/shared/components/ui/KpiCard';
+import { Pantalla } from '@/shared/components/ui/Seccion';
+import { FranjaCifras, CifraFranja } from '@/shared/components/ui/FranjaCifras';
 import client from '@/shared/api/client';
 import { formatDateNumeric } from '@/shared/lib/format';
 import { fmtMoneda } from '../currencies';
@@ -403,7 +405,9 @@ export default function InvoicesPage() {
   if (!pid) return <div className="p-8 text-muted-foreground">Selecciona un proyecto.</div>;
 
   return (
-    <div className="space-y-5 pb-8">
+    // La forma nueva (pasada 2): pestañas, cifras en la franja, filtros sin recuadro y
+    // la lista de borde a borde. Los avisos llevan el borde de la página.
+    <Pantalla>
       {/* El subtitulo con una empresa elegida: antes decia «Todos los
           proyectos» --lo que vale `activeProject.nombre` cuando hay
           sociedad-- y con CEDIA puesta eso es sencillamente falso. */}
@@ -479,7 +483,7 @@ export default function InvoicesPage() {
           «Facturación automática» y «Configuración» iban en la cabecera, que en
           el 360 comparte la barra con el selector de campus: con cuatro botones
           caía en dos filas y cortaba el título. Como «Otras vistas» de Ingresos. */}
-      <div className="flex flex-wrap items-center justify-between gap-3">
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border bg-card px-2 lg:px-4">
         {/* Pestañas: facturas fiscales vs proformas (presupuestos). Pasada 2: la pestaña
             subrayada de todo el CRM, no píldoras azules que compiten con «Nueva factura». */}
         <div data-recorrido="facturas-pestanas" className="min-w-0 max-w-full">
@@ -492,17 +496,17 @@ export default function InvoicesPage() {
           />
         </div>
         {(can('facturas.automatica') || can('facturas.configurar')) && (
-          <nav aria-label="Otras pantallas de Facturas" className="ml-auto inline-flex items-center gap-4 text-sm font-semibold">
+          <nav aria-label="Otras pantallas de Facturas" className="ml-auto inline-flex items-center gap-4 px-2 text-sm font-medium">
             {/* Formularios, facturas que salieron solas y la auditoría (#764, 24/11). */}
             {can('facturas.automatica') && (
               <Link to="automatica" data-recorrido="facturas-automatica" className="inline-flex min-h-8 items-center gap-1.5 text-primary hover:underline">
-                <PaperPlaneTilt size={14} weight="bold" /> Facturación automática
+                <PaperPlaneTilt size={16} /> Facturación automática
               </Link>
             )}
             {/* Solo a quien puede entrar: a la gestora le salía y la pantalla la echaba. */}
             {can('facturas.configurar') && (
               <Link to="configuracion" className="inline-flex min-h-8 items-center gap-1.5 text-primary hover:underline">
-                <Gear size={14} weight="bold" /> Configuración
+                <Gear size={16} /> Configuración
               </Link>
             )}
           </nav>
@@ -512,20 +516,20 @@ export default function InvoicesPage() {
       {!esProformas && stats && puedeFacturar && (
         // En el móvil cada tarjeta mide media pantalla: la cifra baja de tamaño y,
         // si aun así no cabe, parte de línea en vez de salirse (QA #1443).
-        <div data-testid="facturas-totales" className="grid grid-cols-2 md:grid-cols-4 gap-3 max-sm:[&_h3]:text-lg max-sm:[&_h3]:leading-snug [&_h3]:[overflow-wrap:anywhere]">
-          <KpiCard icon={Receipt} iconBg="bg-info-soft text-info-soft-foreground"
-            label={hayFechas ? 'Facturas del periodo' : 'Total facturas'} numericValue={stats.total} />
-          <KpiCard icon={Receipt} iconBg="bg-success-soft text-success-soft-foreground"
-            label="Facturado" numericValue={Number(stats.total_facturado)} format={(n) => fmt(Number(n))} />
-          <KpiCard icon={CheckCircle} iconBg="bg-primary/10 text-primary"
-            label="Cobrado" numericValue={Number(stats.total_cobrado)} format={(n) => fmt(Number(n))} />
-          <KpiCard icon={Receipt} iconBg="bg-warning-soft text-warning-soft-foreground"
-            label="IVA acumulado" numericValue={Number(stats.total_iva)} format={(n) => fmt(Number(n))} />
+        <div data-testid="facturas-totales" className="max-sm:[&_.text-xl]:text-lg max-sm:[&_.text-xl]:leading-snug [&_.text-xl]:[overflow-wrap:anywhere]">
+          <FranjaCifras etiqueta="Totales de las facturas">
+            <CifraFranja titulo={hayFechas ? 'Facturas del periodo' : 'Total facturas'} cifra={stats.total} />
+            <CifraFranja titulo="Facturado" cifra={fmt(Number(stats.total_facturado))} />
+            <CifraFranja titulo="Cobrado" cifra={fmt(Number(stats.total_cobrado))} />
+            <CifraFranja titulo="IVA acumulado" cifra={fmt(Number(stats.total_iva))} />
+          </FranjaCifras>
         </div>
       )}
 
+      {/* Avisos y lo que espera factura: con el borde de la página (pasada 2). */}
+      <div className="space-y-6 px-4 py-6 empty:hidden lg:px-6">
       {porSociedad && (
-        <div className="text-xs rounded-md border border-primary/30 bg-primary/5 text-primary px-3 py-2">
+        <div className="text-xs rounded-md border border-border bg-muted/50 text-foreground px-3 py-2">
           Mostrando facturas de <strong>{nombreSociedad(allIssuers.find((i) => String(i.id) === filterIssuer)) || 'la sociedad'}</strong>
           {filterProject
             ? <> · proyecto <strong>{sociedadProjects.find((p) => String(p.id) === filterProject)?.nombre}</strong>.</>
@@ -660,11 +664,13 @@ export default function InvoicesPage() {
 
           Se mueve el bloque entero --buscador, sociedad, proyecto, estado,
           fechas y atajos-- a donde se usa: pegado a la lista que filtra. */}
-      <div className="bg-card border border-border rounded-md p-3 flex flex-wrap gap-2 items-center">
-        <div className="relative flex-1 min-w-[200px]">
+      </div>
+
+      <div className="flex flex-wrap items-center gap-2 border-y border-border bg-card px-4 py-3 lg:px-6">
+        <div className="relative flex-1 min-w-48">
           <MagnifyingGlass size={14} className="absolute left-2.5 top-1/2 -translate-y-1/2 text-muted-foreground" />
           <input value={filters.search} onChange={(e) => setFilters(f => ({ ...f, search: e.target.value }))}
-            placeholder="Buscar por nº de factura, cliente o NIF…" aria-label="Buscar factura" className="w-full h-9 pl-8 pr-3 rounded-md border border-border bg-background text-sm" />
+            placeholder="Buscar por nº de factura, cliente o NIF…" aria-label="Buscar factura" className="w-full h-8 pl-8 pr-3 rounded-md border border-border bg-background text-[13px]" />
         </div>
         {isAdmin && sociedadesVisibles.length > 1 && (
           <select value={filterIssuer}
@@ -727,11 +733,11 @@ export default function InvoicesPage() {
         <RangoRapido
           valor={{ from: filters.from, to: filters.to }}
           alElegir={(r) => setFilters((f) => ({ ...f, from: r.from, to: r.to }))}
-          className="w-full sm:w-auto"
+          className={`w-full sm:w-auto ${RANGO_EN_GRIS}`}
         />
       </div>
 
-      <div className="bg-card border border-border rounded-lg overflow-x-auto">
+      <div className="border-b border-border bg-card overflow-x-auto lg:[&_td:first-child]:pl-6 lg:[&_th:first-child]:pl-6">
         {loading ? (
           <div className="p-8 text-center text-sm text-muted-foreground">Cargando…</div>
         ) : errorCarga ? (
@@ -1124,7 +1130,7 @@ export default function InvoicesPage() {
           Se enseña siempre el total --no solo cuando hay varias paginas--
           porque saber cuantas facturas hay es la mitad de la pregunta. */}
       {!loading && totalFacturas > 0 && (
-        <div className="flex flex-wrap items-center justify-between gap-3 text-sm">
+        <div className="flex flex-wrap items-center justify-between gap-3 px-4 py-3 text-sm lg:px-6">
           <span className="text-muted-foreground tabular-nums">
             {totalFacturas <= PER_PAGE
               ? `${totalFacturas} en la lista`
@@ -1279,6 +1285,6 @@ export default function InvoicesPage() {
           </div>
         </div>
       )}
-    </div>
+    </Pantalla>
   );
 }

@@ -3,8 +3,12 @@ import { Link, useNavigate } from 'react-router-dom';
 import client from '@/shared/api/client';
 import { useProjectContext } from '@/contexts/ProjectContext';
 import PageHeader from '@/shared/components/ui/PageHeader';
+import { Pantalla } from '@/shared/components/ui/Seccion';
+import { FranjaCifras, CifraFranja } from '@/shared/components/ui/FranjaCifras';
 import EmptyState from '@/shared/components/ui/EmptyState';
 import SkeletonTable from '@/shared/components/ui/SkeletonTable';
+import { Tabla, Th, Td, Fila } from '@/shared/components/ui/Tabla';
+import { RANGO_EN_GRIS } from '@/shared/lib/pastillas';
 import { CurrencyEur, WarningCircle, Plus, CaretDown, User, Users, Robot } from '@phosphor-icons/react';
 import usePermission from '@/shared/hooks/usePermission';
 import { formatDate } from '@/shared/lib/format';
@@ -36,12 +40,22 @@ import VerRecorrido from '@/shared/components/ui/VerRecorrido';
 
 const RegisterSaleDialog = lazy(() => import('@/modules/sales/components/RegisterSaleDialog'));
 import AccionesCobroVenta from '@/modules/links-pago/components/AccionesCobroVenta';
+
+// «1.800 €», como la propuesta (pasada 2): con el punto de los miles siempre (es-ES
+// no lo pone a cuatro cifras: «6750 €») y los céntimos solo cuando los hay.
+const EUR_0 = new Intl.NumberFormat('es-ES', { style: 'currency', currency: 'EUR', useGrouping: 'always', maximumFractionDigits: 0 } as unknown as Intl.NumberFormatOptions);
+const EUR_2 = new Intl.NumberFormat('es-ES', { style: 'currency', currency: 'EUR', useGrouping: 'always', minimumFractionDigits: 2, maximumFractionDigits: 2 } as unknown as Intl.NumberFormatOptions);
+function formatEuros(n: unknown) {
+  const v = Number(n || 0);
+  return Math.round(v * 100) % 100 === 0 ? EUR_0.format(v) : EUR_2.format(v);
+}
 const TopProductsCard = lazy(() => import('@/modules/sales/components/TopProductsCard'));
 const MyGoalCard = lazy(() => import('@/modules/sales/components/MyGoalCard'));
 const GestoresStatsTable = lazy(() => import('@/modules/sales/components/GestoresStatsTable'));
 
+// «1.800 €» (pasada 2): el punto de los miles siempre y los céntimos solo si los hay.
 function fmt(n) {
-  return new Intl.NumberFormat('es-ES', { style: 'currency', currency: 'EUR', minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(Number(n || 0));
+  return formatEuros(n);
 }
 const PER_PAGE = 50;
 
@@ -77,12 +91,13 @@ function estadoDe(total: unknown, pagado: unknown): 'pagado' | 'parcial' | 'pend
 
 /* La etiqueta de cada fila de la lista: lo que es, no solo lo que vale. */
 function Tipo({ tipo, compartida }: { tipo: string; compartida?: boolean }) {
-  const base = 'inline-block px-1.5 py-0.5 rounded text-[9px] font-bold whitespace-nowrap';
+  // Pastilla de la propuesta, sin mayúsculas ni 9 px (pasada 2); solo la cuota lleva color.
+  const base = 'inline-block whitespace-nowrap rounded-full px-2 py-px text-xs font-medium';
   const etiqueta = tipo === 'cuota'
-    ? <span className={`${base} bg-info-soft text-info-soft-foreground`}>CUOTA</span>
+    ? <span className={`${base} bg-info-soft text-info-soft-foreground`}>Cuota</span>
     : tipo === 'parte'
-      ? <span className={`${base} bg-muted text-muted-foreground`}>MISMA VENTA</span>
-      : <span className={`${base} bg-success-soft text-success-soft-foreground`}>VENTA</span>;
+      ? <span className={`${base} bg-muted text-muted-foreground`}>Misma venta</span>
+      : <span className={`${base} bg-muted text-foreground`}>Venta</span>;
   if (!compartida) return etiqueta;
   // Atendida entre dos gestoras: cada una cuenta su parte. Se dice aqui para
   // que un 2,5 en el equipo no parezca un error de la pantalla.
@@ -99,17 +114,16 @@ function Tipo({ tipo, compartida }: { tipo: string; compartida?: boolean }) {
   );
 }
 
-/** Una cifra del resumen de ventas: nombre, cifra y, si hace falta, una nota debajo.
-    Sin envoltorio propio: el grupo de cada cifra es el `div` que la lleva en la lista. */
-function CifraVenta({ label, value, nota = null, notaAviso = false }: { label: string; value: string; nota?: string | null; notaAviso?: boolean }) {
+/** Una cifra del resumen de ventas: la de la franja (pasada 2), con su nota debajo; la
+    nota que pide algo, en ámbar. `ayuda` es el texto que sale al pasar el ratón. */
+function CifraVenta({ label, value, nota = null, notaAviso = false, ayuda }: { label: string; value: string; nota?: string | null; notaAviso?: boolean; ayuda?: string }) {
   return (
-    <>
-      <dt className="text-xs text-muted-foreground">{label}</dt>
-      <dd className="text-xl font-semibold tabular-nums break-words">{value}</dd>
-      {nota && (
-        <dd className={`text-xs font-medium ${notaAviso ? 'text-warning-soft-foreground' : 'text-muted-foreground'}`}>{nota}</dd>
-      )}
-    </>
+    <CifraFranja
+      titulo={label}
+      cifra={value}
+      ayuda={ayuda}
+      detalle={nota ? <span className={notaAviso ? 'font-medium text-warning-soft-foreground' : undefined}>{nota}</span> : undefined}
+    />
   );
 }
 
@@ -392,7 +406,7 @@ export default function IncomePage({ title = 'Ingresos', subtitlePrefix = 'Todas
        que queda más arriba («Atrás») o a uno más alto que la pantalla (la lista),
        el recorrido lo sube hasta el borde y la barra fija de arriba le tapaba el
        principio (97 px en el PC, 236 px a 375 con los botones debajo). */
-    <div className="space-y-5 pb-8 [&_[data-recorrido]]:scroll-mt-40 max-sm:[&_[data-recorrido]]:scroll-mt-64">
+    <Pantalla className="max-sm:[&_[data-recorrido]]:scroll-mt-64">
       <PageHeader
         title={title}
         /* Con una empresa elegida decia «en Todos los proyectos», que es
@@ -477,9 +491,9 @@ export default function IncomePage({ title = 'Ingresos', subtitlePrefix = 'Todas
             type="button"
             data-recorrido="ventas-nueva"
             onClick={() => abrirVenta('existing')}
-            className="inline-flex items-center justify-center gap-1.5 h-9 px-3 rounded-md bg-primary text-primary-foreground text-sm font-semibold hover:bg-primary/90 self-start sm:self-auto"
+            className="inline-flex items-center justify-center gap-1.5 h-8 px-3 rounded-[7px] bg-primary text-primary-foreground text-[13px] font-medium hover:bg-primary/90 self-start sm:self-auto"
           >
-            <Plus size={14} weight="bold" />
+            <Plus size={16} />
             Nueva venta
           </button>
         ))}
@@ -498,7 +512,8 @@ export default function IncomePage({ title = 'Ingresos', subtitlePrefix = 'Todas
       </Suspense>
 
       {(
-        <div data-recorrido="ventas-filtros" className="bg-card border border-border rounded-lg p-3 flex items-center gap-3 flex-wrap">
+        // Sin recuadro (pasada 2): los filtros van en la fila de la página, como en Por cobrar.
+        <div data-recorrido="ventas-filtros" className="flex flex-wrap items-center gap-2 border-b border-border bg-card px-4 py-2.5 lg:px-6">
           {/*
             Empresa y proyecto, aquí dentro.
 
@@ -535,8 +550,8 @@ export default function IncomePage({ title = 'Ingresos', subtitlePrefix = 'Todas
               : (activeProject?.id === -1 || !activeProject?.id) ? 'all'
               : `proj:${activeProject.id}`;
             return (
-              <span className="inline-flex flex-wrap items-center gap-2">
-                <label className="text-xs font-semibold text-muted-foreground" htmlFor="ingresos-ambito">Empresa o proyecto:</label>
+              <span className="inline-flex items-center">
+                <label className="sr-only" htmlFor="ingresos-ambito">Empresa o proyecto:</label>
                 <select
                   id="ingresos-ambito"
                   value={valor}
@@ -546,9 +561,9 @@ export default function IncomePage({ title = 'Ingresos', subtitlePrefix = 'Todas
                     else if (v.startsWith('soc:')) switchIssuer(Number(v.slice(4)));
                     else switchProject(Number(v.slice(5)));
                   }}
-                  className="h-9 px-3 rounded-md border border-border bg-card text-sm font-medium min-w-[220px] max-w-[300px]"
+                  className="h-7 rounded-md border border-border bg-card px-2.5 text-[13px] text-secundario max-w-72"
                 >
-                  <option value="all">— Todos los proyectos —</option>
+                  <option value="all">Todos los proyectos</option>
                   {empresas.length > 0 && (
                     <optgroup label="Empresas (todos sus campus)">
                       {empresas.map((e) => (
@@ -578,15 +593,15 @@ export default function IncomePage({ title = 'Ingresos', subtitlePrefix = 'Todas
             );
           })()}
           {isAdmin && gestores.length > 0 && (
-            <span className="inline-flex flex-wrap items-center gap-2">
-              <label className="text-xs font-semibold text-muted-foreground" htmlFor="ingresos-gestora">Ver ventas de:</label>
+            <span className="inline-flex items-center">
+              <label className="sr-only" htmlFor="ingresos-gestora">Ver ventas de:</label>
               <select
                 id="ingresos-gestora"
                 value={viewUserId}
                 onChange={(e) => setViewUserId(e.target.value)}
-                className="h-9 px-3 rounded-md border border-border bg-card text-sm font-medium min-w-[200px]"
+                className="h-7 rounded-md border border-border bg-card px-2.5 text-[13px] text-secundario max-w-60"
               >
-                <option value="all">— Todas (vista general) —</option>
+                <option value="all">Todas las gestoras</option>
                 {gestores.map((g) => (
                   <option key={g.user_id} value={g.user_id}>
                     {g.nombre} · {g.role} ({g.ventas} venta{g.ventas === 1 ? '' : 's'})
@@ -596,15 +611,15 @@ export default function IncomePage({ title = 'Ingresos', subtitlePrefix = 'Todas
             </span>
           )}
           {cursos.length > 1 && (
-            <span className="inline-flex flex-wrap items-center gap-2">
-              <label className="text-xs font-semibold text-muted-foreground" htmlFor="ingresos-curso">Curso:</label>
+            <span className="inline-flex items-center">
+              <label className="sr-only" htmlFor="ingresos-curso">Curso:</label>
               <select
                 id="ingresos-curso"
                 value={filterCurso}
                 onChange={(e) => setFilterCurso(e.target.value)}
-                className="h-9 px-3 rounded-md border border-border bg-card text-sm font-medium min-w-[200px] max-w-[320px]"
+                className="h-7 rounded-md border border-border bg-card px-2.5 text-[13px] text-secundario max-w-72"
               >
-                <option value="all">— Todos los cursos —</option>
+                <option value="all">Todos los cursos</option>
                 {cursos.map((c) => <option key={c} value={c}>{decodificarEntidades(c)}</option>)}
               </select>
             </span>
@@ -612,15 +627,15 @@ export default function IncomePage({ title = 'Ingresos', subtitlePrefix = 'Todas
           {/* Etiqueta y desplegable juntos (UX 28/11, #1269): sueltos, al
               partirse la fila «Reparto:» se quedaba al final de una y el
               desplegable saltaba a la siguiente. */}
-          <span className="inline-flex items-center gap-2">
-            <label className="text-xs font-semibold text-muted-foreground" htmlFor="filtro-compartidas">Reparto:</label>
+          <span className="inline-flex items-center">
+            <label className="sr-only" htmlFor="filtro-compartidas">Reparto:</label>
             <select
               id="filtro-compartidas"
               value={filterCompartidas}
               onChange={(e) => setFiltros({ reparto: e.target.value })}
-              className="h-9 px-3 rounded-md border border-border bg-card text-sm font-medium"
+              className="h-7 rounded-md border border-border bg-card px-2.5 text-[13px] text-secundario"
             >
-              <option value="todas">Todas</option>
+              <option value="todas">Todo el reparto</option>
               <option value="solo">Solo compartidas</option>
               <option value="enteras">Solo de una gestora</option>
             </select>
@@ -631,19 +646,19 @@ export default function IncomePage({ title = 'Ingresos', subtitlePrefix = 'Todas
           {/* Igual que «Reparto:» (#1269): cada etiqueta con su control. Sueltas, en
               el móvil «Ver ventas de:» y «Desde:» se quedaban al final de una fila
               y su desplegable o su fecha saltaban a la siguiente (QA de #1240). */}
-          <span className="inline-flex items-center gap-2">
-            <label className="text-xs font-semibold text-muted-foreground" htmlFor="ingresos-desde">Desde:</label>
+          <span className="inline-flex items-center">
+            <label className="sr-only" htmlFor="ingresos-desde">Desde:</label>
             <input id="ingresos-desde" type="date" value={rango.from} onChange={(e) => setRango({ ...rango, from: e.target.value })}
-              className="h-9 px-2 rounded-md border border-border bg-card text-sm" />
+              className="h-7 rounded-md border border-border bg-card px-2.5 text-[13px] text-secundario" />
           </span>
-          <span className="inline-flex items-center gap-2">
-            <label className="text-xs font-semibold text-muted-foreground" htmlFor="ingresos-hasta">Hasta:</label>
+          <span className="inline-flex items-center">
+            <label className="sr-only" htmlFor="ingresos-hasta">Hasta:</label>
             <input id="ingresos-hasta" type="date" value={rango.to} onChange={(e) => setRango({ ...rango, to: e.target.value })}
-              className="h-9 px-2 rounded-md border border-border bg-card text-sm" />
+              className="h-7 rounded-md border border-border bg-card px-2.5 text-[13px] text-secundario" />
           </span>
           {(viewUserId !== 'all' || filterCurso !== 'all' || filterCompartidas !== 'todas' || rango.from !== rangoPorDefecto.from || rango.to !== rangoPorDefecto.to) && (
             // Limpia también la dirección (el campus no: ese se cambia arriba).
-            <button type="button" onClick={() => setFiltros.reset()} className="text-[11px] text-primary hover:underline">
+            <button type="button" onClick={() => setFiltros.reset()} className="text-[13px] text-primary hover:underline">
               Quitar filtros
             </button>
           )}
@@ -651,7 +666,7 @@ export default function IncomePage({ title = 'Ingresos', subtitlePrefix = 'Todas
               los filtros (#1390): con ellos arriba los botones caían en dos filas.
               No están en el menú lateral; desde aquí se llega a un clic. */}
           {!esIA && (
-            <nav aria-label="Otras vistas de las ventas" className="ml-auto inline-flex items-center gap-3 text-sm font-semibold">
+            <nav aria-label="Otras vistas de las ventas" className="ml-auto inline-flex items-center gap-3 text-[13px] font-medium">
               <Link to="/finanzas/ventas-analisis" className="inline-flex items-center min-h-8 text-primary hover:underline">Análisis de ventas</Link>
               {/* Solo quien ve las ventas del equipo: al resto le daría «No tienes acceso». */}
               {can('ventas.view_equipo') && (
@@ -662,12 +677,12 @@ export default function IncomePage({ title = 'Ingresos', subtitlePrefix = 'Todas
 
           {/* Atajos. Van en su propia fila y ocupando el ancho para que no
               queden escondidos al final de una fila larga de filtros. */}
-          <div className="basis-full flex flex-wrap items-center gap-1.5 pt-1">
-            <span className="text-xs font-semibold text-muted-foreground mr-0.5">Rápido:</span>
+          <div className="basis-full flex flex-wrap items-center gap-1.5">
+            <span className="mr-0.5 text-xs text-tenue">Rápido:</span>
             {/* El componente compartido. Antes esta pantalla tenia su propia
                 copia de los seis atajos, con las mismas cuentas escritas otra
                 vez: tres copias en el CRM era lo que el ticket pedia evitar. */}
-            <RangoRapido valor={rango} alElegir={setRango} />
+            <RangoRapido valor={rango} alElegir={setRango} className={RANGO_EN_GRIS} />
           </div>
         </div>
       )}
@@ -677,8 +692,9 @@ export default function IncomePage({ title = 'Ingresos', subtitlePrefix = 'Todas
           a 375 px, en dos columnas, «87.600,00 €» se salía de la tarjeta. */}
       {/* Las seis cifras en un solo panel, sin seis cajas con iconos de colores: lo que
           pide algo (las ventas por facturar) va en ámbar debajo de su cifra. */}
-      <dl data-recorrido="ventas-tarjetas" className="grid grid-cols-1 min-[420px]:grid-cols-2 md:grid-cols-3 2xl:grid-cols-6 gap-x-8 gap-y-5 rounded-lg border border-border bg-card px-5 py-4">
-        <div><CifraVenta label="Ventas" value={String(total)} /></div>
+      {/* Pasada 2: la franja de Hoy y de Por cobrar, de borde a borde. */}
+      <FranjaCifras etiqueta="Resumen de las ventas" recorrido="ventas-tarjetas">
+        <CifraVenta label="Ventas" value={String(total)} />
         {/* Las mensualidades. Diego: «tienes que poner ventas, mensualidades
             cobradas o cuotas cobradas».
 
@@ -688,8 +704,9 @@ export default function IncomePage({ title = 'Ingresos', subtitlePrefix = 'Todas
             fechas» no significa nada. */}
         {/* En IA no se facturan cuotas: son suscripciones que cobra Stripe. */}
         {(rango.from && rango.to) && !esIA && (
-          <div data-recorrido="ventas-cuotas-facturadas" title={`Facturas con etiqueta CUOTA emitidas en estas fechas: las mismas que se ven en Facturación con este filtro`}>
+          <div data-recorrido="ventas-cuotas-facturadas">
             <CifraVenta
+              ayuda="Facturas con etiqueta CUOTA emitidas en estas fechas: las mismas que se ven en Facturación con este filtro"
               label="Cuotas facturadas"
               value={fmt(totales.facturasPorClase.cuota.importe)}
               nota={totales.facturasPorClase.cuota.n > 0
@@ -702,8 +719,9 @@ export default function IncomePage({ title = 'Ingresos', subtitlePrefix = 'Todas
             El detalle va en el texto que sale al pasar el raton, que es donde
             lo pidio Diego — la tarjeta enseña la proporcion de un vistazo. */}
         {!esIA && (
-        <div data-recorrido="ventas-por-facturar" title={`${totales.facturadas} ventas facturadas · ${totales.noRequiereFactura} no necesitan factura · ${totales.pendientesDeFacturar} pendientes de facturar`}>
+        <div data-recorrido="ventas-por-facturar">
           <CifraVenta
+            ayuda={`${totales.facturadas} ventas facturadas · ${totales.noRequiereFactura} no necesitan factura · ${totales.pendientesDeFacturar} pendientes de facturar`}
             label="Ventas por facturas"
             value={`${totales.facturadas} / ${total}`}
             /* El aviso solo cuando hay algo que HACER. Antes contaba tambien las
@@ -719,18 +737,19 @@ export default function IncomePage({ title = 'Ingresos', subtitlePrefix = 'Todas
             de las ventas del periodo. El 8/9 en ISEIH decia 200 € cuando ese
             dia se emitieron 317,50 € en facturas, y por eso Ventas y
             Facturacion parecian contradecirse. Ahora dice lo que es. */}
-        <div title="Suma del importe de las ventas de estas fechas. No es lo que se facturó: una venta a plazos se factura por cobros, mes a mes.">
-          <CifraVenta label="Importe vendido" value={fmt(totales.importe)} />
-        </div>
-        <div title="Lo pagado de esas ventas hasta hoy, no lo cobrado dentro de estas fechas. Una venta de julio que sigue pagando cuotas suma aquí entera.">
-          <CifraVenta label="Cobrado de esas ventas" value={fmt(totales.pagado)} />
-        </div>
+        <CifraVenta label="Importe vendido" value={fmt(totales.importe)}
+          ayuda="Suma del importe de las ventas de estas fechas. No es lo que se facturó: una venta a plazos se factura por cobros, mes a mes." />
+        <CifraVenta label="Cobrado de esas ventas" value={fmt(totales.pagado)}
+          ayuda="Lo pagado de esas ventas hasta hoy, no lo cobrado dentro de estas fechas. Una venta de julio que sigue pagando cuotas suma aquí entera." />
         {/* El IVA de una suscripcion de 9,99 EUR no se mira a diario: esta
             en Facturacion cuando haga falta. */}
         {!esIA && (
-        <div><CifraVenta label="IVA aprox." value={fmt(totales.iva)} /></div>
+        <CifraVenta label="IVA aprox." value={fmt(totales.iva)} />
         )}
-      </dl>
+      </FranjaCifras>
+
+      {/* Avisos, metas y equipo: con el borde de la página y 24 entre bloques (pasada 2). */}
+      <div className="space-y-6 px-4 py-6 empty:hidden lg:px-6">
 
       {/* #692: «Cobrado» y «Pagado» salen ya de los pagos registrados, como en
           Análisis y en el ranking. Si alguna venta suma más pagos que su
@@ -929,37 +948,39 @@ export default function IncomePage({ title = 'Ingresos', subtitlePrefix = 'Todas
             from={rango.from || null} to={rango.to || null} canEdit={true} />
         </Suspense>
       )}
+      </div>
 
+      {/* La lista, sin caja: de borde a borde, con la primera columna a 24 del borde. */}
       {loading ? (
-        <SkeletonTable rows={5} columns={6} />
+        <div className="px-4 lg:px-6"><SkeletonTable rows={5} columns={6} /></div>
       ) : fallo ? (
-        <div className="bg-card border border-border rounded-lg overflow-hidden">
+        <div className="border-y border-border bg-card">
           <EmptyState icon={WarningCircle} title="No se han podido cargar las ventas"
             description="No es que no haya: el servidor no ha respondido. Vuelve a intentarlo."
             action={<button type="button" onClick={() => setReloadKey((k) => k + 1)} className="inline-flex items-center h-9 px-4 rounded-md border border-border bg-card text-sm font-semibold hover:bg-muted">Reintentar</button>} />
         </div>
       ) : visibleItems.length === 0 ? (
-        <div className="bg-card border border-border rounded-lg overflow-hidden">
+        <div className="border-y border-border bg-card">
           <EmptyState icon={CurrencyEur} title={conFechas ? 'Sin ventas ni cuotas en estas fechas' : 'Sin ventas'} description={conFechas ? 'Ni se vendió ni se facturó ninguna cuota en el periodo elegido' : 'Las conversiones aparecerán aquí cuando un lead compre'} />
         </div>
       ) : (
-        <div data-recorrido="ventas-lista" className="bg-card border border-border rounded-lg overflow-hidden">
+        <div data-recorrido="ventas-lista" className="border-y border-border bg-card overflow-hidden lg:[&_td:first-child]:pl-6 lg:[&_th:first-child]:pl-6">
           {/* Desktop table */}
           <div className="hidden md:block overflow-x-auto">
-            <table className="tabla-cifras w-full text-sm">
-              <thead className="bg-muted/50 text-[11px] text-muted-foreground">
+            <Tabla envolver={false} className="tabla-cifras">
+              <thead>
                 <tr>
-                  <th className="text-left px-4 py-2.5 font-bold">Fecha</th>
+                  <Th>Fecha</Th>
                   {/* Que es cada fila. Diego: «ahi abajo debe de decirme cual
                       es cuota y cual es venta». */}
-                  <th className="text-left px-4 py-2.5 font-bold">Tipo</th>
-                  <th className="text-left px-4 py-2.5 font-bold">Cliente</th>
-                  <th className="text-left px-4 py-2.5 font-bold">Producto</th>
-                  <th className="text-right px-4 py-2.5 font-bold">Total</th>
-                  <th className="text-right px-4 py-2.5 font-bold">Pagado</th>
-                  <th className="text-left px-4 py-2.5 font-bold">Factura</th>
-                  <th className="text-left px-4 py-2.5 font-bold">Estado</th>
-                  <th className="px-4 py-2.5"></th>
+                  <Th>Tipo</Th>
+                  <Th>Cliente</Th>
+                  <Th>Producto</Th>
+                  <Th numero>Total</Th>
+                  <Th numero>Pagado</Th>
+                  <Th>Factura</Th>
+                  <Th>Estado</Th>
+                  <Th />
                 </tr>
               </thead>
               <tbody>
@@ -967,43 +988,43 @@ export default function IncomePage({ title = 'Ingresos', subtitlePrefix = 'Todas
                     buscar una flechita para llegar (Diego, 03/12). Al prospecto se va desde la venta,
                     con «Ficha del cliente». */}
                 {visibleItems.map((r: any) => (
-                  <tr key={r.clave} className="border-b last:border-0 hover:bg-muted/30 cursor-pointer" title={r.venta_id ? 'Abrir la venta' : 'Abrir la ficha del prospecto'}
+                  <Fila key={r.clave} className="cursor-pointer" title={r.venta_id ? 'Abrir la venta' : 'Abrir la ficha del prospecto'}
                     onClick={() => navigate(r.venta_id ? `/finanzas/ventas/${r.venta_id}` : `/prospectos/${r.lead_id}`)}>
-                    <td className="px-4 py-3 text-muted-foreground whitespace-nowrap">{formatDate(r.fecha)}</td>
-                    <td className="px-4 py-3">
+                    <Td className="text-secundario">{formatDate(r.fecha)}</Td>
+                    <Td>
                       <Tipo tipo={r.tipo} compartida={r.compartida} />
                       {r.tipo !== 'venta' && r.fecha_de_la_venta && (
-                        <div className="text-[10px] text-muted-foreground whitespace-nowrap">venta del {formatDate(r.fecha_de_la_venta)}</div>
+                        <div className="text-xs text-tenue whitespace-nowrap">venta del {formatDate(r.fecha_de_la_venta)}</div>
                       )}
-                    </td>
-                    <td className="px-4 py-3 font-semibold">{r.cliente || 'Sin nombre'}</td>
-                    <td className="px-4 py-3">{decodificarEntidades(r.producto) || '—'}</td>
-                    <td className="px-4 py-3 text-right tabular-nums">{fmt(r.total)}</td>
-                    <td className="px-4 py-3 text-right tabular-nums text-success">{fmt(r.pagado)}</td>
-                    <td className="px-4 py-3 text-xs whitespace-nowrap">
+                    </Td>
+                    <Td className="font-medium">{r.cliente || 'Sin nombre'}</Td>
+                    <Td className="max-w-80 truncate text-secundario">{decodificarEntidades(r.producto) || '—'}</Td>
+                    <Td numero className="font-medium">{fmt(r.total)}</Td>
+                    <Td numero>{fmt(r.pagado)}</Td>
+                    <Td className="text-xs">
                       {r.factura
                         ? <span className="font-mono">{r.factura}</span>
                         : r.factura_no_requerida
                           ? <span className="text-muted-foreground">no requiere</span>
                           : <span className="text-warning-soft-foreground font-semibold">sin factura</span>}
-                    </td>
-                    <td className="px-4 py-3">
-                      <span className={`px-2 py-0.5 rounded text-[10px] font-medium ${
+                    </Td>
+                    <Td>
+                      <span className={`whitespace-nowrap rounded-full px-2 py-px text-xs font-medium ${
                         r.estado === 'pagado' ? 'bg-success-soft text-success-soft-foreground' :
                         r.estado === 'parcial' ? 'bg-warning-soft text-warning-soft-foreground' :
                         'bg-warning-soft text-warning-soft-foreground'
                       }`}>{r.estado}</span>
-                    </td>
-                    <td className="px-4 py-3 text-right whitespace-nowrap">
+                    </Td>
+                    <Td className="text-right">
                       {/* «Crear link de pago» y «Generar plan de pago» en cada venta por cobrar (Diego, 19/11). */}
                       {r.venta_id && r.estado !== 'pagado' && (
                         <AccionesCobroVenta compacto leadId={r.lead_id} conversionId={r.venta_id} />
                       )}
-                    </td>
-                  </tr>
+                    </Td>
+                  </Fila>
                 ))}
               </tbody>
-            </table>
+            </Tabla>
           </div>
 
           {/* Mobile cards */}
@@ -1015,7 +1036,7 @@ export default function IncomePage({ title = 'Ingresos', subtitlePrefix = 'Todas
                     <div className="flex items-center gap-2"><Tipo tipo={r.tipo} compartida={r.compartida} /><span className="min-w-0 font-semibold break-words">{r.cliente || 'Sin nombre'}</span></div>
                     <div className="text-xs text-muted-foreground line-clamp-2 break-words">{decodificarEntidades(r.producto) || '—'}</div>
                   </div>
-                  <span className={`px-2 py-0.5 rounded text-[10px] font-medium flex-shrink-0 ${
+                  <span className={`flex-shrink-0 whitespace-nowrap rounded-full px-2 py-px text-xs font-medium ${
                     r.estado === 'pagado' ? 'bg-success-soft text-success-soft-foreground' :
                     r.estado === 'parcial' ? 'bg-warning-soft text-warning-soft-foreground' :
                     'bg-warning-soft text-warning-soft-foreground'
@@ -1024,7 +1045,7 @@ export default function IncomePage({ title = 'Ingresos', subtitlePrefix = 'Todas
                 <div className="flex items-center justify-between text-sm">
                   <div className="text-xs text-muted-foreground">{formatDate(r.fecha)}{r.factura ? ` · ${r.factura}` : ''}</div>
                   <div className="flex items-center gap-3">
-                    <span className="tabular-nums text-success">{fmt(r.pagado)}</span>
+                    <span className="tabular-nums">{fmt(r.pagado)}</span>
                     <span className="text-muted-foreground">/</span>
                     <span className="tabular-nums">{fmt(r.total)}</span>
                   </div>
@@ -1034,7 +1055,7 @@ export default function IncomePage({ title = 'Ingresos', subtitlePrefix = 'Todas
           </div>
 
           {totalPages > 1 && (
-            <div className="flex flex-wrap items-center justify-between gap-3 px-4 py-3 border-t border-border text-sm">
+            <div className="flex flex-wrap items-center justify-between gap-3 px-4 py-3 border-t border-border text-sm lg:px-6">
               <span className="text-muted-foreground whitespace-nowrap">
                 {(page - 1) * PER_PAGE + 1}–{Math.min(page * PER_PAGE, totalLista)} de {totalLista}
               </span>
@@ -1049,6 +1070,6 @@ export default function IncomePage({ title = 'Ingresos', subtitlePrefix = 'Todas
           )}
         </div>
       )}
-    </div>
+    </Pantalla>
   );
 }

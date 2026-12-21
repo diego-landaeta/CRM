@@ -1030,8 +1030,6 @@ export default function LeadsPage() {
                 </Th>
                 <Th>Nombre</Th>
                 <Th>Estado</Th>
-                {/* Lo que toca, justo detrás del estado: a 1280 queda en la primera vista (pasada 1). */}
-                <Th>Siguiente paso</Th>
                 <Th>Programa</Th>
                 <Th>Origen</Th>
                 <Th>Entró</Th>
@@ -1044,6 +1042,9 @@ export default function LeadsPage() {
                 {/* Quién lo lleva: para quien ve a las gestoras. A una gestora
                     le sobra, son todos suyos. */}
                 {veGestoras && <Th>Gestor</Th>}
+                {/* Lo que toca, al final de la fila como en la propuesta (pasada 2), justo
+                    antes del «⋮»: con las columnas estrechas cabe entera a 1280 px. */}
+                <Th>Siguiente paso</Th>
                 <Th className="w-12"><span className="sr-only">Acciones</span></Th>
               </tr>
             </thead>
@@ -1083,7 +1084,7 @@ export default function LeadsPage() {
                         la primera vista a 1280 (pasada 1). */}
                     <div className="flex min-w-0 items-center gap-[9px]">
                       <Iniciales nombre={lead.nombre} tamano="xs" neutro />
-                      <span className="min-w-0 max-w-[240px] truncate font-medium" title={lead.nombre}>{lead.nombre}</span>
+                      <span className="min-w-0 max-w-40 truncate font-medium" title={lead.nombre}>{lead.nombre}</span>
                       {lead.reincidente && <LeadFlagBadge kind="reincidente" className="shrink-0" />}
                       {lead.es_propuesto && <LeadFlagBadge kind="propuesto" className="shrink-0" />}
                       {lead.has_pending_spam_report && user?.role === 'superadmin' && <LeadFlagBadge kind="spam_pending" className="shrink-0" />}
@@ -1105,19 +1106,9 @@ export default function LeadsPage() {
                       onChanged={() => refetch?.()}
                     />
                   </Td>
-                  <Td className="tabular-nums">
-                    {toca ? (
-                      <span
-                        className={toca.vencido ? 'font-medium text-destructive' : toca.hoy ? 'text-foreground' : 'text-muted-foreground'}
-                        title={toca.vencido ? 'Vencido' : undefined}
-                      >
-                        {toca.texto}
-                      </span>
-                    ) : <span className="text-muted-foreground">—</span>}
-                  </Td>
                   <Td className="text-muted-foreground">
                     {lead.producto_interes ? (
-                      <span className="block max-w-[220px] truncate" title={lead.producto_interes}>
+                      <span className="block max-w-36 truncate" title={lead.producto_interes}>
                         {lead.producto_interes}
                       </span>
                     ) : lead.landing_url ? (
@@ -1131,7 +1122,7 @@ export default function LeadsPage() {
                           label = `Desde: ${last.replace(/-/g, ' ').replace(/^(.)/, (c) => c.toUpperCase())}`;
                         } catch { /* mantener fallback */ }
                         return (
-                          <span className="block max-w-[220px] truncate text-tenue" title={lead.landing_url}>
+                          <span className="block max-w-36 truncate text-tenue" title={lead.landing_url}>
                             {label}
                           </span>
                         );
@@ -1167,9 +1158,26 @@ export default function LeadsPage() {
                     {lead.last_interaction_at ? formatFecha(lead.last_interaction_at) : <span className="text-tenue">Sin contacto</span>}
                   </Td>
                   {veGestoras && (
-                    <Td className="text-muted-foreground">{lead.responsable_id ? <NombreGestora id={lead.responsable_id} nombre={lead.responsable_nombre || lead.gestor || 'Sin asignar'} /> : (lead.responsable_nombre || lead.gestor || 'Sin asignar')}</Td>
+                    // Solo las iniciales (pasada 2), con el nombre entero al pasar el ratón y
+                    // para los lectores de pantalla: a 1440 la columna se salía por la derecha.
+                    <Td>
+                      <span className="inline-flex" title={lead.responsable_nombre || lead.gestor || 'Sin asignar'}>
+                        <Iniciales nombre={lead.responsable_nombre || lead.gestor || '?'} tamano="xs" neutro />
+                        <span className="sr-only">{lead.responsable_id ? <NombreGestora id={lead.responsable_id} nombre={lead.responsable_nombre || lead.gestor || 'Sin asignar'} /> : (lead.responsable_nombre || lead.gestor || 'Sin asignar')}</span>
+                      </span>
+                    </Td>
                   )}
-                  <Td className="pr-5 text-right">
+                  <Td className="tabular-nums">
+                    {toca ? (
+                      <span
+                        className={toca.vencido ? 'font-medium text-destructive' : toca.hoy ? 'text-foreground' : 'text-muted-foreground'}
+                        title={toca.vencido ? 'Vencido' : undefined}
+                      >
+                        {toca.texto}
+                      </span>
+                    ) : <span className="text-muted-foreground">—</span>}
+                  </Td>
+                  <Td className="pr-4 text-right">
                     <QuickActions comoMenu lead={lead} onFichaRapida={() => setDrawerLeadId(lead.id)} onMarkContacted={handleMarkContacted} onConvert={handleConvert} onLogInteraction={handleLogInteraction} onCreateReminder={handleCreateReminder} onEnrollSequence={(l) => setEnrollLeadId(l.id)} onSoftDelete={puedeEliminar(lead) ? (l) => setDeletingLead(l) : undefined} motivoNoEliminar={puedeEliminar(lead) ? undefined : (lead.motivo_no_eliminar || porQueNo('leads.delete', 'borrar prospectos') || undefined)} onReportSpam={(user?.role === 'superadmin' || user?.role === 'admin') ? (l) => setReportingSpamLead(l) : undefined} templates={waTemplates} projectName={activeProject?.nombre} onEditTemplates={() => navigate('/whatsapp/plantillas')} />
                   </Td>
                 </Fila>

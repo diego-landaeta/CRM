@@ -278,7 +278,7 @@ export default function ProductsPage() {
               onClick={openCreate}
               // En el móvil es solo el «+»: así el lector de pantalla dice qué hace.
               aria-label="Nuevo producto"
-              className="flex items-center gap-2 h-9 px-3 sm:px-4 rounded-md bg-primary text-primary-foreground text-sm font-semibold whitespace-nowrap hover:bg-primary/90"
+              className="flex items-center gap-2 h-8 px-3 rounded-md bg-primary text-primary-foreground text-[13px] font-medium whitespace-nowrap hover:bg-primary/90"
             >
               <Plus size={16} weight="bold" /> <span className="hidden sm:inline">Nuevo producto</span>
             </button>
@@ -334,7 +334,7 @@ export default function ProductsPage() {
                     role="listitem"
                     onClick={() => setCampusFiltro(c.id)}
                     className={`flex items-center gap-1 py-1.5 px-3 rounded text-[13px] cursor-pointer ${
-                      campusFiltro === c.id ? 'bg-primary/10 text-primary font-medium' : 'hover:bg-muted/50'
+                      campusFiltro === c.id ? 'bg-muted text-foreground font-medium' : 'hover:bg-muted/50'
                     }`}
                   >
                     <span className="flex-1 truncate">{c.nombre}</span>
@@ -362,7 +362,7 @@ export default function ProductsPage() {
                 type="button"
                 aria-pressed={!selectedCat}
                 className={`flex w-full min-h-8 items-center gap-1 py-1.5 px-3 rounded text-left text-[13px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
-                  !selectedCat ? 'bg-primary/10 text-primary font-medium' : 'hover:bg-muted/50'
+                  !selectedCat ? 'bg-muted text-foreground font-medium' : 'hover:bg-muted/50'
                 }`}
                 onClick={() => setSelectedCat(null)}
               >
@@ -401,7 +401,7 @@ export default function ProductsPage() {
                   <button
                     key={s}
                     onClick={() => setStatusFilter(s)}
-                    className={`flex-1 text-xs py-1 rounded ${statusFilter === s ? 'bg-primary/10 text-primary font-medium' : 'hover:bg-muted text-muted-foreground'}`}
+                    className={`flex-1 text-xs py-1 rounded ${statusFilter === s ? 'bg-muted text-foreground font-medium' : 'hover:bg-muted text-muted-foreground'}`}
                   >
                     {s === 'all' ? 'Todos' : s === 'active' ? 'Activos' : 'Inactivos'}
                   </button>
@@ -455,7 +455,7 @@ export default function ProductsPage() {
                 title="Vista de cuadrícula"
                 aria-label="Vista de cuadrícula"
                 aria-pressed={view === 'grid'}
-                className={`p-1.5 rounded transition-colors ${view === 'grid' ? 'bg-primary text-primary-foreground' : 'text-muted-foreground hover:text-foreground'}`}
+                className={`p-1.5 rounded transition-colors ${view === 'grid' ? 'bg-muted text-foreground' : 'text-muted-foreground hover:text-foreground'}`}
               >
                 <SquaresFour size={14} weight={view === 'grid' ? 'fill' : 'regular'} />
               </button>
@@ -465,7 +465,7 @@ export default function ProductsPage() {
                 title="Vista de lista"
                 aria-label="Vista de lista"
                 aria-pressed={view === 'list'}
-                className={`p-1.5 rounded transition-colors ${view === 'list' ? 'bg-primary text-primary-foreground' : 'text-muted-foreground hover:text-foreground'}`}
+                className={`p-1.5 rounded transition-colors ${view === 'list' ? 'bg-muted text-foreground' : 'text-muted-foreground hover:text-foreground'}`}
               >
                 <ListIcon size={14} />
               </button>
@@ -500,7 +500,7 @@ export default function ProductsPage() {
               ) : can('products.create') && !general ? (
                 <button
                   onClick={openCreate}
-                  className="flex items-center gap-2 h-9 px-4 rounded-md bg-primary text-primary-foreground text-sm font-semibold hover:bg-primary/90"
+                  className="flex items-center gap-2 h-8 px-3 rounded-md bg-primary text-primary-foreground text-[13px] font-medium hover:bg-primary/90"
                 >
                   <Plus size={16} weight="bold" /> Crear primer producto
                 </button>

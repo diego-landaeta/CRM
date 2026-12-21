@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Certificate, Bank, ShieldWarning, ChatCircleText, Receipt, CheckCircle } from '@phosphor-icons/react';
+import { Certificate, Bank, ShieldWarning, ChatCircleText, Receipt, CheckCircle, Clock } from '@phosphor-icons/react';
 import client from '@/shared/api/client';
 import { useProjectContext } from '@/contexts/ProjectContext';
 import usePermission from '@/shared/hooks/usePermission';
@@ -24,6 +24,25 @@ import { Button } from '@/shared/components/ui/button';
  *   · Consultas sin responder: `/consultas?estado=pendientes` → total.
  *   · Ventas sin factura: `/invoices/ventas-sin-factura` → cuántas.
  */
+
+/*
+  POSPONER (pasada 2, como la propuesta): el reloj de cada fila la aparta hasta
+  mañana, en este navegador. No cambia nada en el servidor: lo pendiente sigue
+  pendiente y mañana vuelve a salir. Se guarda la fecha local del día.
+*/
+const CLAVE_POSPUESTAS = 'hoy-atencion-pospuestas';
+function hoyLocal() {
+  const d = new Date();
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+}
+function leerPospuestas(): Record<string, string> {
+  try {
+    const v = JSON.parse(localStorage.getItem(CLAVE_POSPUESTAS) || '{}');
+    return v && typeof v === 'object' ? v : {};
+  } catch {
+    return {};
+  }
+}
 
 interface Fila {
   clave: string;
@@ -152,9 +171,18 @@ export default function NecesitaTuAtencion({ sinPrimario = false }: Props = {}) 
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [activeProject?.id, activeIssuerId]);
 
+  const [pospuestas, setPospuestas] = useState<Record<string, string>>(leerPospuestas);
+  const posponer = (clave: string) => {
+    const v = { ...leerPospuestas(), [clave]: hoyLocal() };
+    try { localStorage.setItem(CLAVE_POSPUESTAS, JSON.stringify(v)); } catch { /* sin almacenamiento: solo en esta vista */ }
+    setPospuestas(v);
+  };
+  const hoy = hoyLocal();
+
   const visibles = ['diplomas', 'banco', 'disputas', 'consultas', 'facturar']
     .map((k) => filas[k])
-    .filter((f): f is Fila => !!f);
+    .filter((f): f is Fila => !!f)
+    .filter((f) => pospuestas[f.clave] !== hoy);
   const cargando = pendientes > 0;
 
   return (
@@ -165,8 +193,8 @@ export default function NecesitaTuAtencion({ sinPrimario = false }: Props = {}) 
       {visibles.length > 0 && (
         <ul>
           {visibles.map((f, i) => (
-            <li key={f.clave} className="grid grid-cols-[28px_1fr_auto] items-center gap-3 border-b border-border/60 px-4 py-3 lg:px-6">
-              <span className="grid h-7 w-7 place-items-center rounded-[7px] bg-muted text-muted-foreground">
+            <li key={f.clave} className="grid grid-cols-[28px_1fr_auto_auto] items-center gap-3 border-b border-border/60 px-4 py-3 lg:px-6">
+              <span className="grid h-7 w-7 place-items-center rounded-md bg-muted text-muted-foreground">
                 <f.icono size={16} aria-hidden="true" />
               </span>
               <div className="min-w-0">
@@ -177,6 +205,15 @@ export default function NecesitaTuAtencion({ sinPrimario = false }: Props = {}) 
               <Button type="button" size="sm" variant={i === 0 && !sinPrimario ? 'default' : 'outline'} onClick={() => navigate(f.a)}>
                 {f.boton}
               </Button>
+              <button
+                type="button"
+                onClick={() => posponer(f.clave)}
+                title="Posponer hasta mañana"
+                aria-label={`Posponer hasta mañana: ${f.titulo}`}
+                className="grid h-7 w-7 place-items-center rounded-md text-muted-foreground hover:bg-muted hover:text-foreground"
+              >
+                <Clock size={16} aria-hidden="true" />
+              </button>
             </li>
           ))}
         </ul>

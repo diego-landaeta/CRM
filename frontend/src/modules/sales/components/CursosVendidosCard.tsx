@@ -181,7 +181,7 @@ export default function CursosVendidosCard({ projectId, issuerId = null, respons
     <div className={`bg-card border border-border rounded-lg p-4 ${className}`}>
       <div className="flex items-center justify-between mb-3 gap-2 flex-wrap">
         <h3 className="text-sm font-semibold flex items-center gap-2">
-          <GraduationCap size={16} weight="duotone" className="text-primary" />
+          <GraduationCap size={16} className="text-muted-foreground" aria-hidden="true" />
           {title || `${etiqueta.plural} vendidos`}
         </h3>
         {/* Si el periodo lo manda la pantalla, la tarjeta no pinta su propio

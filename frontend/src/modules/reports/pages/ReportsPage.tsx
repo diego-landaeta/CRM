@@ -1,16 +1,17 @@
 import { useEffect, useState } from 'react';
 import { Navigate } from 'react-router-dom';
 import RangoRapido from '@/shared/components/ui/RangoRapido';
+import { RANGO_EN_GRIS } from '@/shared/lib/pastillas';
 import { useProjectContext } from '@/contexts/ProjectContext';
 import { useAuth } from '@/contexts/AuthContext';
 import usePermission from '@/shared/hooks/usePermission';
 import client from '@/shared/api/client';
 import PageHeader from '@/shared/components/ui/PageHeader';
-import KpiCard from '@/shared/components/ui/KpiCard';
+import { FranjaCifras, CifraFranja } from '@/shared/components/ui/FranjaCifras';
 import EmptyState from '@/shared/components/ui/EmptyState';
 import { toast } from '@/shared/hooks/useToast';
 import {
-  Users, CurrencyEur, Wallet, TrendUp, ChartBar, Package, Megaphone, UserList, DownloadSimple,
+  Users, CurrencyEur, ChartBar, Package, Megaphone, UserList, DownloadSimple,
   FilePdf, ChartLineUp, Sparkle,
   Buildings,
 } from '@phosphor-icons/react';
@@ -335,7 +336,7 @@ function PantallaDeReportes() {
                   className={
                     'h-8 px-2.5 rounded-md border text-xs font-medium transition-colors focus:outline-none focus:ring-2 focus:ring-primary/40 ' +
                     (soloCampus
-                      ? 'border-primary bg-primary/10 text-primary'
+                      ? 'border-border bg-muted text-foreground'
                       : 'border-border bg-card text-muted-foreground hover:bg-muted hover:text-foreground')
                   }
                   title={soloCampus
@@ -356,13 +357,14 @@ function PantallaDeReportes() {
                 valor={range}
                 alElegir={(r) => setRange(r.from && r.to ? r : rangoPorDefecto())}
                 esteAno
+                className={RANGO_EN_GRIS}
               />
               <input
                 type="date"
                 value={range.from}
                 onChange={e => setRange({ ...range, from: e.target.value })}
                 aria-label="Fecha desde"
-                className="h-9 px-3 rounded-md border border-border bg-card text-sm focus:outline-none focus:ring-2 focus:ring-primary/40"
+                className="h-8 px-2.5 rounded-md border border-border bg-card text-[13px] focus:outline-none focus:ring-2 focus:ring-primary/40"
               />
               <span className="text-xs text-muted-foreground">hasta</span>
               <input
@@ -370,7 +372,7 @@ function PantallaDeReportes() {
                 value={range.to}
                 onChange={e => setRange({ ...range, to: e.target.value })}
                 aria-label="Fecha hasta"
-                className="h-9 px-3 rounded-md border border-border bg-card text-sm focus:outline-none focus:ring-2 focus:ring-primary/40"
+                className="h-8 px-2.5 rounded-md border border-border bg-card text-[13px] focus:outline-none focus:ring-2 focus:ring-primary/40"
               />
               {data && (
                 <>
@@ -379,7 +381,7 @@ function PantallaDeReportes() {
                     onClick={() => exportReportCSV(data, nombreAmbito, range, panelResumen, panelSeguimiento, panelFeedback)}
                     aria-label="Exportar reporte a CSV"
                     title="Exportar CSV"
-                    className="inline-flex items-center gap-1.5 h-9 px-3 rounded-md border border-border bg-card hover:bg-muted text-muted-foreground hover:text-foreground transition-colors text-xs font-medium focus:outline-none focus:ring-2 focus:ring-primary/40"
+                    className="inline-flex items-center gap-1.5 h-8 px-3 rounded-md border border-border bg-card hover:bg-muted text-muted-foreground hover:text-foreground transition-colors text-[13px] font-medium focus:outline-none focus:ring-2 focus:ring-primary/40"
                   >
                     <DownloadSimple size={14} weight="bold" /> <span className="hidden sm:inline">CSV</span>
                   </button>
@@ -394,7 +396,7 @@ function PantallaDeReportes() {
                     }}
                     aria-label="Exportar reporte a PDF"
                     title="Exportar PDF"
-                    className="inline-flex items-center gap-1.5 h-9 px-3 rounded-md border border-border bg-card hover:bg-muted text-muted-foreground hover:text-foreground transition-colors text-xs font-medium focus:outline-none focus:ring-2 focus:ring-primary/40"
+                    className="inline-flex items-center gap-1.5 h-8 px-3 rounded-md border border-border bg-card hover:bg-muted text-muted-foreground hover:text-foreground transition-colors text-[13px] font-medium focus:outline-none focus:ring-2 focus:ring-primary/40"
                   >
                     <FilePdf size={14} weight="bold" /> <span className="hidden sm:inline">PDF</span>
                   </button>
@@ -463,8 +465,9 @@ function PantallaDeReportes() {
       />
 
       {/* KPIs */}
-      <div className="grid grid-cols-2 md:grid-cols-2 lg:grid-cols-4 gap-3">
-        <KpiCard icon={Users} label="Total prospectos" value={data.leads.total} />
+      {/* Pasada 2: la franja de cifras de borde a borde, sin tarjetas ni colores. */}
+      <FranjaCifras etiqueta="Cifras del periodo" className="-mx-4 border-t lg:-mx-6">
+        <CifraFranja titulo="Total prospectos" cifra={data.leads.total} />
         {/* Aquí había una tarjeta «Tasa conversión» con `data.tasa_conversion`,
             que es OTRA cuenta: los leads en estado «convertido», un campo que
             se pone a mano. Al lado de la tasa de cierre daban dos porcentajes
@@ -473,10 +476,10 @@ function PantallaDeReportes() {
             Se queda uno solo, el verificado, y aquí va el dato que faltaba:
             cuántos están marcados como convertidos —que es un recuento, no un
             porcentaje, y no compite con nada—. */}
-        <KpiCard icon={TrendUp} label="Marcados convertidos" value={data.leads.convertido} tone="success" />
-        <KpiCard icon={CurrencyEur} label="Ventas cobradas" value={fmt(data.conversions.cobrado)} tone="success" />
-        <KpiCard icon={Wallet} label="Por cobrar" value={fmt(data.conversions.por_cobrar)} tone="warning" />
-      </div>
+        <CifraFranja titulo="Marcados convertidos" cifra={data.leads.convertido} />
+        <CifraFranja titulo="Ventas cobradas" cifra={fmt(data.conversions.cobrado)} />
+        <CifraFranja titulo="Por cobrar" cifra={fmt(data.conversions.por_cobrar)} />
+      </FranjaCifras>
       {/* Que cuenta esta fila, escrito.
           La misma pantalla daba tres cifras de «ingresos» sin decir que cada
           una cuenta una cosa: aqui las ventas cerradas en el periodo, en

@@ -12,6 +12,7 @@ import useUrlFilters from '@/shared/hooks/useUrlFilters';
 // orden, en el filtro de fechas y en el CSV, que lleva la fecha de hoy en España.
 import { formatFecha as fmtFecha, diasHasta, hoyEnMadrid } from '@/shared/lib/fechas';
 import PageHeader from '@/shared/components/ui/PageHeader';
+import { Pantalla } from '@/shared/components/ui/Seccion';
 // El recorrido guiado de la pantalla (#941).
 import VerRecorrido from '@/shared/components/ui/VerRecorrido';
 import ComoVoy from '@/modules/reports/components/ComoVoy';
@@ -405,7 +406,7 @@ export default function ClientsPage() {
   return (
     /* El margen de scroll de lo que señala el recorrido (#941): que la barra
        fija de arriba no tape el principio de lo señalado. */
-    <div className="space-y-5 pb-8 [&_[data-recorrido]]:scroll-mt-40 max-sm:[&_[data-recorrido]]:scroll-mt-64">
+    <Pantalla className="max-sm:[&_[data-recorrido]]:scroll-mt-64">
       {/* La accion principal va DENTRO de la cabecera, como «Nuevo prospecto» en
           Prospectos. Estaba al lado y por fuera: desde el marco del #33 la
           cabecera sube a la barra de arriba y el boton se quedaba solo en medio
@@ -417,16 +418,16 @@ export default function ClientsPage() {
           <>
             <VerRecorrido id="clientes" listo={!loading} />
             {activeProject?.id && !isAllProjects && can('clients.create') && (
-              <button
+              <Button
                 type="button"
                 data-recorrido="clientes-nueva"
                 onClick={() => setSaleOpen(true)}
-                className="h-9 inline-flex items-center gap-1.5 px-3 rounded-md bg-primary text-primary-foreground text-xs sm:text-sm font-semibold hover:bg-primary/90 transition-colors whitespace-nowrap focus:outline-none focus:ring-2 focus:ring-primary/40 focus:ring-offset-2"
+                className="whitespace-nowrap"
               >
-                <Plus size={14} weight="bold" />
+                <Plus size={16} />
                 <span className="hidden sm:inline">Registrar venta</span>
                 <span className="sm:hidden">Vender</span>
-              </button>
+              </Button>
             )}
           </>
         )}
@@ -434,7 +435,10 @@ export default function ClientsPage() {
 
       {/* La misma tarjeta que en Prospectos: aquí se mira lo que ya se cerró,
           y el porcentaje de cierre es justo lo que explica esta lista. */}
-      <ComoVoy compacto />
+      {/* La forma nueva (pasada 2): lo que no es franja ni lista lleva el borde de la página. */}
+      <div className="border-b border-border px-4 py-4 empty:hidden lg:px-6">
+        <ComoVoy compacto />
+      </div>
 
       <Suspense fallback={null}>
         <RegisterSaleDialog
@@ -459,7 +463,7 @@ export default function ClientsPage() {
       {/* 17/12 (saturación): la tercera columna, «Accesos clave», repetía el menú y
           empujaba la lista fuera de la pantalla. Quedan dos columnas y los mismos
           accesos en una fila de enlaces debajo, dentro del mismo paso del recorrido. */}
-      <section data-recorrido="clientes-cobros" className="space-y-3">
+      <section data-recorrido="clientes-cobros" className="space-y-3 border-b border-border px-4 py-4 lg:px-6">
         {veCobros && (
           <div className="grid gap-4 xl:grid-cols-[minmax(0,1.1fr)_minmax(300px,0.9fr)]">
             <SaludDeCobro
@@ -500,9 +504,9 @@ export default function ClientsPage() {
           esté puesto lo cantan el número del botón y las píldoras de al lado. */}
       {/* El buscador, los filtros y el CSV: un solo paso del recorrido (#941). */}
       {/* Pasada 1: buscador, filtros y CSV en una sola fila; si no cabe, baja. */}
-      <div data-recorrido="clientes-filtros" className="flex flex-wrap items-start gap-2">
+      <div data-recorrido="clientes-filtros" className="flex flex-wrap items-start gap-2 border-b border-border bg-card px-4 py-3 lg:px-6">
       <BarraFiltros
-        className="min-w-[260px] flex-1"
+        className="min-w-64 flex-1"
         busqueda={search}
         onBusqueda={setSearch}
         placeholder="Buscar por nombre, email o teléfono"
@@ -543,7 +547,8 @@ export default function ClientsPage() {
       </div>
       </div>
 
-      <div data-recorrido="clientes-lista" className="bg-card border border-border rounded-lg overflow-hidden">
+      {/* La lista sin caja, de borde a borde; la primera columna, a 24 del borde como en Prospectos. */}
+      <div data-recorrido="clientes-lista" className="border-b border-border bg-card overflow-hidden lg:[&_td:first-child]:pl-6 lg:[&_th:first-child]:pl-6">
         {loading ? (
           <SkeletonTable rows={5} columns={6} className="border-0 rounded-none" />
         ) : errorCarga ? (
@@ -563,7 +568,7 @@ export default function ClientsPage() {
             {/* Desktop table */}
             <div className="hidden md:block overflow-x-auto">
               <table className="w-full text-sm">
-                <thead className="bg-muted/50 text-[11px] text-muted-foreground">
+                <thead>
                   <tr>
                     <th className="text-left px-4 py-2.5 font-bold">Cliente</th>
                     <th className="text-left px-4 py-2.5 font-bold">Email</th>
@@ -601,7 +606,7 @@ export default function ClientsPage() {
                             <div className="flex flex-col gap-0.5 max-w-[220px]">
                               <span className="text-xs font-medium text-foreground truncate" title={progs.join(' · ')}>{progs[0]}</span>
                               {progs.length > 1 && (
-                                <span className="text-[10px] text-muted-foreground">+{progs.length - 1} más</span>
+                                <span className="text-xs text-muted-foreground">+{progs.length - 1} más</span>
                               )}
                             </div>
                           ) : <span className="text-xs text-muted-foreground/60">—</span>;
@@ -613,7 +618,7 @@ export default function ClientsPage() {
                           dicen «Facturado» y «Cuotas», y está en la ficha. */}
                       <td className="px-4 py-3"><CeldaCuotas client={c} /></td>
                       <td className="px-4 py-3 text-right tabular-nums font-semibold">{fmt(c.total_compras)}</td>
-                      <td className={`px-4 py-3 text-right tabular-nums font-semibold ${Number(c.pendiente) > 0 ? 'text-warning' : 'text-muted-foreground'}`}>
+                      <td className={`px-4 py-3 text-right tabular-nums font-semibold ${Number(c.pendiente) > 0 ? 'text-foreground' : 'text-muted-foreground'}`}>
                         {fmt(c.pendiente)}
                       </td>
                       <td className="px-4 py-3 text-xs text-muted-foreground whitespace-nowrap">
@@ -660,11 +665,11 @@ export default function ClientsPage() {
                     </div>
                     <div>
                       <div className="text-xs text-muted-foreground">Pendiente</div>
-                      <div className={`tabular-nums font-semibold ${Number(c.pendiente) > 0 ? 'text-warning' : 'text-muted-foreground'}`}>{fmt(c.pendiente)}</div>
+                      <div className={`tabular-nums font-semibold ${Number(c.pendiente) > 0 ? 'text-foreground' : 'text-muted-foreground'}`}>{fmt(c.pendiente)}</div>
                     </div>
                   </div>
                   <div className="flex items-center justify-between pt-1 border-t border-border/60">
-                    <div className="flex flex-col gap-0.5 text-[11px]">
+                    <div className="flex flex-col gap-0.5 text-xs">
                       {isAllProjects && c.proyecto_nombre && <span className="text-muted-foreground">Campus: <span className="text-foreground">{c.proyecto_nombre}</span></span>}
                       {c.proximo_vencimiento && <span className="text-muted-foreground">Próxima cuota: <ProximoVencimiento fecha={c.proximo_vencimiento} /></span>}
                       {c.last_interaction_at &&<span className="text-muted-foreground">Contacto: <span className="text-foreground">{fmtFecha(c.last_interaction_at)}</span></span>}
@@ -679,7 +684,7 @@ export default function ClientsPage() {
 
         {/* Paginación server-side */}
         {totalBackend > PAGE_SIZE && (
-          <div className="flex items-center justify-between gap-2 px-4 py-3 border-t border-border text-xs">
+          <div className="flex items-center justify-between gap-2 px-4 py-3 border-t border-border text-xs lg:px-6">
             <span className="text-muted-foreground">
               Página <strong className="text-foreground">{page}</strong> de <strong className="text-foreground">{totalPages}</strong> · {totalBackend} {totalBackend === 1 ? 'cliente' : 'clientes'} en total
             </span>
@@ -727,6 +732,6 @@ export default function ClientsPage() {
           }}
         />
       </Suspense>
-    </div>
+    </Pantalla>
   );
 }
