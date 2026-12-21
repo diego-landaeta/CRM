@@ -82,7 +82,7 @@ export default function ProductsPage() {
   const [statusFilter, setStatusFilter] = useState<'all' | 'active' | 'inactive'>('active');
   const [sidebarOpen, setSidebarOpen] = useState(true);
   // Cuadrícula o lista, como en ISEIE (#1389).
-  const [view, setView] = useState<'grid' | 'list'>('grid');
+  const [view, setView] = useState<'grid' | 'list'>('list');
 
   // Sync WC status (polling)
   const [syncStatus, setSyncStatus] = useState<WcRunStatus | null>(null);
@@ -306,11 +306,11 @@ export default function ProductsPage() {
       )}
 
 
-      <div className={`grid gap-4 ${sidebarOpen ? 'grid-cols-1 lg:grid-cols-[260px_minmax(0,1fr)]' : 'grid-cols-1'}`}>
+      <div className={`grid gap-6 ${sidebarOpen ? 'grid-cols-1 lg:grid-cols-[240px_minmax(0,1fr)]' : 'grid-cols-1'}`}>
         {/* Sidebar filtros */}
         {sidebarOpen && (
-          <aside className="border rounded-lg bg-card h-fit lg:sticky lg:top-4" aria-label="Filtros del catálogo">
-            <div className="flex items-center gap-2 p-3 border-b">
+          <aside className="h-fit border-b border-border pb-3 lg:sticky lg:top-4 lg:border-b-0 lg:border-r lg:pb-0 lg:pr-4" aria-label="Filtros del catálogo">
+            <div className="flex items-center gap-2 px-1 pb-2 pt-1">
               <Tree size={14} className="text-primary" />
               <span className="font-medium text-sm flex-1">{general ? 'Campus' : 'Categorías'}</span>
               {hasFilters && (
@@ -507,7 +507,7 @@ export default function ProductsPage() {
               ) : null}
             />
           ) : view === 'list' ? (
-            <div className="rounded-lg border bg-card overflow-hidden divide-y" role="list" aria-label="Productos">
+            <div className="divide-y divide-border border-y border-border" role="list" aria-label="Productos">
               {filteredProducts.map((product: any) => (
                 <div key={product.id} role="listitem" className={`flex items-center gap-2 pr-3 hover:bg-muted/40 transition-colors ${!product.active ? 'opacity-60' : ''}`}>
                   <Link to={`/productos/${product.id}`} className="flex flex-1 min-w-0 items-center gap-3 px-4 py-3">
@@ -518,27 +518,27 @@ export default function ProductsPage() {
                     </div>
                     <div className="flex-1 min-w-0">
                       <div className="font-medium text-sm truncate flex items-center gap-1.5">
-                        <span className="truncate" title={product.nombre}>{product.nombre}</span>
+                        <h3 className="truncate text-sm font-medium" title={product.nombre}>{product.nombre}</h3>
                         {etiquetaCatalogo(product.pais_catalogo) && (
                           <span className="flex-shrink-0 text-[10px] font-bold text-sky-800 bg-sky-100 dark:bg-sky-950/40 dark:text-sky-300 px-1.5 py-0.5 rounded">
                             {etiquetaCatalogo(product.pais_catalogo)}
                           </span>
                         )}
                         {!product.active && (
-                          <span className="flex-shrink-0 text-[10px] uppercase font-semibold text-muted-foreground bg-muted px-1.5 py-0.5 rounded">Inactivo</span>
+                          <span className="flex-shrink-0 text-[11px] font-medium text-muted-foreground bg-muted px-1.5 py-0.5 rounded">Inactivo</span>
                         )}
                       </div>
-                      <div className="text-[11px] text-muted-foreground truncate">
-                        {[
-                          product.sku,
-                          general ? product.proyecto_nombre : null,
-                          product.subcategoria_nombre || product.categoria_nombre,
-                          product.modalidad,
-                          product.has_dossier ? `Dossier v${product.dossier_version}` : 'Sin dossier',
-                        ].filter(Boolean).join(' · ')}
+                      <div className="mt-0.5 truncate text-xs text-muted-foreground">
+                        {[product.sku, product.subcategoria_nombre || product.categoria_nombre, product.modalidad].filter(Boolean).map((t) => `${t} · `).join('')}
+                        {general && product.proyecto_nombre && (
+                          <span aria-label={`Campus: ${product.proyecto_nombre}`}>{product.proyecto_nombre} · </span>
+                        )}
+                        <span className={product.has_dossier ? 'text-primary' : undefined}>
+                          {product.has_dossier ? `Dossier v${product.dossier_version}` : 'Sin dossier'}
+                        </span>
                       </div>
                     </div>
-                    <div className="text-sm font-semibold tabular-nums whitespace-nowrap">{precioDe(product)}</div>
+                    <div className={`text-sm tabular-nums whitespace-nowrap ${precioDe(product) === '—' ? 'text-muted-foreground' : 'font-semibold'}`}>{precioDe(product) === '—' ? 'Sin precio' : precioDe(product)}</div>
                   </Link>
                   {can('products.edit') && (
                     <button
@@ -594,7 +594,7 @@ export default function ProductsPage() {
                         </span>
                       )}
                       {!product.active && (
-                        <span className="flex-shrink-0 text-[10px] uppercase font-semibold text-muted-foreground bg-muted px-1.5 py-0.5 rounded">Inactivo</span>
+                        <span className="flex-shrink-0 text-[11px] font-medium text-muted-foreground bg-muted px-1.5 py-0.5 rounded">Inactivo</span>
                       )}
                     </div>
                     {general && product.proyecto_nombre && (
@@ -619,7 +619,7 @@ export default function ProductsPage() {
                     <div className="flex items-center justify-between text-xs mt-auto pt-2 border-t border-border">
                       <span className="font-semibold text-foreground tabular-nums text-sm">{precioDe(product)}</span>
                       {product.modalidad && (
-                        <span className="text-secundarior text-muted-foreground">{product.modalidad}</span>
+                        <span className="text-xs text-muted-foreground">{product.modalidad}</span>
                       )}
                     </div>
                   </Link>
