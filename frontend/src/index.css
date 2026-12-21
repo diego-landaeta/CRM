@@ -334,6 +334,28 @@
   }
 }
 
+@layer utilities {
+  /* Desliza, pero sin enseñar la barra (pasada 2): las filas de pestañas en el
+     móvil dejaban debajo una raya gris. Gana a la barra fina de `*` de arriba.
+     Con variante: `max-sm:sin-barra`. */
+  .sin-barra { scrollbar-width: none; }
+  .sin-barra::-webkit-scrollbar { display: none; }
+
+  /* El aviso de «hay más» al final de una fila que desliza: un hueco de 24 px
+     pegado al borde derecho que pasa del fondo transparente al de la página.
+     Va como último hijo de la fila; al llegar al final, ya no tapa nada. */
+  .hay-mas-a-la-derecha {
+    position: sticky;
+    right: 0;
+    flex: none;
+    align-self: stretch;
+    width: 1.5rem;
+    margin-left: auto;
+    pointer-events: none;
+    background: linear-gradient(to right, hsl(var(--background) / 0), hsl(var(--background)));
+  }
+}
+
 /* ─── RFC PrintTemplate ─────────────────────────────────────────── */
 .rfc-print-doc { display: none; }
 

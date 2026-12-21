@@ -27,7 +27,7 @@ export interface OpcionSegmentado<K extends string> {
 }
 
 export default function Segmentado<K extends string>({
-  opciones, valor, onCambiar, etiqueta, className, alto = 'h-7',
+  opciones, valor, onCambiar, etiqueta, className, alto = 'h-7', soloIconoEnMovil = false, recorrido,
 }: {
   opciones: OpcionSegmentado<K>[];
   valor: K;
@@ -36,9 +36,14 @@ export default function Segmentado<K extends string>({
   className?: string;
   /** El alto de los botones: 28 px (`h-7`) en una barra, 32 (`h-8`) junto a un `Button`. */
   alto?: 'h-7' | 'h-8' | 'h-9';
+  /** En el móvil, solo el icono (el texto queda para lectores de pantalla y al pasar
+   *  el ratón): para que la cabecera quepa en una línea junto al título. */
+  soloIconoEnMovil?: boolean;
+  /** El ancla del recorrido guiado en el grupo. */
+  recorrido?: string;
 }) {
   return (
-    <div role="group" aria-label={etiqueta} className={cn('inline-flex overflow-hidden rounded-md border border-border', className)}>
+    <div role="group" aria-label={etiqueta} data-recorrido={recorrido} className={cn('inline-flex overflow-hidden rounded-md border border-border', className)}>
       {opciones.map((o, i) => {
         const on = o.clave === valor;
         return (
@@ -46,17 +51,18 @@ export default function Segmentado<K extends string>({
             key={o.clave}
             type="button"
             aria-pressed={on}
-            title={o.title}
+            title={o.title ?? (soloIconoEnMovil && typeof o.texto === 'string' ? o.texto : undefined)}
             onClick={() => onCambiar(o.clave)}
             className={cn(
               'inline-flex items-center gap-1.5 px-3 text-xs transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring',
               alto,
+              soloIconoEnMovil && o.icono && 'max-sm:px-2.5',
               i > 0 && 'border-l border-border',
               tonoElegido(on),
             )}
           >
             {o.icono}
-            {o.texto}
+            {soloIconoEnMovil && o.icono ? <span className="max-sm:sr-only">{o.texto}</span> : o.texto}
           </button>
         );
       })}

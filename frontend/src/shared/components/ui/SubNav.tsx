@@ -65,6 +65,9 @@ export function BarraDePestanas({ tabs, sectionLabel, sectionIcon: Icon, hueco }
         // Rediseño #1441: pestañas subrayadas, pegadas a la línea de abajo.
         'flex items-end gap-0.5 overflow-x-auto border-b border-border',
         'bg-background px-2 sm:px-4 lg:px-6',
+        // En el móvil y la tableta desliza sin enseñar la barra gris de debajo
+        // (pasada 2); el aviso de que hay más es el degradado del final.
+        'max-lg:sin-barra',
       )}
     >
       {sectionLabel && (
@@ -93,6 +96,7 @@ export function BarraDePestanas({ tabs, sectionLabel, sectionIcon: Icon, hueco }
           {tab.label}
         </NavLink>
       ))}
+      <span aria-hidden="true" className="hay-mas-a-la-derecha lg:hidden" />
     </nav>
   );
 }
