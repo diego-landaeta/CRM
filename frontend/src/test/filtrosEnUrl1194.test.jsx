@@ -115,9 +115,9 @@ describe('Finanzas › Ventas (/finanzas/ventas) · los filtros en la dirección
     await waitFor(() => expect(screen.getByRole('option', { name: /Bea/ })).toBeInTheDocument(), ESPERA);
     fireEvent.change(screen.getByLabelText('Reparto:'), { target: { value: 'solo' } });
     await waitFor(() => expect(primera.busqueda().get('reparto')).toBe('solo'));
-    fireEvent.change(screen.getByDisplayValue('— Todas (vista general) —'), { target: { value: '9' } });
+    fireEvent.change(screen.getByDisplayValue('Todas las gestoras'), { target: { value: '9' } });
     await waitFor(() => expect(primera.busqueda().get('gestora')).toBe('9'));
-    fireEvent.change(await screen.findByDisplayValue('— Todos los cursos —'), { target: { value: 'Curso de Coaching' } });
+    fireEvent.change(await screen.findByDisplayValue('Todos los cursos'), { target: { value: 'Curso de Coaching' } });
     await waitFor(() => expect(primera.busqueda().get('curso')).toBe('Curso de Coaching'));
     fireEvent.click(screen.getByRole('button', { name: 'Mes pasado' }));
     await waitFor(() => expect(primera.busqueda().get('desde')).not.toBeNull());
