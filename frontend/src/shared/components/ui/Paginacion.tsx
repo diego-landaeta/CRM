@@ -1,5 +1,6 @@
 import { CaretDoubleLeft, CaretDoubleRight, CaretLeft, CaretRight } from '@phosphor-icons/react';
 import { cn } from '@/shared/lib/utils';
+import { ELEGIDO } from './Segmentado';
 import Select from '@/shared/components/ui/Select';
 
 /**
@@ -100,7 +101,7 @@ export default function Paginacion({
                 aria-label={`Página ${n}`}
                 aria-current={n === pagina ? 'page' : undefined}
                 onClick={() => onPagina(n)}
-                className={cn(BOTON, 'tabular-nums', n === pagina && 'border-primary bg-primary text-primary-foreground hover:bg-primary')}
+                className={cn(BOTON, 'tabular-nums', n === pagina && ELEGIDO)}
               >
                 {n}
               </button>

@@ -13,6 +13,7 @@ import client from '@/shared/api/client';
 import { useProjectContext } from '@/contexts/ProjectContext';
 import { GlobeHemisphereWest, ListChecks, FileCsv, Signpost, CaretRight, CaretDown } from '@phosphor-icons/react';
 import DetalleMetricaDialog from '@/shared/components/DetalleMetricaDialog';
+import Segmentado from '@/shared/components/ui/Segmentado';
 import { ponerAmbito } from '@/shared/lib/ambitoInforme';
 
 const fmtMoney = (n) => new Intl.NumberFormat('es-ES', {
@@ -164,20 +165,12 @@ export default function RankingsPanel({ from, to }) {
             </p>
           )}
         </div>
-        <div className="inline-flex rounded-md border border-border overflow-hidden">
-          {Object.entries(VISTAS).map(([k, v]) => (
-            <button
-              key={k}
-              type="button"
-              onClick={() => { setVista(k); setBusca(''); }}
-              className={`px-3 py-1.5 text-[11px] font-semibold transition-colors ${
-                vista === k ? 'bg-primary text-primary-foreground' : 'hover:bg-muted'
-              }`}
-            >
-              {v.etiqueta}
-            </button>
-          ))}
-        </div>
+        <Segmentado
+          etiqueta="Vista"
+          valor={vista}
+          onCambiar={(k) => { setVista(k); setBusca(''); }}
+          opciones={Object.entries(VISTAS).map(([k, v]) => ({ clave: k, texto: v.etiqueta }))}
+        />
       </div>
 
       <div className="flex items-center gap-2 mb-2 flex-wrap">

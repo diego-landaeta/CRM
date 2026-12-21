@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { FileXls, FileCsv, FileCode, ArrowUp, ArrowDown, FloppyDisk, Trash, DownloadSimple } from '@phosphor-icons/react';
 import Dialogo from '@/shared/components/ui/Dialogo';
+import { tonoElegido } from '@/shared/components/ui/Segmentado';
 import { toast } from '@/shared/hooks/useToast';
 import {
   listTemplates,
@@ -189,13 +190,10 @@ export default function ExportDialog<T>({
                 key={f}
                 type="button"
                 onClick={() => setFormat(f)}
-                className={`h-12 rounded-md border px-3 flex items-center gap-2 text-sm font-medium transition-colors ${
-                  active
-                    ? 'border-primary bg-primary/10 text-primary'
-                    : 'border-border bg-card hover:bg-muted'
-                }`}
+                aria-pressed={active}
+                className={`h-12 rounded-md border border-border px-3 flex items-center gap-2 text-sm transition-colors ${tonoElegido(active)}`}
               >
-                <Icon size={18} weight={active ? 'fill' : 'regular'} />
+                <Icon size={16} />
                 {meta.label}
               </button>
             );
