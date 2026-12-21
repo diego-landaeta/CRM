@@ -308,7 +308,7 @@ export default function ClientDetailPage() {
       {/* Las cifras, de borde a borde. Lo que se debe manda: en rojo solo si algo ya venció. */}
       <FranjaCifras etiqueta="Lo que ha comprado y lo que debe">
         <CifraFranja titulo="Pendiente" cifra={fmt(totalPendiente)} tono={hayVencido && totalPendiente > 0 ? 'peligro' : 'neutro'} detalle={hayVencido && totalPendiente > 0 ? 'Hay pagos vencidos' : undefined} />
-        <CifraFranja titulo="Total cobrado" cifra={fmt(totalPagado)} tono={totalPagado > 0 ? 'bien' : 'neutro'} />
+        <CifraFranja titulo="Total cobrado" cifra={fmt(totalPagado)} />
         <CifraFranja titulo="Total facturado" cifra={fmt(totalFacturado)} />
         <CifraFranja titulo="Compras" cifra={conversions.length} />
       </FranjaCifras>
