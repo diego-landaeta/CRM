@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { CheckCircle, PencilSimple, PaperPlaneTilt } from '@phosphor-icons/react';
 import { inputClass } from '@/shared/lib/ui';
 import type { EnvioFactura } from '../api/facturaAutomatica.api';
+import { buttonVariants } from '@/shared/components/ui/button';
 
 /*
   «ENVIAR FACTURA AUTOMÁTICAMENTE: SÍ / NO» Y «ENVIAR A ESTE CORREO» (#764, 24/11).
@@ -124,7 +125,7 @@ export default function EnvioFacturaCampos({
               placeholder="nombre@dominio.com"
               className={`${inputClass} flex-1 min-w-[12rem]`} />
             <button type="button" onClick={confirmar}
-              className="h-9 px-3 rounded-md bg-primary text-primary-foreground text-sm font-semibold inline-flex items-center gap-1">
+              className={buttonVariants()}>
               <CheckCircle size={14} weight="bold" /> Confirmar
             </button>
           </div>
@@ -137,7 +138,7 @@ export default function EnvioFacturaCampos({
               ? <span className="text-[11px] font-semibold text-success inline-flex items-center gap-1"><CheckCircle size={12} weight="bold" /> Confirmado</span>
               : (
                 <button type="button" onClick={confirmar}
-                  className="h-8 px-3 rounded-md bg-primary text-primary-foreground text-[12px] font-semibold inline-flex items-center gap-1">
+                  className={buttonVariants()}>
                   <CheckCircle size={13} weight="bold" /> Confirmar
                 </button>
               )}

@@ -14,6 +14,7 @@ import {
   type Conector, type TipoConector, type DestinoConector, type AlcanceConector, type Campus,
 } from '../api/connectors.api';
 import GuiaConector from './GuiaConector';
+import { buttonVariants } from '@/shared/components/ui/button';
 
 /**
  * El primer paso de «Nuevo conector»: cuál. Diego, 29/09: «es mejor que
@@ -307,7 +308,7 @@ export default function DialogoConector({
             {tipo && (
               <button type="button" onClick={guardar} disabled={guardando || falta || !etiqueta.trim()}
                 title={falta ? 'Faltan campos obligatorios' : undefined}
-                className="inline-flex h-8 items-center rounded-md bg-primary px-3 text-xs font-bold text-primary-foreground hover:opacity-90 disabled:opacity-50">
+                className={buttonVariants()}>
                 {guardando ? 'Guardando…' : esAlta ? 'Crear' : 'Guardar'}
               </button>
             )}

@@ -14,6 +14,7 @@ import PreviewModal from './PreviewModal';
 import { downloadDoc } from '../lib/downloadDoc';
 import DatePickerInput from './DatePickerInput';
 import { hoyEnMadrid } from '@/shared/lib/fechas';
+import { buttonVariants } from '@/shared/components/ui/button';
 
 const inp = 'w-full h-9 px-3 rounded-md border border-border bg-muted/50 text-sm outline-none focus:border-primary focus:ring-2 focus:ring-primary/10 transition-all';
 
@@ -564,7 +565,7 @@ export default function InvoiceForm({ onGenerated, initialValues }: InvoiceFormP
         <button
           type="submit"
           disabled={loading || previewing}
-          className="inline-flex items-center justify-center gap-2 h-10 px-6 rounded-md bg-primary text-primary-foreground text-sm font-semibold hover:bg-primary/90 transition-colors disabled:opacity-50 focus:outline-none focus:ring-2 focus:ring-primary/40"
+          className={buttonVariants({ size: 'lg' })}
         >
           <Download size={16} />
           {loading ? 'Generando PDF…' : 'Generar Factura'}

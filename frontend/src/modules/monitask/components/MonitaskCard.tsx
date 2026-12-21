@@ -9,6 +9,7 @@ import {
   Plus, PencilSimple, Buildings,
 } from '@phosphor-icons/react';
 import { monitaskApi, errorDe, type EstadoMonitask, type ConexionMonitask } from '../api/monitask.api';
+import { buttonVariants } from '@/shared/components/ui/button';
 
 /*
   MONITASK EN INTEGRACIONES (#236).
@@ -87,7 +88,7 @@ function FormNombre({ inicial, sociedades, usadas, ocupado, textoBoton, onGuarda
       </div>
       <div className="flex gap-2">
         <button disabled={ocupado || !nombre.trim()} onClick={() => onGuardar({ nombre: nombre.trim(), issuer_id: issuer ? Number(issuer) : null })}
-          className="inline-flex items-center gap-1.5 h-10 px-3 rounded-md bg-primary text-primary-foreground text-sm font-semibold hover:bg-primary/90 disabled:opacity-50">
+          className={buttonVariants({ size: 'lg' })}>
           {textoBoton}
         </button>
         <button onClick={onCancelar} className="h-10 px-3 rounded-md border border-border text-sm hover:bg-muted">Cancelar</button>
@@ -264,7 +265,7 @@ function BloqueConexion({ c, sincronizando, sociedades, usadas, onEstado, recarg
 
       <div className="flex flex-wrap gap-2 pt-2 border-t border-border">
         <button onClick={guardar} disabled={!!ocupado || !clientId.trim() || (!c.tiene_secreto && !secreto.trim())}
-          className="inline-flex items-center gap-1.5 h-9 px-3 rounded-md bg-primary text-primary-foreground text-sm font-semibold hover:bg-primary/90 disabled:opacity-50">
+          className={buttonVariants()}>
           <FloppyDisk size={14} weight="bold" /> {ocupado === 'guardar' ? 'Guardando…' : 'Guardar'}
         </button>
         <button onClick={conectar} disabled={!!ocupado || !c.client_id || !c.tiene_secreto || !c.redirect_uri}

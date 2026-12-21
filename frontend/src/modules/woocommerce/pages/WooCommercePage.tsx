@@ -11,6 +11,7 @@ import { toast } from '@/shared/hooks/useToast';
 import PasoAPaso, { Ruta } from '@/shared/components/ui/PasoAPaso';
 import WebsDelCatalogo from '../components/WebsDelCatalogo';
 import UltimaImportacion, { ESTADO_DE_IMPORTACION, type ImportacionEnCurso } from '../components/UltimaImportacion';
+import { buttonVariants } from '@/shared/components/ui/button';
 
 type SourceStrategy = 'wc_only' | 'wc_plus_cpt';
 type ScrapeStrategy = 'plain_text' | 'preserve_html';
@@ -620,7 +621,7 @@ export default function WooCommercePage() {
         </div>
 
         <div className="flex gap-2 justify-end pt-3 border-t border-border">
-          <button onClick={saveCreds} disabled={saving || !!cargaFallida} className="flex items-center gap-1 px-4 py-2 rounded-lg bg-primary text-primary-foreground text-xs font-bold disabled:opacity-60 disabled:cursor-not-allowed"><FloppyDisk size={14} weight="bold" /> {saving ? 'Guardando…' : 'Guardar'}</button>
+          <button onClick={saveCreds} disabled={saving || !!cargaFallida} className={buttonVariants()}><FloppyDisk size={14} weight="bold" /> {saving ? 'Guardando…' : 'Guardar'}</button>
         </div>
       </div>
 
@@ -633,7 +634,7 @@ export default function WooCommercePage() {
             <h3 className="font-bold">Importar productos</h3>
             <div className="flex gap-2">
               <button onClick={() => preview()} className="flex items-center gap-1 px-3 py-2 rounded-lg bg-muted text-xs font-bold"><Eye size={14} /> Preview primer producto</button>
-              <button onClick={importNow} disabled={importing} className="flex items-center gap-1 px-4 py-2 rounded-lg bg-primary text-primary-foreground text-xs font-bold disabled:opacity-50"><ArrowsClockwise size={14} weight="bold" /> {importing ? 'Iniciando...' : 'Importar ahora'}</button>
+              <button onClick={importNow} disabled={importing} className={buttonVariants()}><ArrowsClockwise size={14} weight="bold" /> {importing ? 'Iniciando...' : 'Importar ahora'}</button>
             </div>
           </div>
           <p className="text-xs text-muted-foreground">
@@ -675,7 +676,7 @@ export default function WooCommercePage() {
             <button
               onClick={saveMapping}
               disabled={savingMapping}
-              className="flex items-center gap-1 px-4 py-2 rounded-lg bg-primary text-primary-foreground text-xs font-bold disabled:opacity-50"
+              className={buttonVariants()}
             >
               <FloppyDisk size={14} weight="bold" /> {savingMapping ? 'Guardando…' : 'Guardar mapeo'}
             </button>

@@ -26,6 +26,7 @@ import { ambitoComoObjeto, TODOS_LOS_PROYECTOS } from '@/shared/lib/ambitoInform
 import { ATAJOS, atajoDe } from '@/shared/lib/rangosDeFecha';
 import { inputClass, EXPENSE_CATEGORY_COLORS } from '@/shared/lib/ui';
 import { hoyEnMadrid } from '@/shared/lib/fechas';
+import { buttonVariants } from '@/shared/components/ui/button';
 
 const ConfirmDialog = lazy(() => import('@/shared/components/ui/ConfirmDialog'));
 
@@ -276,7 +277,7 @@ export default function ExpensesPage() {
               data-recorrido="egresos-nuevo"
               onClick={() => { setEditing(null); setDialogOpen(true); }}
               aria-label="Nuevo egreso"
-              className="inline-flex items-center gap-2 h-9 px-3 sm:px-4 rounded-lg bg-primary text-primary-foreground text-sm font-semibold hover:bg-primary/90 focus:outline-none focus:ring-2 focus:ring-primary/40"
+              className={buttonVariants()}
             >
               <Plus size={14} weight="bold" /> <span className="hidden sm:inline">Nuevo egreso</span>
             </button>
@@ -395,7 +396,7 @@ export default function ExpensesPage() {
             action={
               <button
                 onClick={() => { setEditing(null); setDialogOpen(true); }}
-                className="inline-flex items-center gap-2 h-9 px-3 rounded-lg bg-primary text-primary-foreground text-sm font-semibold hover:bg-primary/90 focus:outline-none focus:ring-2 focus:ring-primary/40"
+                className={buttonVariants()}
               >
                 <Plus size={14} weight="bold" /> Nuevo egreso
               </button>
@@ -859,7 +860,7 @@ function ExpenseDialog({ open, onClose, expense, activeProjectId, activeIssuer, 
               <button
                 type="submit"
                 disabled={saving || uploading || !opciones.length}
-                className="h-9 px-4 rounded-lg bg-primary text-primary-foreground text-sm font-semibold hover:bg-primary/90 disabled:opacity-50 focus:outline-none focus:ring-2 focus:ring-primary/40"
+                className={buttonVariants()}
               >
                 {saving ? 'Guardando...' : (expense ? 'Guardar' : 'Crear egreso')}
               </button>

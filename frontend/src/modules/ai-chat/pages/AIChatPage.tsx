@@ -10,6 +10,7 @@ import Markdown from '@/shared/components/ui/Markdown';
 import { useCampusDeLaPantalla } from '@/shared/hooks/useCampusDeLaPantalla';
 import ElegirCampus from '@/shared/components/ui/ElegirCampus';
 import { useClaudeChat, type ChatMessage } from '../hooks/useClaudeChat';
+import { buttonVariants } from '@/shared/components/ui/button';
 
 /**
  * Preguntarle al CRM en castellano (#30).
@@ -462,7 +463,7 @@ export default function AIChatPage() {
                     type="button"
                     onClick={() => mandar(texto)}
                     disabled={bloqueado || !texto.trim()}
-                    className="inline-flex h-8 items-center gap-1.5 rounded-md bg-primary px-3 text-xs font-bold text-primary-foreground transition-opacity hover:opacity-90 disabled:opacity-40"
+                    className={buttonVariants()}
                   >
                     <PaperPlaneRight size={13} weight="fill" /> Enviar
                   </button>

@@ -9,6 +9,7 @@ import { toast } from '@/shared/hooks/useToast';
 import { formatDateNumeric } from '@/shared/lib/format';
 import { invoicesApi } from '@/modules/invoices/api/invoices.api';
 import type { FacturaSola } from '../api/facturaAutomatica.api';
+import { buttonVariants } from '@/shared/components/ui/button';
 
 /*
   «POR ENVIAR» (Diego, 25/11; ISEIE con FACTURA_ENVIO_REVISION_ADMIN).
@@ -92,7 +93,7 @@ export default function PorEnviar({ facturas, rutaVenta, onEnviada }: Props) {
               <span className="tabular-nums font-semibold">{euros(f.total)}</span>
               {puedeEnviar && (
                 <button type="button" onClick={() => abrir(f)}
-                  className="ml-auto inline-flex items-center gap-1.5 h-8 px-3 rounded-md bg-primary text-primary-foreground text-xs font-semibold">
+                  className={buttonVariants({ className: 'ml-auto' })}>
                   Verificar y enviar
                 </button>
               )}
@@ -134,7 +135,7 @@ export default function PorEnviar({ facturas, rutaVenta, onEnviada }: Props) {
                   <WhatsappLogo size={16} aria-hidden="true" /> Enviar por WhatsApp
                 </button>
                 <button type="button" disabled={enviando} onClick={enviar}
-                  className="inline-flex items-center gap-1.5 h-9 px-3 rounded-md bg-primary text-primary-foreground text-sm font-semibold disabled:opacity-50">
+                  className={buttonVariants()}>
                   <EnvelopeSimple size={16} aria-hidden="true" /> {enviando ? 'Enviando…' : 'Enviar por correo desde el CRM'}
                 </button>
               </div>

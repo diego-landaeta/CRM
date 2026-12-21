@@ -14,6 +14,7 @@ import {
   TICKET_STATUS, TICKET_KIND,
   type Ticket as TicketDato, type TicketStatus, type TicketKind, type TiemposTickets,
 } from '../lib/tickets';
+import { buttonVariants } from '@/shared/components/ui/button';
 
 /*
   Soporte (CRM#1307). Hasta el 01/12 aquí solo había «usa el icono flotante» y
@@ -117,7 +118,7 @@ export default function SoportePage() {
               type="button"
               onClick={abrirNuevo}
               data-recorrido="soporte-nuevo"
-              className="h-8 px-3 inline-flex items-center gap-1.5 rounded-md bg-primary text-primary-foreground text-[12px] font-semibold hover:opacity-90"
+              className={buttonVariants()}
             >
               <Plus size={14} weight="bold" /> Nuevo ticket
             </button>

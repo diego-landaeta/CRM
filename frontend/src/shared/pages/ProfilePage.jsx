@@ -22,6 +22,7 @@ import {
 } from '@phosphor-icons/react';
 import PageHeader from '@/shared/components/ui/PageHeader';
 import { inputClass } from '@/shared/lib/ui';
+import { buttonVariants } from '@/shared/components/ui/button';
 import Field from '@/shared/components/ui/Field';
 const ConfirmDialog = lazy(() => import('@/shared/components/ui/ConfirmDialog'));
 // Proyectos ahora vienen del AuthContext via ProjectContext
@@ -56,7 +57,8 @@ const passwordSchema = z.object({
   .refine((d) => d.nueva !== d.current, { message: 'Tiene que ser distinta de la actual', path: ['nueva'] });
 
 
-const primaryBtn = 'inline-flex items-center justify-center h-9 px-4 rounded-md bg-primary text-primary-foreground text-sm font-semibold hover:bg-primary/90 transition-colors disabled:opacity-50 focus:outline-none focus:ring-2 focus:ring-primary/40';
+// La forma de Button (pasada 2): el principal y el secundario, los mismos que en el resto del CRM.
+const primaryBtn = buttonVariants();
 
 // Los mismos nombres que el pie del menú: a una tutora le salía «tutor», en minúscula.
 const ROLE_LABELS = { superadmin: 'Superadmin', admin: 'Admin', gestor: 'Gestor', lider_equipo: 'Líder de equipo', soporte: 'Soporte', tutor: 'Tutor', colaborador: 'Colaborador', tutor_redactor: 'Tutor redactor' };
@@ -66,7 +68,7 @@ const PESTANAS = [
   { id: 'perfil', label: 'Perfil' },
   { id: 'clave', label: 'Contraseña' },
 ];
-const secundario = 'inline-flex items-center justify-center gap-1.5 h-9 px-3 rounded-md border border-border bg-card text-xs font-medium hover:bg-muted transition-colors disabled:opacity-50 focus:outline-none focus:ring-2 focus:ring-primary/40';
+const secundario = buttonVariants({ variant: 'outline' });
 
 export default function ProfilePage() {
   const { user, refreshUser } = useAuth();
@@ -307,7 +309,7 @@ export default function ProfilePage() {
                     type="button"
                     onClick={() => setConfirmDeleteAvatar(true)}
                     aria-label="Eliminar foto de perfil"
-                    className={secundario + ' text-destructive hover:bg-destructive-soft focus:ring-destructive/40'}
+                    className={buttonVariants({ variant: 'outline', className: 'text-destructive hover:bg-destructive-soft hover:text-destructive focus-visible:ring-destructive/40' })}
                   >
                     <Trash size={14} weight="regular" /> Eliminar
                   </button>
@@ -353,7 +355,7 @@ export default function ProfilePage() {
                 type="button"
                 onClick={toggleTheme}
                 aria-label={theme === 'dark' ? 'Cambiar a tema claro' : 'Cambiar a tema oscuro'}
-                className={secundario + ' mt-3 w-full text-sm'}
+                className={buttonVariants({ variant: 'outline', className: 'mt-3 w-full' })}
               >
                 {theme === 'dark' ? 'Cambiar a claro' : 'Cambiar a oscuro'}
               </button>

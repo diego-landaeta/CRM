@@ -11,6 +11,7 @@ import {
 import FichaDelPendiente from '../components/FichaDelPendiente';
 import NuevoPendiente from '../components/NuevoPendiente';
 import ControlDeSubidas from '../components/ControlDeSubidas';
+import { buttonVariants } from '@/shared/components/ui/button';
 
 /**
  * Cursos pendientes, por campus (#336): sustituye al Excel de las tutoras.
@@ -212,7 +213,7 @@ export default function CursosPendientesPage() {
         </button>
         {puedeCrear && (
           <button type="button" onClick={() => setCreando(true)}
-            className="inline-flex h-8 items-center gap-1.5 rounded-md bg-primary px-3 text-xs font-bold text-primary-foreground hover:opacity-90">
+            className={buttonVariants()}>
             <Plus size={14} weight="bold" /> Nuevo pendiente
           </button>
         )}

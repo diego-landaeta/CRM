@@ -2,6 +2,7 @@ import { Component } from 'react';
 import { WarningCircle, ArrowClockwise } from '@phosphor-icons/react';
 import { API_BASE_URL } from '@/shared/api/client';
 import { recargarUnaVez } from '@/shared/lib/piezaNueva';
+import { buttonVariants } from '@/shared/components/ui/button';
 
 /**
  * ErrorBoundary global. Captura errores no manejados en cualquier descendiente
@@ -96,7 +97,7 @@ export default class ErrorBoundary extends Component {
             <button
               type="button"
               onClick={this.handleReload}
-              className="inline-flex items-center gap-1.5 h-9 px-3 rounded-md bg-primary text-primary-foreground text-sm font-semibold hover:bg-primary/90 transition-colors"
+              className={buttonVariants()}
             >
               <ArrowClockwise size={16} /> Recargar
             </button>

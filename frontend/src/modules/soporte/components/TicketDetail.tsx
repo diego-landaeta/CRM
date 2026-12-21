@@ -14,6 +14,7 @@ import {
   TICKET_STATUS, TICKET_SEVERITY, TICKET_KIND,
   type Ticket,
 } from '../lib/tickets';
+import { buttonVariants } from '@/shared/components/ui/button';
 
 /**
  * LA FICHA DE UN TICKET (CRM#1307).
@@ -296,7 +297,7 @@ function Responder({ ticket, administra, onRespondido }: {
         <button
           type="submit"
           disabled={!texto.trim() || enviando}
-          className="ml-auto inline-flex items-center gap-1.5 h-8 px-3 rounded-md bg-primary text-primary-foreground text-xs font-semibold hover:opacity-90 disabled:opacity-50"
+          className={buttonVariants({ className: 'ml-auto' })}
         >
           <PaperPlaneRight size={12} weight="bold" /> {interna ? 'Guardar nota' : 'Responder'}
         </button>

@@ -13,6 +13,7 @@ import {
   type ExportFormat,
   type ExportTemplate,
 } from '@/shared/lib/export';
+import { buttonVariants } from '@/shared/components/ui/button';
 
 interface Props<T> {
   open: boolean;
@@ -290,19 +291,19 @@ export default function ExportDialog<T>({
               onChange={(e) => setTplName(e.target.value)}
               onKeyDown={(e) => { if (e.key === 'Enter') handleSaveTemplate(); }}
               placeholder="Nombre de la plantilla"
-              className="flex-1 h-9 px-3 rounded-md border border-border bg-card text-sm outline-none focus:border-primary"
+              className="flex-1 h-8 px-3 rounded-md border border-border bg-card text-sm outline-none focus:border-primary"
             />
             <button
               type="button"
               onClick={handleSaveTemplate}
-              className="h-9 px-3 rounded-md bg-primary text-primary-foreground text-xs font-semibold hover:bg-primary/90"
+              className={buttonVariants({ variant: 'outline' })}
             >
               Guardar
             </button>
             <button
               type="button"
               onClick={() => { setShowSaveTpl(false); setTplName(''); }}
-              className="h-9 px-3 rounded-md border border-border bg-card text-xs font-medium hover:bg-muted"
+              className={buttonVariants({ variant: 'ghost' })}
             >
               Cancelar
             </button>

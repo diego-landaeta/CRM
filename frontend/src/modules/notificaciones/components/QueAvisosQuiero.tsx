@@ -4,6 +4,7 @@ import { toast } from '@/shared/hooks/useToast';
 import {
   leerPreferencias, guardarPreferencias, type Preferencias, type TipoDeAviso,
 } from '../api/avisos.api';
+import { buttonVariants } from '@/shared/components/ui/button';
 
 /**
  * Apagar avisos por tipo (#111).
@@ -222,7 +223,7 @@ export default function QueAvisosQuiero() {
           <button
             onClick={guardar}
             disabled={guardando || !prefs.guardable}
-            className="inline-flex items-center gap-1.5 h-9 px-3 rounded-md bg-primary text-primary-foreground text-xs font-semibold hover:bg-primary/90 disabled:opacity-50"
+            className={buttonVariants()}
           >
             <FloppyDisk size={13} weight="bold" /> {guardando ? 'Guardando…' : 'Guardar'}
           </button>

@@ -27,6 +27,7 @@ import { ambitoComoObjeto } from '@/shared/lib/ambitoInforme';
 // El recorrido guiado de la pantalla: señala, paso a paso, cada parte.
 import VerRecorrido from '@/shared/components/ui/VerRecorrido';
 import { hoyEnMadrid } from '@/shared/lib/fechas';
+import { buttonVariants } from '@/shared/components/ui/button';
 
 const RulesDialog = lazy(() => import('../components/RulesDialog'));
 const ExportDialog = lazy(() => import('@/shared/components/export/ExportDialog'));
@@ -187,7 +188,7 @@ export default function CommissionsPage() {
               <button
                 type="button"
                 onClick={() => setReglasAbiertas(true)}
-                className="inline-flex items-center gap-1.5 h-9 px-3 rounded-md bg-primary text-primary-foreground text-sm font-semibold hover:bg-primary/90 whitespace-nowrap"
+                className={buttonVariants()}
               >
                 <Gear size={14} weight="bold" /> Reglas
               </button>

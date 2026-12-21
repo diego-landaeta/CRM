@@ -2,6 +2,7 @@ import { useState, type FormEvent } from 'react';
 import { CheckCircle, Copy, Eye, EyeSlash, WarningCircle } from '@phosphor-icons/react';
 import { toast } from '@/shared/hooks/useToast';
 import { moodleApi, type CampusMoodle, type ResultadoConexion } from '../api/moodle.api';
+import { buttonVariants } from '@/shared/components/ui/button';
 
 /**
  * Conectar el Moodle de un campus, aquí mismo y sin salir de la pantalla. Dos modos:
@@ -121,7 +122,7 @@ export default function ConectarMoodle({ campus, funciones, modo = 'primera', on
             <p className="mt-1.5 text-xs">Añádelas al servicio en Moodle y vuelve a conectar; no hace falta cambiar el token.</p>
           </div>
         )}
-        <button type="button" onClick={onConectado} className="inline-flex h-10 items-center rounded-md bg-primary px-4 text-sm font-semibold text-primary-foreground hover:bg-primary/90">
+        <button type="button" onClick={onConectado} className={buttonVariants({ size: 'lg' })}>
           {cambiar ? 'Listo' : 'Ver los cursos'}
         </button>
       </div>
@@ -170,7 +171,7 @@ export default function ConectarMoodle({ campus, funciones, modo = 'primera', on
     <button
       type="submit"
       disabled={probando || !token.trim() || (pideUrl && !cambiar && !url.trim())}
-      className="inline-flex h-11 items-center gap-2 rounded-md bg-primary px-5 text-sm font-semibold text-primary-foreground hover:bg-primary/90 disabled:opacity-60"
+      className={buttonVariants({ size: 'lg' })}
     >
       {probando ? 'Probando la conexión…' : cambiar ? 'Probar y guardar' : 'Probar y conectar'}
     </button>

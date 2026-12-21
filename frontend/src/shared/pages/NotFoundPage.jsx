@@ -1,5 +1,6 @@
 import { useNavigate, Link } from 'react-router-dom';
 import { Compass, ArrowLeft, House, MagnifyingGlass } from '@phosphor-icons/react';
+import { buttonVariants } from '@/shared/components/ui/button';
 
 const QUICK_LINKS = [
   { to: '/', label: 'Dashboard', icon: House },
@@ -33,7 +34,7 @@ export default function NotFoundPage() {
           <button
             type="button"
             onClick={() => window.dispatchEvent(new Event('crm:open-palette'))}
-            className="inline-flex items-center gap-1.5 h-9 px-3 rounded-md bg-primary text-primary-foreground text-sm font-semibold hover:bg-primary/90 transition-colors"
+            className={buttonVariants()}
           >
             <MagnifyingGlass size={14} /> Buscar (⌘K)
           </button>

@@ -13,6 +13,7 @@ import { formatDateNumeric } from '@/shared/lib/format';
 import VerRecorrido from '@/shared/components/ui/VerRecorrido';
 import { facturaAutomaticaApi, type Panel, type Formulario } from '../api/facturaAutomatica.api';
 import PorEnviar from '../components/PorEnviar';
+import { buttonVariants } from '@/shared/components/ui/button';
 
 /*
   FACTURACIÓN AUTOMÁTICA (#764) Y AUDITORÍA (#765), EN UN SITIO (24/11).
@@ -460,7 +461,7 @@ function AuditoriaFacturacion() {
                 className="h-9 px-2 rounded-md border border-border bg-background text-sm" />
             </label>
             <button type="button" onClick={simular} disabled={simulando}
-              className="h-9 px-3 rounded-md bg-primary text-primary-foreground text-sm font-semibold disabled:opacity-50">
+              className={buttonVariants()}>
               {simulando ? 'Mirando…' : 'Hacer la pasada en seco'}
             </button>
           </div>
@@ -670,7 +671,7 @@ function AjustesFacturacionAutomatica() {
           </label>
 
           <button type="button" onClick={guardar} disabled={guardando}
-            className="h-9 px-3 rounded-md bg-primary text-primary-foreground text-sm font-semibold disabled:opacity-50">
+            className={buttonVariants()}>
             {guardando ? 'Guardando…' : 'Guardar ajustes'}
           </button>
         </div>

@@ -16,6 +16,7 @@ import usePermission from '@/shared/hooks/usePermission';
 import { rutaPermitida, permisoQueFalta } from './Sidebar';
 import { abrirPedirAcceso } from '@/modules/soporte/lib/accesos';
 import { EsqueletoDePantalla } from '@/shared/components/ui/EsqueletoDePantalla';
+import { buttonVariants } from '@/shared/components/ui/button';
 
 // Rutas que SÍ funcionan en modo "Todos los proyectos" (vista global).
 // El resto requiere un proyecto concreto (catálogo, settings, finanzas, etc.).
@@ -490,7 +491,7 @@ function PantallaConPermiso({ pathname, children }) {
           <button
             type="button"
             onClick={() => abrirPedirAcceso(falta ? { tipo: 'permiso', permiso: falta } : {})}
-            className="inline-flex items-center gap-1.5 h-9 px-3 rounded-md bg-primary text-primary-foreground text-sm font-semibold hover:opacity-90"
+            className={buttonVariants()}
           >
             <Key size={16} /> {falta ? 'Pedir este permiso' : 'Pedir acceso o permiso'}
           </button>

@@ -53,4 +53,6 @@ const Button = React.forwardRef(({ className, variant, size, asChild = false, ..
 });
 Button.displayName = 'Button';
 
-export { Button };
+// `buttonVariants` da la forma de botón a lo que no puede ser un <Button> (un <Link>, un <a>,
+// un <button> con su propio ref): `className={buttonVariants({ variant: 'outline' })}`.
+export { Button, buttonVariants };

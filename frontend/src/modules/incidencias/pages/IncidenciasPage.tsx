@@ -16,6 +16,7 @@ import IncidenciaDialog, { type Persona, type Campus } from '../components/Incid
 import CifrasIncidencias from '../components/CifrasIncidencias';
 // El recorrido guiado de la pantalla (#928): solo con el botón (CRM#1012).
 import VerRecorrido from '@/shared/components/ui/VerRecorrido';
+import { buttonVariants } from '@/shared/components/ui/button';
 
 /**
  * Incidencias (#253).
@@ -167,7 +168,7 @@ export default function IncidenciasPage() {
             </button>
             {puedeApuntar && (
               <button type="button" onClick={() => setAbierta('nueva')} data-recorrido="incidencias-nueva"
-                className="inline-flex items-center gap-1.5 text-sm h-9 px-3 rounded-md bg-primary text-primary-foreground font-semibold hover:opacity-90">
+                className={buttonVariants()}>
                 <Plus size={14} weight="bold" /> Nueva incidencia
               </button>
             )}
