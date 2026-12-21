@@ -31,6 +31,7 @@ import DetalleMetricaDialog from '@/shared/components/DetalleMetricaDialog';
 import { ponerAmbito } from '@/shared/lib/ambitoInforme';
 import RankingGestoras from './RankingGestoras';
 import { hoyEnMadrid } from '@/shared/lib/fechas';
+import ComoSeCuenta from '@/shared/components/ui/ComoSeCuenta';
 
 import { formatCurrency } from '@/shared/lib/format';
 function fmtMoney(n) {
@@ -176,9 +177,9 @@ export default function AsesorasPanel({ from, to }) {
   // Una cabecera con su fecha debajo y la explicación entera en el tooltip.
   function Th({ children, fecha, title, left = false }) {
     return (
-      <th className={`${left ? 'text-left' : 'text-right'} px-3 py-2 font-bold align-bottom`} title={title}>
+      <th className={`${left ? 'text-left pl-0' : 'text-right'} h-10 px-3 font-normal align-middle whitespace-nowrap`}
+        title={[fecha && `Cuenta ${fecha}.`, title].filter(Boolean).join(' ')}>
         {children}
-        {fecha && <span className="block text-[9px] font-normal normal-case">{fecha}</span>}
       </th>
     );
   }
@@ -201,24 +202,13 @@ export default function AsesorasPanel({ from, to }) {
 
   return (
     <section className="rounded-xl border border-border bg-card p-4 sm:p-5">
-      <div className="mb-3">
-        <h2 className="text-base font-semibold flex items-center gap-2">
+      <div className="mb-4">
+        <h2 className="text-[15px] font-semibold flex items-center gap-2">
           <UsersThree size={18} weight="regular" /> Asesoras, mes a mes
         </h2>
-        <p className="text-xs text-muted-foreground">
-          Leads que le entraron, ventas cerradas y dinero cobrado. Cada columna dice debajo por
-          qué fecha cuenta: los leads, por fecha de entrada; lo facturado, por fecha de factura;
-          las ventas y lo cobrado, según el botón de abajo. La tasa es leads convertidos sobre
-          leads recibidos, ambos del periodo: quien solo pagó una mensualidad no cuenta como conversión.
+        <p className="mt-0.5 text-secundario text-muted-foreground">
+          Leads, ventas y dinero cobrado de cada asesora. Pulsa cualquier número para ver los registros que hay detrás.
         </p>
-        <p className="text-xs text-primary font-medium mt-1">
-          Pulsa cualquier número para ver los registros que hay detrás, con buscador.
-        </p>
-        <div className="mt-1.5 flex flex-wrap items-center gap-3 text-[10px] text-muted-foreground">
-          <span className="inline-flex items-center gap-1"><span className="w-2 h-2 rounded-sm bg-success" /> de ventas del mes</span>
-          <span className="inline-flex items-center gap-1"><span className="w-2 h-2 rounded-sm bg-warning" /> de ventas anteriores</span>
-          <span className="inline-flex items-center gap-1"><span className="w-2 h-2 rounded-sm bg-info" /> cuotas (plan de pago o mensualidad)</span>
-        </div>
         <div className="mt-2 flex flex-wrap items-center gap-2">
           <div className="inline-flex rounded-md border border-border overflow-hidden">
             {[['anio', `Todo ${anio}`], ['rango', 'Solo el rango de arriba']].map(([k, etiqueta]) => (
@@ -226,8 +216,8 @@ export default function AsesorasPanel({ from, to }) {
                 key={k}
                 type="button"
                 onClick={() => { setAmbito(k); setAbierto(null); }}
-                className={`px-2.5 py-1 text-[11px] font-semibold transition-colors ${
-                  ambito === k ? 'bg-primary text-primary-foreground' : 'hover:bg-muted'
+                className={`h-8 px-3 text-[13px] font-medium transition-colors ${
+                  ambito === k ? 'bg-muted text-foreground' : 'text-muted-foreground hover:bg-muted hover:text-foreground'
                 }`}
               >
                 {etiqueta}
@@ -240,8 +230,8 @@ export default function AsesorasPanel({ from, to }) {
                 key={k}
                 type="button"
                 onClick={() => { setBase(k); setAbierto(null); }}
-                className={`px-2.5 py-1 text-[11px] font-semibold transition-colors ${
-                  base === k ? 'bg-primary text-primary-foreground' : 'hover:bg-muted'
+                className={`h-8 px-3 text-[13px] font-medium transition-colors ${
+                  base === k ? 'bg-muted text-foreground' : 'text-muted-foreground hover:bg-muted hover:text-foreground'
                 }`}
               >
                 {etiqueta}
@@ -249,12 +239,24 @@ export default function AsesorasPanel({ from, to }) {
             ))}
           </div>
         </div>
-        <p className="text-[10px] text-muted-foreground mt-1.5">
+        <ComoSeCuenta>
+        <p>
+          Leads que le entraron, ventas cerradas y dinero cobrado. Cada columna dice, al pasar el ratón por su título, por
+          qué fecha cuenta: los leads, por fecha de entrada; lo facturado, por fecha de factura;
+          las ventas y lo cobrado, según el botón de abajo. La tasa es leads convertidos sobre
+          leads recibidos, ambos del periodo: quien solo pagó una mensualidad no cuenta como conversión.
+        </p>
+        <div className="flex flex-wrap items-center gap-3">
+          <span className="inline-flex items-center gap-1"><span className="w-2 h-2 rounded-sm bg-success" /> de ventas del mes</span>
+          <span className="inline-flex items-center gap-1"><span className="w-2 h-2 rounded-sm bg-warning" /> de ventas anteriores</span>
+          <span className="inline-flex items-center gap-1"><span className="w-2 h-2 rounded-sm bg-info" /> cuotas (plan de pago o mensualidad)</span>
+        </div>
+        <p>
           «Por cobro» cuenta el dinero en el mes en que entró. «Por factura», en el mes en que
           se emitió la factura, que es como cuadra contabilidad. Un mismo pago puede caer en un
           mes o en otro según cuál mires.
         </p>
-        <p className="text-[10px] text-muted-foreground mt-1">
+        <p>
           Lo cobrado se parte en tres. <strong>De ventas del mes</strong>: cobros de ventas hechas
           ese mismo mes. <strong>De ventas anteriores</strong>: cobros de ventas de antes, sin las
           cuotas; los de 300 € o más salen con su nº de venta y su fecha. <strong>Cuotas</strong>:
@@ -262,6 +264,7 @@ export default function AsesorasPanel({ from, to }) {
           como de ventas del mes). <strong>Pendiente</strong>: lo que aún les falta por cobrar, a día
           de hoy, a las ventas del mes.
         </p>
+        </ComoSeCuenta>
       </div>
 
       <div className="space-y-2">
@@ -319,8 +322,8 @@ export default function AsesorasPanel({ from, to }) {
 
               {open && (
                 <div className="overflow-x-auto border-t border-border">
-                  <table className="w-full text-[11px]">
-                    <thead className="bg-muted/50 text-muted-foreground">
+                  <table className="w-full text-[13px] tabular-nums">
+                    <thead className="text-muted-foreground border-b border-border">
                       <tr>
                         <Th left>Asesora</Th>
                         <Th fecha="por fecha de entrada" title="Los leads, por su fecha de solicitud.">Leads recibidos</Th>
@@ -343,7 +346,7 @@ export default function AsesorasPanel({ from, to }) {
                         const grandes = Array.isArray(a.anteriores_grandes) ? a.anteriores_grandes : [];
                         return (
                           <tr key={`${m.mes}-${a.asesora_id ?? 'sin'}`} className={`border-b border-border/50 last:border-0 ${sin ? 'text-muted-foreground' : ''}`}>
-                            <td className={`px-3 py-2 font-medium ${sin ? 'italic' : ''}`}
+                            <td className={`h-10 pl-0 pr-3 font-medium whitespace-nowrap ${sin ? 'italic' : ''}`}
                               title={sin ? 'Ventas sin vendedora de prospectos sin responsable: no compiten, pero cuentan en el total.' : undefined}>
                               {nombreDe(a)}
                             </td>
@@ -385,8 +388,8 @@ export default function AsesorasPanel({ from, to }) {
                           </tr>
                         );
                       })}
-                      <tr className="bg-muted/40 font-bold">
-                        <td className="px-3 py-2"
+                      <tr className="border-t border-border font-semibold">
+                        <td className="h-10 pl-0 pr-3 whitespace-nowrap"
                           title="Suma de todas las filas, «Sin gestora» incluida. Con «Por cobro» y «Solo el rango de arriba», los meses suman la tarjeta «Ingresos» de «Resumen del periodo» (no «Ventas cobradas», que es lo cobrado de las ventas del periodo, por fecha de venta); con «Por factura» un mismo cobro puede caer en otro mes. Con ventas compartidas puede haber un céntimo de redondeo.">
                           Total del mes
                         </td>
@@ -430,7 +433,7 @@ export default function AsesorasPanel({ from, to }) {
         })}
       </div>
 
-      <p className="text-[10px] text-muted-foreground mt-3">
+      <p className="mt-4 text-secundario text-muted-foreground">
         El detalle venta a venta —cliente, contacto, importe y estado del cobro— también se
         descarga entero en «Ventas por asesora (detalle)», justo debajo.
       </p>
