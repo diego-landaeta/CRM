@@ -13,6 +13,7 @@ import QuickStatusChange from '../QuickStatusChange';
 import type { TimelineItem } from '../../hooks/useLeads';
 import { cuotaCobrada, cuotaVencida, type ResumenDeLaFicha } from '../../hooks/useResumenDeLaFicha';
 import { useContactarDesdeLaFicha } from '../../hooks/useContactarDesdeLaFicha';
+import LlamarConZadarma from '@/modules/zadarma/components/LlamarConZadarma';
 import { ActividadEnMovil, loQuePende, quePosponer, type QuePosponer } from './FichaActividad';
 import { DiplomasDeLaFicha, SeccionDuplicados } from './FichaColumnaDatos';
 import { getInitials } from './InfoField';
@@ -264,6 +265,8 @@ export default function FichaMovil({
         <div className="grid gap-2 border-b border-border px-4 py-3" style={{ gridTemplateColumns: `repeat(${Math.max(botones.length, 1)}, minmax(0, 1fr))` }}>
           {botones}
         </div>
+        {/* Por la centralita (#137): solo si el campus tiene Zadarma (si no, no se pinta nada). */}
+        {lead.telefono && <div className="flex justify-end border-b border-border px-4 py-2 empty:hidden"><LlamarConZadarma leadId={lead.id} projectId={lead.project_id} /></div>}
       </div>
 
       {/* Pasada 2: las pestañas de la ficha son pestañas (subrayadas), no chips de filtro. */}

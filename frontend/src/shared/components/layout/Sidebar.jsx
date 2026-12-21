@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef } from 'react';
+import { useState, useEffect, useRef, useMemo } from 'react';
 import { Link, NavLink, useNavigate, useLocation } from 'react-router-dom';
 import {
   CalendarCheck,
@@ -71,6 +71,8 @@ import {
   DotsThreeCircle, Info,
   // Subir al campus (tutoras redactoras, 11/12).
   UploadSimple,
+  // La app de escritorio de WhatsApp (CRM#1572).
+  Desktop,
 } from '@phosphor-icons/react';
 import { IconoHoy, IconoWhatsApp, IconoTareas, IconoProspectos, IconoVentas, IconoPersonas, IconoCobros, IconoAlumnos, IconoCatalogo, IconoDinero, IconoNota, IconoCampana, IconoVista, IconoInformes, IconoConexion, IconoAvisos, IconoAyuda } from '@/shared/components/ui/iconosDelMenu';
 import { linksPagoEncendidos } from '@/shared/lib/linksPago';
@@ -91,7 +93,12 @@ import { toast } from '@/shared/hooks/useToast';
 import { isBetaAllowed } from '@/shared/config/betaConfig';
 import { VERSION_APP, ETIQUETA_VERSION } from '@/shared/config/version';
 import { moduloApagado } from '@/shared/lib/modulos';
-import { CERTIFEX_PANEL } from '@/shared/lib/certifexPanel';
+// #1278, segunda mitad: el menú ya se puede reconstruir con el valor real del
+// servidor (`construirNavSections`, más abajo). CERTIFEX_PANEL (el de
+// compilar) se queda como valor de serie para las funciones de aquí que no
+// viven dentro de un componente (permisos de ruta, «Mi vista», etiquetas):
+// esas no cambian hoy, no son pantalla.
+import { CERTIFEX_PANEL_AL_COMPILAR as CERTIFEX_PANEL, useCertifexPanel } from '@/shared/lib/certifexPanel';
 import { SOLO_EN_PRUEBAS } from '@/shared/lib/soloEnPruebas';
 import { PANTALLAS_IA } from '@/shared/lib/pantallasIA';
 // Lo del #44 (proyectos IA) solo en pruebas: apagado, un proyecto IA ve el menú de siempre.
@@ -147,7 +154,8 @@ export const ROLES_DE_DISENO = ['superadmin', 'admin', 'soporte'];
   bloques de uso (#534, parte 3, `bloquesDelMenu.js`): ahí se dice adónde va cada
   una, y aquí sigue todo lo que decide quién la ve.
 */
-export const SECCIONES_DE_ANTES = [
+export function construirSecciones(certifexPanel = CERTIFEX_PANEL) {
+  return [
   {
     label: 'Testeo',
     icon: Flask,
@@ -244,6 +252,8 @@ export const SECCIONES_DE_ANTES = [
           // la deja tocar el suyo. Estaba solo para administradores, asi que la
           // pantalla existia pero ninguna gestora podia llegar a ella.
           { label: 'Conexión', to: '/whatsapp/conexion', detail: 'Enlazar tu número', icon: QrCode, permiso: 'whatsapp.usar' },
+          // La app de Windows que manda los chats cada noche (CRM#1572): bajarla, su código y cómo va.
+          { label: 'App de escritorio', to: '/whatsapp/app-escritorio', detail: 'Tus chats, cada noche', icon: Desktop, permiso: 'whatsapp.usar' },
           // La guia, en el menu y no escondida: si hay que preguntar donde esta,
           // ya se ha perdido a quien tenia que leerla.
           { label: 'Cómo se usa', to: '/whatsapp/ayuda', detail: 'La guía, paso a paso', icon: BookOpen },
@@ -473,7 +483,7 @@ export const SECCIONES_DE_ANTES = [
       // `oPermiso`), y para emitir, quien tenga `diplomas.emit` (Diego, 22/10/2026:
       // «que Dayana pueda emitir»). Se enciende por configuración, como
       // Certificaciones (VITE_CERTIFEX_PANEL).
-      ...(CERTIFEX_PANEL ? [{ label: 'Diplomas', to: '/clientes/matriculas/diplomas', detail: 'Solicitudes y enviados', icon: Certificate, roles: ['superadmin', 'admin'], permiso: ['diplomas.view', 'diplomas.emit'], oPermiso: ['diplomas.view', 'diplomas.emit'] }] : []),
+      ...(certifexPanel ? [{ label: 'Diplomas', to: '/clientes/matriculas/diplomas', detail: 'Solicitudes y enviados', icon: Certificate, roles: ['superadmin', 'admin'], permiso: ['diplomas.view', 'diplomas.emit'], oPermiso: ['diplomas.view', 'diplomas.emit'] }] : []),
     ],
   },
   // Conexión (MCP de Claude). Diego: «estará en el menú en la sección de
@@ -566,7 +576,12 @@ export const SECCIONES_DE_ANTES = [
       { label: 'Manual del CRM', to: '/manual', detail: 'Cómo se usa cada cosa', icon: BookOpen },
     ],
   },
-];
+  ];
+}
+// Versión «tal como se sabe al compilar»: la siguen usando las funciones de
+// aquí que no viven dentro de un componente (permisos de ruta, «Mi vista»,
+// etiquetas) — #1278 no cambia ésas, solo lo que se pinta.
+export const SECCIONES_DE_ANTES = construirSecciones();
 
 // El menú por bloques de uso (#534, parte 3). Los iconos de los bloques nuevos;
 // los que conservan su nombre (Finanzas, Análisis...) conservan el suyo.
@@ -583,7 +598,7 @@ export function anclaDelBloque(label) {
 // «Bloque › Entrada», las entradas nuevas que recogen varias de antes. Cada una con
 // su icono y, si las tiene, sus pestañas que no son entradas (`pestanasExtra`) o
 // las rutas que la encienden sin ser pestaña (`rutasExtra`).
-export const NAV_SECTIONS = reagruparMenu(SECCIONES_DE_ANTES, {
+const BLOQUES_DEL_MENU = {
   Hoy: { icon: House },
   Comercial: { icon: UsersThree },
   Captación: { icon: Funnel },
@@ -618,7 +633,14 @@ export const NAV_SECTIONS = reagruparMenu(SECCIONES_DE_ANTES, {
   'Ajustes › Mi cuenta': { icon: UserCircle },
   'Avisos y ayuda › Avisos': { icon: IconoAvisos },
   'Avisos y ayuda › Ayuda': { icon: IconoAyuda },
-});
+};
+
+/** La versión en vivo (#1278): se le pasa el valor real del servidor. */
+export function construirNavSections(certifexPanel = CERTIFEX_PANEL) {
+  return reagruparMenu(construirSecciones(certifexPanel), BLOQUES_DEL_MENU);
+}
+
+export const NAV_SECTIONS = reagruparMenu(SECCIONES_DE_ANTES, BLOQUES_DEL_MENU);
 
 /**
  * Los bloques que no van en la lista del menú del PC (#1441): «Ajustes» se abre
@@ -1090,8 +1112,8 @@ export function paginasDeLaEntrada(item, { user, can, modules, projectType, solo
  * Cada entrada del menú que ve alguien, con su bloque y sus pantallas
  * (`paginasDeLaEntrada`). Una entrada sin ninguna pantalla que abrir no sale.
  */
-export function entradasDelMenu(ctx) {
-  return NAV_SECTIONS.flatMap((seccion) => entradasDeSeccion(seccion, ctx)
+export function entradasDelMenu(ctx, secciones = NAV_SECTIONS) {
+  return secciones.flatMap((seccion) => entradasDeSeccion(seccion, ctx)
     .map((item) => ({ seccion, item, paginas: paginasDeLaEntrada(item, ctx) }))
     .filter((e) => e.paginas.length > 0));
 }
@@ -1445,6 +1467,8 @@ export function NavItem({ to, href, icon: Icon, label, detail, badge, cuentaDeAc
 export default function Sidebar({ onNavigate, collapsed = false, onToggleCollapsed, movil = false }) {
   const navigate = useNavigate();
   const { user, logout, view } = useAuth();
+  // El valor real del servidor (#1278): esto sí es lo que se pinta.
+  const certifexPanel = useCertifexPanel();
   // Lo que se ha quitado del menú en «Mi vista» y lo que quita el rol (#1420).
   const escondidas = view?.rutas_escondidas;
   const { activeProject, switchProject, projects, activeIssuer, switchIssuer } = useProjectContext();
@@ -1491,7 +1515,9 @@ export default function Sidebar({ onNavigate, collapsed = false, onToggleCollaps
   const location = useLocation();
   const soloColab = esSoloColaboraciones(user);
   const ctxMenu = { user, can, modules: activeProject?.modules, projectType: tipoDelMenu(activeProject?.type), soloColab, escondidas };
-  const entradasMenu = entradasDelMenu(ctxMenu);
+  // El menú con el valor real del servidor (#1278): esto sí es lo que se pinta.
+  const navSections = useMemo(() => construirNavSections(certifexPanel), [certifexPanel]);
+  const entradasMenu = entradasDelMenu(ctxMenu, navSections);
   const entradaEncendida = entradaDeLaRuta(location.pathname, entradasMenu);
   const bloqueEncendido = entradaEncendida?.seccion.label;
 
@@ -1501,7 +1527,7 @@ export default function Sidebar({ onNavigate, collapsed = false, onToggleCollaps
   const SECTIONS_KEY = 'crm-sidebar-sections-v2';
   const [openSections, setOpenSections] = useState(() => {
     const out = {};
-    for (const s of NAV_SECTIONS) out[s.label] = !BLOQUES_PLEGADOS.includes(s.label) || s.label === bloqueEncendido;
+    for (const s of navSections) out[s.label] = !BLOQUES_PLEGADOS.includes(s.label) || s.label === bloqueEncendido;
     try {
       const stored = localStorage.getItem(SECTIONS_KEY);
       if (stored) return { ...out, ...JSON.parse(stored), ...(bloqueEncendido ? { [bloqueEncendido]: true } : {}) };
@@ -1817,7 +1843,7 @@ export default function Sidebar({ onNavigate, collapsed = false, onToggleCollaps
   // Los bloques que se pintan, cada uno con sus entradas. En el PC, Ajustes va en la
   // rueda del pie y Avisos y ayuda son la campana y el «?»; plegado el menú, la
   // campana y el «?» no están, así que Avisos y ayuda sigue en la lista.
-  const bloquesAPintar = NAV_SECTIONS
+  const bloquesAPintar = navSections
     .map((section) => ({ section, entradas: entradasMenu.filter((e) => e.seccion === section) }))
     .filter(({ section, entradas }) => entradas.length > 0
       && (movil || section.label !== BLOQUE_EN_LA_RUEDA)

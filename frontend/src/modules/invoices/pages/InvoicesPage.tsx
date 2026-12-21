@@ -487,7 +487,7 @@ export default function InvoicesPage() {
             etiqueta="Tipo de documento"
             className="border-b-0"
             activa={tab}
-            onCambiar={setTab}
+            onCambiar={(k) => setTab(k as typeof tab)}
             pestanas={[{ clave: 'facturas', texto: 'Facturas' }, { clave: 'proformas', texto: 'Proformas' }, { clave: 'abonos', texto: 'Abonos' }]}
           />
         </div>
