@@ -15,7 +15,7 @@ const CAMPO =
 
 function Logo() {
   return (
-    <div className="flex items-center justify-center gap-2.5 pt-8 lg:pt-12">
+    <div className="flex items-center gap-2.5 mb-10">
       {/* La marca: tres nudos y el del centro, la misma red de la forma (y del icono de la app). */}
       <svg viewBox="0 0 32 32" className="w-9 h-9 shrink-0" aria-hidden="true">
         <rect width="32" height="32" rx="8" className="fill-primary" />
@@ -75,16 +75,16 @@ function EsqueletoDelAcceso() {
   return (
     <div className="min-h-screen flex bg-background" aria-busy="true" aria-label="Comprobando la sesión">
       <div className="w-full lg:w-[440px] xl:w-[480px] flex flex-col justify-between p-8 lg:p-10 flex-shrink-0">
-        <Logo />
         <div className="flex-1 flex items-center justify-center py-10">
           <div className="w-full max-w-[340px] space-y-5">
+            <Logo />
             <div className="space-y-2 mb-6"><div className={`h-6 w-32 ${barra}`} /><div className={`h-4 w-64 ${barra}`} /></div>
             <div className="space-y-1.5"><div className={`h-3 w-12 ${barra}`} /><div className={`h-11 w-full ${barra}`} /></div>
             <div className="space-y-1.5"><div className={`h-3 w-20 ${barra}`} /><div className={`h-11 w-full ${barra}`} /></div>
             <div className={`h-11 w-full ${barra}`} />
           </div>
         </div>
-        <Pie />
+        <div className="w-full max-w-[340px] mx-auto"><Pie /></div>
       </div>
       <div className="hidden lg:block flex-1 bg-primary/[0.06] border-l border-border/60" />
     </div>
@@ -165,11 +165,10 @@ export default function LoginPage() {
     <div className="min-h-screen flex bg-background selection:bg-primary/20">
       {/* Panel formulario (izquierda) */}
       <div className="w-full lg:w-[440px] xl:w-[480px] flex flex-col justify-between p-8 lg:p-10 flex-shrink-0">
-        <Logo />
-
-        {/* Form al centro vertical */}
+        {/* La marca, el formulario y el pie en una misma columna: mismo borde izquierdo. */}
         <div className="flex-1 flex items-center justify-center py-10">
           <div className="w-full max-w-[340px] entra-acceso">
+            <Logo />
             <div className="mb-6">
               <h1 className="text-xl font-semibold tracking-tight">Inicia sesión</h1>
               <p className="text-muted-foreground text-sm mt-1">Introduce tus credenciales para continuar.</p>
@@ -263,7 +262,7 @@ export default function LoginPage() {
           </div>
         </div>
 
-        <Pie />
+        <div className="w-full max-w-[340px] mx-auto"><Pie /></div>
       </div>
 
       {/* Panel decoracion (derecha, solo desktop) */}
