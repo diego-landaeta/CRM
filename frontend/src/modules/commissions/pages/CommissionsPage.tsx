@@ -28,6 +28,7 @@ import { ambitoComoObjeto } from '@/shared/lib/ambitoInforme';
 import VerRecorrido from '@/shared/components/ui/VerRecorrido';
 import { hoyEnMadrid } from '@/shared/lib/fechas';
 import { buttonVariants } from '@/shared/components/ui/button';
+import { FranjaCifras, CifraFranja } from '@/shared/components/ui/FranjaCifras';
 
 const RulesDialog = lazy(() => import('../components/RulesDialog'));
 const ExportDialog = lazy(() => import('@/shared/components/export/ExportDialog'));
@@ -51,14 +52,7 @@ const ESTADO_TONO: Record<Estado, string> = {
 };
 
 function Tarjeta({ label, value, hint, tono }: { label: string; value: string; hint?: string; tono?: 'pendiente' | 'pagado' }) {
-  const color = tono === 'pendiente' ? 'text-warning-soft-foreground' : tono === 'pagado' ? 'text-success' : '';
-  return (
-    <div className="rounded-2xl bg-card border border-border p-5">
-      <div className="text-[11px]r font-bold text-muted-foreground mb-2">{label}</div>
-      <div className={`text-xl sm:text-2xl font-semibold tabular-nums tracking-tight [overflow-wrap:anywhere] ${color}`}>{value}</div>
-      {hint && <div className="text-xs text-muted-foreground mt-1">{hint}</div>}
-    </div>
-  );
+  return <CifraFranja titulo={label} cifra={value} detalle={hint} tono={tono === 'pendiente' ? 'aviso' : 'neutro'} />;
 }
 
 const sePuedePagar = (r: Fila) => r.estado === 'pendiente' && Number(r.importe_comision) > 0;
@@ -198,7 +192,7 @@ export default function CommissionsPage() {
       />
 
       {/* El periodo: un mes o todo el histórico. */}
-      <div data-recorrido="comisiones-periodo" className="bg-card border border-border rounded-2xl p-3 flex items-center gap-2 flex-wrap">
+      <div data-recorrido="comisiones-periodo" className="flex items-center gap-2 flex-wrap">
         <CalendarBlank size={16} className="text-muted-foreground flex-shrink-0" />
         {(['mes', 'todo'] as const).map((p) => (
           <button
@@ -234,15 +228,15 @@ export default function CommissionsPage() {
         </span>
       </div>
 
-      <section data-recorrido="comisiones-tarjetas" className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+      <FranjaCifras etiqueta="Las comisiones del periodo" recorrido="comisiones-tarjetas">
         {/* Sin datos (cargando o con la carga caída) va una raya, no un cero que parezca un total. */}
         <Tarjeta label="Total a pagar" value={stats ? fmt(stats.pendiente || 0) : '—'} hint="Pendiente en el periodo" tono="pendiente" />
         <Tarjeta label="Pagado en el periodo" value={stats ? fmt(stats.pagado || 0) : '—'} hint={!stats ? 'En el periodo' : pagadas === 1 ? '1 comisión' : `${pagadas} comisiones`} tono="pagado" />
         <Tarjeta label="Comisiones" value={stats ? String(cantidad) : '—'} hint="En el periodo" />
         <Tarjeta label="Importe medio" value={stats ? fmt(cantidad > 0 ? Number(stats.total || 0) / cantidad : 0) : '—'} hint="Por comisión" />
-      </section>
+      </FranjaCifras>
 
-      <div className="rounded-2xl border border-border bg-card overflow-hidden">
+      <div className="border-y border-border">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-4 border-b border-border">
           <div>
             <h3 className="font-semibold tracking-tight">Comisiones del periodo</h3>
@@ -399,7 +393,7 @@ export default function CommissionsPage() {
       </div>
 
       <section className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-        <div data-recorrido="comisiones-reglas" className="rounded-2xl border border-border bg-card p-5">
+        <div data-recorrido="comisiones-reglas" className="border-t border-border pt-5">
           <h3 className="font-semibold tracking-tight mb-2 flex items-center gap-2">
             <Users size={16} weight="duotone" className="text-primary" /> Reglas por gestor
           </h3>
