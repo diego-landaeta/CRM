@@ -1,6 +1,5 @@
 import { useMemo, type ReactNode } from 'react';
 import { ArrowRight, CheckCircle } from '@phosphor-icons/react';
-import Card from '@/shared/components/ui/Card';
 import { getInitials } from '@/shared/lib/ui';
 import { avatarColorFor } from '@/shared/lib/ui';
 import { cuandoVence } from '@/shared/lib/fechas';
@@ -78,7 +77,8 @@ export default function ListaDeVencimientos({
   return (
     // Con nombre: es un bloque con su propia pregunta dentro de una pantalla
     // que tiene varios, y sin nombre un lector de pantalla solo anuncia «grupo».
-    <Card role="region" aria-label={titulo} className="flex flex-col">
+    // Sin tarjeta desde el rediseño #1441 (pasada 3): la pantalla le da su franja.
+    <section aria-label={titulo} className="flex flex-col">
       <div className="flex items-start justify-between gap-3">
         <div>
           <h2 className="text-seccion">{titulo}</h2>
@@ -88,7 +88,7 @@ export default function ListaDeVencimientos({
           <button
             type="button"
             onClick={onVerTodos}
-            className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-md border border-border bg-card px-3 text-secundario font-semibold hover:bg-muted"
+            className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-[7px] px-2 text-secundario font-medium text-primary hover:bg-primary/10"
           >
             {textoVerTodos} <ArrowRight size={16} />
           </button>
@@ -165,6 +165,6 @@ export default function ListaDeVencimientos({
           })}
         </ul>
       )}
-    </Card>
+    </section>
   );
 }

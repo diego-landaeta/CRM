@@ -11,7 +11,7 @@ import { useParams, useNavigate, useLocation, Link } from 'react-router-dom';
 import { abrirChatCrm } from '@/shared/lib/abrirChatCrm';
 import { telefonoParaWhatsapp } from '@/shared/lib/telefono';
 import client from '@/shared/api/client';
-import { formatDate } from '@/shared/lib/format';
+import { formatDate, formatCurrency } from '@/shared/lib/format';
 import { useAuth } from '@/contexts/AuthContext';
 import usePermission from '@/shared/hooks/usePermission';
 import { useProjectContext } from '@/contexts/ProjectContext';
@@ -54,10 +54,7 @@ function fmt(n) {
   // Con los centimos SIEMPRE. Esto son euros que alguien pago o que alguien
   // debe, no una cifra de resumen: redondeando, una venta de 1.793,36 aparecia
   // como 1.793 y una cuota de 896,68 como 897, que no es lo que dice la factura.
-  return new Intl.NumberFormat('es-ES', {
-    style: 'currency', currency: 'EUR',
-    minimumFractionDigits: 2, maximumFractionDigits: 2,
-  }).format(Number(n || 0));
+  return formatCurrency(Number(n || 0));
 }
 // Las fechas de venta llegan como DATE («2026-10-12»): `new Date()` las lee
 // en UTC y en Latinoamérica salían un día antes (#693). `formatDate` lee el día

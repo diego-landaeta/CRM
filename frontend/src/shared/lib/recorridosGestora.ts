@@ -73,19 +73,14 @@ export const RECORRIDOS_GESTORA: Record<IdRecorridoGestora, RecorridoGestora> = 
         texto: 'Para apuntar una venta nueva, con un campus elegido arriba. A un cliente que ya está en la lista, mejor con el carrito de su fila. Si el prospecto es de otra gestora (o de una que ya no está), se avisa antes de guardar y se puede «Asignármela».',
       },
       {
-        donde: anclaje('como-voy'),
-        titulo: 'Cómo vas este mes',
-        texto: 'Tus ventas y tu tasa de cierre del mes, frente a la del equipo. Si llevas equipo, lo de todo el equipo.',
+        donde: anclaje('clientes-vista'),
+        titulo: 'Lista o cobros y ranking',
+        texto: 'Arriba a la derecha eliges qué ver. «Lista»: las cifras, los filtros y los clientes. «Cobros y ranking»: cómo vas este mes frente al equipo y, si ves Por cobrar, cómo va el cobro y las próximas cuotas, con enlaces a Por cobrar, Ventas y Reportes. La solicitud de admisión, si la tienes, es una pestaña de arriba.',
       },
       {
         donde: anclaje('clientes-cifras'),
         titulo: 'Las cifras',
         texto: 'Cuántos clientes hay y, de los que ves, lo facturado, lo cobrado y lo pendiente. Cambian con los filtros.',
-      },
-      {
-        donde: anclaje('clientes-cobros'),
-        titulo: 'Cobros y accesos',
-        texto: `Si ves Por cobrar: cómo va el cobro y las próximas cuotas, con su cliente; sus botones llevan a Por cobrar. Debajo, enlaces a ${EN_ESTE_CRM.clientesAccesos}. Si la tienes, la solicitud de admisión es una pestaña de arriba.`,
       },
       {
         donde: anclaje('clientes-filtros'),

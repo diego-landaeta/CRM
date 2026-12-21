@@ -4,6 +4,7 @@ import client from '@/shared/api/client';
 import { useProjectContext } from '@/contexts/ProjectContext';
 import { ponerAmbito } from '@/shared/lib/ambitoInforme';
 
+import { formatCurrencyShort } from '@/shared/lib/format';
 /**
  * Cómo voy yo este mes — y, si mandas, cómo va el equipo.
  *
@@ -125,8 +126,7 @@ const numero = (n: number) =>
   new Intl.NumberFormat('es-ES', { maximumFractionDigits: 1 }).format(Number(n || 0));
 
 const euros = (n: number) =>
-  new Intl.NumberFormat('es-ES', { style: 'currency', currency: 'EUR', maximumFractionDigits: 0 })
-    .format(Number(n || 0));
+  formatCurrencyShort(Number(n || 0));
 
 /** «82 cobros», «1 cobro». */
 const cuantos = (n: number | undefined, uno: string, varios: string) =>
@@ -209,6 +209,29 @@ function Podio({ filas, compacto, importe = (f) => f.cobrado }: {
             <span className="ml-auto shrink-0 tabular-nums">
               <strong>{euros(importe(f))}</strong>
               <span className="text-muted-foreground"> · {numero(f.ventas)} {f.ventas === 1 ? 'venta' : 'ventas'}</span>
+            </span>
+          </li>
+        ))}
+      </ol>
+    );
+  }
+
+  // Rediseño #1441 (pasada 3): en compacto (Clientes, Prospectos) el podio de
+  // cajones era el bloque más pesado de la pantalla. Aquí van las tres en una
+  // fila, en orden, separadas por una línea: se lee lo mismo y ocupa la mitad.
+  if (compacto) {
+    return (
+      <ol className="mt-3 grid grid-cols-3 divide-x divide-border" aria-label="El podio del mes">
+        {tres.map((f) => (
+          <li key={f.user_id} className="min-w-0 px-4 first:pl-0">
+            <span className="flex items-center gap-2">
+              <span className={`grid size-5 shrink-0 place-items-center rounded-full text-[11px] tabular-nums ${f.puesto === 1 ? 'bg-primary/15 text-primary' : 'bg-muted text-muted-foreground'}`}>
+                {f.puesto === 1 ? <Trophy size={11} weight="fill" aria-label="1" /> : f.puesto}
+              </span>
+              <span className="truncate font-medium" title={f.nombre || ''}>{corto(f.nombre)}</span>
+            </span>
+            <span className="mt-0.5 block pl-7 text-secundario tabular-nums text-muted-foreground">
+              <span className="text-foreground">{euros(importe(f))}</span> · {numero(f.ventas)} {f.ventas === 1 ? 'venta' : 'ventas'}
             </span>
           </li>
         ))}
@@ -435,7 +458,8 @@ export default function ComoVoy({
     <section
       data-recorrido="como-voy"
       aria-label={esJefe ? 'Cómo va el equipo este mes' : 'Cómo voy este mes'}
-      className={`rounded-lg border border-border bg-card ${compacto || (enLinea && !esJefe) ? 'px-3 py-2' : 'p-4'}`}
+      // En compacto, sin caja: la pantalla que lo acoge ya le da su franja (pasada 3).
+      className={compacto ? '' : `rounded-lg border border-border bg-card ${enLinea && !esJefe ? 'px-3 py-2' : 'p-4'}`}
     >
       {esJefe ? (
         <>
