@@ -279,7 +279,7 @@ export default function AccountingDashboardPage() {
                 <XAxis type="number" stroke="hsl(var(--muted-foreground))" fontSize={11} tickLine={false} axisLine={false} tickFormatter={(v) => v >= 1000 ? `${v/1000}k` : v} />
                 <YAxis type="category" dataKey="categoria" stroke="hsl(var(--muted-foreground))" fontSize={12} width={100} tickLine={false} axisLine={false} />
                 <Tooltip formatter={(v) => fmt(v)} cursor={{ fill: 'hsl(var(--muted))' }} contentStyle={{ borderRadius: 6, border: '1px solid hsl(var(--border))', fontSize: 12 }} />
-                <Bar dataKey="total" fill="#ef4444" radius={[0, 4, 4, 0]} maxBarSize={20} />
+                <Bar dataKey="total" fill="hsl(var(--muted-foreground))" fillOpacity={0.45} radius={[0, 4, 4, 0]} maxBarSize={20} />
               </BarChart>
             </ResponsiveContainer>
           )}

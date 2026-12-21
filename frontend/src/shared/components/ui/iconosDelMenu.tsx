@@ -8,7 +8,7 @@ import type { ComponentType, SVGProps } from 'react';
 import {
   Tray, WhatsappLogo, CheckSquare, UserPlus, ChartLineUp, Users, CreditCard, GraduationCap,
   Package, Certificate, CurrencyEur, Note, Megaphone, List, ChartBar, GearSix, Plug, Question,
-  Bell, Plus, Link, MagnifyingGlass,
+  Bell, Plus, Link, MagnifyingGlass, UserCheck, IdentificationBadge, ChalkboardTeacher, BookOpenText, Target,
 } from '@phosphor-icons/react';
 import type { IconProps } from '@phosphor-icons/react';
 
@@ -44,3 +44,10 @@ export const IconoAvisos = icono('IconoAvisos', Bell);
 export const IconoMas = icono('IconoMas', Plus);
 export const IconoLink = icono('IconoLink', Link);
 export const IconoBuscar = icono('IconoBuscar', MagnifyingGlass);
+// Pasada 3: ninguna entrada del menú repite icono (antes Tutores y Mi campus,
+// Clientes y Pagos y equipo, Cursos de Moodle y Productos, Anuncios e Informes).
+export const IconoClientes = icono('IconoClientes', UserCheck);
+export const IconoEquipo = icono('IconoEquipo', IdentificationBadge);
+export const IconoTutores = icono('IconoTutores', ChalkboardTeacher);
+export const IconoCursos = icono('IconoCursos', BookOpenText);
+export const IconoAnuncios = icono('IconoAnuncios', Target);

@@ -395,7 +395,7 @@ export default function ProductsPage() {
             </>)}
 
             <div className="p-3 border-t space-y-2">
-              <div className="text-[11px] text-muted-foreground uppercase tracking-wide">Estado</div>
+              <div className="text-[11px] text-muted-foreground">Estado</div>
               <div className="flex gap-1">
                 {(['all', 'active', 'inactive'] as const).map((s) => (
                   <button
@@ -619,7 +619,7 @@ export default function ProductsPage() {
                     <div className="flex items-center justify-between text-xs mt-auto pt-2 border-t border-border">
                       <span className="font-semibold text-foreground tabular-nums text-sm">{precioDe(product)}</span>
                       {product.modalidad && (
-                        <span className="text-[10px] uppercase tracking-wider text-muted-foreground">{product.modalidad}</span>
+                        <span className="text-secundarior text-muted-foreground">{product.modalidad}</span>
                       )}
                     </div>
                   </Link>

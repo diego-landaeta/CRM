@@ -74,7 +74,7 @@ import {
   // La app de escritorio de WhatsApp (CRM#1572).
   Desktop,
 } from '@phosphor-icons/react';
-import { IconoHoy, IconoWhatsApp, IconoTareas, IconoProspectos, IconoVentas, IconoPersonas, IconoCobros, IconoAlumnos, IconoCatalogo, IconoDinero, IconoNota, IconoCampana, IconoVista, IconoInformes, IconoConexion, IconoAvisos, IconoAyuda } from '@/shared/components/ui/iconosDelMenu';
+import { IconoHoy, IconoWhatsApp, IconoTareas, IconoProspectos, IconoVentas, IconoCobros, IconoAlumnos, IconoCatalogo, IconoDinero, IconoNota, IconoCampana, IconoVista, IconoInformes, IconoConexion, IconoAvisos, IconoAyuda, IconoClientes, IconoEquipo, IconoTutores, IconoCursos, IconoAnuncios } from '@/shared/components/ui/iconosDelMenu';
 import { linksPagoEncendidos } from '@/shared/lib/linksPago';
 import { funcionEncendida } from '@/shared/lib/funcionesDelServidor';
 import { useAuth } from '@/contexts/AuthContext';
@@ -618,17 +618,17 @@ const BLOQUES_DEL_MENU = {
   'Comercial › Prospectos': { icon: IconoProspectos },
   // El análisis de ventas y las ventas sin formación son botones de la cabecera de Ventas.
   'Comercial › Ventas': { icon: IconoVentas, rutasExtra: ['/finanzas/ventas-analisis', '/finanzas/ventas-sin-formacion'] },
-  'Comercial › Clientes': { icon: IconoPersonas },
+  'Comercial › Clientes': { icon: IconoClientes },
   'Captación › Campañas': { icon: IconoCampana },
   'Captación › Formularios y web': { icon: IconoVista },
-  'Captación › Anuncios': { icon: IconoInformes },
-  'Alumnos y campus › Tutores': { icon: IconoAlumnos },
+  'Captación › Anuncios': { icon: IconoAnuncios },
+  'Alumnos y campus › Tutores': { icon: IconoTutores },
   'Alumnos y campus › Mi campus': { icon: IconoAlumnos },
-  'Alumnos y campus › Cursos de Moodle': { icon: IconoCatalogo },
+  'Alumnos y campus › Cursos de Moodle': { icon: IconoCursos },
   'Dinero › Resumen': { icon: IconoDinero },
   'Dinero › Cobros': { icon: IconoCobros },
   'Dinero › Facturación': { icon: IconoNota },
-  'Dinero › Pagos y equipo': { icon: IconoPersonas },
+  'Dinero › Pagos y equipo': { icon: IconoEquipo },
   'Más › Productos': { icon: IconoCatalogo, pestanasExtra: [{ label: 'Formaciones', to: '/productos/formaciones' }] },
   'Más › Informes': { icon: IconoInformes },
   'Ajustes › Conexiones': { icon: IconoConexion },
@@ -2200,7 +2200,7 @@ export default function Sidebar({ onNavigate, collapsed = false, onToggleCollaps
       role="navigation"
       aria-label="Menu principal"
       className={cn(
-        'border-r border-border bg-lateral h-screen fixed left-0 top-0 flex flex-col z-40 transition-[width] duration-200',
+        'bg-lateral h-screen fixed left-0 top-0 flex flex-col z-40 transition-[width] duration-200',
         collapsed ? 'w-16 p-2' : 'w-[248px] px-2.5 py-3'
       )}
     >

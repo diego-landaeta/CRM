@@ -50,7 +50,7 @@ function dias(n) {
 function Dato({ icon: Icon, titulo, valor, pie }) {
   return (
     <div className="rounded-lg border border-border bg-card p-3">
-      <div className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
+      <div className="flex items-center gap-1.5 text-[11px] font-semibold text-muted-foreground">
         {Icon && <Icon size={13} />} {titulo}
       </div>
       <div className="mt-1 text-2xl font-bold tabular-nums">{valor}</div>

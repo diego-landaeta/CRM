@@ -51,7 +51,7 @@ function Fila({ n, alAbrir }: { n: Aviso; alAbrir: (n: Aviso) => void }) {
           </div>
 
           <div className="flex items-center gap-2 mt-0.5">
-            <span className="text-[10px] uppercase tracking-wide text-muted-foreground font-semibold">{n.etiqueta}</span>
+            <span className="text-secundario text-muted-foreground font-semibold">{n.etiqueta}</span>
             {n.veces > 1 && (
               // El «desde» es lo que convierte «×6» en información: seis veces
               // en un día y seis en dos meses no son lo mismo.
@@ -82,7 +82,7 @@ function Seccion({
   return (
     <section>
       <header className="flex items-center gap-2 px-4 h-10 bg-muted/30 border-b border-border">
-        <h4 className="text-xs font-bold uppercase tracking-wider text-foreground">{titulo}</h4>
+        <h4 className="text-xs font-boldr text-foreground">{titulo}</h4>
         {sinLeer > 0 && (
           <span className="text-[10px] font-bold px-1.5 py-0.5 rounded-full bg-primary/10 text-primary tabular-nums">
             {sinLeer}

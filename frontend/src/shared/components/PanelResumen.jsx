@@ -47,7 +47,7 @@ function Kpi({ icon: Icon, label, value, trend, spark }) {
           </span>
         )}
       </div>
-      <div className="text-[10px] uppercase tracking-wider font-bold text-muted-foreground mb-1">{label}</div>
+      <div className="text-secundario font-medium text-muted-foreground mb-1">{label}</div>
       <div className="text-xl font-semibold tabular-nums tracking-tight">{value}</div>
       {spark?.length > 0 && (
         <div className="mt-2 -mx-1 text-primary">
@@ -64,7 +64,7 @@ function HeroTooltip({ active, payload, label, formatea, color, prevValue }) {
   const delta = prevValue > 0 ? Math.round(((v - prevValue) / prevValue) * 100) : null;
   return (
     <div className="rounded-lg border border-border bg-card/95 backdrop-blur shadow-popover px-3 py-2 min-w-[140px]">
-      <div className="text-[10px] uppercase tracking-wider font-bold text-muted-foreground mb-1">{label}</div>
+      <div className="text-secundario font-medium text-muted-foreground mb-1">{label}</div>
       <div className="flex items-baseline gap-2">
         <span className="text-base font-semibold tabular-nums tracking-tight" style={{ color }}>{formatea(v)}</span>
         {delta != null && delta !== 0 && (
@@ -125,13 +125,13 @@ export default function PanelResumen({ projectId, issuerId, projectName, from, t
   // arriba dan dos cifras distintas de «ingresos» sin decir por que: aquellos
   // miran las ventas cerradas en el periodo, y este el dinero que entro.
   const HERO_SERIES = {
-    leads: { label: 'Prospectos', campo: 'prospectos', color: 'hsl(199 89% 48%)', fmt,
+    leads: { label: 'Prospectos', campo: 'prospectos', color: 'hsl(var(--primary))', fmt,
       nota: 'por su fecha de entrada' },
-    ventas: { label: 'Ventas', campo: 'ventas', color: 'hsl(160 84% 39%)', fmt,
+    ventas: { label: 'Ventas', campo: 'ventas', color: 'hsl(var(--primary))', fmt,
       nota: 'cerradas en el periodo, por fecha de venta' },
-    ingresos: { label: 'Ingresos', campo: 'ingresos', color: 'hsl(258 90% 66%)', fmt: formatCurrencyShort,
+    ingresos: { label: 'Ingresos', campo: 'ingresos', color: 'hsl(var(--primary))', fmt: formatCurrencyShort,
       nota: 'dinero que ENTRÓ en el periodo, incluidas cuotas de ventas anteriores' },
-    tasa: { label: 'Tasa conv.', campo: 'tasa', color: 'hsl(43 96% 56%)', fmt: (v) => `${Math.round(v)}%`,
+    tasa: { label: 'Tasa conv.', campo: 'tasa', color: 'hsl(var(--primary))', fmt: (v) => `${Math.round(v)}%`,
       nota: 'ventas del periodo sobre prospectos del periodo' },
   };
   const heroActive = HERO_SERIES[heroSerie] || HERO_SERIES.ingresos;
@@ -201,8 +201,8 @@ export default function PanelResumen({ projectId, issuerId, projectName, from, t
               <div className="space-y-1">
                 <div className="flex items-center gap-2">
                   <span className="w-1.5 h-1.5 rounded-full"
-                    style={{ background: heroActive.color, boxShadow: `0 0 12px ${heroActive.color}` }} />
-                  <span className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground">
+                    style={{ background: heroActive.color }} />
+                  <span className="text-secundario font-medium text-muted-foreground">
                     {heroActive.label} · {etiquetaRango}
                   </span>
                 </div>
@@ -219,8 +219,8 @@ export default function PanelResumen({ projectId, issuerId, projectName, from, t
                 )}
                 <div className="flex items-baseline gap-3 flex-wrap">
                   {/* Manda lo filtrado, no el último punto de la serie. */}
-                  <span className="text-3xl sm:text-4xl font-bold tabular-nums tracking-tight"
-                    style={{ color: heroActive.color }}>
+                  <span className="text-3xl sm:text-4xl font-semibold tabular-nums tracking-tight text-foreground"
+                    >
                     {heroActive.fmt(heroRango)}
                   </span>
                   {trendRango != null && (

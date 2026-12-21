@@ -237,7 +237,7 @@ function TicketCard({ ticket, onOpen }: { ticket: TicketDato; onOpen: () => void
     >
       <header className="flex items-center gap-2 mb-1.5 flex-wrap">
         <KindIcon size={14} weight="duotone" className="text-muted-foreground" />
-        <span className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">{kind.label}</span>
+        <span className="text-secundario font-boldr text-muted-foreground">{kind.label}</span>
         <span className="text-[10px] font-mono text-muted-foreground">#{ticket.id}</span>
         {!administra && <span className={`text-[10px] font-bold px-1.5 py-0.5 rounded ${TONE_BG[status.tone]}`}>{status.label}</span>}
         <span className={`text-[10px] font-bold px-1.5 py-0.5 rounded ${TONE_BG[severity.tone]}`}>{severity.label}</span>

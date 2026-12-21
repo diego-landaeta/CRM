@@ -223,7 +223,7 @@ export default function DocumentsConfigPage() {
 
       {/* Counters por proyecto */}
       <section>
-        <h3 className="text-xs font-bold uppercase tracking-wider text-muted-foreground/70 mb-3 px-1">
+        <h3 className="text-xs font-boldr text-muted-foreground/70 mb-3 px-1">
           Numeración por proyecto
         </h3>
         <div className="grid gap-3 md:grid-cols-2">

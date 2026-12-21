@@ -74,7 +74,7 @@ export default function ReportesDisponibles() {
                   >
                     <r.icon size={16} className="text-muted-foreground group-hover:text-primary transition-colors" />
                     <span className="flex-1 text-foreground">{r.label}</span>
-                    <span className="text-[10px] uppercase tracking-wider text-muted-foreground/60 opacity-0 group-hover:opacity-100 transition-opacity">
+                    <span className="text-secundarior text-muted-foreground/60 opacity-0 group-hover:opacity-100 transition-opacity">
                       Ver
                     </span>
                   </button>

@@ -99,7 +99,7 @@ export default function SidebarLabelsTab({ project, onSaved }: Props) {
           return (
             <div key={section} className="border border-border rounded-md overflow-hidden">
               <div className="bg-muted/40 px-4 py-2 border-b border-border flex items-center gap-3">
-                <span className="text-secundario font-bold uppercase tracking-wider text-muted-foreground/80">Sección</span>
+                <span className="text-secundario font-boldr text-muted-foreground/80">Sección</span>
                 <input
                   value={sectionOverride || ''}
                   onChange={(e) => setOne(section, e.target.value)}

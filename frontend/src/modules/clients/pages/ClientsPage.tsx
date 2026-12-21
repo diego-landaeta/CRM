@@ -604,7 +604,7 @@ export default function ClientsPage() {
                     <th className="text-left px-4 h-10 text-[13px] font-normal text-muted-foreground">Gestora</th>
                     {/* Con varios campus a la vez, de cuál es cada cliente (QA de la #1406, como Prospectos). */}
                     {isAllProjects && <th className="text-left px-4 h-10 text-[13px] font-normal text-muted-foreground">Campus</th>}
-                    <th className="text-left px-4 h-10 text-[13px] font-normal text-muted-foreground">Cuotas</th>
+                    <th className="hidden 2xl:table-cell text-left px-4 h-10 text-[13px] font-normal text-muted-foreground">Cuotas</th>
                     <th className="text-right px-4 h-10 text-[13px] font-normal text-muted-foreground">Facturado</th>
                     <th className="text-right px-4 h-10 text-[13px] font-normal text-muted-foreground">Pendiente</th>
                     <th className="text-left px-4 h-10 text-[13px] font-normal text-muted-foreground">Próxima cuota</th>
@@ -623,13 +623,13 @@ export default function ClientsPage() {
                           <span aria-hidden className="grid size-6 shrink-0 place-items-center rounded-full bg-muted text-[10px] font-medium text-muted-foreground">
                             {iniciales(c.nombre)}
                           </span>
-                          <span className="font-medium truncate max-w-[14rem]">{c.nombre}</span>
+                          <span className="font-medium truncate max-w-[12rem] 2xl:max-w-[16rem]">{c.nombre}</span>
                           {c.suspendido_moodle && <SuspendidoEnMoodle />}
                         </div>
                       </td>
                       <td className="px-4 h-10">
                         {progs.length > 0 ? (
-                          <span className="flex items-center gap-1.5 max-w-[14rem]" title={progs.join(' · ')}>
+                          <span className="flex items-center gap-1.5 max-w-[10rem] 2xl:max-w-[16rem]" title={progs.join(' · ')}>
                             <span className="truncate">{progs[0]}</span>
                             {progs.length > 1 && <span className="shrink-0 text-muted-foreground">+{progs.length - 1}</span>}
                           </span>
@@ -639,7 +639,7 @@ export default function ClientsPage() {
                       {isAllProjects && <td className="px-4 h-10 text-muted-foreground whitespace-nowrap">{c.proyecto_nombre || '—'}</td>}
                       {/* Sin la columna «Compras» (#1388): el número de ventas ya lo
                           dicen «Facturado» y «Cuotas», y está en la ficha. */}
-                      <td className="px-4 h-10"><CeldaCuotas client={c} /></td>
+                      <td className="hidden 2xl:table-cell px-4 h-10"><CeldaCuotas client={c} /></td>
                       <td className="px-4 h-10 text-right tabular-nums whitespace-nowrap">{euros(c.total_compras || 0)}</td>
                       <td className={`px-4 h-10 text-right tabular-nums whitespace-nowrap ${Number(c.pendiente) > 0 ? 'font-medium text-foreground' : 'text-muted-foreground'}`}>
                         {Number(c.pendiente) > 0 ? euros(c.pendiente) : '—'}

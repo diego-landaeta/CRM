@@ -105,7 +105,7 @@ function NodeRow({
           </span>
         )}
         <span
-          className={`text-[10px] uppercase tracking-wide font-medium px-1.5 py-0.5 rounded ${badgeStyleFor(node.source)}`}
+          className={`text-secundario font-medium px-1.5 py-0.5 rounded ${badgeStyleFor(node.source)}`}
         >
           {node.source}
         </span>
