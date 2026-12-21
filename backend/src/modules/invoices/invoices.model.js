@@ -1272,13 +1272,20 @@ export async function puedeEmitirFactura(userId) {
 // Diego, 09/11/2026: corregir y abonar, solo las administradoras SIN equipo
 // comercial (y el super admin). Quien lleva un equipo (`equipo_comercial`) no
 // corrige, abona, asocia ni borra NINGUNA factura, ni las de su equipo.
-export async function esFacturaQueGestiona(userId, role, invoiceId) {
+//
+// `ventaDestino` (al asociarla a una venta, 21/12/2026): una factura SIN
+// cliente ni venta no es de nadie todavía, así que manda la venta a la que se
+// asocia: ha de ser una venta que lleve. El resto de facturas, como siempre.
+export async function esFacturaQueGestiona(userId, role, invoiceId, { ventaDestino = null } = {}) {
   const esJefe = role === 'admin' || role === 'superadmin';
   // Con acceso a facturación (19/11/2026), todas las de sus campus.
   const alcance = await alcanceDeFacturas({ userId, role });
   if (!alcance) return true;
   if (alcance && alcance.length > 1) return false;
   if (esJefe) return true;
+  if (ventaDestino && await esFacturaSinCliente(invoiceId)) {
+    return esVentaQueGestiona(comoIds(userId), ventaDestino);
+  }
   const { rows } = await query(
     `SELECT 1 FROM invoices i
        LEFT JOIN conversions cv ON cv.id = i.conversion_id
@@ -1286,6 +1293,27 @@ export async function esFacturaQueGestiona(userId, role, invoiceId) {
       WHERE i.id = $1 AND ${FACTURA_DE('$2')}`,
     [invoiceId, comoIds(userId)]
   );
+  return rows.length > 0;
+}
+
+/** ¿La factura no tiene ni cliente ni venta? (la de un abono de proforma suelta, por ejemplo) */
+export async function esFacturaSinCliente(invoiceId) {
+  const { rows: [f] } = await query('SELECT lead_id, conversion_id FROM invoices WHERE id = $1', [invoiceId]);
+  return !!f && !f.lead_id && !f.conversion_id;
+}
+
+/**
+ * ¿Lleva alguna de `ids` la venta? Con el criterio de las ventas
+ * (conversion.acceso.js): responsable del prospecto, vendedora o en su reparto.
+ */
+export async function esVentaQueGestiona(ids, conversionId) {
+  const { rows } = await query(
+    `SELECT 1 FROM conversions c
+       LEFT JOIN leads l ON l.id = c.lead_id
+      WHERE c.id = $1
+        AND (c.vendedora_id = ANY($2::int[]) OR l.responsable_id = ANY($2::int[])
+             OR ${esDeLaGestora('c', '$2')})`,
+    [conversionId, [].concat(ids ?? []).map(Number)]);
   return rows.length > 0;
 }
 
