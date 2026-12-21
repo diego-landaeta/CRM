@@ -47,6 +47,7 @@ import PageHeader from '@/shared/components/ui/PageHeader';
 import ComoVoy from '@/modules/reports/components/ComoVoy';
 import ConversionFunnel from '@/shared/components/dashboard/ConversionFunnel';
 import PerformanceInsights from '@/shared/components/dashboard/PerformanceInsights';
+import { formatCurrencyShort } from '@/shared/lib/format';
 const TopProductsCard = lazy(() => import('@/modules/sales/components/TopProductsCard'));
 const CursosVendidosCard = lazy(() => import('@/modules/sales/components/CursosVendidosCard'));
 
@@ -132,7 +133,7 @@ function EsqueletoDeHoy() {
 }
 
 function fmtMoney(n) {
-  return new Intl.NumberFormat('es-ES', { style: 'currency', currency: 'EUR', maximumFractionDigits: 0 }).format(Number(n || 0));
+  return formatCurrencyShort(Number(n || 0));
 }
 function fmtNum(n) { return new Intl.NumberFormat('es-ES').format(Number(n || 0)); }
 function fmtPct(n) { return `${(Number(n) || 0).toFixed(2)}%`; }

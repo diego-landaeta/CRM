@@ -17,10 +17,11 @@ import {
 } from 'recharts';
 import { buttonVariants } from '@/shared/components/ui/button';
 
+import { formatCurrencyShort } from '@/shared/lib/format';
 type Numeric = number | null | undefined;
 
 function fmtMoney(n: Numeric): string {
-  return new Intl.NumberFormat('es-ES', { style: 'currency', currency: 'EUR', maximumFractionDigits: 0 }).format(Number(n || 0));
+  return formatCurrencyShort(Number(n || 0));
 }
 function fmtMoney2(n: Numeric): string {
   return new Intl.NumberFormat('es-ES', { style: 'currency', currency: 'EUR', maximumFractionDigits: 2 }).format(Number(n || 0));

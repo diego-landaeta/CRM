@@ -20,8 +20,9 @@ import PageHeader from '@/shared/components/ui/PageHeader';
 import EmptyState from '@/shared/components/ui/EmptyState';
 import { toast } from '@/shared/hooks/useToast';
 
+import { formatCurrency } from '@/shared/lib/format';
 const euros = (n: unknown) =>
-  new Intl.NumberFormat('es-ES', { style: 'currency', currency: 'EUR' }).format(Number(n || 0));
+  formatCurrency(Number(n || 0));
 
 const fecha = (d: unknown) =>
   d ? new Date(String(d)).toLocaleDateString('es-ES', { day: '2-digit', month: 'short', year: 'numeric' }) : '—';

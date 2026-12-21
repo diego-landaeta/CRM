@@ -32,12 +32,10 @@ import { ponerAmbito } from '@/shared/lib/ambitoInforme';
 import RankingGestoras from './RankingGestoras';
 import { hoyEnMadrid } from '@/shared/lib/fechas';
 
+import { formatCurrency } from '@/shared/lib/format';
 function fmtMoney(n) {
   // Con decimales: sin ellos los importes no cuadraban con las facturas.
-  return new Intl.NumberFormat('es-ES', {
-    style: 'currency', currency: 'EUR',
-    minimumFractionDigits: 2, maximumFractionDigits: 2,
-  }).format(Number(n || 0));
+  return formatCurrency(Number(n || 0));
 }
 function nombreMes(mes) {
   const [a, m] = String(mes).split('-');

@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { Users, PencilSimple, X, Check } from '@phosphor-icons/react';
 import client from '@/shared/api/client';
 import { toast } from '@/shared/hooks/useToast';
-import { formatDate } from '@/shared/lib/format';
+import { formatDate, formatCurrency } from '@/shared/lib/format';
 
 interface GestorRow {
   user_id: number;
@@ -41,7 +41,7 @@ interface Props {
 }
 
 function fmt(n: number) {
-  return new Intl.NumberFormat('es-ES', { style: 'currency', currency: 'EUR', minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(n || 0);
+  return formatCurrency(n || 0);
 }
 
 /**

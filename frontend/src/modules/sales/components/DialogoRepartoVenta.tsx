@@ -5,6 +5,7 @@ import { inputClass } from '@/shared/lib/ui';
 import { toast } from '@/shared/hooks/useToast';
 import { useModalAccesible } from '@/shared/hooks/useDialogA11y';
 
+import { formatCurrency } from '@/shared/lib/format';
 /**
  * El diálogo de repartir una venta entre gestoras.
  *
@@ -39,7 +40,7 @@ export interface Reparto {
 interface Fila { user_id: number | ''; porcentaje: string }
 
 export function eur(n: number) {
-  return new Intl.NumberFormat('es-ES', { style: 'currency', currency: 'EUR' }).format(n || 0);
+  return formatCurrency(n || 0);
 }
 
 export default function DialogoRepartoVenta({

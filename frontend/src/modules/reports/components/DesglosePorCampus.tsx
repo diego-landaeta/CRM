@@ -16,6 +16,7 @@ import { Buildings, Warning } from '@phosphor-icons/react';
 import client from '@/shared/api/client';
 import { cn } from '@/shared/lib/utils';
 
+import { formatCurrencyShort } from '@/shared/lib/format';
 /**
  * De dónde salen las cifras de una sociedad, campus a campus.
  *
@@ -47,7 +48,7 @@ interface Fila {
 }
 
 const euros = (n: number) =>
-  new Intl.NumberFormat('es-ES', { style: 'currency', currency: 'EUR', maximumFractionDigits: 0 }).format(n || 0);
+  formatCurrencyShort(n || 0);
 
 export default function DesglosePorCampus({
   campus,

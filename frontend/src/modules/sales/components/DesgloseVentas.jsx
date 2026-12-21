@@ -3,6 +3,7 @@ import { PieChart, Pie, Cell, ResponsiveContainer, Tooltip } from 'recharts';
 import { ChartPieSlice } from '@phosphor-icons/react';
 import client from '@/shared/api/client';
 
+import { formatCurrencyShort } from '@/shared/lib/format';
 // De qué se compone lo vendido, en dos repartos: qué se vende (máster, curso,
 // diplomado, servicio) y de dónde viene el dinero (matrícula o cuota del plan).
 //
@@ -22,9 +23,7 @@ function usaTemaOscuro() {
   return window.matchMedia?.('(prefers-color-scheme: dark)').matches ?? false;
 }
 
-const eur = (n) => new Intl.NumberFormat('es-ES', {
-  style: 'currency', currency: 'EUR', maximumFractionDigits: 0,
-}).format(Number(n) || 0);
+const eur = (n) => formatCurrencyShort(Number(n) || 0);
 
 function Aviso({ activo, payload, total }) {
   if (!activo || !payload?.length) return null;

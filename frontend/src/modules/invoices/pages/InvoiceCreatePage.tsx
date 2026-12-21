@@ -25,6 +25,7 @@ import usePermission from '@/shared/hooks/usePermission';
 import { paisDelCliente } from '../lib/paisDelCliente';
 import { errorNifEscrito, limpiarNif } from '@/shared/lib/nifCliente';
 
+import { formatCurrency } from '@/shared/lib/format';
 type Tipo = 'persona' | 'empresa' | 'contado';
 interface LeadHit { id: number; nombre: string; email?: string | null; telefono?: string | null }
 
@@ -783,7 +784,7 @@ export default function InvoiceCreatePage() {
                   { value: null, label: 'Elige la factura…' },
                   ...rectList.map((i) => ({
                     value: i.id,
-                    label: `${i.codigo} · ${i.cliente_nombre} · ${new Intl.NumberFormat('es-ES', { style: 'currency', currency: 'EUR' }).format(Number(i.total))}`,
+                    label: `${i.codigo} · ${i.cliente_nombre} · ${formatCurrency(Number(i.total))}`,
                   })),
                 ]}
               />
@@ -792,7 +793,7 @@ export default function InvoiceCreatePage() {
           </div>
           {rectOrig && (
             <div className="text-xs rounded-md border border-border bg-muted/30 px-3 py-2">
-              Rectificando <strong>{rectOrig.codigo}</strong> — {rectOrig.cliente_nombre} · total {new Intl.NumberFormat('es-ES', { style: 'currency', currency: 'EUR' }).format(Number(rectOrig.total))}
+              Rectificando <strong>{rectOrig.codigo}</strong> — {rectOrig.cliente_nombre} · total {formatCurrency(Number(rectOrig.total))}
             </div>
           )}
           <FilaCampos>

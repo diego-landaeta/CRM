@@ -17,6 +17,7 @@ import PreviewFilterBar, { PreviewMetricsRow } from '../components/PreviewFilter
 import { cn } from '@/shared/lib/utils';
 import { buttonVariants } from '@/shared/components/ui/button';
 
+import { formatCurrencyShort } from '@/shared/lib/format';
 const SORT_OPTIONS = [
   { value: 'priority', label: 'Prioridad' },
   { value: 'recent', label: 'Mas reciente' },
@@ -144,11 +145,7 @@ const AREA_CONFIG = {
 function money(value) {
   if (typeof value !== 'number') return value || '-';
   if (value > 1000) {
-    return new Intl.NumberFormat('es-ES', {
-      style: 'currency',
-      currency: 'EUR',
-      maximumFractionDigits: 0,
-    }).format(value);
+    return formatCurrencyShort(value);
   }
   return value.toLocaleString('es-ES');
 }

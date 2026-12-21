@@ -5,6 +5,7 @@ import {
   CreditCard, ArrowCounterClockwise, MagnifyingGlass, Receipt, TrendUp, X, CaretLeft, CaretRight,
 } from '@phosphor-icons/react';
 
+import { formatCurrency } from '@/shared/lib/format';
 /*
   LOS COBROS DE UN PROYECTO IA, ORDENADOS (#44).
 
@@ -35,7 +36,7 @@ const PLANES = [
   { id: 'anual', etiqueta: 'Anual' },
 ] as const;
 
-const eur = (n: number) => new Intl.NumberFormat('es-ES', { style: 'currency', currency: 'EUR' }).format(n || 0);
+const eur = (n: number) => formatCurrency(n || 0);
 const dia = (iso: string) => new Date(iso + 'T00:00:00').toLocaleDateString('es-ES', { day: '2-digit', month: 'short', year: 'numeric' });
 const iso = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 

@@ -3,6 +3,7 @@ import { Trophy } from '@phosphor-icons/react';
 import client from '@/shared/api/client';
 import { nombreDelRango } from '@/shared/lib/rangosDeFecha';
 
+import { formatCurrency } from '@/shared/lib/format';
 interface Row {
   product_id: number | null;
   producto: string;
@@ -32,7 +33,7 @@ interface Props {
 }
 
 function fmt(n: number) {
-  return new Intl.NumberFormat('es-ES', { style: 'currency', currency: 'EUR', minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(n || 0);
+  return formatCurrency(n || 0);
 }
 
 interface SinAsignar { ventas: number; facturado: number; cobrado?: number }

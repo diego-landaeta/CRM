@@ -16,6 +16,7 @@ import DatePickerInput from './DatePickerInput';
 import { hoyEnMadrid } from '@/shared/lib/fechas';
 import { buttonVariants } from '@/shared/components/ui/button';
 
+import { formatCurrency } from '@/shared/lib/format';
 const inp = 'w-full h-9 px-3 rounded-md border border-border bg-muted/50 text-sm outline-none focus:border-primary focus:ring-2 focus:ring-primary/10 transition-all';
 
 interface InvoiceLine {
@@ -51,7 +52,7 @@ interface InvoiceFormProps {
 const todayLocal = (): string => hoyEnMadrid();
 
 const fmtMoney = (n: number): string =>
-  new Intl.NumberFormat('es-ES', { style: 'currency', currency: 'EUR', minimumFractionDigits: 2 }).format(n);
+  formatCurrency(n);
 
 export default function InvoiceForm({ onGenerated, initialValues }: InvoiceFormProps) {
   const { activeProject } = useProjectContext();

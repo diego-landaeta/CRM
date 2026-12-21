@@ -20,7 +20,7 @@ import {
   DownloadSimple, MagnifyingGlass,
 } from '@phosphor-icons/react';
 import { toast } from '@/shared/hooks/useToast';
-import { formatDate } from '@/shared/lib/format';
+import { formatDate, formatCurrency } from '@/shared/lib/format';
 import { lista } from '@/shared/lib/lista';
 import { ambitoComoObjeto, TODOS_LOS_PROYECTOS } from '@/shared/lib/ambitoInforme';
 import { ATAJOS, atajoDe } from '@/shared/lib/rangosDeFecha';
@@ -117,7 +117,7 @@ function downloadBlob(content: string, filename: string, mime = 'text/csv;charse
 }
 
 function fmt(n: number | string) {
-  return new Intl.NumberFormat('es-ES', { style: 'currency', currency: 'EUR' }).format(Number(n || 0));
+  return formatCurrency(Number(n || 0));
 }
 
 function abrirComprobante(url: string) {

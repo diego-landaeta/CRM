@@ -15,7 +15,7 @@ import AvisoHuecosFacturas from '../components/AvisoHuecosFacturas';
 import { Pantalla } from '@/shared/components/ui/Seccion';
 import { FranjaCifras, CifraFranja } from '@/shared/components/ui/FranjaCifras';
 import client from '@/shared/api/client';
-import { formatDateNumeric } from '@/shared/lib/format';
+import { formatDateNumeric, formatCurrency } from '@/shared/lib/format';
 import { fmtMoneda } from '../currencies';
 import { invoicesApi, invoiceFaltantes, esFacturaEmitida, faltaNifCliente, AVISO_FALTAN_DATOS_FISCALES } from '../api/invoices.api';
 import type { Invoice, Issuer, VentaSinFactura } from '../api/invoices.api';
@@ -50,7 +50,7 @@ function sinDatosParaSalir(inv: Invoice) {
     && (faltaNifCliente(inv) || (nifEstrictoPara(inv) && invoiceFaltantes(inv).length > 0));
 }
 
-const fmt = (n: number) => new Intl.NumberFormat('es-ES', { style: 'currency', currency: 'EUR' }).format(Number(n || 0));
+const fmt = (n: number) => formatCurrency(Number(n || 0));
 // Usa el formateador compartido: parsea 'YYYY-MM-DD' como fecha LOCAL. Con
 // new Date(s) las fechas puras se leen como UTC y en husos negativos
 // (America/Caracas, Bogota…) se pintaban un dia antes.

@@ -4,6 +4,7 @@ import client from '@/shared/api/client';
 import { useProjectContext } from '@/contexts/ProjectContext';
 import { etiquetaProducto } from '@/shared/lib/etiquetas';
 
+import { formatCurrency } from '@/shared/lib/format';
 interface Row {
   product_id: number | null;
   producto: string;
@@ -47,7 +48,7 @@ interface Props {
 type Period = 'hoy' | 'semana' | 'mes' | 'custom';
 
 function fmt(n: number) {
-  return new Intl.NumberFormat('es-ES', { style: 'currency', currency: 'EUR', minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(n || 0);
+  return formatCurrency(n || 0);
 }
 
 // Fecha local en YYYY-MM-DD (sin usar toISOString para no desfasar por zona horaria).

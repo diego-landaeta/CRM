@@ -2,6 +2,7 @@ import { useId, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { ArrowRight, CheckCircle } from '@phosphor-icons/react';
 
+import { formatCurrencyShort } from '@/shared/lib/format';
 /**
  * «Tu día de hoy» del Dashboard (sacado de DashboardPage en CRM#1422, tanda 9c).
  *
@@ -63,7 +64,7 @@ export default function TuDiaDeHoy({ today, onAbrirLead }) {
         <button onClick={() => navigate('/finanzas/ingresos')}
           className="bg-card rounded-md p-3 border border-border text-left hover:border-success/40 hover:bg-success-soft/30 transition-colors">
           <p className="text-xs font-medium text-muted-foreground">Ingresos hoy</p>
-          <p className="text-2xl font-semibold tabular-nums text-success">{new Intl.NumberFormat('es-ES', { style: 'currency', currency: 'EUR', maximumFractionDigits: 0 }).format(today.ingresos_hoy || 0)}</p>
+          <p className="text-2xl font-semibold tabular-nums text-success">{formatCurrencyShort(today.ingresos_hoy || 0)}</p>
           <p className="text-[10px] text-muted-foreground">cobrado hoy</p>
         </button>
       </div>

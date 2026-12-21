@@ -5,7 +5,8 @@ import { invoicesApi } from '../api/invoices.api';
 import type { Invoice, LeadConversion } from '../api/invoices.api';
 import { toast } from '@/shared/hooks/useToast';
 
-const fmt = (n: number | string | null) => new Intl.NumberFormat('es-ES', { style: 'currency', currency: 'EUR' }).format(Number(n || 0));
+import { formatCurrency } from '@/shared/lib/format';
+const fmt = (n: number | string | null) => formatCurrency(Number(n || 0));
 
 // Opción B: asociar una factura YA existente a una venta (conversión) del cliente.
 // Útil cuando el admin (Adriana) crea una factura suelta y luego la vincula a la venta.
