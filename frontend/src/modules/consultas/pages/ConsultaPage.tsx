@@ -131,7 +131,7 @@ const Seccion = ({ titulo, extra, abierta = false, children }: { titulo: string;
   <details open={abierta} className="group/seccion border-b border-border last:border-b-0">
     <summary className="flex cursor-pointer list-none items-center gap-2 px-4 py-3 hover:bg-muted/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring [&::-webkit-details-marker]:hidden">
       <CaretRight size={11} weight="bold" aria-hidden className="shrink-0 text-muted-foreground transition-transform group-open/seccion:rotate-90" />
-      <h3 className="flex-1 text-tabla uppercase text-muted-foreground">{titulo}</h3>
+      <h3 className="flex-1 text-xs font-medium text-muted-foreground">{titulo}</h3>
       {extra}
     </summary>
     <div className="px-4 pb-4">{children}</div>
@@ -649,7 +649,7 @@ export default function ConsultaPage() {
     return (
       <div className="mx-auto max-w-xl space-y-3 py-6">
         <Link to="/consultas" className="inline-flex items-center gap-1 text-normal font-medium text-primary hover:underline"><ArrowLeft size={14} aria-hidden /> Consultas</Link>
-        <div role="alert" className="rounded-lg border border-destructive/30 bg-destructive-soft dark:bg-destructive/15 p-4">
+        <div role="alert" className="rounded-md bg-destructive-soft dark:bg-destructive/15 p-4">
           <p className="text-normal font-semibold text-foreground">No se ha podido abrir la consulta</p>
           <p className="mt-1 text-secundario text-muted-foreground">{error}</p>
         </div>
@@ -678,8 +678,8 @@ export default function ConsultaPage() {
   // Alto fijo a la pantalla también en el móvil: se desplazan los mensajes, no la página,
   // y la caja de respuesta queda siempre abajo, a la vista.
   return (
-    <div className="-mx-4 -mb-4 flex h-[calc(100dvh-5rem)] min-h-[26rem] flex-col sm:mx-0 sm:mb-0 sm:h-[calc(100dvh-6rem)] lg:h-[calc(100dvh-7.5rem)]">
-      <div className="grid min-h-0 flex-1 grid-cols-1 overflow-hidden border-y border-border bg-card sm:rounded-lg sm:border lg:grid-cols-[18rem_minmax(0,1fr)] xl:grid-cols-[18rem_minmax(0,1fr)_20rem]">
+    <div className="-mx-4 -mb-4 -mt-4 flex h-[calc(100dvh-4rem)] min-h-[26rem] flex-col sm:h-[calc(100dvh-5rem)] lg:-mx-6 lg:-mb-6 lg:-mt-5 lg:h-[calc(100dvh-6.25rem)]">
+      <div className="grid min-h-0 flex-1 grid-cols-1 overflow-hidden border-b border-border bg-card lg:grid-cols-[18rem_minmax(0,1fr)] xl:grid-cols-[18rem_minmax(0,1fr)_20rem]">
         <Bandeja actual={consultaId} puedes={c?.puedes || 'tutor'} plazoHoras={c?.plazoHoras ?? 24} version={`${c?.estado}-${cuantos}`} />
 
         <section aria-label={c ? `Conversación con ${c.alumno_nombre || 'el alumno'}` : 'Conversación'} className="flex min-h-0 min-w-0 flex-col">
@@ -779,7 +779,7 @@ export default function ConsultaPage() {
                         {nuevoDia && (
                           <div className="my-4 flex w-full items-center gap-3" role="separator" aria-label={etiquetaDia(m.escrito_at)}>
                             <span className="h-px flex-1 bg-border" />
-                            <span className="text-tabla uppercase text-muted-foreground">{etiquetaDia(m.escrito_at)}</span>
+                            <span className="text-xs font-medium text-muted-foreground">{etiquetaDia(m.escrito_at)}</span>
                             <span className="h-px flex-1 bg-border" />
                           </div>
                         )}
