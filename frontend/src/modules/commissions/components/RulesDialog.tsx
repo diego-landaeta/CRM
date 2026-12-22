@@ -209,7 +209,7 @@ export default function RulesDialog({ onClose, onSaved }: Props) {
                 />
                 <div className="flex gap-1">
                   <input type="number" min="0" max="100" step="0.01" placeholder="%" aria-label="Porcentaje de la regla nueva" value={newRule.pct} onChange={e => setNewRule({ ...newRule, pct: e.target.value })} className={inputClass + ' flex-1'} required />
-                  <button type="submit" aria-label="Añadir regla" disabled={guardando} aria-busy={guardando} className={buttonVariants({ className: 'disabled:cursor-wait' })}>
+                  <button type="submit" aria-label="Añadir regla" disabled={guardando} aria-busy={guardando} className={buttonVariants({ className: 'disabled:opacity-60 disabled:cursor-wait' })}>
                     <Plus size={12} weight="bold" />
                   </button>
                 </div>
