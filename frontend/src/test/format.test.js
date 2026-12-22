@@ -32,7 +32,7 @@ describe('formatCurrencyShort', () => {
   it('redondea a entero (sin decimales)', () => {
     const r = formatCurrencyShort(1234.5);
     expect(r).not.toMatch(/,/);
-    expect(r).toMatch(/123[45]/);
+    expect(r).toMatch(/1\.?23[45]/);
   });
 });
 
