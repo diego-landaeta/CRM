@@ -19,6 +19,11 @@ vi.mock('@/shared/hooks/usePermission', () => ({ default: () => ({
   tieneRol: (...r) => r.some((x) => roles.value.includes(x)),
 }) }));
 vi.mock('@/shared/api/client', () => ({ default: { get, post: vi.fn(), patch: vi.fn() }, API_BASE_URL: '/crm/api' }));
+// #1278: ya no es una constante suelta, es un hook que lee /auth/me (useAuth).
+// En producción está apagado hasta aprobarse; aquí, como en pruebas, true.
+// Este archivo importa AppLayout (Sidebar), que también lee el valor al
+// compilar: hace falta mockear los dos nombres.
+vi.mock('@/shared/lib/certifexPanel', () => ({ useCertifexPanel: () => true, CERTIFEX_PANEL_AL_COMPILAR: true }));
 
 import MatriculasPage from '@/modules/matriculas/pages/MatriculasPage';
 
