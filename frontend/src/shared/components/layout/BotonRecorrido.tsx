@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { useLocation } from 'react-router-dom';
 import { Compass, CaretDown } from '@phosphor-icons/react';
 import { useAuth } from '@/contexts/AuthContext';
+import { useCertifexPanel } from '@/shared/lib/certifexPanel';
 import { useProjectContext } from '@/contexts/ProjectContext';
 import usePermission from '@/shared/hooks/usePermission';
 import { rolesDe } from '@/shared/lib/roles';
@@ -12,7 +13,7 @@ import { recorridosDeLaRuta } from '@/shared/lib/recorridosPorRuta';
 import { abrirRecorrido, useRecorridosApuntados } from '@/shared/lib/lanzadorRecorridos';
 import { NOMBRE_DEL_ROL, pasosDelRecorridoGeneral, type BloqueVisible } from '@/shared/lib/recorridoGeneral';
 import {
-  NAV_SECTIONS, anclaDelBloque, canSeeItem, entradasDeSeccion, esSoloColaboraciones,
+  NAV_SECTIONS, construirNavSections, anclaDelBloque, canSeeItem, entradasDeSeccion, esSoloColaboraciones,
 } from './Sidebar';
 
 /*
@@ -41,12 +42,15 @@ interface Opcion { clave: string; titulo: string; abrir: () => void }
 type Usuario = { id?: number | string; nombre?: string | null; name?: string | null; role?: string | null; roles_extra?: string[] | null } | null;
 
 /** Los bloques del menú tal como los ve esa persona: el MISMO filtro que el menú lateral. */
-export function bloquesQueVe(user: Usuario, can: (p: string) => boolean, proyecto: { type?: string; modules?: unknown } | null, escondidas?: string[]): BloqueVisible[] {
+export function bloquesQueVe(
+  user: Usuario, can: (p: string) => boolean, proyecto: { type?: string; modules?: unknown } | null,
+  escondidas?: string[], navSections: unknown[] = NAV_SECTIONS
+): BloqueVisible[] {
   const projectType = tipoDelMenu(proyecto?.type);
   const soloColab = esSoloColaboraciones(user);
   const modules = proyecto?.modules;
   const roles = rolesDe(user);
-  return (NAV_SECTIONS as Array<{ label: string; salvoTipo?: string[] }>)
+  return (navSections as Array<{ label: string; salvoTipo?: string[] }>)
     .filter((s) => !(Array.isArray(s.salvoTipo) && projectType && s.salvoTipo.includes(projectType)))
     .map((s) => {
       // Lo quitado en «Mi vista» tampoco se señala (#1420): no está en el menú.
@@ -67,6 +71,7 @@ export default function BotonRecorrido({ className }: { className?: string }) {
   const { pathname } = useLocation();
   const { user, view } = useAuth() as { user: Usuario; view?: { rutas_escondidas?: string[] } | null };
   const { can } = usePermission();
+  const certifexPanel = useCertifexPanel();
   const { activeProject } = useProjectContext() as { activeProject: { type?: string; modules?: unknown } | null };
   const apuntados = useRecorridosApuntados();
   const [abierto, setAbierto] = useState(false);
@@ -97,7 +102,7 @@ export default function BotonRecorrido({ className }: { className?: string }) {
   function lanzarGeneral() {
     const pasos = pasosDelRecorridoGeneral({
       roles,
-      bloques: bloquesQueVe(user, can, activeProject, view?.rutas_escondidas),
+      bloques: bloquesQueVe(user, can, activeProject, view?.rutas_escondidas, construirNavSections(certifexPanel)),
       nombre: user?.nombre || user?.name || null,
     });
     const abrir = () => abrirRecorrido({ titulo: 'Recorrido general', pasos, clave: `recorrido-general-u${user?.id ?? ''}` });
