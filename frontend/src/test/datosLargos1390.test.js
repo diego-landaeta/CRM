@@ -11,7 +11,7 @@ const leer = (f) => fs.readFileSync(path.join(__dirname, '..', f), 'utf8');
 describe('los datos largos se leen enteros en el móvil (#1413)', () => {
   it('Comisiones: el nombre de la tarjeta parte en vez de cortarse', () => {
     const src = leer('modules/commissions/pages/CommissionsPage.tsx');
-    expect(src).toMatch(/className="font-semibold break-words">\{r\.lead_nombre\}/);
+    expect(src).toMatch(/className="font-(semibold|medium) break-words">\{r\.lead_nombre\}/);
     expect(src).not.toMatch(/truncate">\{r\.(lead_nombre|product_nombre)/);
   });
   it('Comisiones: los botones de la cabecera bajan de línea', () => {

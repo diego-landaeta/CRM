@@ -6,7 +6,7 @@
 // en «Cierre no disponible».
 import { lazy, Suspense, useEffect, useMemo, useState } from 'react';
 import {
-  CurrencyEur, CheckCircle, Clock, X, Gear, Users, DownloadSimple, CalendarBlank, Check, ArrowRight, WarningCircle,
+  CurrencyEur, CheckCircle, Clock, X, Gear, DownloadSimple, CalendarBlank, Check, ArrowRight, WarningCircle,
 } from '@phosphor-icons/react';
 import { commissionsApi, type CommissionStats } from '../api/commissions.api';
 import { monthLabel, rangoDelMes, getCommissionExportColumns, type CommissionRow } from '../lib/period';
@@ -14,6 +14,7 @@ import { useAuth } from '@/contexts/AuthContext';
 import { useProjectContext } from '@/contexts/ProjectContext';
 import client from '@/shared/api/client';
 import PageHeader from '@/shared/components/ui/PageHeader';
+import { Pantalla } from '@/shared/components/ui/Seccion';
 import EmptyState from '@/shared/components/ui/EmptyState';
 import SkeletonTable from '@/shared/components/ui/SkeletonTable';
 import Select from '@/shared/components/ui/Select';
@@ -161,7 +162,7 @@ export default function CommissionsPage() {
   return (
     /* Margen de scroll en lo que señala el recorrido: la barra fija de arriba no
        tapa el principio al subir hasta ello. */
-    <div className="space-y-5 pb-8 [&_[data-recorrido]]:scroll-mt-40 max-sm:[&_[data-recorrido]]:scroll-mt-64">
+    <Pantalla className="max-sm:[&_[data-recorrido]]:scroll-mt-64">
       <PageHeader
         title={isAdmin ? 'Comisiones' : 'Mis comisiones'}
         subtitle={isAdmin
@@ -174,9 +175,9 @@ export default function CommissionsPage() {
               type="button"
               onClick={() => (filas.length ? setExportar(true) : toast({ title: 'No hay comisiones que exportar en este periodo' }))}
               title="Exportar (Excel, CSV o JSON)"
-              className="inline-flex items-center gap-1.5 h-9 px-3 rounded-md border border-border bg-card text-sm font-medium hover:bg-muted whitespace-nowrap"
+              className="inline-flex items-center gap-1.5 h-8 px-2.5 rounded-[7px] text-[13px] font-medium text-muted-foreground hover:bg-muted hover:text-foreground whitespace-nowrap"
             >
-              <DownloadSimple size={14} weight="bold" /> Exportar
+              <DownloadSimple size={14} /> Exportar
             </button>
             {isAdmin && can('commissions.reglas') && (
               <button
@@ -184,7 +185,7 @@ export default function CommissionsPage() {
                 onClick={() => setReglasAbiertas(true)}
                 className={buttonVariants()}
               >
-                <Gear size={14} weight="bold" /> Reglas
+                <Gear size={14} /> Reglas
               </button>
             )}
           </div>
@@ -192,7 +193,7 @@ export default function CommissionsPage() {
       />
 
       {/* El periodo: un mes o todo el histórico. */}
-      <div data-recorrido="comisiones-periodo" className="flex items-center gap-2 flex-wrap">
+      <div data-recorrido="comisiones-periodo" className="flex items-center gap-2 flex-wrap border-b border-border bg-card px-4 py-2.5 lg:px-6">
         <CalendarBlank size={16} className="text-muted-foreground flex-shrink-0" />
         {(['mes', 'todo'] as const).map((p) => (
           <button
@@ -200,7 +201,7 @@ export default function CommissionsPage() {
             type="button"
             onClick={() => setPeriodo(p)}
             aria-pressed={periodo === p}
-            className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors ${periodo === p ? 'bg-primary text-primary-foreground' : 'bg-muted hover:bg-muted/80'}`}
+            className={`h-7 px-2.5 rounded-[7px] text-xs font-medium transition-colors ${periodo === p ? 'bg-muted text-foreground' : 'text-muted-foreground hover:bg-muted/60 hover:text-foreground'}`}
           >
             {p === 'mes' ? 'Un mes' : 'Todo el histórico'}
           </button>
@@ -236,10 +237,10 @@ export default function CommissionsPage() {
         <Tarjeta label="Importe medio" value={stats ? fmt(cantidad > 0 ? Number(stats.total || 0) / cantidad : 0) : '—'} hint="Por comisión" />
       </FranjaCifras>
 
-      <div className="border-y border-border">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-4 border-b border-border">
+      <div className="border-b border-border bg-card">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 px-4 pt-5 pb-3 lg:px-6">
           <div>
-            <h3 className="font-semibold tracking-tight">Comisiones del periodo</h3>
+            <h3 className="text-sm font-semibold">Comisiones del periodo</h3>
             <p className="text-xs text-muted-foreground mt-0.5">De la venta más reciente a la más antigua.</p>
           </div>
           <div data-recorrido="comisiones-estado" className="flex items-center gap-1.5 text-xs flex-wrap">
@@ -249,7 +250,7 @@ export default function CommissionsPage() {
                 type="button"
                 onClick={() => setEstado(v)}
                 aria-pressed={estado === v}
-                className={`px-2.5 py-1.5 rounded-lg inline-flex items-center gap-1 font-semibold transition-colors ${estado === v ? 'bg-primary text-primary-foreground' : 'text-muted-foreground hover:bg-muted hover:text-foreground'}`}
+                className={`h-7 px-2.5 rounded-[7px] inline-flex items-center gap-1 font-medium transition-colors ${estado === v ? 'bg-muted text-foreground' : 'text-muted-foreground hover:bg-muted/60 hover:text-foreground'}`}
               >
                 {Icono && <Icono size={12} />} {label}
               </button>
@@ -267,14 +268,14 @@ export default function CommissionsPage() {
         </div>
 
         {puedePagar && selected.size > 0 && (
-          <div className="px-4 py-2 border-b border-border bg-primary/5 flex items-center justify-between gap-2 flex-wrap">
-            <span className="text-xs font-semibold text-primary">
+          <div className="px-4 py-2 border-y border-border bg-primary/5 flex items-center justify-between gap-2 flex-wrap lg:px-6">
+            <span className="text-xs font-medium text-primary">
               {selected.size === 1 ? '1 seleccionada para pagar' : `${selected.size} seleccionadas para pagar`}
             </span>
             <div className="flex items-center gap-2">
               <button type="button" onClick={() => setSelected(new Set())} className="text-xs text-muted-foreground hover:text-foreground underline">Quitar la selección</button>
-              <button type="button" onClick={() => setPagarVarias(true)} className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md bg-success text-success-foreground text-xs font-semibold hover:bg-success/90">
-                <CheckCircle size={12} weight="bold" /> Marcarlas como pagadas
+              <button type="button" onClick={() => setPagarVarias(true)} className="inline-flex items-center gap-1.5 h-7 px-2.5 rounded-[7px] bg-primary text-primary-foreground text-xs font-medium hover:bg-primary/90">
+                <CheckCircle size={12} /> Marcarlas como pagadas
               </button>
             </div>
           </div>
@@ -287,7 +288,7 @@ export default function CommissionsPage() {
             icon={WarningCircle}
             title="No se han podido cargar las comisiones"
             description="No es que no haya: el servidor no ha respondido. Vuelve a intentarlo."
-            action={<button type="button" onClick={() => load()} className="inline-flex items-center h-9 px-4 rounded-md border border-border bg-card text-sm font-semibold hover:bg-muted">Reintentar</button>}
+            action={<button type="button" onClick={() => load()} className="inline-flex items-center h-9 px-3 rounded-[7px] text-sm font-medium text-primary hover:bg-muted">Reintentar</button>}
           />
         ) : filas.length === 0 ? (
           <EmptyState
@@ -298,9 +299,9 @@ export default function CommissionsPage() {
         ) : (
           /* La tabla (PC) y las tarjetas (móvil) juntas: lo que señala el recorrido. */
           <div data-recorrido="comisiones-lista">
-            <div className="relative hidden md:block overflow-x-auto">
+            <div className="relative hidden md:block overflow-x-auto border-t border-border [&_td:first-child]:pl-4 [&_th:first-child]:pl-4 lg:[&_td:first-child]:pl-6 lg:[&_th:first-child]:pl-6 [&_td:last-child]:pr-4 [&_th:last-child]:pr-4 lg:[&_td:last-child]:pr-6 lg:[&_th:last-child]:pr-6">
               <table className="tabla-cifras w-full text-sm">
-                <thead className="bg-muted/40 text-[11px] text-muted-foreground">
+                <thead className="border-b border-border text-xs text-muted-foreground">
                   <tr>
                     {puedePagar && (
                       <th className="px-3 py-2.5 w-9">
@@ -310,13 +311,13 @@ export default function CommissionsPage() {
                         )}
                       </th>
                     )}
-                    <th className="text-left px-4 py-2.5 font-bold">Venta</th>
-                    <th className="text-left px-4 py-2.5 font-bold">{isAdmin ? 'Gestor y cliente' : 'Cliente'}</th>
-                    <th className="text-left px-4 py-2.5 font-bold">Producto</th>
-                    <th className="text-right px-4 py-2.5 font-bold">Base</th>
-                    <th className="text-right px-4 py-2.5 font-bold">%</th>
-                    <th className="text-right px-4 py-2.5 font-bold">Comisión</th>
-                    <th className="text-left px-4 py-2.5 font-bold">Estado</th>
+                    <th className="text-left px-4 py-2.5 font-medium">Venta</th>
+                    <th className="text-left px-4 py-2.5 font-medium">{isAdmin ? 'Gestor y cliente' : 'Cliente'}</th>
+                    <th className="text-left px-4 py-2.5 font-medium">Producto</th>
+                    <th className="text-right px-4 py-2.5 font-medium">Base</th>
+                    <th className="text-right px-4 py-2.5 font-medium">%</th>
+                    <th className="text-right px-4 py-2.5 font-medium">Comisión</th>
+                    <th className="text-left px-4 py-2.5 font-medium">Estado</th>
                     {puedePagar && <th className="px-4 py-2.5"><span className="sr-only">Acciones</span></th>}
                   </tr>
                 </thead>
@@ -333,7 +334,7 @@ export default function CommissionsPage() {
                       )}
                       <td className="px-4 py-3 text-muted-foreground whitespace-nowrap">{r.fecha_compra ? formatDate(r.fecha_compra) : '—'}</td>
                       <td className="px-4 py-3 min-w-0">
-                        <div className="font-semibold">{isAdmin ? r.user_nombre : r.lead_nombre}</div>
+                        <div className="font-medium">{isAdmin ? r.user_nombre : r.lead_nombre}</div>
                         {isAdmin && <div className="text-xs text-muted-foreground">{r.lead_nombre}</div>}
                       </td>
                       <td className="px-4 py-3 text-xs text-muted-foreground max-w-[220px] truncate" title={r.product_nombre || r.producto_contratado || ''}>
@@ -341,16 +342,16 @@ export default function CommissionsPage() {
                       </td>
                       <td className="px-4 py-3 text-right tabular-nums">{fmt(r.importe_base || 0)}</td>
                       <td className="px-4 py-3 text-right tabular-nums">{Number(r.pct || 0)} %</td>
-                      <td className="px-4 py-3 text-right tabular-nums font-bold">{fmt(r.importe_comision || 0)}</td>
+                      <td className="px-4 py-3 text-right tabular-nums font-semibold">{fmt(r.importe_comision || 0)}</td>
                       <td className="px-4 py-3">
-                        {r.estado && <span className={`whitespace-nowrap px-2 py-0.5 rounded-full text-[10px] font-semibold ${ESTADO_TONO[r.estado]}`}>{ESTADO_LABEL[r.estado]}</span>}
+                        {r.estado && <span className={`whitespace-nowrap px-2 py-0.5 rounded-full text-[11px] font-medium ${ESTADO_TONO[r.estado]}`}>{ESTADO_LABEL[r.estado]}</span>}
                         {r.fecha_pago && <p className="text-[10px] text-muted-foreground mt-0.5 whitespace-nowrap">{formatDate(r.fecha_pago)}</p>}
                       </td>
                       {puedePagar && (
                         <td className="px-4 py-3 text-right">
                           {sePuedePagar(r) && (
-                            <button type="button" onClick={() => setPagarUna(r)} className="inline-flex items-center gap-1 min-h-8 px-2 text-[11px] font-semibold text-primary hover:underline whitespace-nowrap">
-                              Pagar <ArrowRight size={10} weight="bold" />
+                            <button type="button" onClick={() => setPagarUna(r)} className="inline-flex items-center gap-1 min-h-8 px-2 text-[11px] font-medium text-primary hover:underline whitespace-nowrap">
+                              Pagar <ArrowRight size={10} />
                             </button>
                           )}
                         </td>
@@ -361,15 +362,15 @@ export default function CommissionsPage() {
               </table>
             </div>
 
-            <div className="md:hidden divide-y divide-border">
+            <div className="md:hidden divide-y divide-border border-t border-border">
               {filas.map((r) => (
-                <div key={r.id} className="p-4 space-y-2.5">
+                <div key={r.id} className="px-4 py-3 space-y-2.5">
                   <div className="flex items-start justify-between gap-3">
                     <div className="min-w-0">
-                      <div className="font-semibold break-words">{r.lead_nombre}</div>
+                      <div className="font-medium break-words">{r.lead_nombre}</div>
                       <div className="text-xs text-muted-foreground line-clamp-2 break-words" title={r.product_nombre || r.producto_contratado || undefined}>{r.product_nombre || r.producto_contratado || '—'}</div>
                     </div>
-                    {r.estado && <span className={`whitespace-nowrap px-2 py-0.5 rounded-full text-[10px] font-semibold flex-shrink-0 ${ESTADO_TONO[r.estado]}`}>{ESTADO_LABEL[r.estado]}</span>}
+                    {r.estado && <span className={`whitespace-nowrap px-2 py-0.5 rounded-full text-[11px] font-medium flex-shrink-0 ${ESTADO_TONO[r.estado]}`}>{ESTADO_LABEL[r.estado]}</span>}
                   </div>
                   <div className="grid grid-cols-[1fr_auto_1fr] gap-3 text-sm">
                     <div><div className="text-xs text-muted-foreground">Base</div><div className="tabular-nums">{fmt(r.importe_base || 0)}</div></div>
@@ -382,7 +383,7 @@ export default function CommissionsPage() {
                       {isAdmin && r.user_nombre && <span> · <span className="font-medium text-foreground">{r.user_nombre}</span></span>}
                     </div>
                     {puedePagar && sePuedePagar(r) && (
-                      <button type="button" onClick={() => setPagarUna(r)} className="inline-flex items-center min-h-8 px-2 text-[11px] font-semibold text-primary hover:underline flex-shrink-0">Pagar</button>
+                      <button type="button" onClick={() => setPagarUna(r)} className="inline-flex items-center min-h-8 px-2 text-[11px] font-medium text-primary hover:underline flex-shrink-0">Pagar</button>
                     )}
                   </div>
                 </div>
@@ -392,22 +393,22 @@ export default function CommissionsPage() {
         )}
       </div>
 
-      <section className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-        <div data-recorrido="comisiones-reglas" className="border-t border-border pt-5">
-          <h3 className="font-semibold tracking-tight mb-2 flex items-center gap-2">
-            <Users size={16} weight="duotone" className="text-primary" /> Reglas por gestor
+      <section className="grid grid-cols-1 border-b border-border bg-card lg:grid-cols-2">
+        <div data-recorrido="comisiones-reglas" className="border-b border-border px-4 py-5 lg:border-b-0 lg:border-r lg:px-6">
+          <h3 className="text-sm font-semibold mb-2">
+            Reglas por gestor
           </h3>
           <p className="text-xs text-muted-foreground mb-4">El porcentaje que cobra cada gestor, por producto o por todos. Sin regla, nada.</p>
           {isAdmin && can('commissions.reglas') ? (
-            <button type="button" onClick={() => setReglasAbiertas(true)} className="w-full inline-flex items-center justify-center gap-1.5 h-9 px-3 rounded-md bg-muted hover:bg-muted/70 text-sm font-medium">
-              <Gear size={13} weight="bold" /> Configurar reglas
+            <button type="button" onClick={() => setReglasAbiertas(true)} className="inline-flex items-center gap-1.5 h-8 px-2.5 rounded-[7px] text-[13px] font-medium text-primary hover:bg-muted">
+              <Gear size={13} /> Configurar reglas
             </button>
           ) : (
             <p className="text-xs text-muted-foreground italic">Las reglas las pone quien tiene el permiso de reglas de comisión.</p>
           )}
         </div>
-        <div className="rounded-2xl border border-primary/20 bg-gradient-to-br from-primary/5 via-card to-card p-5">
-          <h3 className="font-semibold tracking-tight mb-3">Cómo funciona</h3>
+        <div className="px-4 py-5 lg:px-6">
+          <h3 className="text-sm font-semibold mb-3">Cómo funciona</h3>
           <ol className="space-y-2.5 text-xs text-muted-foreground">
             {[
               <>Se pone una <strong className="text-foreground">regla</strong>: el gestor cobra un % por un producto (o por todos).</>,
@@ -415,7 +416,7 @@ export default function CommissionsPage() {
               <>A fin de mes, quien paga <strong className="text-foreground">marca como pagadas</strong> las que ha transferido.</>,
             ].map((texto, i) => (
               <li key={i} className="flex gap-2.5">
-                <span className="flex-shrink-0 w-5 h-5 rounded-full bg-primary text-primary-foreground text-[10px] font-bold flex items-center justify-center">{i + 1}</span>
+                <span className="flex-shrink-0 w-5 h-5 rounded-full bg-muted text-foreground text-[11px] font-medium flex items-center justify-center">{i + 1}</span>
                 <span>{texto}</span>
               </li>
             ))}
@@ -455,6 +456,6 @@ export default function CommissionsPage() {
           rows={filas}
         />
       </Suspense>
-    </div>
+    </Pantalla>
   );
 }
