@@ -642,7 +642,7 @@ function SaludCampus({ campus }: { campus: CampusCertifex[] | null }) {
   return (
     <div className="space-y-2">
       {mal.map((c) => (
-        <div key={c.codigo} role="status" className="flex items-start gap-2 rounded-lg border border-warning/40 bg-warning-soft px-4 py-2.5 text-sm text-warning-soft-foreground">
+        <div key={c.codigo} role="status" className="flex items-start gap-2 rounded-md bg-warning-soft px-4 py-2.5 text-sm text-warning-soft-foreground">
           <Warning size={16} weight="bold" className="mt-0.5 flex-none" />
           <span>
             El cron del campus <strong>{c.nombre || c.codigo}</strong>{' '}
@@ -1480,7 +1480,7 @@ export default function CertifexDiplomasPage({ soloLectura = false, soloEmitir =
 
       {/* Contadores: del campus elegido, o de todos. */}
       {errorResumen && (
-        <p role="alert" className="rounded-lg border border-warning/40 bg-warning-soft px-4 py-2.5 text-sm text-warning-soft-foreground">
+        <p role="alert" className="rounded-md bg-warning-soft px-4 py-2.5 text-sm text-warning-soft-foreground">
           No se pudieron cargar las cifras de arriba: {errorResumen.replace(/\.?$/, '.')} La lista de abajo sí está al día; «Actualizar» lo vuelve a intentar.
         </p>
       )}
@@ -1494,7 +1494,7 @@ export default function CertifexDiplomasPage({ soloLectura = false, soloEmitir =
       </div>
 
       {correoApagado && (
-        <div role="status" className="flex items-start gap-3 rounded-lg border border-warning/40 bg-warning-soft px-4 py-3 text-sm text-warning-soft-foreground">
+        <div role="status" className="flex items-start gap-3 rounded-md bg-warning-soft px-4 py-3 text-sm text-warning-soft-foreground">
           <Warning size={18} weight="bold" className="mt-0.5 flex-none" />
           <div className="flex-1">
             <p className="font-semibold">Aprobado, pero el correo está apagado en el servidor de Certifex</p>
@@ -1505,7 +1505,7 @@ export default function CertifexDiplomasPage({ soloLectura = false, soloEmitir =
       )}
 
       {fallos.length > 0 && (
-        <div role="alert" className="rounded-lg border border-destructive/30 bg-destructive-soft px-4 py-3 text-sm">
+        <div role="alert" className="rounded-md bg-destructive-soft px-4 py-3 text-sm">
           <div className="mb-1.5 flex items-center justify-between gap-2">
             <span className="font-medium text-destructive-soft-foreground">
               {cuantos(fallos)} {cuantos(fallos) === 1 ? 'no se ha podido completar' : 'no se han podido completar'}
@@ -1535,7 +1535,7 @@ export default function CertifexDiplomasPage({ soloLectura = false, soloEmitir =
       )}
 
       {notas.length > 0 && (
-        <div role="status" className="rounded-lg border border-warning/40 bg-warning-soft px-4 py-3 text-sm">
+        <div role="status" className="rounded-md bg-warning-soft px-4 py-3 text-sm">
           <div className="mb-1.5 flex items-center justify-between gap-2">
             <span className="font-medium text-warning-soft-foreground">
               {notas.length} {notas.length === 1 ? 'diploma emitido' : 'diplomas emitidos'} sin programa del CRM: llevan lo de Moodle
@@ -3320,7 +3320,7 @@ function VisorPdf({ d, version, alCerrar, alEnviar, sinImprenta = false }: {
             <div className="flex min-w-0 flex-1 items-start gap-2">
               <div className="min-w-0 flex-1">
                 <p className="text-xs text-muted-foreground">{d.centro} · <span className="break-all font-mono">{d.nexpediente}</span></p>
-                <h2 id="visor-titulo" className="break-words text-base font-bold leading-snug">{d.alumno}</h2>
+                <h2 id="visor-titulo" className="break-words text-base font-semibold leading-snug">{d.alumno}</h2>
                 <p className="break-words text-xs text-muted-foreground">{d.titulacion}</p>
               </div>
               <button type="button" onClick={alCerrar} aria-label="Cerrar" className="rounded-md p-1.5 text-muted-foreground hover:bg-muted hover:text-foreground sm:order-last"><X size={16} weight="bold" /></button>
