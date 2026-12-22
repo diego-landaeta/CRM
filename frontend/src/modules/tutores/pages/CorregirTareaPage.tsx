@@ -236,7 +236,7 @@ export default function CorregirTareaPage() {
 
   return (
     // De borde a borde (pasada 3): la mesa de corregir ocupa todo el contenido, sin caja.
-    <div className="-mx-4 -mt-4 flex min-h-[36rem] flex-col lg:-mx-6 lg:-mt-5 lg:h-[calc(100dvh-6.25rem)]">
+    <div className="-mx-4 -mt-4 flex min-h-[36rem] flex-col lg:-mx-6 lg:-mb-6 lg:-mt-6 lg:h-[calc(100dvh-66px)]">
       <div className="flex min-h-0 flex-1 flex-col overflow-hidden border-b border-border bg-card">
         {/* La tarea, a todo lo ancho */}
         <header className="flex h-14 shrink-0 items-center gap-3 border-b border-border px-4 lg:px-6">
