@@ -15,7 +15,7 @@ import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 const api = vi.hoisted(() => ({ get: vi.fn(), put: vi.fn(), post: vi.fn(), delete: vi.fn() }));
 vi.mock('@/shared/api/client', () => ({ default: api }));
 vi.mock('@/shared/hooks/useToast', () => ({ toast: vi.fn() }));
-vi.mock('@/shared/lib/certifexPanel', () => ({ CERTIFEX_PANEL: true }));
+vi.mock('@/shared/lib/certifexPanel', () => ({ useCertifexPanel: () => true }));
 const permisos = vi.hoisted(() => ({ mapa: {} }));
 vi.mock('@/shared/hooks/usePermission', () => ({ default: () => ({ can: (k) => permisos.mapa[k] === true }) }));
 
