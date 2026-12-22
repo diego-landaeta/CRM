@@ -3,6 +3,7 @@ import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { ArrowLeft, FloppyDisk, MagnifyingGlass, User, Buildings, Money } from '@phosphor-icons/react';
 import { useProjectContext } from '@/contexts/ProjectContext';
 import PageHeader from '@/shared/components/ui/PageHeader';
+import { Pantalla } from '@/shared/components/ui/Seccion';
 import client from '@/shared/api/client';
 import { CURRENCIES } from '../currencies';
 import { invoicesApi, NO_SE_CAMBIA_EMITIDA } from '../api/invoices.api';
@@ -598,17 +599,17 @@ export default function InvoiceCreatePage() {
   const fiscalMissing = fs && fs.missing.length ? fs.missing : null;
 
   return (
-    <div className="space-y-4 pb-8 max-w-4xl mx-auto">
+    <Pantalla>
       <PageHeader title={editId ? 'Editar factura' : esRect ? 'Nuevo abono' : esProforma ? 'Nuevo presupuesto' : 'Nueva factura'} subtitle={activeProject?.nombre || ''}
         actions={(
-          <Link to={`${invBase}/facturas`} className="inline-flex items-center gap-1.5 h-9 px-3 rounded-md border border-border bg-card text-sm font-semibold hover:bg-muted">
-            <ArrowLeft size={14} weight="bold" /> Volver
+          <Link to={`${invBase}/facturas`} className="inline-flex items-center gap-1.5 h-8 px-2.5 rounded-[7px] text-[13px] font-medium text-muted-foreground hover:bg-muted hover:text-foreground">
+            <ArrowLeft size={14} /> Volver
           </Link>
         )}
       />
 
       {editId && cargaEdit !== 'ok' && (
-        <div role={cargaEdit === 'cargando' ? 'status' : 'alert'} className="rounded-lg border border-border bg-card p-6 text-center text-sm">
+        <div role={cargaEdit === 'cargando' ? 'status' : 'alert'} className="border-b border-border bg-card px-4 py-8 text-center text-sm lg:px-6">
           {cargaEdit === 'cargando' && <p className="text-muted-foreground">Cargando la factura…</p>}
           {cargaEdit === 'no-existe' && (
             <>
@@ -632,7 +633,7 @@ export default function InvoiceCreatePage() {
 
       {(!editId || cargaEdit === 'ok') && (<>
       {editEmitida && (
-        <div role="alert" className="rounded-lg border border-warning/30 bg-warning-soft p-3 text-sm text-warning-soft-foreground">
+        <div role="alert" className="border-b border-border bg-warning-soft px-4 py-2.5 text-sm text-warning-soft-foreground lg:px-6">
           <b>Esta factura ya está emitida: no se puede cambiar.</b> Ni el importe, ni el número, ni el cliente,
           ni la fecha. Si hay que dejarla sin efecto, vuelve a Facturas y pulsa «Anular» indicando el motivo:
           queda apuntado quién y por qué, y sale su abono.
@@ -642,18 +643,18 @@ export default function InvoiceCreatePage() {
       {/* Tipo de documento: factura fiscal vs proforma (presupuesto).
           En EDICIÓN el tipo es FIJO (no se puede convertir una factura emitida en
           proforma al editarla); solo se muestra como etiqueta. */}
-      <div role="group" aria-label="Tipo de documento" className="inline-flex flex-wrap rounded-lg border border-border bg-muted/30 p-1 text-sm font-semibold">
+      <div role="group" aria-label="Tipo de documento" className="flex flex-wrap items-center border-b border-border bg-card px-4 lg:px-6">
         {editId ? (
-          <span className="px-4 h-8 inline-flex items-center rounded-md bg-primary text-primary-foreground shadow">
+          <span className="-mb-px inline-flex h-11 items-center border-b-2 border-primary px-3 text-[13px] font-medium text-foreground">
             {esProforma ? 'Proforma' : esRect ? 'Abono' : 'Factura'}
           </span>
         ) : ([['factura', 'Factura'], ['proforma', 'Proforma'], ['rectificativa', 'Abono']] as const).map(([k, label]) => (
           <button key={k} type="button" onClick={() => setDocTipo(k)} aria-pressed={docTipo === k}
-            className={`px-4 h-8 rounded-md transition ${docTipo === k ? 'bg-primary text-primary-foreground shadow' : 'text-muted-foreground hover:text-foreground'}`}>
+            className={`-mb-px h-11 border-b-2 px-3 text-[13px] font-medium transition ${docTipo === k ? 'border-primary text-foreground' : 'border-transparent text-muted-foreground hover:text-foreground'}`}>
             {label}
           </button>
         ))}
-        <span className="self-center basis-full sm:basis-auto px-1 pt-1 sm:pt-0 sm:pl-3 text-secundario font-normal text-muted-foreground">
+        <span className="basis-full pb-2.5 text-xs text-muted-foreground sm:basis-auto sm:pb-0 sm:pl-3">
           {editId ? 'El tipo no se cambia al editar una factura ya emitida'
             : esRect ? 'Factura rectificativa (abono) · importe negativo · serie R'
             : esProforma ? 'Proforma sin validez fiscal · serie propia (PRO)'
@@ -663,7 +664,7 @@ export default function InvoiceCreatePage() {
 
       {/* Proyecto de la factura — manda sobre cliente/leads, cursos y emisores */}
       {projectOptions.length > 0 && (
-        <div className="bg-card border border-border rounded-lg p-4">
+        <div className="border-b border-border bg-card px-4 py-5 lg:px-6">
           <Field label="Proyecto" htmlFor="factura-proyecto"
             hint="Los clientes, cursos y empresas emisoras se filtran por este proyecto. Solo se listan proyectos de la misma sociedad (no se factura cruzado entre sociedades).">
             <Select<number | null>
@@ -680,7 +681,7 @@ export default function InvoiceCreatePage() {
 
       {/* Emisor */}
       {issuers.length > 0 && (
-        <div className="bg-card border border-border rounded-lg p-4">
+        <div className="border-b border-border bg-card px-4 py-5 lg:px-6">
           <Field label="Empresa que emite" htmlFor="factura-empresa">
             {/* Con alias se enseña el alias: dos emisoras pueden compartir razón
                 social y NIF —misma sociedad, distinto logo— y así se distinguen.
@@ -726,7 +727,7 @@ export default function InvoiceCreatePage() {
                   </div>
                   {cambiado && (
                     <button type="button" onClick={() => setNumeroManual('')}
-                      className="h-8 px-2 rounded-md border border-border text-secundario hover:bg-muted/60">
+                      className="h-8 px-2.5 rounded-[7px] text-xs font-medium text-primary hover:underline">
                       {propio ? 'dejar el suyo' : 'usar el siguiente'}
                     </button>
                   )}
@@ -757,7 +758,7 @@ export default function InvoiceCreatePage() {
             );
           })()}
           {fiscalMissing && !esProforma && (
-            <div className={`mt-2 flex items-start gap-2 rounded-md px-3 py-2 text-xs border ${fiscalBlock ? 'bg-destructive/10 border-destructive/30 text-destructive-soft-foreground' : 'bg-warning/10 border-warning/30 text-warning-soft-foreground'}`}>
+            <div className={`mt-3 flex items-start gap-2 rounded-md px-3 py-2 text-xs ${fiscalBlock ? 'bg-destructive-soft text-destructive-soft-foreground' : 'bg-warning-soft text-warning-soft-foreground'}`}>
               {fiscalBlock ? (
                 <span><b>No se puede emitir</b>: el CIF/NIF de la sociedad no tiene formato válido para España. Corrígelo en <b>Empresas emisoras</b>.</span>
               ) : (
@@ -770,7 +771,7 @@ export default function InvoiceCreatePage() {
 
       {/* ── ABONO / RECTIFICATIVA: elegir factura original + motivo ── */}
       {esRect && (
-        <div className="bg-card border border-border rounded-lg p-4 space-y-3">
+        <div className="border-b border-border bg-card px-4 py-5 lg:px-6 space-y-3">
           <div>
             <Field label="Factura a rectificar" required htmlFor="abono-factura"
               hint="El abono copia los datos de la factura original en negativo. Elige de esta sociedad emisora.">
@@ -791,7 +792,7 @@ export default function InvoiceCreatePage() {
             {rectList.length === 0 && <p className="mt-1 px-1 text-secundario text-warning">No hay facturas rectificables en esta sociedad.</p>}
           </div>
           {rectOrig && (
-            <div className="text-xs rounded-md border border-border bg-muted/30 px-3 py-2">
+            <div className="text-xs text-muted-foreground">
               Rectificando <strong>{rectOrig.codigo}</strong> — {rectOrig.cliente_nombre} · total {formatCurrency(Number(rectOrig.total))}
             </div>
           )}
@@ -812,15 +813,15 @@ export default function InvoiceCreatePage() {
 
       {/* Tipo */}
       {!esRect && (<>
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+      <div role="group" aria-label="Tipo de cliente" className="grid grid-cols-1 divide-y divide-border border-b border-border bg-card sm:grid-cols-3 sm:divide-x sm:divide-y-0">
         {TIPOS.map((t) => {
           const Icon = t.icon;
           return (
             <button key={t.key} onClick={() => setTipo(t.key)}
-              className={`text-left border rounded-lg p-3 transition ${tipo === t.key ? 'border-primary ring-2 ring-primary/20 bg-primary/5' : 'border-border hover:bg-muted'}`}>
-              <Icon size={18} weight="bold" className={tipo === t.key ? 'text-primary' : 'text-muted-foreground'} />
-              <div className="font-semibold text-sm mt-1">{t.label}</div>
-              <div className="text-secundario text-muted-foreground">{t.desc}</div>
+              aria-pressed={tipo === t.key}
+              className={`relative px-4 py-3 text-left transition lg:px-6 before:absolute before:inset-x-0 before:bottom-0 before:h-0.5 ${tipo === t.key ? 'before:bg-primary' : 'before:bg-transparent hover:bg-muted/50'}`}>
+              <div className="flex items-center gap-2 text-sm font-medium"><Icon size={16} className={tipo === t.key ? 'text-primary' : 'text-muted-foreground'} />{t.label}</div>
+              <div className="mt-0.5 text-xs text-muted-foreground">{t.desc}</div>
             </button>
           );
         })}
@@ -828,7 +829,7 @@ export default function InvoiceCreatePage() {
 
       {/* Cliente */}
       {tipo !== 'contado' && (
-        <div className="bg-card border border-border rounded-lg p-4 space-y-3">
+        <div className="border-b border-border bg-card px-4 py-5 lg:px-6 space-y-3">
           <Field label="Cliente" htmlFor="factura-buscar-cliente" hint="Busca por nombre o email para traer sus datos; lo que falte lo completas abajo.">
             <div className="relative">
               <MagnifyingGlass size={14} className="absolute left-2.5 top-1/2 -translate-y-1/2 text-muted-foreground" />
@@ -881,7 +882,7 @@ export default function InvoiceCreatePage() {
             <CampoTexto label="Teléfono (opcional)" value={telefono} onChange={setTelefono} />
           </FilaCampos>
           {tipo === 'empresa' && !pais.toLowerCase().match(/españa|espana|spain|^es$/) && (
-            <label className="flex items-start gap-2 mt-3 p-2.5 rounded-md border border-border bg-muted/20 cursor-pointer">
+            <label className="flex items-start gap-2 mt-3 cursor-pointer">
               <input type="checkbox" checked={viesOk} onChange={(e) => setViesOk(e.target.checked)} className="mt-0.5" />
               <span className="text-xs text-muted-foreground">
                 <b className="text-foreground">NIF-IVA validado en VIES</b> — empresa intracomunitaria con VAT válido.
@@ -894,17 +895,17 @@ export default function InvoiceCreatePage() {
       )}
 
       {/* Conceptos */}
-      <div className="bg-card border border-border rounded-lg p-4 space-y-2">
-        <p className="mb-1.5 px-1 text-tabla uppercase text-muted-foreground sm:hidden">Conceptos</p>
+      <div className="border-b border-border bg-card px-4 py-5 lg:px-6 space-y-2">
+        <p className="mb-1.5 text-xs font-medium text-muted-foreground sm:hidden">Conceptos</p>
         {/* Cabecera de columnas para que se entienda qué es cada campo. En el
             móvil sobra: cada línea va en dos filas (el concepto arriba; la
             cantidad, el precio y el subtotal debajo) y los campos dicen qué son
             (#106). */}
         <div className="hidden sm:grid grid-cols-12 gap-fila items-center px-0.5">
-          <span className="col-span-5 text-tabla uppercase text-muted-foreground">Concepto</span>
-          <span className="col-span-2 text-tabla uppercase text-muted-foreground text-center">Cantidad</span>
-          <span className="col-span-2 text-tabla uppercase text-muted-foreground text-right">Precio unit.</span>
-          <span className="col-span-2 text-tabla uppercase text-muted-foreground text-right">Subtotal</span>
+          <span className="col-span-5 text-xs font-medium text-muted-foreground">Concepto</span>
+          <span className="col-span-2 text-xs font-medium text-muted-foreground text-center">Cantidad</span>
+          <span className="col-span-2 text-xs font-medium text-muted-foreground text-right">Precio unit.</span>
+          <span className="col-span-2 text-xs font-medium text-muted-foreground text-right">Subtotal</span>
           <span className="col-span-1" aria-hidden="true" />
         </div>
         {items.map((it, idx) => {
@@ -924,7 +925,7 @@ export default function InvoiceCreatePage() {
         })}
         {/* Total de conceptos (suma de subtotales). El IVA se aplica más abajo. */}
         <div className="flex justify-end pt-1 border-t border-border mt-1">
-          <span className="text-sm font-bold tabular-nums">Total conceptos: {importe(items.reduce((s, it) => s + (Number(it.cantidad) || 0) * (Number(it.precio_unitario) || 0), 0))} {simboloMoneda}</span>
+          <span className="text-sm font-semibold tabular-nums">Total conceptos: {importe(items.reduce((s, it) => s + (Number(it.cantidad) || 0) * (Number(it.precio_unitario) || 0), 0))} {simboloMoneda}</span>
         </div>
         <div className="flex flex-wrap items-center gap-3 pt-1">
           <button onClick={() => setItems([...items, { descripcion: '', cantidad: 1, precio_unitario: 0 }])} className="inline-flex min-h-8 items-center text-xs text-primary hover:underline">+ añadir concepto</button>
@@ -957,15 +958,15 @@ export default function InvoiceCreatePage() {
       </div>
 
       {/* IVA + Pago */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-        <div className="bg-card border border-border rounded-lg p-4 space-y-2">
+      <div className="grid grid-cols-1 border-b border-border bg-card sm:grid-cols-2">
+        <div className="space-y-2 border-b border-border px-4 py-5 sm:border-b-0 sm:border-r lg:px-6">
           <Field label="IVA / Régimen fiscal" htmlFor="factura-regimen"
             hint={regimenSel?.coletilla ? `Coletilla: ${regimenSel.coletilla}` : undefined}>
             <div className="space-y-2">
               {regimenSel && (
                 <div className="flex justify-end">
                   {regimenAuto
-                    ? <span className="text-secundario font-bold px-1.5 py-0.5 rounded bg-primary/10 text-primary" title="Resuelto por el motor fiscal según país, CP y tipo de cliente">automático</span>
+                    ? <span className="text-[11px] font-medium px-1.5 py-px rounded-full bg-primary/10 text-primary" title="Resuelto por el motor fiscal según país, CP y tipo de cliente">automático</span>
                     : <button type="button" onClick={() => setRegimenAuto(true)} className="text-secundario font-semibold text-primary hover:underline">↺ automático</button>}
                 </div>
               )}
@@ -995,7 +996,7 @@ export default function InvoiceCreatePage() {
             </div>
           </Field>
         </div>
-        <div className="bg-card border border-border rounded-lg p-4 space-y-3">
+        <div className="space-y-3 px-4 py-5 lg:px-6">
           <Field label="Método de pago" htmlFor="factura-metodo">
             <Select<string>
               id="factura-metodo"
@@ -1028,7 +1029,7 @@ export default function InvoiceCreatePage() {
           {/* Doble moneda: al facturar en divisa, el importe en EUROS es obligatorio.
               Es el que manda en la contabilidad; la divisa es solo lo que se muestra. */}
           {moneda !== 'EUR' && (
-            <div className="p-2.5 rounded-md border border-warning/30 bg-warning-soft space-y-1.5">
+            <div className="p-2.5 rounded-md bg-warning-soft space-y-1.5">
               <p className="px-1 text-secundario text-warning-soft-foreground">
                 Los conceptos van en <strong>{moneda}</strong> (importes manuales, sin conversión automática).
                 Indica también el total en euros: es el que cuenta para la contabilidad y los reportes.
@@ -1065,15 +1066,15 @@ export default function InvoiceCreatePage() {
       </div>
       </>)}
 
-      <div className="flex justify-end gap-2">
-        <Link to={`${invBase}/facturas`} className="h-10 px-4 rounded-md border border-border bg-card text-sm inline-flex items-center">Cancelar</Link>
+      <div className="flex justify-end gap-2 px-4 py-4 lg:px-6">
+        <Link to={`${invBase}/facturas`} className="h-9 px-3 rounded-[7px] text-sm font-medium text-muted-foreground hover:bg-muted hover:text-foreground inline-flex items-center">Cancelar</Link>
         {esRect ? (
-          <button onClick={emitirAbono} disabled={saving || !rectOriginalId || !rectMotivo.trim()} className="h-10 px-5 rounded-md bg-destructive text-white text-sm font-semibold hover:bg-destructive/90 disabled:opacity-50 disabled:cursor-not-allowed inline-flex items-center gap-1.5">
-            <FloppyDisk size={15} weight="bold" /> {saving ? 'Emitiendo abono…' : 'Emitir abono'}
+          <button onClick={emitirAbono} disabled={saving || !rectOriginalId || !rectMotivo.trim()} className="h-9 px-4 rounded-[7px] bg-destructive text-white text-sm font-medium hover:bg-destructive/90 disabled:opacity-50 disabled:cursor-not-allowed inline-flex items-center gap-1.5">
+            <FloppyDisk size={15} /> {saving ? 'Emitiendo abono…' : 'Emitir abono'}
           </button>
         ) : (
-          <button onClick={() => generar()} disabled={saving || editEmitida || (!esProforma && fiscalBlock)} title={editEmitida ? NO_SE_CAMBIA_EMITIDA : !esProforma && fiscalBlock ? 'El CIF/NIF de la sociedad no es válido' : undefined} className="h-10 px-5 rounded-md bg-primary text-primary-foreground text-sm font-semibold hover:bg-primary/90 disabled:opacity-50 disabled:cursor-not-allowed inline-flex items-center gap-1.5">
-            <FloppyDisk size={15} weight="bold" /> {saving ? 'Guardando…' : editId ? 'Guardar cambios' : (esProforma ? 'Generar presupuesto' : 'Generar factura')}
+          <button onClick={() => generar()} disabled={saving || editEmitida || (!esProforma && fiscalBlock)} title={editEmitida ? NO_SE_CAMBIA_EMITIDA : !esProforma && fiscalBlock ? 'El CIF/NIF de la sociedad no es válido' : undefined} className="h-9 px-4 rounded-[7px] bg-primary text-primary-foreground text-sm font-medium hover:bg-primary/90 disabled:opacity-50 disabled:cursor-not-allowed inline-flex items-center gap-1.5">
+            <FloppyDisk size={15} /> {saving ? 'Guardando…' : editId ? 'Guardar cambios' : (esProforma ? 'Generar presupuesto' : 'Generar factura')}
           </button>
         )}
       </div>
@@ -1118,7 +1119,7 @@ export default function InvoiceCreatePage() {
         </div>
       )}
       </>)}
-    </div>
+    </Pantalla>
   );
 }
 
