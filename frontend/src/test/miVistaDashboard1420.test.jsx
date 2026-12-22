@@ -12,6 +12,8 @@ import { MemoryRouter } from 'react-router-dom';
  */
 
 const auth = vi.hoisted(() => ({ valor: {} }));
+const permisos = vi.hoisted(() => ({ sin: [] }));
+vi.mock('@/shared/hooks/usePermission', () => ({ default: () => ({ can: (p) => !permisos.sin.includes(p) }) }));
 vi.mock('@/contexts/AuthContext', () => ({ useAuth: () => auth.valor }));
 vi.mock('@/contexts/ProjectContext', () => ({ useProjectContext: () => ({ activeProject: { id: 1, nombre: 'Campus' }, activeIssuer: null, activeIssuerId: null }) }));
 vi.mock('@/shared/hooks/useDashboard', () => ({
@@ -51,9 +53,16 @@ const pintarAmbas = (dashboard_widgets) => {
   return render(<MemoryRouter><DashboardPage /><DashboardPage vista="cifras" /></MemoryRouter>);
 };
 
-beforeEach(() => { auth.valor = {}; });
+beforeEach(() => { auth.valor = {}; permisos.sin = []; });
 
 describe('el Dashboard lee «Mi vista» (#1420)', () => {
+  it('sin `ventas.view`, «Productos vendidos» no se pinta ni pide sus cifras (daban 403)', () => {
+    permisos.sin = ['ventas.view'];
+    pintarAmbas(TODOS);
+    expect(screen.queryByText('[productos_vendidos]')).toBeNull();
+    expect(screen.getByText('[embudo]')).toBeInTheDocument();
+  });
+
   it('sin quitar nada, todos los bloques y ningún aviso', () => {
     pintarAmbas(TODOS);
     for (const b of ['como_voy', 'cifras_hoy', 'para_hoy', 'embudo', 'ayer_hoy']) expect(screen.getByText(`[${b}]`)).toBeInTheDocument();
