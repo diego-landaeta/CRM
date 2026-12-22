@@ -173,7 +173,7 @@ export default function PanelDeConexiones({ params, alElegir, agrupar, recarga =
   // Rediseño #1441 (pasada 3), como «Conexiones» en la propuesta (mocks/v2/ajustes.png): una fila
   // por servicio —nombre, para qué sirve, su estado y el botón— agrupadas, sin tarjetas en rejilla.
   const BOTON = 'inline-flex h-8 shrink-0 items-center gap-1 rounded-[7px] border border-border bg-card px-3 text-[13px] font-medium text-foreground hover:bg-muted focus:outline-none focus-visible:ring-2 focus-visible:ring-ring/40';
-  const FILA = 'flex items-center gap-4 rounded-[10px] border border-border bg-card px-4 py-3';
+  const FILA = 'flex items-center gap-4 py-3';
   return (
     <section aria-labelledby="panel-conexiones-titulo" className="space-y-6" data-testid="panel-conexiones">
       <div>
@@ -190,7 +190,7 @@ export default function PanelDeConexiones({ params, alElegir, agrupar, recarga =
       {porGrupo.filter((g) => g.items.length).map(({ grupo, items }) => (
         <div key={grupo} className="space-y-2" data-testid={`grupo-${grupo}`}>
           <h3 className="text-[13px] font-medium text-muted-foreground">{grupo}</h3>
-          <ul className="space-y-2">
+          <ul className="divide-y divide-border border-y border-border">
             {items.map(({ def, estado, texto }) => (
               <li key={def.clave} className={FILA}>
                 <div className="min-w-0 flex-1">
@@ -214,7 +214,7 @@ export default function PanelDeConexiones({ params, alElegir, agrupar, recarga =
       {equipo.length > 0 && (
         <div className="space-y-2" data-testid="grupo-Equipo">
           <h3 className="text-[13px] font-medium text-muted-foreground">Equipo · de todo el CRM</h3>
-          <ul className="space-y-2">
+          <ul className="divide-y divide-border border-y border-border">
             {equipo.map((e) => (
               <li key={e.nombre} className={FILA}>
                 <div className="min-w-0 flex-1">
@@ -269,8 +269,8 @@ function TablaDeCampus({ campus, defs, disponibles, alElegir, agrupar }: {
     </tr>
   );
   return (
-    <div className="bg-card border border-border rounded-lg overflow-hidden" data-testid="tabla-conexiones">
-      <div className="px-4 py-3 border-b border-border">
+    <div className="overflow-hidden border-y border-border" data-testid="tabla-conexiones">
+      <div className="py-3 border-b border-border">
         <h3 className="text-sm font-semibold">Cada campus, conexión por conexión</h3>
         <p className="text-xs text-muted-foreground mt-0.5">Pulsa un estado para abrir ese campus justo en esa conexión.</p>
       </div>
