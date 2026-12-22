@@ -33,7 +33,7 @@ import { FINAL_RECORRIDO as FINAL } from '@/shared/lib/recorridosComun';
  * «Registrar venta» (en CRM-ISEIE, Clientes es la lista con su buscador).
  */
 const EN_ESTE_CRM = {
-  fichaCabecera: 'El nombre, el estado y de qué campus viene. A la derecha: apuntar una nota, WhatsApp, llamar y link de pago. En «⋮», la proforma, un recordatorio, fusionar un duplicado y, si llevas el equipo, reasignar o compartir.',
+  fichaCabecera: 'El nombre, el estado y de qué campus viene. A la derecha: apuntar una nota, WhatsApp y llamar. En «⋮», crear un link de pago, la proforma, un recordatorio, fusionar un duplicado y, si llevas el equipo, reasignar o compartir.',
   colaEquipo: 'Con una empresa elegida arriba, baja a un campus concreto. Y si llevas el equipo, mira la cola de una gestora o la de todas juntas.',
   clientesAccesos: 'Ventas y Reportes',
 };
