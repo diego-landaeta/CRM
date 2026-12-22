@@ -229,7 +229,7 @@ export default function InvoicesPage() {
     // el botón parecía no hacer nada y no había forma de saber qué pasaba.
     toast({ title: 'Preparando el PDF…', description: fname });
     invoicesApi.downloadPdf(inv.id, fname, prelim, !prelim, vista)
-      .then(() => toast({ title: '✓ Descargado', description: fname }))
+      .then(() => toast({ title: 'Descargado', description: fname }))
       .catch((e: unknown) => toast({ title: 'No se pudo descargar el PDF', description: (e as { message?: string })?.message || 'Error desconocido', variant: 'destructive' }));
   }
 
@@ -343,7 +343,7 @@ export default function InvoicesPage() {
     try {
       const res = await invoicesApi.send(inv.id);
       if (res.success) {
-        toast({ title: '✓ Enviada', description: `${inv.codigo} → ${inv.cliente_email}` });
+        toast({ title: 'Enviada', description: `${inv.codigo} → ${inv.cliente_email}` });
         await load();
       }
     } catch (e: unknown) {
@@ -357,7 +357,7 @@ export default function InvoicesPage() {
     try {
       const res = await invoicesApi.markPaid(inv.id);
       if (res.success) {
-        toast({ title: '✓ Pagada' });
+        toast({ title: 'Pagada' });
         await load();
       }
     } catch (e: unknown) {
@@ -391,7 +391,7 @@ export default function InvoicesPage() {
     try {
       const res = await invoicesApi.rectificar(inv.id, { motivo: motivo || 'Anulación', issuerId });
       if (res.success && res.data) {
-        toast({ title: '✓ Rectificativa creada', description: res.data.codigo });
+        toast({ title: 'Rectificativa creada', description: res.data.codigo });
         await load();
       } else {
         toast({ title: 'Error', description: (res as { error?: string }).error, variant: 'destructive' });
@@ -438,7 +438,7 @@ export default function InvoicesPage() {
       {/* #1391: el vídeo del tutorial va aquí, con los recorridos, y no en la
           cabecera: con cinco botones la cabecera caía en dos filas a 1280 px.
           El vídeo es para todos; los recorridos, para quien factura. */}
-      <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
+      <div className="flex flex-wrap items-center gap-2 border-b border-border px-4 py-2 text-xs text-muted-foreground lg:px-6">
         <span>Ver cómo funciona:</span>
         <TutorialButton compacto />
         {(can('facturas.cola') || can('facturas.auditoria') || can('facturas.emitir')) && (
@@ -458,7 +458,7 @@ export default function InvoicesPage() {
       <AvisoHuecosFacturas projectId={activeProject?.id} />
 
       {canManage && llevaEquipo && !accesoFacturacion && (
-        <p role="note" className="text-xs text-muted-foreground border border-border rounded-md px-3 py-2 bg-muted/40">
+        <p role="note" className="border-b border-border px-4 py-2 text-xs text-muted-foreground lg:px-6">
           Llevas un equipo comercial: ves las facturas de tu equipo, pero corregirlas, abonarlas, asociarlas a una
           venta o eliminarlas lo hace la administración sin equipo.
         </p>
@@ -540,17 +540,17 @@ export default function InvoicesPage() {
       {/* Cobros de Stripe sin asociar — también visibles aquí, no solo en Pagos Stripe.
           Hasta asociarlos a un cliente NO generan factura. */}
       {!esProformas && puedeFacturar && stripeSinAsociar.length > 0 && (
-        <div className="bg-destructive-soft/70 border border-destructive/50 rounded-lg overflow-hidden">
-          <div className="px-4 py-2.5 border-b border-destructive/40 flex items-center justify-between gap-2 flex-wrap">
+        <div className="border-b border-border bg-destructive-soft/40">
+          <div className="px-4 py-2.5 lg:px-6 border-b border-destructive/20 flex items-center justify-between gap-2 flex-wrap">
             <div className="flex items-center gap-2">
               <X size={15} weight="bold" className="text-destructive" />
               <span className="font-semibold text-sm text-destructive-soft-foreground">Cobros de Stripe sin asociar</span>
-              <span className="text-[11px] text-muted-foreground">
+              <span className="text-[12.5px] text-muted-foreground">
                 · {stripeSinAsociar.length} cobro{stripeSinAsociar.length !== 1 ? 's' : ''} sin cliente — <strong>no generan factura</strong> hasta asociarlos
               </span>
             </div>
             <Link to="/finanzas/pagos-stripe"
-              className="h-8 px-3 rounded-md bg-destructive text-white text-[11px] font-semibold hover:bg-destructive/90 inline-flex items-center gap-1">
+              className="h-8 px-3 rounded-md border border-destructive/40 bg-card text-[12.5px] font-medium text-destructive hover:bg-destructive-soft inline-flex items-center gap-1">
               Asociar en Pagos Stripe →
             </Link>
           </div>
@@ -564,8 +564,8 @@ export default function InvoicesPage() {
                     <td className="px-3 py-2 text-muted-foreground">{p.customer_email || '—'}</td>
                     <td className="px-3 py-2 text-right tabular-nums font-semibold">{fmt(Number(p.amount))}</td>
                     <td className="px-3 py-2 text-right">
-                      <Link to="/finanzas/pagos-stripe" className="text-[11px] font-bold text-destructive-soft-foreground hover:underline">
-                        NO ASOCIADO · ASOCIAR
+                      <Link to="/finanzas/pagos-stripe" className="text-[12.5px] font-medium text-destructive hover:underline">
+                        Sin asociar · Asociar
                       </Link>
                     </td>
                   </tr>
@@ -573,7 +573,7 @@ export default function InvoicesPage() {
               </tbody>
             </table>
             {stripeSinAsociar.length > 8 && (
-              <div className="px-3 py-2 text-[11px] text-muted-foreground">y {stripeSinAsociar.length - 8} más…</div>
+              <div className="px-4 py-2 lg:px-6 text-[12.5px] text-muted-foreground">y {stripeSinAsociar.length - 8} más…</div>
             )}
           </div>
         </div>
@@ -581,18 +581,18 @@ export default function InvoicesPage() {
 
       {/* Ya no se esconde en modo sociedad: la consulta acepta los campus. */}
       {!esProformas && puedeFacturar && ventasSinFactura.length > 0 && (
-        <div className="bg-warning-soft/60 border border-warning/40 rounded-lg overflow-hidden">
-          <div className="px-4 py-2.5 border-b border-warning/40 flex items-center gap-2">
+        <div className="border-b border-border bg-warning-soft/30">
+          <div className="px-4 py-2.5 lg:px-6 border-b border-warning/20 flex flex-wrap items-center gap-2">
             <Receipt size={15} weight="bold" className="text-warning" />
             <span className="font-semibold text-sm">Ventas sin factura</span>
-            <span className="text-[11px] text-muted-foreground">· {ventasSinFactura.length} venta{ventasSinFactura.length !== 1 ? 's' : ''} registrada{ventasSinFactura.length !== 1 ? 's' : ''} sin factura emitida</span>
+            <span className="text-[12.5px] text-muted-foreground">· {ventasSinFactura.length} venta{ventasSinFactura.length !== 1 ? 's' : ''} registrada{ventasSinFactura.length !== 1 ? 's' : ''} sin factura emitida</span>
           </div>
           {/* Diego: «las ventas sin factura y la cola de facturación son como
               lo mismo». Se solapan y la pantalla no lo decia. No son iguales:
               arriba van los COBROS pendientes de facturar, en orden; aqui las
               VENTAS sin ninguna factura, incluidas las que todavia no han
               cobrado nada. Una venta con cobro sale en las dos. */}
-          <p className="px-4 py-2 text-[11px] leading-snug text-muted-foreground border-b border-warning/30">
+          <p className="px-4 py-2 lg:px-6 text-[12.5px] leading-snug text-muted-foreground border-b border-warning/20">
             Esto son <b>ventas</b>; arriba, en la cola, van los <b>cobros</b> pendientes de facturar.
             {' '}Una venta que ya tiene algún cobro sale en las dos:
             {' '}<b>emítela desde la cola</b>, que es la que respeta el orden de la numeración.
@@ -600,7 +600,7 @@ export default function InvoicesPage() {
           </p>
           <div className="overflow-x-auto">
             <table className="tabla-cifras w-full text-[13px]">
-              <thead className="bg-warning-soft/40 border-b border-warning/40">
+              <thead>
                 <tr>
                   <th className="px-3 py-2 text-left text-xs text-muted-foreground">Fecha</th>
                   <th className="px-3 py-2 text-left text-xs text-muted-foreground">Cliente</th>
@@ -786,21 +786,21 @@ export default function InvoicesPage() {
             </thead>
             <tbody>
               {invoices.map((inv) => (
-                <tr key={inv.id} className={`border-b last:border-0 hover:bg-muted/30 ${inv.tipo === 'rectificativa' ? 'bg-destructive-soft/40' : inv.tipo === 'proforma' ? 'bg-muted/40' : ''}`}>
+                <tr key={inv.id} className="border-b last:border-0 hover:bg-muted/30">
                   <td className="px-3 py-2 font-mono font-semibold">
-                    {inv.codigo || <span className="text-muted-foreground italic">— sin numerar —</span>}
+                    <span className="whitespace-nowrap">{inv.codigo || <span className="text-muted-foreground italic">— sin numerar —</span>}</span>
                     {inv.tipo === 'rectificativa' && (
-                      <span className="ml-1.5 text-[9px] font-bold px-1.5 py-0.5 rounded bg-destructive-soft text-destructive-soft-foreground">ABONO</span>
+                      <span className="ml-1.5 text-[11px] font-medium px-1.5 py-px rounded-full bg-destructive-soft text-destructive-soft-foreground">Abono</span>
                     )}
                     {inv.tipo === 'proforma' && (
-                      <span className="ml-1.5 text-[9px] font-bold px-1.5 py-0.5 rounded bg-muted text-muted-foreground">PROFORMA</span>
+                      <span className="ml-1.5 text-[11px] font-medium px-1.5 py-px rounded-full bg-muted text-muted-foreground">Proforma</span>
                     )}
                     {/* Origen del cobro: factura generada automáticamente por un pago Stripe */}
                     {inv.metodo_pago === 'tarjeta_stripe' && (
-                      <span className="ml-1.5 text-[9px] font-bold px-1.5 py-0.5 rounded bg-info-soft text-info-soft-foreground" title="Factura generada por un pago de Stripe">STRIPE</span>
+                      <span className="ml-1.5 text-[11px] font-medium px-1.5 py-px rounded-full bg-info-soft text-info-soft-foreground" title="Factura generada por un pago de Stripe">Stripe</span>
                     )}
                     {inv.moneda && inv.moneda !== 'EUR' && (
-                      <span className="ml-1.5 text-[9px] font-bold px-1.5 py-0.5 rounded bg-warning-soft text-warning-soft-foreground" title="Factura en moneda extranjera">{inv.moneda}</span>
+                      <span className="ml-1.5 text-[11px] font-medium px-1.5 py-px rounded-full bg-warning-soft text-warning-soft-foreground" title="Factura en moneda extranjera">{inv.moneda}</span>
                     )}
                     {inv.rectifica_codigo && (
                       <div className="text-[10px] text-muted-foreground font-normal">rectifica {inv.rectifica_codigo}</div>
@@ -808,9 +808,9 @@ export default function InvoicesPage() {
                     {/* Anulada (CRM#793): el número sigue ahí, con su motivo y su abono. */}
                     {inv.anulada_at && inv.tipo !== 'proforma' && inv.estado !== 'cancelada' && (
                       <div className="mt-0.5 font-normal">
-                        <span className="text-[9px] font-bold px-1.5 py-0.5 rounded bg-destructive-soft text-destructive-soft-foreground"
+                        <span className="text-[11px] font-medium px-1.5 py-px rounded-full bg-destructive-soft text-destructive-soft-foreground"
                           title="Anulada: sigue en la serie, y su abono la deja a cero">
-                          ANULADA
+                          Anulada
                         </span>
                         <div className="text-[10px] text-muted-foreground whitespace-normal break-words max-w-[16rem]">
                           {inv.motivo_anulacion}
@@ -833,9 +833,9 @@ export default function InvoicesPage() {
                     */}
                     {inv.tipo !== 'proforma' && inv.clase === 'cuota' && (
                       <div className="mt-0.5">
-                        <span className="text-[9px] font-bold px-1.5 py-0.5 rounded bg-info-soft text-info-soft-foreground"
+                        <span className="text-[11px] font-medium px-1.5 py-px rounded-full bg-info-soft text-info-soft-foreground"
                           title={inv.fecha_de_la_venta ? `Cuota de una venta del ${fmtDate(inv.fecha_de_la_venta)}` : 'Cuota de una venta anterior'}>
-                          CUOTA
+                          Cuota
                         </span>
                         {inv.fecha_de_la_venta && (
                           <span className="ml-1 text-[10px] text-muted-foreground font-normal whitespace-nowrap">
@@ -854,7 +854,7 @@ export default function InvoicesPage() {
                         Stripe. */}
                     {inv.tipo !== 'proforma' && inv.sospecha_duplicada && (
                       <div className="mt-0.5">
-                        <span className="text-[9px] font-bold px-1.5 py-0.5 rounded bg-destructive-soft text-destructive-soft-foreground"
+                        <span className="text-[11px] font-medium px-1.5 py-px rounded-full bg-destructive-soft text-destructive-soft-foreground"
                           title="Marcada como pagada sin cobro propio, y la venta tiene más facturado que cobrado. Probablemente se emitió dos veces.">
                           ¿REPETIDA?
                         </span>
@@ -862,9 +862,9 @@ export default function InvoicesPage() {
                     )}
                     {inv.tipo !== 'proforma' && inv.clase === 'parte' && (
                       <div className="mt-0.5">
-                        <span className="text-[9px] font-bold px-1.5 py-0.5 rounded bg-muted text-muted-foreground"
+                        <span className="text-[11px] font-medium px-1.5 py-px rounded-full bg-muted text-muted-foreground"
                           title="Otra factura de una venta ya facturada: la misma venta partida en varios papeles. No cuenta como venta nueva.">
-                          MISMA VENTA
+                          Misma venta
                         </span>
                         {inv.fecha_de_la_venta && (
                           <span className="ml-1 text-[10px] text-muted-foreground font-normal whitespace-nowrap">
@@ -875,9 +875,9 @@ export default function InvoicesPage() {
                     )}
                     {inv.tipo !== 'proforma' && inv.clase === 'venta' && (
                       <div className="mt-0.5">
-                        <span className="text-[9px] font-bold px-1.5 py-0.5 rounded bg-success-soft text-success-soft-foreground"
+                        <span className="text-[11px] font-medium px-1.5 py-px rounded-full bg-success-soft text-success-soft-foreground"
                           title="Es la factura de una venta nueva">
-                          VENTA
+                          Venta
                         </span>
                       </div>
                     )}
@@ -906,8 +906,8 @@ export default function InvoicesPage() {
                     ) : fmt(Number(inv.total))}
                   </td>
                   <td className="px-3 py-2">
-                    <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${ESTADO_BADGE[inv.estado] || 'bg-muted'}`}>
-                      {inv.estado.toUpperCase()}
+                    <span className={`text-[11px] font-medium px-1.5 py-px rounded-full ${ESTADO_BADGE[inv.estado] || 'bg-muted'}`}>
+                      {inv.estado.charAt(0).toUpperCase() + inv.estado.slice(1)}
                     </span>
                     {/* ENTREGADA O NO. Diego, 14/09: «añadir: factura enviada o no».
 
@@ -927,7 +927,7 @@ export default function InvoicesPage() {
                             : 'border border-dashed border-border text-muted-foreground hover:text-foreground'
                         }`}
                       >
-                        {inv.sent_at ? '✓ entregada' : 'sin entregar'}
+                        {inv.sent_at ? 'Entregada' : 'sin entregar'}
                       </button>
                     )}
                     {/* La factura salió sola sin mandarse (#764, 24/11). */}
@@ -944,13 +944,13 @@ export default function InvoicesPage() {
                         llevaba «Email» y «Pagada», la tabla de Yolanda (ICTESS) se
                         salía por la derecha y la papelera quedaba fuera de la vista:
                         parecía que no podía eliminar (Diego, 23/10/2026). */}
-                    <div className="inline-flex flex-wrap justify-end gap-1">
+                    <div className="inline-flex flex-wrap items-center justify-end gap-x-0.5 gap-y-1">
                       <button onClick={() => {
                           const prelim = inv.estado !== 'borrador' && inv.tipo !== 'proforma' && invoiceFaltantes(inv).length > 0;
                           invoicesApi.openPdf(inv.id, prelim).catch((e: unknown) => toast({ title: 'No se pudo abrir el PDF', description: (e as { message?: string })?.message, variant: 'destructive' }));
                         }}
                         title={inv.estado !== 'borrador' && inv.tipo !== 'proforma' && invoiceFaltantes(inv).length > 0 ? 'Ver vista preliminar (con marca de agua — faltan datos del cliente)' : 'Ver PDF'}
-                        className="h-7 px-2 rounded border border-border text-[11px] hover:bg-muted inline-flex items-center gap-1">
+                        className="h-7 px-1.5 rounded text-[12px] text-muted-foreground hover:text-foreground hover:bg-muted inline-flex items-center gap-1">
                         <Eye size={11} /> Ver
                       </button>
                       {/* Factura en divisa: ademas de la suya, la version en euros.
@@ -962,7 +962,7 @@ export default function InvoicesPage() {
                               .catch((e: unknown) => toast({ title: 'No se pudo abrir en euros', description: (e as { message?: string })?.message, variant: 'destructive' }));
                           }}
                           title={`Ver la misma factura totalizada en euros (esta va en ${inv.moneda})`}
-                          className="h-7 px-2 rounded border border-border text-[11px] hover:bg-muted inline-flex items-center gap-1">
+                          className="h-7 px-1.5 rounded text-[12px] text-muted-foreground hover:text-foreground hover:bg-muted inline-flex items-center gap-1">
                           <Eye size={11} /> € 
                         </button>
                       )}
@@ -981,20 +981,20 @@ export default function InvoicesPage() {
                         title={sinDatosParaSalir(inv)
                           ? (faltaNifCliente(inv) ? AVISO_FALTAN_DATOS_FISCALES : `No se descarga hasta completar: ${invoiceFaltantes(inv).join(', ')}`)
                           : 'Descargar factura (PDF definitivo)'}
-                        className="h-7 px-2 rounded border border-border text-[11px] hover:bg-muted inline-flex items-center gap-1 disabled:opacity-40 disabled:cursor-not-allowed">
+                        className="h-7 px-1.5 rounded text-[12px] text-muted-foreground hover:text-foreground hover:bg-muted inline-flex items-center gap-1 disabled:opacity-40 disabled:cursor-not-allowed">
                         <DownloadSimple size={11} />
                       </button>
                       {inv.estado === 'borrador' && can('facturas.edit') && (
                         <Link to={`nueva?editId=${inv.id}`}
                           title="Editar esta factura abierta"
-                          className="h-7 px-2 rounded border border-info/30 text-info-soft-foreground text-[11px] font-semibold hover:bg-info-soft inline-flex items-center gap-1">
+                          className="h-7 px-1.5 rounded text-[12px] font-medium text-foreground hover:bg-muted inline-flex items-center gap-1">
                           <Gear size={11} weight="bold" /> Editar
                         </Link>
                       )}
                       {inv.estado === 'borrador' && (
                         <button onClick={() => setEmittingInv(inv)}
                           title="Validar los datos y emitir la factura (asigna número fiscal)"
-                          className="h-7 px-2 rounded bg-warning text-warning-foreground text-[11px] font-semibold hover:bg-warning/90 inline-flex items-center gap-1">
+                          className="h-7 px-2.5 rounded-md bg-warning text-warning-foreground text-[12px] font-semibold hover:bg-warning/90 inline-flex items-center gap-1">
                           <CheckCircle size={11} weight="bold" /> Validar y emitir
                         </button>
                       )}
@@ -1003,7 +1003,7 @@ export default function InvoicesPage() {
                       {inv.estado !== 'borrador' && inv.estado !== 'cancelada' && puedeCorregir && (
                         <Link to={`nueva?editId=${inv.id}`} data-recorrido="factura-editar"
                           title="Editar IVA, datos del cliente, concepto o fechas"
-                          className="h-7 px-2 rounded border border-info/30 text-info-soft-foreground text-[11px] font-semibold hover:bg-info-soft inline-flex items-center gap-1">
+                          className="h-7 px-1.5 rounded text-[12px] font-medium text-foreground hover:bg-muted inline-flex items-center gap-1">
                           <Gear size={11} weight="bold" /> Editar
                         </Link>
                       )}
@@ -1012,7 +1012,7 @@ export default function InvoicesPage() {
                       {inv.estado !== 'borrador' && inv.estado !== 'cancelada' && puedeCambiarFechas && (
                         <button onClick={() => setFechasInv(inv)} data-recorrido="factura-cambiar-fecha"
                           title="Cambiar solo la fecha de emisión o de pago: no pide el DNI ni ningún otro dato"
-                          className="h-7 px-2 rounded border border-border text-[11px] hover:bg-muted inline-flex items-center gap-1">
+                          className="h-7 px-1.5 rounded text-[12px] text-muted-foreground hover:text-foreground hover:bg-muted inline-flex items-center gap-1">
                           <CalendarBlank size={11} /> Cambiar fecha
                         </button>
                       )}
@@ -1025,7 +1025,7 @@ export default function InvoicesPage() {
                       {inv.estado !== 'borrador' && inv.estado !== 'cancelada' && inv.tipo !== 'proforma' && invoiceFaltantes(inv).length > 0 && (
                         <button onClick={() => setEmittingInv(inv)}
                           title={faltaNifCliente(inv) ? AVISO_FALTAN_DATOS_FISCALES : `Para descargar/enviar debes rellenar: ${invoiceFaltantes(inv).join(', ')}`}
-                          className="h-7 px-2 rounded bg-warning text-warning-foreground text-[11px] font-semibold hover:bg-warning/90 inline-flex items-center gap-1">
+                          className="h-7 px-2.5 rounded-md bg-warning text-warning-foreground text-[12px] font-semibold hover:bg-warning/90 inline-flex items-center gap-1">
                           <CheckCircle size={11} weight="bold" /> Completar datos
                         </button>
                       )}
@@ -1035,14 +1035,14 @@ export default function InvoicesPage() {
                       {inv.estado !== 'borrador' && inv.estado !== 'cancelada' && inv.cliente_email && invoiceFaltantes(inv).length === 0 && (
                         <button onClick={() => send(inv)} disabled={sending === inv.id}
                           title={inv.sent_at ? `Volver a mandarla a ${inv.cliente_email}` : `Mandar la factura a ${inv.cliente_email}`}
-                          className="h-7 px-2 rounded border border-border text-[11px] hover:bg-muted inline-flex items-center gap-1 disabled:opacity-50">
+                          className="h-7 px-1.5 rounded text-[12px] text-muted-foreground hover:text-foreground hover:bg-muted inline-flex items-center gap-1 disabled:opacity-50">
                           <PaperPlaneTilt size={11} /> {sending === inv.id ? '…' : (inv.sent_at ? 'Reenviar' : 'Enviar factura')}
                         </button>
                       )}
                       {inv.estado !== 'borrador' && inv.estado !== 'pagada' && inv.estado !== 'cancelada' && inv.tipo !== 'rectificativa' && inv.tipo !== 'proforma' && (
                         <button onClick={() => markPaid(inv)}
                           title="Marcar pagada"
-                          className="h-7 px-2 rounded border border-border text-[11px] hover:bg-muted inline-flex items-center gap-1">
+                          className="h-7 px-1.5 rounded text-[12px] text-muted-foreground hover:text-foreground hover:bg-muted inline-flex items-center gap-1">
                           <CheckCircle size={11} /> Pagada
                         </button>
                       )}
@@ -1054,14 +1054,14 @@ export default function InvoicesPage() {
                           title={inv.conversion_id
                             ? 'El cliente ya pagó: apunta el cobro en la venta y la proforma pasa a ser la factura'
                             : 'Asóciala antes a la venta del cliente (botón «Venta»): el cobro se apunta en la venta'}
-                          className="h-7 px-2 rounded border border-success/30 text-success-soft-foreground text-[11px] font-semibold hover:bg-success-soft inline-flex items-center gap-1 disabled:opacity-50 disabled:cursor-not-allowed">
+                          className="h-7 px-1.5 rounded text-[12px] font-medium text-success-soft-foreground hover:bg-success-soft inline-flex items-center gap-1 disabled:opacity-50 disabled:cursor-not-allowed">
                           <CheckCircle size={11} weight="bold" /> Cobrada
                         </button>
                       )}
                       {inv.estado !== 'borrador' && inv.tipo !== 'rectificativa' && !inv.anulada_at && puedeCorregir && (
                         <button onClick={() => rectificar(inv)}
                           title="Crear factura rectificativa (de abono)"
-                          className="h-7 px-2 rounded border border-destructive/40 text-[11px] text-destructive hover:bg-destructive-soft inline-flex items-center gap-1">
+                          className="h-7 px-1.5 rounded text-[12px] text-destructive hover:bg-destructive-soft inline-flex items-center gap-1">
                           <ArrowCounterClockwise size={11} /> Abono
                         </button>
                       )}
@@ -1069,7 +1069,7 @@ export default function InvoicesPage() {
                       {inv.estado !== 'cancelada' && puedeCorregir && (
                         <button onClick={() => setAsociarInv(inv)}
                           title="Asociar esta factura a una venta del cliente"
-                          className="h-7 px-2 rounded border border-border text-[11px] hover:bg-muted inline-flex items-center gap-1">
+                          className="h-7 px-1.5 rounded text-[12px] text-muted-foreground hover:text-foreground hover:bg-muted inline-flex items-center gap-1">
                           <LinkSimple size={11} /> Venta
                         </button>
                       )}
@@ -1078,7 +1078,7 @@ export default function InvoicesPage() {
                       {puedeCorregir && esFacturaEmitida(inv) && inv.tipo !== 'rectificativa' && !inv.anulada_at && inv.estado !== 'cancelada' && (
                         <button onClick={() => setAnularInv(inv)} data-recorrido="factura-anular"
                           title="Anular la factura indicando el motivo: queda apuntado quién y por qué, y sale su abono"
-                          className="h-7 px-2 rounded border border-destructive/40 text-[11px] text-destructive hover:bg-destructive-soft inline-flex items-center gap-1">
+                          className="h-7 px-1.5 rounded text-[12px] text-destructive hover:bg-destructive-soft inline-flex items-center gap-1">
                           <X size={11} weight="bold" /> Anular
                         </button>
                       )}
@@ -1089,7 +1089,7 @@ export default function InvoicesPage() {
                       {puedeDevolverACola && devolverAColaEstado(inv) === 'si' && (
                         <button onClick={() => setDevolverInv(inv)} data-recorrido="factura-devolver-cola"
                           title={AYUDA_DEVOLVER_A_COLA} aria-label={`Devolver a la cola de facturación la ${inv.codigo || 'factura'}`}
-                          className="h-7 px-2 rounded border border-warning/40 text-[11px] font-semibold text-warning-soft-foreground hover:bg-warning-soft inline-flex items-center gap-1">
+                          className="h-7 px-1.5 rounded text-[12px] text-warning-soft-foreground hover:bg-warning-soft inline-flex items-center gap-1">
                           <ArrowUUpLeft size={11} weight="bold" /> Devolver a la cola
                         </button>
                       )}
@@ -1107,7 +1107,7 @@ export default function InvoicesPage() {
                         : puedeCorregir) && (
                         <button onClick={() => (esFacturaEmitida(inv) ? setEliminarErrorInv(inv) : setDeletingInv(inv))} data-recorrido="factura-eliminar"
                           title={esFacturaEmitida(inv) ? 'Eliminar: solo si se emitió por error (si no, «Anular»)' : inv.tipo === 'proforma' ? 'Eliminar la proforma' : 'Eliminar el borrador'}
-                          className="h-7 px-2 rounded border border-destructive/40 text-[11px] text-destructive hover:bg-destructive-soft inline-flex items-center gap-1">
+                          className="h-7 px-1.5 rounded text-[12px] text-destructive hover:bg-destructive-soft inline-flex items-center gap-1">
                           <Trash size={11} weight="bold" />
                         </button>
                       )}
@@ -1166,7 +1166,7 @@ export default function InvoicesPage() {
           onClose={() => setEmittingInv(null)}
           onEmitted={(codigo) => {
             setEmittingInv(null);
-            toast({ title: '✓ Factura emitida', description: codigo });
+            toast({ title: 'Factura emitida', description: codigo });
             load();
           }}
         />
@@ -1242,7 +1242,7 @@ export default function InvoicesPage() {
                   setDeleting(true);
                   try {
                     const res = await invoicesApi.remove(deletingInv.id);
-                    if (res.success) { toast({ title: '✓ Eliminada', description: deletingInv.codigo || undefined }); setDeletingInv(null); load(); }
+                    if (res.success) { toast({ title: 'Eliminada', description: deletingInv.codigo || undefined }); setDeletingInv(null); load(); }
                     else toast({ title: 'Error', description: (res as { error?: string }).error, variant: 'destructive' });
                   } catch (e: any) {
                     toast({ title: 'Error', description: e?.data?.error || e?.message, variant: 'destructive' });
