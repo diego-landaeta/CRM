@@ -92,7 +92,7 @@ const AL_CAMBIAR_DE_CAMPUS = ['pagina'] as const;
 export default function SalesAnalysisPage() {
   const navigate = useNavigate();
   const { activeProject, activeIssuerId, activeIssuer } = useProjectContext() as {
-    activeProject?: { id?: number; nombre?: string };
+    activeProject?: { id?: number; nombre?: string; type?: string | null };
     activeIssuerId: number | null;
     activeIssuer: { nombre?: string; campus?: Array<unknown> } | null;
   };
