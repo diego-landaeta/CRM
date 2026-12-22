@@ -11,6 +11,7 @@ import {
   Tree, MagnifyingGlass, X, Funnel, ArrowsClockwise, SquaresFour, List as ListIcon, Tag, FolderSimple,
 } from '@phosphor-icons/react';
 import PageHeader from '@/shared/components/ui/PageHeader';
+import { Pantalla } from '@/shared/components/ui/Seccion';
 import EmptyState from '@/shared/components/ui/EmptyState';
 import { SkeletonCard } from '@/shared/components/ui/SkeletonTable';
 import {
@@ -236,7 +237,7 @@ export default function ProductsPage() {
   const hasFilters = !!selectedCat || !!campusFiltro || !!productSearch || statusFilter !== 'active';
 
   return (
-    <div className="space-y-4">
+    <Pantalla>
       <ProductFormDialog open={formOpen} onClose={() => setFormOpen(false)} product={editingProduct} onSubmit={handleSubmit} />
 
       <Suspense fallback={null}>
@@ -264,7 +265,7 @@ export default function ProductsPage() {
               onClick={handleSyncWc}
               disabled={syncStarting || syncStatus?.status === 'running'}
               aria-label={syncStatus?.status === 'running' ? 'Sincronizando…' : 'Sincronizar WC'}
-              className="flex items-center gap-2 h-9 px-3 rounded-md border bg-card text-sm whitespace-nowrap hover:bg-muted disabled:opacity-50"
+              className="flex items-center gap-1.5 h-8 px-2.5 rounded-[7px] text-[13px] font-medium text-muted-foreground whitespace-nowrap hover:bg-muted hover:text-foreground disabled:opacity-50"
               title="Sincronizar productos desde WooCommerce"
             >
               <ArrowsClockwise size={16} className={syncStatus?.status === 'running' ? 'animate-spin' : ''} />
@@ -280,7 +281,7 @@ export default function ProductsPage() {
               aria-label="Nuevo producto"
               className="flex items-center gap-2 h-8 px-3 rounded-md bg-primary text-primary-foreground text-[13px] font-medium whitespace-nowrap hover:bg-primary/90"
             >
-              <Plus size={16} weight="bold" /> <span className="hidden sm:inline">Nuevo producto</span>
+              <Plus size={16} /> <span className="hidden sm:inline">Nuevo producto</span>
             </button>
             )}
           </div>
@@ -289,7 +290,7 @@ export default function ProductsPage() {
 
       {/* Banner de progreso del sync WC */}
       {syncStatus?.status === 'running' && (
-         <div className="p-3 rounded-lg border bg-info/10 border-info/30 text-sm flex items-center gap-3">
+         <div className="border-b border-border bg-info-soft px-4 py-2.5 text-sm text-info-soft-foreground flex items-center gap-3 lg:px-6">
           <ArrowsClockwise size={18} className="animate-spin text-info" />
           <span>
             Sincronizando WooCommerce · <strong>{syncStatus.elapsed_seconds}s</strong> transcurridos
@@ -298,7 +299,7 @@ export default function ProductsPage() {
         </div>
       )}
       {syncStatus?.status === 'success' && syncStatus.finished_at && Date.now() - new Date(syncStatus.finished_at).getTime() < 60000 && (
-        <div className="p-3 rounded-lg border bg-success/10 border-success/30 text-sm">
+        <div className="border-b border-border bg-success-soft px-4 py-2.5 text-sm text-success-soft-foreground lg:px-6">
           Sync OK · <strong>{syncStatus.total_fetched}</strong> productos
           ({syncStatus.total_created} nuevos, {syncStatus.total_updated} actualizados)
           en {syncStatus.elapsed_seconds}s
@@ -306,10 +307,10 @@ export default function ProductsPage() {
       )}
 
 
-      <div className={`grid gap-6 ${sidebarOpen ? 'grid-cols-1 lg:grid-cols-[240px_minmax(0,1fr)]' : 'grid-cols-1'}`}>
+      <div className={`grid border-b border-border bg-card ${sidebarOpen ? 'grid-cols-1 lg:grid-cols-[240px_minmax(0,1fr)]' : 'grid-cols-1'}`}>
         {/* Sidebar filtros */}
         {sidebarOpen && (
-          <aside className="h-fit border-b border-border pb-3 lg:sticky lg:top-4 lg:border-b-0 lg:border-r lg:pb-0 lg:pr-4" aria-label="Filtros del catálogo">
+          <aside className="h-fit border-b border-border px-3 py-3 lg:sticky lg:top-4 lg:border-b-0 lg:border-r lg:pl-5" aria-label="Filtros del catálogo">
             <div className="flex items-center gap-2 px-1 pb-2 pt-1">
               <Tree size={14} className="text-primary" />
               <span className="font-medium text-sm flex-1">{general ? 'Campus' : 'Categorías'}</span>
@@ -378,7 +379,7 @@ export default function ProductsPage() {
               {treeFallo && (
                 <div role="alert" className="text-xs text-foreground p-4 text-center">
                   No se han podido cargar las categorías.
-                  <button type="button" onClick={() => setTreeIntento((n) => n + 1)} className="mt-2 inline-flex h-8 items-center rounded-md border border-border bg-card px-3 font-semibold hover:bg-muted">Reintentar</button>
+                  <button type="button" onClick={() => setTreeIntento((n) => n + 1)} className="mt-2 inline-flex h-8 items-center rounded-[7px] px-2.5 font-medium text-primary hover:bg-muted">Reintentar</button>
                 </div>
               )}
               {!treeCargado && !treeFallo && (
@@ -412,8 +413,8 @@ export default function ProductsPage() {
         )}
 
         {/* Listado de productos */}
-        <main>
-          <div className="mb-3 flex items-center gap-2">
+        <main className="min-w-0">
+          <div className="flex items-center gap-2 border-b border-border px-4 py-2.5 lg:px-6">
             <div className="flex-1 relative">
               <MagnifyingGlass size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" />
               <input
@@ -443,7 +444,7 @@ export default function ProductsPage() {
               type="button"
               onClick={() => setSidebarOpen((o) => !o)}
               aria-label={sidebarOpen ? 'Ocultar filtros' : 'Filtros'}
-              className="flex items-center gap-2 h-9 px-3 rounded-md border bg-card text-sm whitespace-nowrap hover:bg-muted"
+              className="flex items-center gap-1.5 h-9 px-2.5 rounded-[7px] text-[13px] font-medium text-muted-foreground whitespace-nowrap hover:bg-muted hover:text-foreground"
             >
               <Funnel size={16} weight={sidebarOpen ? 'fill' : 'regular'} />
               <span className="hidden sm:inline">{sidebarOpen ? 'Ocultar filtros' : 'Filtros'}</span>
@@ -473,7 +474,7 @@ export default function ProductsPage() {
           </div>
 
           {loading ? (
-            <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
+            <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4 px-4 py-4 lg:px-6">
               {[1, 2, 3, 4, 5, 6].map((i) => <SkeletonCard key={i} />)}
             </div>
           ) : error ? (
@@ -482,7 +483,7 @@ export default function ProductsPage() {
                 icon={Package}
                 title="No se ha podido cargar el catálogo"
                 description={`El servidor ha respondido con un error (${error}). No es que el campus esté vacío.`}
-                action={<button type="button" onClick={() => refetchProducts?.()} className="inline-flex h-9 items-center rounded-md border border-border bg-card px-4 text-sm font-semibold hover:bg-muted">Reintentar</button>}
+                action={<button type="button" onClick={() => refetchProducts?.()} className="inline-flex h-9 items-center rounded-[7px] px-3 text-sm font-medium text-primary hover:bg-muted">Reintentar</button>}
               />
             </div>
           ) : filteredProducts.length === 0 ? (
@@ -502,15 +503,15 @@ export default function ProductsPage() {
                   onClick={openCreate}
                   className="flex items-center gap-2 h-8 px-3 rounded-md bg-primary text-primary-foreground text-[13px] font-medium hover:bg-primary/90"
                 >
-                  <Plus size={16} weight="bold" /> Crear primer producto
+                  <Plus size={16} /> Crear primer producto
                 </button>
               ) : null}
             />
           ) : view === 'list' ? (
-            <div className="divide-y divide-border border-y border-border" role="list" aria-label="Productos">
+            <div className="divide-y divide-border" role="list" aria-label="Productos">
               {filteredProducts.map((product: any) => (
-                <div key={product.id} role="listitem" className={`flex items-center gap-2 pr-3 hover:bg-muted/40 transition-colors ${!product.active ? 'opacity-60' : ''}`}>
-                  <Link to={`/productos/${product.id}`} className="flex flex-1 min-w-0 items-center gap-3 px-4 py-3">
+                <div key={product.id} role="listitem" className={`flex items-center gap-2 pr-3 hover:bg-muted/40 transition-colors lg:pr-5 ${!product.active ? 'opacity-60' : ''}`}>
+                  <Link to={`/productos/${product.id}`} className="flex flex-1 min-w-0 items-center gap-3 px-4 py-3 lg:px-6">
                     <div className="w-10 h-10 rounded-md bg-muted overflow-hidden flex items-center justify-center flex-shrink-0">
                       {product.image_url_signed
                         ? <img src={product.image_url_signed} alt={product.nombre} className="w-full h-full object-cover" />
@@ -520,12 +521,12 @@ export default function ProductsPage() {
                       <div className="font-medium text-sm truncate flex items-center gap-1.5">
                         <h3 className="truncate text-sm font-medium" title={product.nombre}>{product.nombre}</h3>
                         {etiquetaCatalogo(product.pais_catalogo) && (
-                          <span className="flex-shrink-0 text-[10px] font-bold text-sky-800 bg-sky-100 dark:bg-sky-950/40 dark:text-sky-300 px-1.5 py-0.5 rounded">
+                          <span className="flex-shrink-0 text-[11px] font-medium text-info-soft-foreground bg-info-soft px-1.5 py-px rounded-full">
                             {etiquetaCatalogo(product.pais_catalogo)}
                           </span>
                         )}
                         {!product.active && (
-                          <span className="flex-shrink-0 text-[11px] font-medium text-muted-foreground bg-muted px-1.5 py-0.5 rounded">Inactivo</span>
+                          <span className="flex-shrink-0 text-[11px] font-medium text-muted-foreground bg-muted px-1.5 py-px rounded-full">Inactivo</span>
                         )}
                       </div>
                       <div className="mt-0.5 truncate text-xs text-muted-foreground">
@@ -566,7 +567,7 @@ export default function ProductsPage() {
               ))}
             </div>
           ) : (
-            <div className={`grid grid-cols-1 sm:grid-cols-2 gap-4 ${sidebarOpen ? 'xl:grid-cols-3' : 'lg:grid-cols-3 xl:grid-cols-4'}`}>
+            <div className={`grid grid-cols-1 sm:grid-cols-2 gap-4 px-4 py-4 lg:px-6 ${sidebarOpen ? 'xl:grid-cols-3' : 'lg:grid-cols-3 xl:grid-cols-4'}`}>
               {filteredProducts.map((product: any) => (
                 <div
                   key={product.id}
@@ -580,7 +581,7 @@ export default function ProductsPage() {
                       {product.image_url_signed ? (
                         <img src={product.image_url_signed} alt={product.nombre} className="w-full h-full object-cover" />
                       ) : (
-                        <Package size={32} weight="duotone" className="text-muted-foreground/50" />
+                        <Package size={32} className="text-muted-foreground/50" />
                       )}
                     </div>
                     <div className="flex items-start justify-between gap-2 mt-1">
@@ -588,13 +589,13 @@ export default function ProductsPage() {
                       {etiquetaCatalogo(product.pais_catalogo) && (
                         <span
                           title={`De la web de ${nombreDelPais(product.pais_catalogo)}`}
-                          className="flex-shrink-0 text-[10px] font-bold text-sky-800 bg-sky-100 dark:bg-sky-950/40 dark:text-sky-300 px-1.5 py-0.5 rounded"
+                          className="flex-shrink-0 text-[11px] font-medium text-info-soft-foreground bg-info-soft px-1.5 py-px rounded-full"
                         >
                           {etiquetaCatalogo(product.pais_catalogo)}
                         </span>
                       )}
                       {!product.active && (
-                        <span className="flex-shrink-0 text-[11px] font-medium text-muted-foreground bg-muted px-1.5 py-0.5 rounded">Inactivo</span>
+                        <span className="flex-shrink-0 text-[11px] font-medium text-muted-foreground bg-muted px-1.5 py-px rounded-full">Inactivo</span>
                       )}
                     </div>
                     {general && product.proyecto_nombre && (
@@ -604,16 +605,16 @@ export default function ProductsPage() {
                     )}
                     {product.sku && (
                       <div className="text-[11px] text-muted-foreground inline-flex items-center gap-1">
-                        <Tag size={11} weight="duotone" /> {product.sku}
+                        <Tag size={11} /> {product.sku}
                       </div>
                     )}
                     {(product.subcategoria_nombre || product.categoria_nombre) && (
                       <div className="text-[11px] text-muted-foreground inline-flex items-center gap-1 truncate">
-                        <FolderSimple size={11} weight="duotone" /> {product.subcategoria_nombre || product.categoria_nombre}
+                        <FolderSimple size={11} /> {product.subcategoria_nombre || product.categoria_nombre}
                       </div>
                     )}
                     <div className={`text-[11px] inline-flex items-center gap-1 ${product.has_dossier ? 'text-primary font-medium' : 'text-muted-foreground'}`}>
-                      <FileText size={11} weight="duotone" />
+                      <FileText size={11} />
                       {product.has_dossier ? `Dossier v${product.dossier_version}` : 'Sin dossier'}
                     </div>
                     <div className="flex items-center justify-between text-xs mt-auto pt-2 border-t border-border">
@@ -655,6 +656,6 @@ export default function ProductsPage() {
           )}
         </main>
       </div>
-    </div>
+    </Pantalla>
   );
 }
