@@ -180,7 +180,7 @@ export default function MetaAppCard() {
   if (cargando && !data) return <div className="h-40 bg-muted/40 rounded-lg animate-pulse" aria-label="Cargando la app de Meta" />;
   if (!data) {
     return (
-      <section aria-label="App de Meta" className="bg-card border border-border rounded-lg p-4 text-sm">
+      <section aria-label="App de Meta" className="-mx-4 border-t border-border px-4 pt-5 text-sm lg:-mx-6 lg:px-6">
         <p className="text-destructive">No se ha podido cargar la app de Meta: {errorCarga}</p>
         <button type="button" onClick={cargar} className="mt-2 text-xs text-primary hover:underline">Reintentar</button>
       </section>
@@ -312,13 +312,13 @@ export default function MetaAppCard() {
   );
 
   return (
-    <section aria-label="App de Meta" data-testid="meta-app" className="bg-card border border-border rounded-lg overflow-hidden">
-      <div className="px-5 py-4 border-b border-border flex items-start gap-3">
+    <section aria-label="App de Meta" data-testid="meta-app" className="-mx-4 border-t border-border pt-5 lg:-mx-6">
+      <div className="px-4 flex items-start gap-3 lg:px-6">
         <div className="w-10 h-10 rounded-lg bg-info-soft text-info-soft-foreground flex items-center justify-center flex-shrink-0">
           <AppWindow size={22} weight="duotone" />
         </div>
         <div className="flex-1 min-w-0">
-          <h3 className="font-semibold text-base">App de Meta</h3>
+          <h3 className="text-sm font-semibold">App de Meta</h3>
           <p className="text-xs text-muted-foreground">
             De todo el CRM, no de este campus: con ella se mira cuándo caduca el token de cada cuenta de Meta Ads y se renueva antes de que pase.
           </p>
@@ -332,7 +332,7 @@ export default function MetaAppCard() {
           : <Insignia tono="nada">Sin configurar</Insignia>}
       </div>
 
-      <div className="p-5 space-y-4 text-sm">
+      <div className="max-w-4xl px-4 pt-4 space-y-4 text-sm lg:px-6">
         {data.falta_migracion && (
           <p role="alert" className="text-xs p-2 rounded-md bg-warning-soft text-warning-soft-foreground">
             Este servidor aún no tiene la actualización de la base (migración 341): hasta entonces se usa lo del servidor y aquí no se puede guardar.
@@ -344,7 +344,7 @@ export default function MetaAppCard() {
             className="inline-flex items-center gap-1.5 text-xs text-primary hover:underline">
             <Question size={12} weight="bold" /> {pasosAbiertos ? 'Ocultar los pasos' : 'Dónde están el ID y el secreto, paso a paso'}
           </button>
-          {pasosAbiertos && <div className="mt-2 rounded-md border border-border bg-muted/30 p-3 text-xs"><Pasos /></div>}
+          {pasosAbiertos && <div className="mt-2 text-xs"><Pasos /></div>}
         </div>
 
         <div className="grid sm:grid-cols-2 gap-3">
@@ -465,7 +465,7 @@ export default function MetaAppCard() {
           {data.tokens.length === 0 ? (
             <p className="text-xs text-muted-foreground">Todavía no hay ninguna cuenta de Meta Ads conectada en ningún campus.</p>
           ) : (
-            <div className="overflow-x-auto border border-border rounded-md">
+            <div className="overflow-x-auto border-y border-border">
               <table className="w-full text-xs">
                 <thead className="bg-muted/50 text-[11px] text-muted-foreground">
                   <tr>

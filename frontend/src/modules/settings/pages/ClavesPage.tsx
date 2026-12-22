@@ -153,13 +153,15 @@ Lo que la use dejara de funcionar en cuanto se despliegue. ¿Seguir?`)) return;
           <>
             <button
               onClick={() => setVerRegistro(true)}
+              aria-label="Registro"
               className="inline-flex items-center gap-1.5 h-8 px-2.5 rounded-[7px] text-[13px] font-medium text-muted-foreground hover:bg-muted hover:text-foreground transition-colors focus:outline-none focus:ring-2 focus:ring-primary/40">
-              <ClockCounterClockwise size={14} /> Registro
+              <ClockCounterClockwise size={14} /> <span className="hidden sm:inline">Registro</span>
             </button>
             {puedeGuardar && <button
               onClick={() => setEditando(null)}
+              aria-label="Añadir clave"
               className="inline-flex items-center gap-1.5 h-8 px-3 rounded-[7px] bg-primary text-primary-foreground text-[13px] font-medium hover:bg-primary/90 transition-colors focus:outline-none focus:ring-2 focus:ring-primary/40">
-              <Plus size={14} /> Añadir clave
+              <Plus size={14} /> <span className="hidden sm:inline">Añadir clave</span>
             </button>}
           </>
         }
@@ -240,15 +242,13 @@ Lo que la use dejara de funcionar en cuanto se despliegue. ¿Seguir?`)) return;
             </thead>
             <tbody>
               {mostradas.map((c) => {
-                const { Icon, color, que } = deServicio(c.service);
+                const { Icon, que } = deServicio(c.service);
                 const abierta = visible?.id === c.id;
                 return (
                   <tr key={c.id} className="border-b border-border last:border-0 hover:bg-muted/30 transition-colors">
                     <td className="px-4 py-3">
                       <div className="flex items-center gap-3 min-w-0">
-                        <div className={`w-8 h-8 rounded-md flex items-center justify-center flex-shrink-0 ${color}`}>
-                          <Icon size={16} weight="regular" />
-                        </div>
+                        <Icon size={16} className="flex-shrink-0 text-muted-foreground" />
                         <div className="min-w-0">
                           <p className="font-medium truncate">{NOMBRE[c.service] || c.service}</p>
                           {que && <p className="text-xs text-muted-foreground truncate">{que}</p>}

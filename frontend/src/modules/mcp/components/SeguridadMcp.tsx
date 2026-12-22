@@ -141,8 +141,7 @@ export default function SeguridadMcp({ onCambio }: { onCambio?: () => void }) {
   return (
     <div className="bg-card border border-border rounded-lg">
       <button type="button" onClick={() => setAbierta(!abierta)} aria-expanded={abierta}
-        className="w-full flex items-center gap-3 p-4 text-left">
-        <ShieldCheck size={20} weight="duotone" className="text-primary flex-shrink-0" />
+        className="w-full flex items-center gap-3 text-left">
         <div className="flex-1">
           <p className="font-semibold text-sm">Seguridad</p>
           <p className="text-xs text-muted-foreground">
@@ -154,8 +153,8 @@ export default function SeguridadMcp({ onCambio }: { onCambio?: () => void }) {
       </button>
 
       {abierta && (
-        <div className="px-4 pb-4 space-y-3">
-          <div className="rounded-md bg-muted/40 border border-border p-3 text-xs">
+        <div className="pt-4 space-y-3">
+          <div className="text-xs">
             <button type="button" onClick={() => setVerPasos(!verPasos)} aria-expanded={verPasos}
               className="font-semibold inline-flex items-center gap-1">
               {verPasos ? <CaretDown size={12} /> : <CaretRight size={12} />} Cómo funciona
@@ -181,10 +180,10 @@ export default function SeguridadMcp({ onCambio }: { onCambio?: () => void }) {
           ))}
 
           {datos && (
-            <div className="flex items-center gap-2 justify-end">
+            <div className="flex items-center gap-2">
               {cambiados.length > 0 && (
                 <button type="button" onClick={() => setBorrador({})} disabled={guardando}
-                  className="h-9 px-3 rounded-md border border-border text-sm hover:bg-muted">Descartar</button>
+                  className="h-9 px-3 rounded-[7px] text-sm font-medium text-muted-foreground hover:bg-muted hover:text-foreground">Descartar</button>
               )}
               <button type="button" onClick={guardar} disabled={guardando || cambiados.length === 0}
                 className={buttonVariants()}>

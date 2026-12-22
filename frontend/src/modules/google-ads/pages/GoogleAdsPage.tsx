@@ -178,17 +178,22 @@ export default function GoogleAdsPage() {
     document.body.appendChild(a); a.click(); a.remove(); URL.revokeObjectURL(a.href);
   }
 
-  const selector = <ElegirCampus campus={campus} que="su publicidad en Google" />;
+  // Solo cuando hay que elegir: con un campus arriba quedaba una franja vacía.
+  const selector = !campus.fijo && campus.opciones?.length > 0 && (
+    <div className="border-b border-border bg-card px-4 py-2.5 lg:px-6">
+      <ElegirCampus campus={campus} que="su publicidad en Google" />
+    </div>
+  );
 
   if (!projectId) {
-    return <Pantalla><div className="border-b border-border bg-card px-4 py-2.5 lg:px-6">{selector}</div><p className="px-4 py-5 text-sm text-muted-foreground lg:px-6">Elige un campus para ver su Google Ads.</p></Pantalla>;
+    return <Pantalla>{selector}<p className="px-4 py-5 text-sm text-muted-foreground lg:px-6">Elige un campus para ver su Google Ads.</p></Pantalla>;
   }
-  if (estados === null) return <Pantalla><div className="border-b border-border bg-card px-4 py-2.5 lg:px-6">{selector}</div><div className="mx-4 my-5 h-40 rounded-lg bg-muted/40 animate-pulse lg:mx-6" /></Pantalla>;
+  if (estados === null) return <Pantalla>{selector}<div className="mx-4 my-5 h-40 rounded-lg bg-muted/40 animate-pulse lg:mx-6" /></Pantalla>;
 
   if (!conectado) {
     return (
       <Pantalla>
-        <div className="border-b border-border bg-card px-4 py-2.5 lg:px-6">{selector}</div>
+        {selector}
         <section className="border-b border-border bg-card px-4 py-5 lg:px-6">
           <h2 className="text-sm font-semibold flex items-center gap-2"><PlugsConnected size={16} /> {campus.nombre || 'Este campus'} no tiene Google Ads conectado</h2>
           <ol className="mt-3 space-y-1.5 text-sm text-muted-foreground list-decimal pl-5">
@@ -207,7 +212,7 @@ export default function GoogleAdsPage() {
 
   return (
     <Pantalla>
-      <div className="border-b border-border bg-card px-4 py-2.5 lg:px-6">{selector}</div>
+      {selector}
 
       <div className="flex flex-wrap items-end justify-between gap-3 border-b border-border bg-card px-4 py-3 lg:px-6">
         <div className="min-w-0">
@@ -320,7 +325,7 @@ export default function GoogleAdsPage() {
                                 <span className="truncate font-medium" title={c.nombre}>{c.nombre}</span>
                               </button>
                               <span className="ml-5 inline-flex gap-1.5 text-[10px] text-muted-foreground">
-                                {c.estado && <span className={`rounded px-1 ${ESTADO[c.estado]?.clase || ''}`}>{ESTADO[c.estado]?.texto || c.estado}</span>}
+                                {c.estado && <span className={`rounded-full px-1.5 ${ESTADO[c.estado]?.clase || ''}`}>{ESTADO[c.estado]?.texto || c.estado}</span>}
                                 {c.tipo && <span>{TIPO[c.tipo] || c.tipo}</span>}
                                 {c.presupuesto_diario != null && <span>{dinero(c.presupuesto_diario)}/día</span>}
                               </span>
