@@ -3194,7 +3194,7 @@
    {
     "tipo": "puede",
     "claves": [
-     "consultas.gestionar"
+     "consultas.view"
     ]
    }
   ],
