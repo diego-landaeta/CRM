@@ -8,7 +8,7 @@ import ProductFormDialog from '../components/ProductFormDialog';
 import { toast } from '@/shared/hooks/useToast';
 import {
   Plus, PencilSimple, Trash, FileText, Package,
-  Tree, MagnifyingGlass, X, Funnel, ArrowsClockwise, SquaresFour, List as ListIcon, Tag, FolderSimple,
+  MagnifyingGlass, X, Funnel, ArrowsClockwise, SquaresFour, List as ListIcon, Tag, FolderSimple,
 } from '@phosphor-icons/react';
 import PageHeader from '@/shared/components/ui/PageHeader';
 import { Pantalla } from '@/shared/components/ui/Seccion';
@@ -81,7 +81,8 @@ export default function ProductsPage() {
   // Filtro por web de catálogo (migración 346): '' todas, 'general' sin país, 'IE'…
   const [webFiltro, setWebFiltro] = useState('');
   const [statusFilter, setStatusFilter] = useState<'all' | 'active' | 'inactive'>('active');
-  const [sidebarOpen, setSidebarOpen] = useState(true);
+  // En el móvil, plegados: abiertos tapaban el listado.
+  const [sidebarOpen, setSidebarOpen] = useState(() => !window.matchMedia?.('(max-width: 1023px)')?.matches);
   // Cuadrícula o lista, como en ISEIE (#1389).
   const [view, setView] = useState<'grid' | 'list'>('list');
 
@@ -310,9 +311,8 @@ export default function ProductsPage() {
       <div className={`grid border-b border-border bg-card ${sidebarOpen ? 'grid-cols-1 lg:grid-cols-[240px_minmax(0,1fr)]' : 'grid-cols-1'}`}>
         {/* Sidebar filtros */}
         {sidebarOpen && (
-          <aside className="h-fit border-b border-border px-3 py-3 lg:sticky lg:top-4 lg:border-b-0 lg:border-r lg:pl-5" aria-label="Filtros del catálogo">
+          <aside className="h-fit border-b border-border px-3 py-3 lg:sticky lg:top-14 lg:border-b-0 lg:border-r lg:pl-5" aria-label="Filtros del catálogo">
             <div className="flex items-center gap-2 px-1 pb-2 pt-1">
-              <Tree size={14} className="text-primary" />
               <span className="font-medium text-sm flex-1">{general ? 'Campus' : 'Categorías'}</span>
               {hasFilters && (
                 <button
@@ -339,7 +339,7 @@ export default function ProductsPage() {
                     }`}
                   >
                     <span className="flex-1 truncate">{c.nombre}</span>
-                    <span className="text-[10px] text-muted-foreground font-mono">{c.n}</span>
+                    <span className="text-[11px] text-muted-foreground tabular-nums">{c.n}</span>
                   </div>
                 ))}
               </div>
@@ -368,7 +368,7 @@ export default function ProductsPage() {
                 onClick={() => setSelectedCat(null)}
               >
                 <span className="flex-1">Todas</span>
-                <span className={`text-[10px] font-mono ${!selectedCat ? '' : 'text-muted-foreground'}`}>{products.length}</span>
+                <span className={`text-[11px] tabular-nums ${!selectedCat ? '' : 'text-muted-foreground'}`}>{products.length}</span>
               </button>
               <ArbolDeCategorias
                 nodos={tree}
