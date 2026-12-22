@@ -773,24 +773,22 @@ export default function IncomePage({ title = 'Ingresos', subtitlePrefix = 'Todas
             dia se emitieron 317,50 € en facturas, y por eso Ventas y
             Facturacion parecian contradecirse. Ahora dice lo que es. */}
         <CifraVenta label="Importe vendido" value={fmt(totales.importe)}
+          nota={!esIA ? `IVA aprox. ${fmt(totales.iva)}` : null}
           ayuda="Suma del importe de las ventas de estas fechas. No es lo que se facturó: una venta a plazos se factura por cobros, mes a mes." />
         <CifraVenta label="Cobrado de esas ventas" value={fmt(totales.pagado)}
           ayuda="Lo pagado de esas ventas hasta hoy, no lo cobrado dentro de estas fechas. Una venta de julio que sigue pagando cuotas suma aquí entera." />
         {/* El IVA de una suscripcion de 9,99 EUR no se mira a diario: esta
             en Facturacion cuando haga falta. */}
-        {!esIA && (
-        <CifraVenta label="IVA aprox." value={fmt(totales.iva)} />
-        )}
       </FranjaCifras>
 
       {/* Avisos, metas y equipo: con el borde de la página y 24 entre bloques (pasada 2). */}
-      <div className="space-y-6 px-4 py-6 empty:hidden lg:px-6">
+      <div className="empty:hidden">
 
       {/* #692: «Cobrado» y «Pagado» salen ya de los pagos registrados, como en
           Análisis y en el ranking. Si alguna venta suma más pagos que su
           importe, se dice aquí en vez de dejar que se compense con otras. */}
       {(totales.cobradoDeMas?.n ?? 0) > 0 && (
-        <p role="note" className="text-xs rounded-md border border-warning/40 bg-warning-soft text-warning-soft-foreground px-3 py-2">
+        <p role="note" className="border-b border-border bg-warning-soft px-4 py-2.5 text-xs text-warning-soft-foreground lg:px-6">
           <strong>{totales.cobradoDeMas.n}</strong>{' '}
           {totales.cobradoDeMas.n === 1 ? 'venta de estas tiene' : 'ventas de estas tienen'} pagos por encima de su importe:{' '}
           <strong>{fmt(totales.cobradoDeMas.importe)}</strong> de más. Suele ser un cobro repetido o un importe mal puesto.
@@ -801,8 +799,8 @@ export default function IncomePage({ title = 'Ingresos', subtitlePrefix = 'Todas
       {/* Con una empresa elegida: en que campus hubo ventas y cuotas. La suma
           de cada columna es la tarjeta de arriba; si no, es un fallo. */}
       {activeIssuer && (totales.porProyecto || []).length > 0 && (
-        <div data-recorrido="ventas-por-proyecto" className="bg-card border border-border rounded-lg overflow-hidden">
-          <div className="px-4 py-2.5 border-b border-border flex items-center justify-between">
+        <div data-recorrido="ventas-por-proyecto" className="border-b border-border bg-card overflow-hidden">
+          <div className="px-4 py-3 border-b border-border flex items-center justify-between lg:px-6">
             <span className="text-sm font-semibold">Por proyecto · {activeIssuer.nombre}</span>
             <span className="text-[11px] text-muted-foreground">{totales.porProyecto.length} con movimiento</span>
           </div>
@@ -846,7 +844,7 @@ export default function IncomePage({ title = 'Ingresos', subtitlePrefix = 'Todas
       {/* Lo unico que hay que HACER: las ventas que esperan factura. Lleva a la
           pantalla donde se emiten, que cuenta exactamente lo mismo. */}
       {!esIA && totales.pendientesDeFacturar > 0 && (
-        <div data-recorrido="ventas-esperan-factura" className="rounded-lg border border-warning/30 bg-warning-soft px-3 py-2.5 flex flex-wrap items-center gap-x-2 gap-y-1">
+        <div data-recorrido="ventas-esperan-factura" className="border-b border-border bg-warning-soft px-4 py-2.5 flex flex-wrap items-center gap-x-2 gap-y-1 lg:px-6">
           <p className="text-sm text-warning-soft-foreground">
             <strong>{totales.pendientesDeFacturar}</strong>{' '}
             {totales.pendientesDeFacturar === 1 ? 'venta de estas fechas espera factura' : 'ventas de estas fechas esperan factura'}.
@@ -873,13 +871,13 @@ export default function IncomePage({ title = 'Ingresos', subtitlePrefix = 'Todas
         Solo sale cuando de verdad hay descuadre que explicar.
       */}
       {totales.facturasDeAntes?.n > 0 && (
-        <div data-recorrido="ventas-facturas-de-antes" className="rounded-lg border border-info/30 bg-info-soft px-3 py-2.5">
-          <p className="text-sm text-info-soft-foreground">
+        <div data-recorrido="ventas-facturas-de-antes" className="border-b border-border px-4 py-3 lg:px-6">
+          <p className="text-sm">
             <strong>{totales.facturasDeAntes.n}</strong>{' '}
             {totales.facturasDeAntes.n === 1 ? 'factura de este periodo no es de una venta de este periodo' : 'facturas de este periodo no son de ventas de este periodo'}
             {' '}({fmt(totales.facturasDeAntes.importe)}).
           </p>
-          <p className="text-xs text-info-soft-foreground mt-0.5 leading-relaxed">
+          <p className="text-xs text-muted-foreground mt-0.5 leading-relaxed max-w-[90ch]">
             Son cuotas de ventas anteriores: una venta a plazos emite una factura por
             cada cobro, y esa factura cae en el mes en que se cobra. Por eso Facturación
             enseña más filas que Ventas en las mismas fechas — aquí se cuentan
@@ -888,7 +886,7 @@ export default function IncomePage({ title = 'Ingresos', subtitlePrefix = 'Todas
           {/* El reparto de Facturacion, TAL CUAL: los mismos numeros que se ven
               alli con este filtro. Si no coinciden, es un fallo. */}
           {totales.facturadoEnPeriodo?.n > 0 && (
-            <p className="text-xs text-info-soft-foreground mt-1.5 pt-1.5 border-t border-info/30">
+            <p className="text-xs text-muted-foreground mt-1">
               En estas fechas se emitieron <strong>{totales.facturadoEnPeriodo.n}</strong>{' '}
               {totales.facturadoEnPeriodo.n === 1 ? 'factura' : 'facturas'} por{' '}
               <strong>{fmt(totales.facturadoEnPeriodo.importe)}</strong>:{' '}
@@ -902,7 +900,7 @@ export default function IncomePage({ title = 'Ingresos', subtitlePrefix = 'Todas
                 <>
                   {' '}
                   <button type="button" onClick={abrirCuotas}
-                    className="font-semibold underline hover:no-underline">
+                    className="font-semibold text-primary hover:underline">
                     {verCuotas ? 'Ocultar las cuotas' : 'Ver las cuotas'}
                   </button>
                 </>
@@ -910,7 +908,7 @@ export default function IncomePage({ title = 'Ingresos', subtitlePrefix = 'Todas
             </p>
           )}
           {verCuotas && (
-            <div className="mt-2 rounded-md border border-info/30 bg-card overflow-x-auto">
+            <div className="mt-2 -mx-4 border-y border-border bg-card overflow-x-auto lg:-mx-6 [&_td:first-child]:pl-4 [&_th:first-child]:pl-4 lg:[&_td:first-child]:pl-6 lg:[&_th:first-child]:pl-6">
               {cargandoCuotas ? (
                 <p className="p-3 text-xs text-muted-foreground">cargando…</p>
               ) : cuotas.length === 0 ? (
