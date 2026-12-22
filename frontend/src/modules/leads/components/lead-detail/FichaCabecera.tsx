@@ -144,13 +144,15 @@ export default function FichaCabecera({
       <span aria-hidden="true" className="grid h-[30px] w-[30px] flex-none place-items-center rounded-full bg-muted text-[11px] font-semibold text-muted-foreground">
         {getInitials(lead.nombre)}
       </span>
-      {/* El nombre no se corta para dejar sitio al campus y la gestora: se corta lo de la derecha. */}
-      <h1 className="max-w-[45%] flex-none truncate text-[15px] font-semibold">{lead.nombre}</h1>
+      {/* El nombre no se corta para dejar sitio al campus y la gestora: se corta antes lo de la
+          derecha (shrink-[999]). Pero sí encoge si no caben las acciones: con un nombre largo y
+          «flex-none», «Link de pago» se salía 115 px a 1280. */}
+      <h1 className="min-w-0 max-w-[45%] shrink truncate text-[15px] font-semibold">{lead.nombre}</h1>
       {/* El estado se cambia aquí mismo: el paso «Cambiar estado» del recorrido (#941). */}
       <span data-recorrido="ficha-estado" className="flex-none">
         <QuickStatusChange leadId={lead.id} currentStatus={lead.estado} responsableId={lead.responsable_id} onChanged={onEstadoCambiado} alConvertir={onConvertir} aviso={aviso} />
       </span>
-      <span className="hidden min-w-0 truncate text-[13px] text-tenue md:inline">
+      <span className="hidden min-w-0 shrink-[999] truncate text-[13px] text-tenue md:inline">
         {campus}{campus && ' · '}
         {entrada && <>entró por <span className="font-medium text-muted-foreground" data-testid="entrada-del-prospecto">{entrada}</span> · </>}
         {reasigna ? (
