@@ -6,6 +6,7 @@ import { useEscapeKey, useModalAccesible } from '@/shared/hooks/useDialogA11y';
 import { avisoDeLoQueFalta, numerosMalEscritos, type Falta } from '@/shared/lib/loQueFalta';
 import client from '@/shared/api/client';
 import PageHeader from '@/shared/components/ui/PageHeader';
+import { Pantalla } from '@/shared/components/ui/Seccion';
 // El recorrido guiado de la pantalla (#941, tanda F).
 import VerRecorrido from '@/shared/components/ui/VerRecorrido';
 import EmptyState from '@/shared/components/ui/EmptyState';
@@ -495,7 +496,7 @@ export default function TutoresPage() {
   const fila = (t: Tutor) => (
     <button key={t.id} type="button" onClick={() => elegir(t)}
       aria-current={t.id === elegido?.id ? 'true' : undefined}
-      className={`w-full text-left px-3 py-2.5 transition-colors border-l-2 ${
+      className={`w-full text-left px-4 py-2.5 transition-colors border-l-2 lg:px-6 ${
         t.id === elegido?.id ? 'bg-primary/10 border-l-primary' : 'hover:bg-muted/50 border-l-transparent'
       }`}>
       <div className="flex items-center justify-between gap-2">
@@ -514,7 +515,7 @@ export default function TutoresPage() {
         <div className="flex flex-wrap gap-1 mt-1">
           {loQueFalta(t).map((q) => (
             <span key={q}
-              className={`inline-flex items-center rounded px-1.5 py-0.5 text-[10px] font-medium ${
+              className={`inline-flex items-center rounded-full px-1.5 py-px text-[11px] font-medium ${
                 q === 'IBAN'
                   ? 'bg-destructive-soft text-destructive-soft-foreground'
                   : 'bg-warning-soft text-warning-soft-foreground'}`}>
@@ -914,7 +915,7 @@ export default function TutoresPage() {
 
   if (!puede) {
     return (
-      <div className="bg-card border border-border rounded-lg p-6 text-center text-sm text-muted-foreground">
+      <div className="px-4 py-6 text-center text-sm text-muted-foreground lg:px-6">
         Esta pantalla es para administradores y gestores de colaboraciones.
       </div>
     );
@@ -923,7 +924,7 @@ export default function TutoresPage() {
   return (
     /* El margen de scroll de lo que señala el recorrido (#941, tanda F): que la
        barra fija de arriba no tape el principio de lo señalado. */
-    <div className="space-y-3 [&_[data-recorrido]]:scroll-mt-40 max-sm:[&_[data-recorrido]]:scroll-mt-64">
+    <Pantalla className="max-sm:[&_[data-recorrido]]:scroll-mt-64">
       <PageHeader
         title="Tutores"
         subtitle={cargando
@@ -947,7 +948,7 @@ export default function TutoresPage() {
                 value={soloCampus ?? ''}
                 onChange={(e) => setSoloCampus(e.target.value ? Number(e.target.value) : null)}
                 aria-label={`Campus de ${activeIssuer.nombre}`}
-                className="h-9 px-2 rounded-md border border-border bg-card text-sm">
+                className="h-8 px-2 rounded-[7px] border border-border bg-card text-[13px]">
                 <option value="">Todos los campus</option>
                 {campus.map((c) => <option key={c.id} value={c.id}>{c.nombre}</option>)}
               </select>
@@ -960,16 +961,17 @@ export default function TutoresPage() {
         )}
       />
 
-      <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,320px)_minmax(0,1fr)] gap-3 items-start">
-        <div className="bg-card border border-border rounded-lg overflow-hidden">
+      {/* Lista y ficha de borde a borde, separadas por una línea (pasada 3). */}
+      <div className="grid grid-cols-1 border-b border-border bg-card lg:grid-cols-[minmax(0,320px)_minmax(0,1fr)]">
+        <div className="overflow-hidden border-b border-border lg:border-b-0 lg:border-r">
           <div data-recorrido="tutores-buscar" className="relative border-b border-border">
-            <MagnifyingGlass size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" />
+            <MagnifyingGlass size={14} className="absolute left-4 top-1/2 -translate-y-1/2 text-muted-foreground lg:left-6" />
             <input autoComplete="off"
               value={busca}
               onChange={(e) => setBusca(e.target.value)}
               placeholder="Buscar tutor por nombre o correo…"
               aria-label="Buscar tutor"
-              className="w-full h-9 pl-9 pr-8 bg-transparent text-sm outline-none"
+              className="w-full h-10 pl-10 pr-8 bg-transparent text-sm outline-none lg:pl-12"
             />
             {busca && (
               <button type="button" onClick={() => setBusca('')} aria-label="Quitar la búsqueda"
@@ -978,7 +980,7 @@ export default function TutoresPage() {
               </button>
             )}
           </div>
-          <label className="flex items-center gap-2 px-3 py-2 border-b border-border text-xs text-muted-foreground cursor-pointer">
+          <label className="flex items-center gap-2 px-4 py-2 border-b border-border text-xs text-muted-foreground cursor-pointer lg:px-6">
             <input type="checkbox" checked={verRetirados} className="accent-primary"
               onChange={(e) => { setVerRetirados(e.target.checked); setElegido(null); }} />
             Ver también los retirados
@@ -1018,13 +1020,13 @@ export default function TutoresPage() {
                     </div>
                   )}
                   {hermanos.length > 0 && deAqui.length > 0 && (
-                    <div className="px-3 py-1.5 text-secundario font-boldr text-muted-foreground bg-muted/40">
+                    <div className="px-4 py-1.5 text-xs font-medium text-muted-foreground bg-muted/40 lg:px-6">
                       De este proyecto
                     </div>
                   )}
                   {deAqui.map(fila)}
                   {hermanos.length > 0 && (
-                    <div className="px-3 py-1.5 text-secundario font-boldr text-muted-foreground bg-muted/40">
+                    <div className="px-4 py-1.5 text-xs font-medium text-muted-foreground bg-muted/40 lg:px-6">
                       Otras marcas de la misma sociedad
                     </div>
                   )}
@@ -1036,7 +1038,7 @@ export default function TutoresPage() {
           </div>
         </div>
 
-        <div data-recorrido="tutor-ficha" className="bg-card border border-border rounded-lg p-4">
+        <div data-recorrido="tutor-ficha" className="min-w-0 px-4 py-4 lg:px-6">
           {!elegido ? (
             <EmptyState icon={GraduationCap} title="Elige un tutor"
               description="Verás sus formaciones, con el porcentaje y desde cuándo cobra cada una." />
@@ -1062,7 +1064,7 @@ export default function TutoresPage() {
                 </div>
                 <div className="ml-auto flex flex-wrap items-center gap-2">
                   {elegido.active === false ? (
-                    <Button variant="outline" size="sm" disabled={procesando}
+                    <Button variant="ghost" size="sm" disabled={procesando}
                       onClick={() => reactivar(elegido)}>
                       <ArrowsClockwise size={14} weight="bold" className="mr-1.5" /> Reactivar
                     </Button>
@@ -1072,23 +1074,23 @@ export default function TutoresPage() {
                           nombre ni el correo desde ninguna pantalla. Diego,
                           14/09: «necesitamos algo visible para poder editar
                           tutores». Va el primero, que es lo que se busca. */}
-                      <Button variant="outline" size="sm" onClick={() => setPopupPago(true)}>
+                      <Button variant="ghost" size="sm" onClick={() => setPopupPago(true)}>
                         <PencilSimple size={14} weight="bold" className="mr-1.5" /> Editar tutor
                       </Button>
                       {/* El super admin y el admin (#246). */}
                       {puedeContrasena && (
-                        <Button variant="outline" size="sm" onClick={abrirClave}>
+                        <Button variant="ghost" size="sm" onClick={abrirClave}>
                           <Key size={14} weight="bold" className="mr-1.5" /> Cambiar contraseña
                         </Button>
                       )}
-                      <Button variant="outline" size="sm"
+                      <Button variant="ghost" size="sm"
                         className="text-destructive hover:text-destructive"
                         onClick={() => setPopupRetiro(true)}>
                         <UserMinus size={14} weight="bold" className="mr-1.5" /> Retirar
                       </Button>
                     </>
                   )}
-                  <Button variant="outline" size="sm" onClick={abrirColab}>
+                  <Button variant="ghost" size="sm" onClick={abrirColab}>
                     <Plus size={14} weight="bold" className="mr-1.5" /> Añadir formación
                   </Button>
                 </div>
@@ -1712,6 +1714,6 @@ export default function TutoresPage() {
           </div>
         </div>
       )}
-    </div>
+    </Pantalla>
   );
 }
