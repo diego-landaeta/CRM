@@ -501,7 +501,7 @@ export default function ProductsPage() {
               ) : can('products.create') && !general ? (
                 <button
                   onClick={openCreate}
-                  className="flex items-center gap-2 h-8 px-3 rounded-md bg-primary text-primary-foreground text-[13px] font-medium hover:bg-primary/90"
+                  className="flex items-center gap-2 h-8 px-3 rounded-md border border-border text-[13px] font-medium hover:bg-muted"
                 >
                   <Plus size={16} /> Crear primer producto
                 </button>

@@ -399,7 +399,7 @@ export default function WooCommercePage() {
         </label>
         <label className="block text-xs">
           <span className="font-medium text-muted-foreground">Clave secreta de cliente</span>
-          <input value={form.consumer_secret} onChange={e => setForm({ ...form, consumer_secret: e.target.value })} type="password" placeholder={creds ? '(sin cambios — dejar vacio para mantener)' : 'Consumer secret (cs_...)'} className="mt-1 w-full h-10 px-3 rounded-lg border border-border bg-muted/30 text-sm font-mono text-xs" />
+          <input value={form.consumer_secret} onChange={e => setForm({ ...form, consumer_secret: e.target.value })} type="password" placeholder={creds ? '(sin cambios — dejar vacío para mantener)' : 'Consumer secret (cs_...)'} className="mt-1 w-full h-10 px-3 rounded-lg border border-border bg-muted/30 text-sm font-mono text-xs" />
         </label>
 
         <label className="block text-xs">
@@ -407,7 +407,7 @@ export default function WooCommercePage() {
           <select
             value={form.default_currency}
             onChange={e => setForm({ ...form, default_currency: e.target.value })}
-            className="mt-1 w-40 h-10 px-3 rounded-lg border border-border bg-muted/30 text-sm"
+            className="mt-1 block w-40 h-10 px-3 rounded-lg border border-border bg-muted/30 text-sm"
           >
             {CURRENCIES.map(c => <option key={c} value={c}>{c}</option>)}
           </select>

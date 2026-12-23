@@ -6,7 +6,7 @@
 // en «Cierre no disponible».
 import { lazy, Suspense, useEffect, useMemo, useState } from 'react';
 import {
-  CurrencyEur, CheckCircle, Clock, X, Gear, DownloadSimple, CalendarBlank, Check, ArrowRight, WarningCircle,
+  CurrencyEur, CheckCircle, Gear, DownloadSimple, CalendarBlank, ArrowRight, WarningCircle,
 } from '@phosphor-icons/react';
 import { commissionsApi, type CommissionStats } from '../api/commissions.api';
 import { monthLabel, rangoDelMes, getCommissionExportColumns, type CommissionRow } from '../lib/period';
@@ -39,11 +39,11 @@ type Estado = 'pendiente' | 'pagado' | 'cancelado';
 type User = { id: number; nombre: string; role?: string };
 type Fila = CommissionRow & { estado?: Estado | null };
 
-const PESTANAS: { v: Estado | ''; label: string; icon?: typeof Clock }[] = [
+const PESTANAS: { v: Estado | ''; label: string }[] = [
   { v: '', label: 'Todas' },
-  { v: 'pendiente', label: 'Pendientes', icon: Clock },
-  { v: 'pagado', label: 'Pagadas', icon: Check },
-  { v: 'cancelado', label: 'Canceladas', icon: X },
+  { v: 'pendiente', label: 'Pendientes' },
+  { v: 'pagado', label: 'Pagadas' },
+  { v: 'cancelado', label: 'Canceladas' },
 ];
 const ESTADO_LABEL: Record<Estado, string> = { pendiente: 'Pendiente', pagado: 'Pagada', cancelado: 'Cancelada' };
 const ESTADO_TONO: Record<Estado, string> = {
@@ -244,15 +244,14 @@ export default function CommissionsPage() {
             <p className="text-xs text-muted-foreground mt-0.5">De la venta más reciente a la más antigua.</p>
           </div>
           <div data-recorrido="comisiones-estado" className="flex items-center gap-1.5 text-xs flex-wrap">
-            {PESTANAS.map(({ v, label, icon: Icono }) => (
+            {PESTANAS.map(({ v, label }) => (
               <button
                 key={v || 'todas'}
                 type="button"
                 onClick={() => setEstado(v)}
                 aria-pressed={estado === v}
                 className={`h-7 px-2.5 rounded-[7px] inline-flex items-center gap-1 font-medium transition-colors ${estado === v ? 'bg-muted text-foreground' : 'text-muted-foreground hover:bg-muted/60 hover:text-foreground'}`}
-              >
-                {Icono && <Icono size={12} />} {label}
+              > {label}
               </button>
             ))}
             {isAdmin && users.length > 0 && (
