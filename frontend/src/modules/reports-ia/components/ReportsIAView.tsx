@@ -83,7 +83,7 @@ export default function ReportsIAView({ project, showGenerateButton = true, ambi
   return (
     <div className="space-y-3">
       {showGenerateButton && isAdmin && can('reports_ia.generar') && (
-        <div className="flex flex-wrap items-center justify-end gap-2">
+        <div className="flex flex-wrap items-center justify-end gap-2" data-recorrido="analisis-ia-generar">
           {general && <ElegirCampus campus={campus} que="el informe nuevo" />}
           <button
             onClick={handleGenerate}
@@ -97,7 +97,7 @@ export default function ReportsIAView({ project, showGenerateButton = true, ambi
         </div>
       )}
       <div className="grid grid-cols-1 lg:grid-cols-[260px_1fr] gap-3 lg:gap-4">
-        <div className="bg-card border border-border rounded-lg overflow-hidden">
+        <div className="bg-card border border-border rounded-lg overflow-hidden" data-recorrido="analisis-ia-historial">
           <div className="px-4 py-2.5 border-b border-border flex items-center gap-2">
             <ClockCounterClockwise size={16} className="text-muted-foreground" />
             <h3 className="font-semibold text-sm">Historial</h3>
@@ -148,7 +148,7 @@ export default function ReportsIAView({ project, showGenerateButton = true, ambi
           )}
         </div>
 
-        <div className="bg-card border border-border rounded-lg min-w-0">
+        <div className="bg-card border border-border rounded-lg min-w-0" data-recorrido="analisis-ia-informe">
           {reportsIA.error ? (
             <div className="p-6 text-center" role="alert">
               <WarningCircle size={28} className="text-destructive mx-auto mb-2" weight="regular" />
@@ -189,6 +189,7 @@ export default function ReportsIAView({ project, showGenerateButton = true, ambi
                   onClick={handleExportPdf}
                   disabled={pdfLoading}
                   aria-label="Exportar reporte a PDF"
+                  data-recorrido="analisis-ia-pdf"
                   className="inline-flex items-center gap-2 h-9 px-3 rounded-md border border-border bg-card text-sm font-medium hover:bg-muted disabled:opacity-50 whitespace-nowrap flex-shrink-0 focus:outline-none focus:ring-2 focus:ring-primary/40 transition-colors"
                 >
                   {pdfLoading ? <CircleNotch size={14} weight="bold" className="animate-spin" /> : <FilePdf size={14} weight="bold" />}
