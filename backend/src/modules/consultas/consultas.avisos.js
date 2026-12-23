@@ -36,6 +36,8 @@ import { entraMensajeDelAlumno, tutoresDelCampus, siYaEstaRepetido, campusConCon
 import { claveDelCampus, firmaValida, apuntarAviso } from './consultas.plugin.js';
 // Plugin 1.12.0 (Campus-Moodle#24): cómo ha quedado el campus tras actualizarse solo.
 import { anotarActualizacion, leerEstado } from './consultas.actualizacion.js';
+// Las notificaciones del campus de la tutora (#1360): entregas, foros, cuestionarios.
+import { recibirNotificacion } from './consultas.notificacionesCampus.js';
 import { avisoSchema, estadoAlumnoSchema } from './consultas.validation.js';
 import { procesarEstadoAlumno } from './consultas.estadoAlumno.js';
 import { suspensionesMoodleActivas } from '../../shared/config/soloEnPruebas.js';
@@ -64,6 +66,8 @@ export async function recibirAviso(projectId, cuerpo, cabecera, { ahoraMs = Date
     return recibirCursoCompletado(projectId, aviso);
   }
   await apuntarAviso(projectId);
+  // Las notificaciones del campus de la tutora (#1360): entregas, foros, cuestionarios.
+  if (aviso?.evento === 'notificacion') return recibirNotificacion(projectId, aviso);
   if (aviso?.evento === 'estado_alumno') return recibirEstadoAlumno(projectId, aviso);
   return procesarAviso(projectId, aviso);
 }

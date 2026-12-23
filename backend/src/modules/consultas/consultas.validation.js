@@ -47,6 +47,18 @@ export const metricasSchema = z.object({
   tutorId: z.coerce.number().int().positive().optional(),
 });
 
+// ─── Avisos del campus (#1360) ──────────────────────────────────────
+
+export const avisosCampusSchema = z.object({
+  estado: z.enum(['nuevas', 'todas']).optional(),
+  sinAsignar: z.enum(['1', 'true']).optional(),
+});
+
+export const avisosLeidosSchema = z.object({
+  ids: z.array(z.coerce.number().int().positive().max(2147483647)).max(500, 'Como mucho 500 de una vez').optional(),
+  todas: z.boolean().optional(),
+}).refine((d) => d.todas || (d.ids && d.ids.length), { message: 'Elige qué avisos marcar como leídos' });
+
 // ─── El plugin del CRM en cada Moodle (#679) ─────────────────────────────────
 // Lo que llega del campus, sin sesión: la puerta es el código (al conectar) o la firma
 // (cada aviso). Aun con la firma buena, el cuerpo se valida entero y con topes: que un
@@ -102,6 +114,30 @@ export const avisoSchema = z.object({
     ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['para'], message: 'Aviso incompleto: falta a quién va el mensaje' });
   }
 });
+
+/**
+ * Una notificación del campus que recibe una tutora (#1360, gemela de CRM-ISEIE#1057):
+ * una entrega, un mensaje en un foro, un cuestionario enviado o un aviso del curso. La
+ * manda el plugin (siguiente versión libre de local_crm) por el mismo aviso firmado que
+ * los mensajes. `notificacion.id` es el id de la tabla `notifications` de Moodle: con él no
+ * se duplica. `para` es la tutora que la recibe en Moodle.
+ */
+export const notificacionSchema = z.object({
+  evento: z.literal('notificacion'),
+  sitio: textoOpcional(500),
+  notificacion: z.object({
+    id: idMoodle,
+    componente: z.string().trim().min(1, 'falta el componente').max(100),
+    tipo: textoOpcional(100),
+    asunto: textoOpcional(2000),
+    texto: textoOpcional(100_000),
+    url: textoOpcional(2000),
+    curso_id: z.coerce.number().int().positive().nullish(),
+    fecha: z.coerce.number().int().positive().nullish(),
+  }).passthrough(),
+  para: personaDelCampus,
+  curso: z.object({ id: idMoodle, nombre: textoOpcional(500) }).passthrough().nullish(),
+}).passthrough();
 
 /**
  * La suspensión o la reactivación de un alumno (plugin 1.13.0, classes/estado_alumno.php,
