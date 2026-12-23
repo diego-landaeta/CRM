@@ -29,7 +29,7 @@ import AccesosClave from '@/shared/components/ui/AccesosClave';
 import useCobrosClientes from '../hooks/useCobrosClientes';
 import {
   UserCheck, EnvelopeSimple, WhatsappLogo, ShoppingCart, DownloadSimple, Trash, Plus,
-  Wallet, Receipt, ChartLineUp, Prohibit,
+  Wallet, Receipt, ChartLineUp, Prohibit, Rows, ChartBar,
 } from '@phosphor-icons/react';
 
 const RegisterSaleDialog = lazy(() => import('@/modules/sales/components/RegisterSaleDialog'));
@@ -426,11 +426,12 @@ export default function ClientsPage() {
               etiqueta="Vista"
               recorrido="clientes-vista"
               alto="h-8"
+              soloIconoEnMovil
               valor={vista}
               onCambiar={(v) => setUrlFilters({ vista: v === 'resumen' ? 'resumen' : '' })}
               opciones={[
-                { clave: 'lista', texto: 'Lista' },
-                { clave: 'resumen', texto: 'Cobros y ranking' },
+                { clave: 'lista', texto: 'Lista', icono: <Rows size={16} aria-hidden="true" /> },
+                { clave: 'resumen', texto: 'Cobros y ranking', icono: <ChartBar size={16} aria-hidden="true" /> },
               ]}
             />
             {activeProject?.id && !isAllProjects && can('clients.create') && (

@@ -777,7 +777,7 @@ export default function AppLayout() {
       <CommandPalette />
       {(pathname.startsWith('/manual') || pathname === '/soporte') && !mobileOpen && (
         <Suspense fallback={null}>
-          <FloatingDock />
+          <FloatingDock enSoporte={pathname === '/soporte'} />
         </Suspense>
       )}
       {/* Los atajos del proyecto ya no flotan (CRM#1441, QA ronda 5): tapaban la esquina

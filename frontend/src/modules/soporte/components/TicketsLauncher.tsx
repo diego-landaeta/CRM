@@ -26,7 +26,7 @@ export function abrirTicketEnPanel(id: string) {
   window.dispatchEvent(new CustomEvent('crm:open-ticket', { detail: { id } }));
 }
 
-export default function TicketsLauncher() {
+export default function TicketsLauncher({ sinBoton = false }: { sinBoton?: boolean } = {}) {
   const [open, setOpen] = useState(false);
   const [view, setView] = useState<Vista>('list');
   // El ticket abierto en la ficha (CRM#1307): antes pulsar uno no abría nada.
@@ -87,7 +87,8 @@ export default function TicketsLauncher() {
 
   return (
     <Portal>
-      <button
+      {/* En Soporte lo abren los botones de la propia pantalla: ahí no flota ninguno. */}
+      {!sinBoton && <button
         onClick={() => { setOpen((v) => !v); setView('list'); }}
         title="Tickets de soporte"
         aria-label="Abrir panel de tickets"
@@ -100,10 +101,11 @@ export default function TicketsLauncher() {
       >
         {open ? <X size={18} weight="bold" /> : <Ticket size={20} weight="regular" />}
         {!open && unread > 0 && (
-         <span className="absolute -top-0.5 -right-0.5 min-w-[16px] h-4 px-1 rounded-full bg-warning text-warning-foreground text-[9px] font-medium flex items-center justify-center border-2 border-card">
+          <span className="absolute -top-0.5 -right-0.5 min-w-[16px] h-4 px-1 rounded-full bg-warning text-warning-foreground text-[9px] font-medium flex items-center justify-center border-2 border-card">
+            {unread > 9 ? '9+' : unread}
           </span>
         )}
-      </button>
+      </button>}
 
       {open && (
         <>

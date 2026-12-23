@@ -670,7 +670,7 @@ export default function InvoicesPage() {
       {!esProformas && !esAbonos && (colas ? (
         <>
           {colas.varias && (
-            <p className="text-[11px] text-muted-foreground">Cola de facturación por campus: solo salen los que tienen cobros por facturar.</p>
+            <p className="border-b border-border/60 px-4 py-2.5 text-xs text-muted-foreground lg:px-6">Cola de facturación por campus: solo salen los que tienen cobros por facturar.</p>
           )}
           {colas.campus.map((p) => (
             <FacturacionAlDiaCard key={p.id} projectId={p.id} titulo={p.nombre} ocultarSiVacia={colas.varias} resaltar={cobroBuscado} />

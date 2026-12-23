@@ -229,8 +229,8 @@ export default function FormacionesSinTutorPage() {
         </div>
       )}
 
-      <div className="bg-card border border-border rounded-lg overflow-hidden">
-        <div className="px-4 py-3 border-b border-border flex flex-wrap items-center gap-3">
+      <div className="border-b border-border bg-card">
+        <div className="flex flex-wrap items-center gap-3 px-4 py-2.5 lg:px-6">
           <span className="text-sm font-semibold">
             {cargando ? 'cargando…' : `${vistas.length} ${vistas.length === 1 ? 'formación' : 'formaciones'}`}
           </span>
@@ -242,85 +242,6 @@ export default function FormacionesSinTutorPage() {
               className="w-full h-8 pl-8 pr-3 rounded-md border border-border bg-background text-sm" />
           </div>
         </div>
-
-        {!cargando && filas.length === 0 ? (
-          <EmptyState icon={GraduationCap} title="Todas tienen tutor"
-            description="Ninguna formación con ventas se ha quedado sin tutor asignado. Cuando entre un cobro de una que no lo tenga, aparecerá aquí." />
-        ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full text-sm">
-              <thead className="bg-muted/40 text-xs text-muted-foreground">
-                <tr>
-                  <th className="text-left font-medium px-4 py-2">Formación</th>
-                  <th className="text-left font-medium px-4 py-2 hidden md:table-cell">Proyecto</th>
-                  <th className="text-right font-medium px-4 py-2">Alumnos</th>
-                  <th className="text-right font-medium px-4 py-2">Cobros</th>
-                  <th className="text-right font-medium px-4 py-2">Cobrado</th>
-                  <th className="text-left font-medium px-4 py-2 hidden lg:table-cell">Último</th>
-                  {/* Se llama META porque es como lo llama quien la pidió, pero
-                      dice más que Meta: también cuando se busca sin anuncio. */}
-                  <th className="text-left font-medium px-4 py-2">META</th>
-                  <th className="px-4 py-2" />
-                </tr>
-              </thead>
-              <tbody>
-                {vistas.map((f) => (
-                  <tr key={f.id} className="border-t border-border hover:bg-muted/30">
-                    <td className="px-4 py-2.5">
-                      <span className="font-medium">{f.nombre}</span>
-                      {/* Las de antes del corte van marcadas: si no, se
-                          mezclarian con las de ahora y nadie sabria cual
-                          genera comision y cual no. */}
-                      {f.antes_del_corte && (
-                        <span className="ml-1.5 rounded bg-muted px-1.5 py-0.5 text-secundario font-semibold text-muted-foreground">
-                          antes del corte
-                        </span>
-                      )}
-                      {f.precio ? (
-                        <span className="block text-xs text-muted-foreground">
-                          catálogo {euros(f.precio)}
-                        </span>
-                      ) : null}
-                    </td>
-                    <td className="px-4 py-2.5 text-muted-foreground hidden md:table-cell">
-                      {f.proyecto || '—'}
-                    </td>
-                    <td className="px-4 py-2.5 text-right tabular-nums">{f.alumnos}</td>
-                    <td className="px-4 py-2.5 text-right tabular-nums">{f.pagos}</td>
-                    <td className="px-4 py-2.5 text-right tabular-nums font-semibold">
-                      {euros(f.cobrado)}
-                    </td>
-                    <td className="px-4 py-2.5 text-muted-foreground hidden lg:table-cell whitespace-nowrap">
-                      {fecha(f.ultimo_cobro)}
-                    </td>
-                    <td className="px-4 py-2.5">
-                      {/* Toda la celda abre el diálogo: el estado y el sitio
-                          donde se cambia son la misma cosa. */}
-                      {/* Se pulsaba la celda entera, pero nada decia que fuera
-                          pulsable: parecia texto. Ahora es un boton con su
-                          borde y su lapiz, que es lo que pidio Diego. */}
-                      <button type="button" onClick={() => abrirBusqueda(f)}
-                        className="inline-flex items-center gap-1.5 rounded-md border border-border px-2 py-1 hover:bg-muted hover:border-foreground/30 transition-colors"
-                        title="Decir si se busca tutor y con qué anuncio">
-                        <Meta f={f} />
-                        <PencilSimple size={12} weight="bold" className="text-muted-foreground shrink-0" />
-                      </button>
-                    </td>
-                    <td className="px-4 py-2.5 text-right">
-                      {/* Lleva a Tutores, que es donde se asigna. La formación va
-                          en la dirección para no tener que buscarla otra vez. */}
-                      <button type="button"
-                        onClick={() => navigate(`/tutores?formacion=${f.id}`)}
-                        className="inline-flex items-center gap-1 text-xs font-medium text-primary hover:underline whitespace-nowrap">
-                        Asignar tutor <ArrowRight size={12} weight="bold" />
-                      </button>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        )}
       </div>
 
       {!cargando && filas.length === 0 ? (

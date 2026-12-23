@@ -176,9 +176,9 @@ export default function CommissionsPage() {
               type="button"
               onClick={() => (filas.length ? setExportar(true) : toast({ title: 'No hay comisiones que exportar en este periodo' }))}
               title="Exportar (Excel, CSV o JSON)"
-              className="inline-flex items-center gap-1.5 h-8 px-2.5 rounded-[7px] text-[13px] font-medium text-muted-foreground hover:bg-muted hover:text-foreground whitespace-nowrap"
+              className="inline-flex items-center gap-1.5 h-8 px-2 sm:px-2.5 rounded-[7px] text-[13px] font-medium text-muted-foreground hover:bg-muted hover:text-foreground whitespace-nowrap"
             >
-              <DownloadSimple size={14} /> Exportar
+              <DownloadSimple size={16} aria-hidden="true" /> <span className="max-sm:sr-only">Exportar</span>
             </button>
             {isAdmin && can('commissions.reglas') && (
               <button
