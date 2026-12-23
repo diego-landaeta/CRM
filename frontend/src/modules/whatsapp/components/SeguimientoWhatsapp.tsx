@@ -145,12 +145,12 @@ export default function SeguimientoWhatsapp({
         type="button"
         onClick={() => setAbierto(!verLista)}
         aria-expanded={verLista}
-        className="flex w-full flex-wrap items-center justify-between gap-x-3 gap-y-1 px-4 py-3 text-left hover:bg-muted/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring lg:px-6"
+        className="grid w-full grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1 px-4 lg:grid-cols-[minmax(0,1fr)_auto_auto] py-3 text-left hover:bg-muted/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring lg:px-6"
       >
         <span className="min-w-0 text-sm font-semibold">
           {filas.some((f) => f.ia_punto || f.ia_mensaje) ? 'Qué hacer hoy: pendientes de la IA desde tus conversaciones' : 'Seguimiento de WhatsApp de hoy'}
         </span>
-        <span className="flex flex-wrap items-center gap-x-3 gap-y-1 text-secundario text-muted-foreground tabular-nums">
+        <span className="flex flex-wrap items-center gap-x-3 gap-y-1 text-secundario text-muted-foreground tabular-nums max-lg:order-last max-lg:col-span-2">
           {filas.length === 0
             ? <span>Nada pendiente: todos te han contestado o es pronto para insistir</span>
             : (
@@ -160,8 +160,8 @@ export default function SeguimientoWhatsapp({
                 <span><strong className="text-foreground">{filas.length - pendientes}</strong> de {filas.length} hechos</span>
               </>
             )}
-          <CaretDown size={16} className={cn('transition-transform', verLista && 'rotate-180')} aria-hidden="true" />
         </span>
+        <CaretDown size={16} className={cn('text-muted-foreground transition-transform', verLista && 'rotate-180')} aria-hidden="true" />
       </button>
 
       {verLista && (
@@ -174,13 +174,15 @@ export default function SeguimientoWhatsapp({
                 return (
                   // En el móvil, en columna: insignia, persona y porqué, y debajo lo demás.
                   <li key={f.id} className={cn('flex flex-col gap-1.5 px-4 py-3 sm:flex-row sm:items-start sm:gap-3 lg:px-6', hecho && 'text-muted-foreground')}>
-                    <span className={cn('inline-flex shrink-0 self-start whitespace-nowrap rounded-full px-2 py-px text-xs font-medium sm:mt-0.5', hecho ? 'bg-muted text-muted-foreground' : t.clase)}>
-                      {hecho ? 'Hecho' : t.texto}
+                    <span className="shrink-0 sm:w-32">
+                      <span className={cn('inline-flex whitespace-nowrap rounded-full px-2 py-px text-xs font-medium', hecho ? 'bg-muted text-muted-foreground' : t.clase)}>
+                        {hecho ? 'Hecho' : t.texto}
+                      </span>
                     </span>
                     <span className="min-w-0 sm:flex-1">
                       {f.lead_id
-                        ? <Link to={`/prospectos/${f.lead_id}`} className={cn('font-medium hover:underline', hecho && 'line-through')}>{f.lead_nombre || 'Sin nombre'}</Link>
-                        : <span className="font-medium">{f.lead_nombre || 'Sin nombre'}</span>}
+                        ? <Link to={`/prospectos/${f.lead_id}`} className={cn('text-sm font-medium hover:underline', hecho && 'line-through')}>{f.lead_nombre || 'Sin nombre'}</Link>
+                        : <span className="text-sm font-medium">{f.lead_nombre || 'Sin nombre'}</span>}
                       {f.campus && <span className="ml-2 text-xs text-muted-foreground">{f.campus}</span>}
                       <span className="block text-secundario text-muted-foreground">
                         {hecho ? `Le escribiste a las ${horaCorta(f.hecho_at)}.` : motivoAhora(f, datos.foto_at)}
