@@ -60,7 +60,7 @@ export const RECORRIDOS_GESTORA_K: Record<IdRecorridoGestoraK, RecorridoGestoraK
       {
         donde: anclaje('manual-indice'),
         titulo: 'El índice',
-        texto: 'Las secciones, en cinco grupos: Empezar, Operación, Cobros, Análisis y Sistema. Pulsa una para bajar hasta ella; la que estás leyendo queda marcada.',
+        texto: 'Las secciones, en seis grupos: Empezar, Operación, Campus y tutores, Cobros, Análisis y Sistema. Pulsa una para bajar hasta ella; la que estás leyendo queda marcada.',
       },
       {
         donde: anclaje('manual-accesos'),
