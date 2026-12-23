@@ -6,6 +6,8 @@ import usePermission from '@/shared/hooks/usePermission';
 import CorreosEnviados from '../components/CorreosEnviados';
 import PiezasDelSistema from '../components/PiezasDelSistema';
 import PageHeader from '@/shared/components/ui/PageHeader';
+// El recorrido guiado de la pantalla (#941, tanda K).
+import VerRecorrido from '@/shared/components/ui/VerRecorrido';
 import {
   CheckCircle, WarningCircle, ArrowClockwise,
   EnvelopeSimple, ChartBar, MagnifyingGlass, CreditCard, ShoppingBag,
@@ -99,30 +101,34 @@ export default function StatusPage() {
   const configured = integraciones.filter(i => getStatus(i.service) === 'ok').length;
 
   return (
-    <div className="space-y-6 pb-8">
+    /* El margen de scroll de lo que señala el recorrido (#941, tanda K). */
+    <div className="space-y-6 pb-8 [&_[data-recorrido]]:scroll-mt-40 max-sm:[&_[data-recorrido]]:scroll-mt-64">
       <PageHeader
         title="Estado del sistema"
         subtitle={activeProject ? (integraciones.length ? `${activeProject.nombre} — ${configured}/${integraciones.length} integraciones configuradas` : activeProject.nombre) : 'Selecciona un proyecto'}
         actions={
-          <button
-            onClick={load}
-            disabled={loading}
-            className="flex items-center gap-1.5 h-9 px-3 rounded-lg border border-border bg-card hover:bg-muted text-sm font-medium transition-colors text-muted-foreground disabled:opacity-50"
-          >
-            <ArrowClockwise size={14} weight="bold" className={loading ? 'animate-spin' : ''} />
-            Actualizar
-          </button>
+          <div className="flex flex-wrap items-center gap-2">
+            <VerRecorrido id="status" listo={!loading} />
+            <button
+              onClick={load}
+              disabled={loading}
+              className="flex items-center gap-1.5 h-9 px-3 rounded-lg border border-border bg-card hover:bg-muted text-sm font-medium transition-colors text-muted-foreground disabled:opacity-50"
+            >
+              <ArrowClockwise size={14} weight="bold" className={loading ? 'animate-spin' : ''} />
+              Actualizar
+            </button>
+          </div>
         }
       />
 
       {/* Lo primero, porque es la pregunta que se hace de verdad. Lo de abajo
           —si hay una credencial guardada— solo importa cuando esto dice que
           algo no va. */}
-      {veEstado && <PiezasDelSistema />}
+      {veEstado && <div data-recorrido="status-piezas"><PiezasDelSistema /></div>}
 
-      {integraciones.length > 0 && <>
+      {integraciones.length > 0 && <div data-recorrido="status-credenciales">
       <h2 className="font-bold pt-2">Credenciales guardadas</h2>
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 !mt-3">
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 mt-3">
         {integraciones.map(({ service, name, desc, icon: Icon, color }) => {
           const status = loading ? 'loading' : getStatus(service);
           return (
@@ -141,12 +147,12 @@ export default function StatusPage() {
           );
         })}
       </div>
-      </>}
+      </div>}
 
       {/* Los correos, aqui y no en una pantalla propia: esto es «estado del
           sistema» y lo primero que se pregunta cuando algo no llega es si
           salio. Antes habia que entrar a Postgres para saberlo. */}
-      {veEstado && <CorreosEnviados />}
+      {veEstado && <div data-recorrido="status-correos"><CorreosEnviados /></div>}
 
       <p className="text-xs text-muted-foreground text-center">
         Las credenciales se configuran en <strong>Configuración → APIs</strong> de cada proyecto.
