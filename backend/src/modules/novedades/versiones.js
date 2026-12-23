@@ -13,6 +13,28 @@ export const CRM = { nombre: 'MultiCRM', color: '#1f3a5f' };
 
 const LISTA = [
   {
+    "version": "3.1.22",
+    "fecha": "2026-12-23",
+    "titulo": "Versión 3.1.22",
+    "intro": "Varias personas pueden llamar con la misma extensión.",
+    "grupos": [
+      {
+        "titulo": "Llamadas",
+        "items": [
+          {
+            "titulo": "Zadarma: una extensión para varias personas",
+            "texto": "En Integraciones puedes poner la misma extensión a todo el equipo. La llamada cuenta para quien pulsó el botón «Zadarma» en la ficha.",
+            "roles": [
+              "superadmin",
+              "admin"
+            ],
+            "ruta": "/finanzas/integraciones"
+          }
+        ]
+      }
+    ]
+  },
+  {
     "version": "3.1.21",
     "fecha": "2026-12-23",
     "titulo": "Versión 3.1.21",
