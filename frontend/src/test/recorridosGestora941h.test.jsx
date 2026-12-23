@@ -53,6 +53,8 @@ vi.mock('@/modules/reports/components/TasaDeCierre', () => panel('Panel: tasa de
 vi.mock('@/modules/reports/components/ReportsDownloadSection', () => panel('Panel: reportes descargables'));
 vi.mock('@/modules/reports/components/AsesorasPanel', () => panel('Panel: asesoras'));
 vi.mock('@/modules/reports/components/DondePonerElDinero', () => panel('Panel: dónde poner el dinero'));
+// Las llamadas de la centralita (#137) llegan con staging: no son parte del recorrido.
+vi.mock('@/modules/zadarma/components/LlamadasZadarma', () => ({ default: () => null }));
 vi.mock('@/modules/reports/components/PaisesDeEntrada', () => panel('Panel: países de entrada'));
 vi.mock('@/modules/reports/components/InformeMensual', () => panel('Panel: informe mensual'));
 vi.mock('@/modules/reports-ia/components/ReportsIAView', () => panel('Panel: análisis IA'));
