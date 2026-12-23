@@ -30,9 +30,10 @@ describe('alto para el dedo (#1413)', () => {
   });
   it('Ingresos: los enlaces a «Análisis de ventas» y «Ventas sin formación»', () => {
     const src = leer('modules/accounting/pages/IncomePage.tsx');
-    const enlaces = [...src.matchAll(/<Link to="\/finanzas\/ventas-(?:analisis|sin-formacion)" className="([^"]+)"/g)];
+    const enlaces = [...src.matchAll(/<Link role="menuitem" to="\/finanzas\/ventas-(?:analisis|sin-formacion)" className=\{(OPCION)\}/g)];
     expect(enlaces).toHaveLength(2);
-    for (const e of enlaces) expect(e[1].split(/\s+/)).toContain('min-h-8');
+    // Van en el «⋮», con el alto de cualquier opción del menú (32 px).
+    expect(leer('shared/components/ui/MenuAcciones.tsx')).toMatch(/OPCION = 'flex h-8 /);
   });
   it('Ficha de venta: «Volver»', () => {
     const src = leer('modules/sales/pages/SaleDetailPage.tsx');

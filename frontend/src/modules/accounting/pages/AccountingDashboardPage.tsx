@@ -25,6 +25,7 @@ import { formatDate } from '@/shared/lib/format';
 import { ponerAmbito, ambitoComoObjeto } from '@/shared/lib/ambitoInforme';
 import { esProyectoIA } from '@/shared/lib/proyectosIA';
 // El recorrido guiado de la pantalla (#941): señala, paso a paso, cada parte.
+import SelectorPeriodo from '@/shared/components/ui/SelectorPeriodo';
 import VerRecorrido from '@/shared/components/ui/VerRecorrido';
 import { hoyEnMadrid } from '@/shared/lib/fechas';
 
@@ -173,23 +174,6 @@ export default function AccountingDashboardPage() {
           <>
             {/* En IA el panel es otro (MRR, altas y bajas): el recorrido es de Finanzas. */}
             {!esIA && <VerRecorrido id="finanzas-dashboard" />}
-            <div data-recorrido="dashboard-fechas" className="flex items-center gap-2">
-            <input
-              type="date"
-              value={range.from}
-              onChange={e => setRange({ ...range, from: e.target.value })}
-              aria-label="Fecha desde"
-              className="h-8 rounded-md border border-border bg-card px-2.5 text-[13px] focus:outline-none focus:ring-2 focus:ring-ring/20"
-            />
-            <span className="hidden text-xs text-muted-foreground sm:inline">hasta</span>
-            <input
-              type="date"
-              value={range.to}
-              onChange={e => setRange({ ...range, to: e.target.value })}
-              aria-label="Fecha hasta"
-              className="h-8 rounded-md border border-border bg-card px-2.5 text-[13px] focus:outline-none focus:ring-2 focus:ring-ring/20"
-            />
-            </div>
             {!sinEgresos && (
               <Button onClick={() => navigate('/finanzas/egresos')} aria-label="Nuevo egreso" className="whitespace-nowrap">
                 <Plus size={16} /> <span className="hidden sm:inline">Egreso</span>
@@ -204,6 +188,11 @@ export default function AccountingDashboardPage() {
           Cifras de tu equipo comercial. Egresos y balance: solo para administración sin equipo.
         </p>
       )}
+
+      {/* Las fechas, debajo: en la cabecera, en el móvil, ocupaban tres filas. */}
+      <div data-recorrido="dashboard-fechas" className="flex flex-wrap items-center gap-2 border-b border-border bg-card px-4 py-3 lg:px-6">
+        <SelectorPeriodo id="contabilidad" esteAno obligatorio valor={range} alElegir={(r) => setRange({ ...range, ...r })} />
+      </div>
 
       {/* Las cifras en la franja, sin iconos ni colores de fondo: solo lo vencido y un
           balance negativo van en rojo. */}

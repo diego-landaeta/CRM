@@ -356,6 +356,19 @@
   }
 }
 
+/* Desplegables: la flecha del navegador salía pegada al borde y encima del texto en
+   los estrechos. Una sola flecha, fina, con su hueco. `!important`: gana al `px-*`. */
+select:not([multiple]):not([size]) {
+  appearance: none;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' fill='none' stroke='%238b8b94' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3 4.5 6 7.5 9 4.5'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 0.55rem center;
+  padding-right: 1.6rem !important;
+  text-overflow: ellipsis;
+}
+/* En oscuro, también lo que pinta el navegador: calendario, lista del desplegable. */
+.dark { color-scheme: dark; }
+
 /* ─── RFC PrintTemplate ─────────────────────────────────────────── */
 .rfc-print-doc { display: none; }
 

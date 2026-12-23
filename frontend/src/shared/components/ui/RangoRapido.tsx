@@ -82,7 +82,7 @@ function calcular(clave: string): Rango {
   return { from: iso(primeroDelPasado), to: iso(ultimoDelPasado) };
 }
 
-const ATAJOS: { clave: string; texto: string }[] = [
+export const ATAJOS: { clave: string; texto: string }[] = [
   { clave: 'hoy', texto: 'Hoy' },
   { clave: 'ayer', texto: 'Ayer' },
   { clave: 'semana', texto: 'Esta semana' },
@@ -91,7 +91,7 @@ const ATAJOS: { clave: string; texto: string }[] = [
   { clave: 'pasado', texto: 'Mes pasado' },
 ];
 
-const ESTE_ANO = { clave: 'ano', texto: 'Este año' };
+export const ESTE_ANO = { clave: 'ano', texto: 'Este año' };
 
 export default function RangoRapido({
   valor,
