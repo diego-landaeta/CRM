@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { ArrowsClockwise, Books, GraduationCap, Info, PlugsConnected } from '@phosphor-icons/react';
 import PageHeader from '@/shared/components/ui/PageHeader';
+// El recorrido guiado de la pantalla (#941, tanda L).
+import VerRecorrido from '@/shared/components/ui/VerRecorrido';
 import EmptyState from '@/shared/components/ui/EmptyState';
 import SkeletonTable from '@/shared/components/ui/SkeletonTable';
 import KpiCard from '@/shared/components/ui/KpiCard';
@@ -84,19 +86,23 @@ function TodosLosCampus() {
   }, [campus]);
 
   return (
-    <div className="space-y-6">
+    /* El margen de scroll de lo que señala el recorrido (#941, tanda L). */
+    <div className="space-y-6 [&_[data-recorrido]]:scroll-mt-40 max-sm:[&_[data-recorrido]]:scroll-mt-64">
       <PageHeader
         title="Cursos y alumnos"
         subtitle="El Moodle de cada campus · solo lectura"
         actions={(
-          <button
-            type="button"
-            onClick={() => cargar(true)}
-            disabled={actualizando}
-            className="inline-flex h-9 items-center gap-1.5 rounded-md border border-border bg-card px-3 text-sm font-medium hover:bg-muted disabled:opacity-60"
-          >
-            <ArrowsClockwise size={15} weight="bold" className={actualizando ? 'animate-spin' : undefined} /> Actualizar
-          </button>
+          <div className="flex flex-wrap items-center gap-2">
+            <VerRecorrido id="moodle" listo={campus !== null} />
+            <button
+              type="button"
+              onClick={() => cargar(true)}
+              disabled={actualizando}
+              className="inline-flex h-9 items-center gap-1.5 rounded-md border border-border bg-card px-3 text-sm font-medium hover:bg-muted disabled:opacity-60"
+            >
+              <ArrowsClockwise size={15} weight="bold" className={actualizando ? 'animate-spin' : undefined} /> Actualizar
+            </button>
+          </div>
         )}
       />
 
@@ -130,7 +136,7 @@ function TodosLosCampus() {
             <KpiCard icon={Books} label="Cursos en total" value={String(cifras.total)} />
           </div>
 
-          <section aria-labelledby="titulo-conectados" className="space-y-3">
+          <section aria-labelledby="titulo-conectados" className="space-y-3" data-recorrido="moodle-conectados">
             <h2 id="titulo-conectados" className="text-sm font-semibold">Campus conectados</h2>
             <Card padding="none" overflowHidden>
               {conectados.length > 0 ? (
@@ -146,7 +152,7 @@ function TodosLosCampus() {
           </section>
 
           {pendientes.length > 0 && (
-            <section aria-labelledby="titulo-pendientes" className="space-y-3">
+            <section aria-labelledby="titulo-pendientes" className="space-y-3" data-recorrido="moodle-pendientes">
               <div className="flex items-baseline justify-between gap-3">
                 <h2 id="titulo-pendientes" className="text-sm font-semibold">Pendientes de conectar <span className="font-normal text-muted-foreground">· {pendientes.length}</span></h2>
                 {!puedeConectar && <p className="text-xs text-muted-foreground">Solo un super admin puede conectar un Moodle.</p>}
