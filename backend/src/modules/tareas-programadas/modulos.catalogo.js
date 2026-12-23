@@ -2,6 +2,7 @@ import {
   tareasActivas, facturasColaboradorActivas, linksPagoActivos, proyectosIAActivos,
   pluginMoodleActivo, formacionesMoodleActivas, cobroAutomaticoActivo, seguimientoLinksActivo,
   recordatorioWhatsappActivo, redactorasMoodleActivo, origenEnProduccion, encendibleDesdePantalla,
+  certifexPanelActivo,
 } from '../../shared/config/soloEnPruebas.js';
 import { valorEnPantalla } from '../../shared/config/modulosPantalla.js';
 import { monitaskActivo } from '../monitask/interruptor.js';
@@ -15,6 +16,7 @@ import { cierreActivo } from '../stripe-payments/suscripciones.service.js';
 import { asociacionV2Activa } from '../stripe-payments/asociacion.config.js';
 import { compraDirectaActiva } from '../stripe-payments/compra-directa.service.js';
 import { noEscribirATutores } from '../../shared/config/frenoTutores.js';
+import { correosActivos as resumenSupervisionActivo } from '../tutores/supervisionResumen.interruptor.js';
 import { nombreDelPermiso } from '../../shared/utils/faltaPermiso.js';
 
 /**
@@ -67,6 +69,15 @@ export const MODULOS = [
     frase: 'Apagado, el freno está puesto: a ningún tutor le sale ningún correo del CRM. Ni la bienvenida con el enlace para poner contraseña (al darle de alta hay que escribírsela), ni el código para cambiar su correo, ni «Avisar al tutor» con sus comisiones, ni los avisos de consultas nuevas, de plazo y de carga, ni el resumen de consultas, ni el de entregas sin corregir. La campana sí, y también «He olvidado la contraseña», que lo piden ellos (#1487). Encendido, les vuelven a salir todos.',
     encendido: () => !noEscribirATutores(),
   },
+  {
+    // CRM#1259: el resumen de los lunes al supervisor de tutores (norma del 27/11: todo
+    // ajuste con su pantalla). El `.env` queda como valor de serie
+    // (tutores/supervisionResumen.interruptor.js).
+    clave: 'SUPERVISION_RESUMEN_CORREOS_ACTIVOS', grupo: 'correos', tipo: 'interruptor', deSerie: false,
+    titulo: 'Resumen semanal de tutores (supervisión)',
+    frase: 'Los lunes por la mañana, a quien tiene «Supervisar tutores» por su rol o por excepción, un correo con lo atrasado de cada tutor de sus campus. Apagado, el correo se arma y queda en el registro, pero no sale. Cada persona lo apaga en Mis preferencias, y a un supervisor que también es tutor lo para además el freno de correos a tutores. La hora, en su tarea de abajo.',
+    encendido: () => resumenSupervisionActivo(),
+  },
 
   // ── Paso a producción ──────────────────────────────────────────────────────
   {
@@ -118,6 +129,13 @@ export const MODULOS = [
     clave: 'REDACTORAS_MOODLE_EN_PRODUCCION', grupo: 'pruebas', tipo: 'pruebas', pantallasAlCompilar: true, titulo: 'Redactoras en Moodle',
     frase: 'En la ficha de la tutora redactora y en su «Mi campus», si su cuenta de cada campus está lista y con qué rol. Solo lee del Moodle.',
     encendido: redactorasMoodleActivo,
+  },
+  {
+    // #1278: antes VITE_CERTIFEX_PANEL del frontal, al compilar. Ahora lo dice
+    // el servidor; el frontal lo lee de `/auth/me` (`funciones.certifex_panel`).
+    clave: 'CERTIFEX_PANEL', grupo: 'pruebas', tipo: 'pruebas', pantallasAlCompilar: true, titulo: 'Panel de Certifex',
+    frase: 'Matrículas → Certificaciones y Diplomas, y el buscador (Ctrl+K). Apagado, esas pantallas no aparecen.',
+    encendido: certifexPanelActivo,
   },
 
   // ── Stripe ─────────────────────────────────────────────────────────────────
