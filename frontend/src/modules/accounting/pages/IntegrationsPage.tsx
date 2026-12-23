@@ -232,6 +232,8 @@ export default function IntegrationsPage() {
       <div id="integracion-monitask" className={anillo('monitask')}>
         <MonitaskCard />
       </div>
+      {/* Zadarma (la centralita): por empresa, como Monitask (Diego, 23/12). */}
+      <div id="integracion-zadarma" className="scroll-mt-4 rounded-lg"><ZadarmaCard issuerId={activeIssuerId} projectId={pid} /></div>
 
       {vistaGeneral ? null : !pid ? (
         <div className="bg-card border border-border rounded-lg p-8 text-center text-muted-foreground">
@@ -267,8 +269,6 @@ export default function IntegrationsPage() {
           {/* Google Ads del campus (PR #1145): ID de cliente, MCC y «Conectar con Google»;
               debajo, la app de Google del CRM (#1273), a quien tiene `google_ads.app`. */}
           <div id="integracion-google-ads" className={anillo('google-ads')}><GoogleAdsCard key={`gads-${pid}`} projectId={pid} /></div>
-          {/* La centralita (#137): llamar desde el CRM y el registro de llamadas. */}
-          <div id="integracion-zadarma" className="scroll-mt-4 rounded-lg"><ZadarmaCard key={`zadarma-${pid}`} projectId={pid} /></div>
         </div>
       )}
     </div>
