@@ -319,7 +319,7 @@ export default function UsersPanel() {
         cargados={lista.cargados}
       />
 
-      <Card padding="none" overflowHidden>
+      <div className="-mx-4 border-y border-border lg:-mx-6">
         <UsersTable
           users={lista.visibles}
           projects={projects || []}
@@ -340,7 +340,7 @@ export default function UsersPanel() {
           porPagina={lista.porPagina}
           onPageChange={lista.setPage}
         />
-      </Card>
+      </div>
 
       {dialogo && (
         <UserFormDialog

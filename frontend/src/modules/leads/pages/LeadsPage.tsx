@@ -1296,7 +1296,7 @@ export default function LeadsPage() {
           Prospectos, debajo de la lista, que ahora abre primero; y separado en
           «Hoy» y «Mañana», cada uno con su número. Es la misma cola del
           Dashboard: los números y las personas salen del servidor. */}
-      <div className="border-t border-border bg-background px-4 py-5 lg:px-6">
+      <div>
         <LoQueTocaHoyYManana projectId={proyectoDeLaCola} projectIds={campusCsv} onAbrir={(id) => setDrawerLeadId(id)} />
       </div>
 
