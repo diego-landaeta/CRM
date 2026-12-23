@@ -209,7 +209,7 @@ export default function SalesAnalysisPage() {
               aria-label="Buscar por cliente, email o programa"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              placeholder="Cliente, email o programa…"
+              placeholder="Cliente, email, programa o ID de ficha…"
               className="w-full h-9 pl-8 pr-2 rounded-md border border-border bg-card text-sm"
             />
           </div>
