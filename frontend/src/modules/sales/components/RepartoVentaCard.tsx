@@ -3,6 +3,7 @@ import client from '@/shared/api/client';
 import { toast } from '@/shared/hooks/useToast';
 import DialogoRepartoVenta, { eur, type Reparto } from './DialogoRepartoVenta';
 import usePermission from '@/shared/hooks/usePermission';
+import Iniciales from '@/shared/components/ui/Iniciales';
 
 /**
  * «Esta venta la atendimos entre dos», en la ficha de la venta.
@@ -75,28 +76,28 @@ export default function RepartoVentaCard({ conversionId }: { conversionId: numbe
 
         {!data.compartida ? (
           <>
-            <div className="flex justify-between gap-3">
-              <span className="text-muted-foreground">Vendedora</span>
-              <span className="font-medium">{data.titular?.nombre || '—'}</span>
-            </div>
-            {data.titular && (
-              <p className={`mt-0.5 text-[11px] ${data.titular.activo === false ? 'text-destructive' : 'text-muted-foreground'}`}>
-                {data.titular.de_la_venta ? 'Fijada en esta venta' : 'Heredada del prospecto actual'}
-                {data.titular.activo === false ? ' · inactiva' : ''}
-              </p>
-            )}
-            <p className="mt-2 text-[11px] text-muted-foreground">
-              La venta cuenta entera para {data.titular?.nombre || 'su vendedora'}.
-            </p>
+            {data.titular ? (
+              <div className="flex items-center gap-2.5" title={`La venta cuenta entera para ${data.titular.nombre || 'su vendedora'}.`}>
+                <Iniciales nombre={data.titular.nombre} neutro />
+                <div className="min-w-0 text-[13px]">
+                  <div className="truncate font-medium">{data.titular.nombre}</div>
+                  <p className={`text-xs ${data.titular.activo === false ? 'text-destructive' : 'text-tenue'}`}>
+                    {data.titular.de_la_venta ? 'Fijada en esta venta' : 'La del prospecto'}
+                    {data.titular.activo === false ? ' · inactiva' : ''} · cuenta entera
+                  </p>
+                </div>
+              </div>
+            ) : <p className="text-[13px] text-muted-foreground">Sin vendedora.</p>}
           </>
         ) : (
           <>
             <ul className="space-y-2">
               {data.partes.map((p) => (
-                <li key={p.user_id} className="flex items-center justify-between gap-3">
-                  <span className="min-w-0 truncate font-medium">{p.nombre}</span>
+                <li key={p.user_id} className="flex items-center gap-2.5 text-[13px]">
+                  <Iniciales nombre={p.nombre} neutro />
+                  <span className="min-w-0 flex-1 truncate font-medium">{p.nombre}</span>
                   <span className="flex items-center gap-2 tabular-nums whitespace-nowrap">
-                    <span className="rounded bg-primary/10 px-1.5 py-0.5 text-[11px] font-semibold text-primary">
+                    <span className="rounded-full bg-muted px-2 py-px text-xs font-medium text-foreground">
                       {p.porcentaje}%
                     </span>
                     <span className="text-muted-foreground">{eur(p.importe)}</span>
