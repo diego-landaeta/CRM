@@ -13,6 +13,28 @@ export const CRM = { nombre: 'MultiCRM', color: '#1f3a5f' };
 
 const LISTA = [
   {
+    "version": "3.1.17",
+    "fecha": "2026-12-23",
+    "titulo": "Versión 3.1.17",
+    "intro": "Monitask ya se puede conectar.",
+    "grupos": [
+      {
+        "titulo": "Monitask",
+        "items": [
+          {
+            "titulo": "«Conectar con Monitask» ya termina la conexión",
+            "texto": "Con las claves bien puestas, Monitask rechazaba el último paso y el CRM volvía con un error. Ahora la conexión se completa.",
+            "roles": [
+              "superadmin",
+              "admin"
+            ],
+            "ruta": "/finanzas/integraciones"
+          }
+        ]
+      }
+    ]
+  },
+  {
     "version": "3.1.16",
     "fecha": "2026-12-23",
     "titulo": "Versión 3.1.16",
