@@ -12,10 +12,12 @@ import pool from '../src/shared/config/db.js';
  * en una y el cobro de Stripe quedó en la otra. Nadie lo vio.
  *
  * La regla (findFichasParecidasConVentaOCobro, lead.model.js): mismo campus y
- * mismo primer nombre + mismo curso, o mismo correo, o mismo teléfono — y SOLO
+ * mismo nombre completo normalizado (la regla de «venta repetida», CRM#898)
+ * + mismo curso de interés, o mismo correo, o mismo teléfono — y SOLO
  * si esa otra ficha ya tiene una venta (conversions) o un cobro de Stripe
- * (stripe_payments, status='succeeded'). No frena la venta (sigue dando 201):
- * va en `data.fichas_parecidas` de la respuesta.
+ * (stripe_payments, status='succeeded'). Se mira ANTES de crear nada, igual
+ * que «venta repetida»: da 409 FICHA_PARECIDA_CON_VENTA con `data.fichas`,
+ * y con `forzar_ficha_parecida: true` se crea igualmente.
  *
  * Cada venta se crea sobre un lead YA EXISTENTE (`lead_id`, modo "cliente
  * existente"), pre-insertado a mano por SQL con el nombre/correo/teléfono
@@ -35,6 +37,8 @@ let superId;
 let token;
 let producto;
 let otroProducto;
+let miGestoraId;
+let otraGestoraId;
 
 const auth = () => ({ Authorization: `Bearer ${token}` });
 const q = (sql, params) => pool.query(sql, params).then((r) => r.rows);
@@ -92,9 +96,10 @@ afterAll(async () => {
     await q('DELETE FROM leads WHERE project_id = $1', [pid]).catch(() => {});
     await q('DELETE FROM products WHERE project_id = $1', [pid]).catch(() => {});
   }
-  if (superId) {
-    await q('DELETE FROM user_activity_log WHERE user_id = $1', [superId]).catch(() => {});
-    await q('DELETE FROM users WHERE id = $1', [superId]).catch(() => {});
+  for (const uid of [superId, miGestoraId, otraGestoraId]) {
+    if (!uid) continue;
+    await q('DELETE FROM user_activity_log WHERE user_id = $1', [uid]).catch(() => {});
+    await q('DELETE FROM users WHERE id = $1', [uid]).catch(() => {});
   }
   for (const pid of [PROYECTO, OTRO_PROYECTO]) {
     if (pid) await q('DELETE FROM projects WHERE id = $1', [pid]).catch(() => {});
@@ -103,24 +108,50 @@ afterAll(async () => {
 });
 
 describe('aviso de ficha parecida con venta o cobro (#1430/#1021)', () => {
-  it('mismo nombre de pila y mismo curso, con una venta ya registrada: aparece con motivo nombre_curso', async () => {
+  it('mismo nombre completo y mismo curso de interés, con una venta de OTRO curso ya registrada: aparece con motivo nombre_curso', async () => {
+    // El interés de Ana García sigue siendo el mismo curso, pero su venta ya
+    // registrada es de OTRO programa: así se separa de «venta repetida»
+    // (CRM#898), que sí mira el producto de la venta, no el del interés.
     const anaGarciaId = await nuevoLead({
       nombre: 'Ana García', email: `ana-garcia-${MARCA.toLowerCase()}@prueba.test`,
       producto_interes_id: producto, status: 'convertido',
     });
     await q(
       `INSERT INTO conversions (lead_id, project_id, producto_contratado, producto_contratado_id, importe_total, importe_pagado, fecha_conversion)
-       VALUES ($1, $2, $3, $4, 500, 500, $5)`,
-      [anaGarciaId, PROYECTO, `Curso ${MARCA}`, producto, FECHA]);
+       VALUES ($1, $2, $3, $4, 300, 300, $5)`,
+      [anaGarciaId, PROYECTO, `Diplomado ${MARCA}`, otroProducto, FECHA]);
+
+    const anaGarciaDosId = await nuevoLead({
+      nombre: 'Ana García', email: `ana-garcia-2-${MARCA.toLowerCase()}@prueba.test`, producto_interes_id: producto,
+    });
+    const r = await venta(anaGarciaDosId);
+    expect(r.status, JSON.stringify(r.body)).toBe(409);
+    expect(r.body.code).toBe('FICHA_PARECIDA_CON_VENTA');
+    const match = r.body.data.fichas.find((f) => f.id === anaGarciaId);
+    expect(match, JSON.stringify(r.body.data.fichas)).toMatchObject({ motivo: 'nombre_curso', tiene_venta: true, tiene_cobro: false });
+
+    // Con `forzar_ficha_parecida` se crea igualmente, igual que «venta repetida».
+    const r2 = await venta(anaGarciaDosId, { forzar_ficha_parecida: true });
+    expect(r2.status, JSON.stringify(r2.body)).toBe(201);
+  });
+
+  it('mismo nombre de pila pero distinto apellido y mismo curso: YA NO cuenta (antes bastaba el primer nombre)', async () => {
+    const anaGarciaId = await nuevoLead({
+      nombre: 'Ana García', email: `ana-garcia-pila-${MARCA.toLowerCase()}@prueba.test`,
+      producto_interes_id: producto, status: 'convertido',
+    });
+    await q(
+      `INSERT INTO conversions (lead_id, project_id, producto_contratado, producto_contratado_id, importe_total, importe_pagado, fecha_conversion)
+       VALUES ($1, $2, $3, $4, 300, 300, $5)`,
+      [anaGarciaId, PROYECTO, `Diplomado ${MARCA}`, otroProducto, FECHA]);
 
     const anaLopezId = await nuevoLead({
-      nombre: 'Ana López', email: `ana-lopez-${MARCA.toLowerCase()}@prueba.test`, producto_interes_id: producto,
+      nombre: 'Ana López', email: `ana-lopez-pila-${MARCA.toLowerCase()}@prueba.test`, producto_interes_id: producto,
     });
     const r = await venta(anaLopezId);
     expect(r.status, JSON.stringify(r.body)).toBe(201);
     const parecidas = r.body.data.fichas_parecidas;
-    const match = parecidas.find((f) => f.id === anaGarciaId);
-    expect(match, JSON.stringify(parecidas)).toMatchObject({ motivo: 'nombre_curso', tiene_venta: true, tiene_cobro: false });
+    expect(parecidas.find((f) => f.id === anaGarciaId)).toBeUndefined();
   });
 
   it('mismo correo (otro curso), con un cobro de Stripe sin venta: aparece con motivo correo', async () => {
@@ -133,10 +164,10 @@ describe('aviso de ficha parecida con venta o cobro (#1430/#1021)', () => {
 
     const pedroGonzalezId = await nuevoLead({ nombre: 'Pedro González', email: correo, producto_interes_id: producto });
     const r = await venta(pedroGonzalezId);
-    expect(r.status, JSON.stringify(r.body)).toBe(201);
-    const parecidas = r.body.data.fichas_parecidas;
-    const match = parecidas.find((f) => f.id === pedroRamirezId);
-    expect(match, JSON.stringify(parecidas)).toMatchObject({ motivo: 'correo', tiene_venta: false, tiene_cobro: true });
+    expect(r.status, JSON.stringify(r.body)).toBe(409);
+    expect(r.body.code).toBe('FICHA_PARECIDA_CON_VENTA');
+    const match = r.body.data.fichas.find((f) => f.id === pedroRamirezId);
+    expect(match, JSON.stringify(r.body.data.fichas)).toMatchObject({ motivo: 'correo', tiene_venta: false, tiene_cobro: true });
   });
 
   it('mismo teléfono (con y sin formato), con una venta ya registrada: aparece con motivo telefono', async () => {
@@ -154,10 +185,10 @@ describe('aviso de ficha parecida con venta o cobro (#1430/#1021)', () => {
       telefono: '611222333', producto_interes_id: producto,
     });
     const r = await venta(martaGomezId);
-    expect(r.status, JSON.stringify(r.body)).toBe(201);
-    const parecidas = r.body.data.fichas_parecidas;
-    const match = parecidas.find((f) => f.id === martaRuizId);
-    expect(match, JSON.stringify(parecidas)).toMatchObject({ motivo: 'telefono', tiene_venta: true });
+    expect(r.status, JSON.stringify(r.body)).toBe(409);
+    expect(r.body.code).toBe('FICHA_PARECIDA_CON_VENTA');
+    const match = r.body.data.fichas.find((f) => f.id === martaRuizId);
+    expect(match, JSON.stringify(r.body.data.fichas)).toMatchObject({ motivo: 'telefono', tiene_venta: true });
   });
 
   it('ficha parecida por nombre y curso pero SIN venta ni cobro: no aparece', async () => {
@@ -188,6 +219,43 @@ describe('aviso de ficha parecida con venta o cobro (#1430/#1021)', () => {
     const r = await venta(zoeId);
     expect(r.status, JSON.stringify(r.body)).toBe(201);
     expect(r.body.data.fichas_parecidas).toEqual([]);
+  });
+
+  it('ficha parecida de OTRA gestora fuera del alcance de quien vende: se oculta correo y teléfono', async () => {
+    [{ id: miGestoraId }] = await q(
+      `INSERT INTO users (nombre, email, password_hash, role, active) VALUES ($1, $2, 'x', 'gestor', TRUE) RETURNING id`,
+      [`Gestora ${MARCA}`, `gestora-${MARCA.toLowerCase()}@prueba.test`]);
+    [{ id: otraGestoraId }] = await q(
+      `INSERT INTO users (nombre, email, password_hash, role, active) VALUES ($1, $2, 'x', 'gestor', TRUE) RETURNING id`,
+      [`Otra ${MARCA}`, `otra-gestora-${MARCA.toLowerCase()}@prueba.test`]);
+    const tokenGestora = jwt.sign({ userId: miGestoraId, role: 'gestor' }, process.env.JWT_SECRET, { expiresIn: '10m' });
+
+    // Nombre no usado en los demás tests del archivo: con el mismo nombre
+    // («Ana García») chocaría con la «venta repetida» (CRM#898) de un test
+    // anterior, que comparte proyecto y producto.
+    const luciaHerreraId = await nuevoLead({
+      nombre: 'Lucía Herrera', email: `lucia-herrera-oculta-${MARCA.toLowerCase()}@prueba.test`, telefono: '699111222',
+      producto_interes_id: producto, status: 'convertido',
+    });
+    await q('UPDATE leads SET responsable_id = $1 WHERE id = $2', [otraGestoraId, luciaHerreraId]);
+    await q(
+      `INSERT INTO conversions (lead_id, project_id, producto_contratado, producto_contratado_id, importe_total, importe_pagado, fecha_conversion)
+       VALUES ($1, $2, $3, $4, 300, 300, $5)`,
+      [luciaHerreraId, PROYECTO, `Diplomado ${MARCA}`, otroProducto, FECHA]);
+
+    const luciaHerreraDosId = await nuevoLead({
+      nombre: 'Lucía Herrera', email: `lucia-herrera-oculta-2-${MARCA.toLowerCase()}@prueba.test`, producto_interes_id: producto,
+    });
+    const r = await request.post('/api/ventas').set({ Authorization: `Bearer ${tokenGestora}` }).send({
+      project_id: PROYECTO, lead_id: luciaHerreraDosId, producto_interes_id: producto,
+      importe_total: 500, importe_pagado: 500, metodo_pago: 'transferencia', fecha_pago: FECHA, fecha_inicio: FECHA,
+    });
+    expect(r.status, JSON.stringify(r.body)).toBe(409);
+    expect(r.body.code).toBe('FICHA_PARECIDA_CON_VENTA');
+    const match = r.body.data.fichas.find((f) => f.id === luciaHerreraId);
+    expect(match, JSON.stringify(r.body.data.fichas)).toMatchObject({
+      nombre: 'Lucía Herrera', email: null, telefono: null, de_otra_gestora: true, tiene_venta: true,
+    });
   });
 });
 
