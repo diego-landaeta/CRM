@@ -18,6 +18,7 @@ const get = vi.fn();
 const post = vi.fn();
 vi.mock('@/shared/api/client', () => ({ default: { get: (...a: unknown[]) => get(...a), post: (...a: unknown[]) => post(...a) } }));
 vi.mock('@/shared/hooks/useToast', () => ({ toast: vi.fn() }));
+vi.mock('@/contexts/AuthContext', () => ({ useAuth: () => ({ user: { id: 1, role: 'admin' } }) }));
 vi.mock('@/shared/hooks/usePermission', () => ({ default: () => ({ can: () => false }) }));
 vi.mock('@/shared/hooks/useAmbito', () => ({ useProyectosDelAmbito: () => [] }));
 vi.mock('@/modules/conversions/hooks/useProductosConCurso', () => ({
