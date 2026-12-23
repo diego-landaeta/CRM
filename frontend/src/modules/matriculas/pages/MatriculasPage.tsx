@@ -14,7 +14,7 @@ import { toast } from '@/shared/hooks/useToast';
 import PromptDialog from '@/shared/components/ui/PromptDialog';
 import WebhooksTab from '../components/WebhooksTab';
 import MatriculaDetail from '../components/MatriculaDetail';
-import { CERTIFEX_PANEL } from '@/shared/lib/certifexPanel';
+import { useCertifexPanel } from '@/shared/lib/certifexPanel';
 import { ponerAmbito, TODOS_LOS_PROYECTOS } from '@/shared/lib/ambitoInforme';
 // El recorrido guiado del listado (#941, tanda G); Certificaciones y Diplomas, cada una el suyo (#941, tanda O).
 import VerRecorrido from '@/shared/components/ui/VerRecorrido';
@@ -82,6 +82,7 @@ export default function MatriculasPage() {
   // "Todos los proyectos", como el resto del CRM»). Los webhooks no: se montan
   // para un campus, y sin uno elegido se dice que hay que elegirlo.
   const campusElegido = !activeIssuerId && activeProject?.id && activeProject.id !== TODOS_LOS_PROYECTOS ? activeProject : null;
+  const certifexPanel = useCertifexPanel();
   const nombreAmbito = activeIssuerId ? (activeIssuer?.nombre || 'esta empresa')
     : campusElegido ? (campusElegido.nombre || 'este campus') : 'todos los campus';
   const { can, tieneRol } = usePermission();
@@ -111,8 +112,8 @@ export default function MatriculasPage() {
   // Certificaciones y Diplomas (Certifex) se encienden por configuración
   // (VITE_CERTIFEX_PANEL, ver shared/lib/certifexPanel.ts): apagadas en producción
   // mientras no se enlace Certifex; apagadas, la dirección cae en el listado.
-  const enCertificaciones = CERTIFEX_PANEL && location.pathname.replace(/\/$/, '').endsWith('/certificaciones');
-  const enDiplomas = CERTIFEX_PANEL && location.pathname.replace(/\/$/, '').endsWith('/diplomas');
+  const enCertificaciones = certifexPanel && location.pathname.replace(/\/$/, '').endsWith('/certificaciones');
+  const enDiplomas = certifexPanel && location.pathname.replace(/\/$/, '').endsWith('/diplomas');
   const enCertifex = enCertificaciones || enDiplomas;
   // Los mismos roles que la API: emitir es de administración; las consultas de la web
   // las ve también soporte.
@@ -253,7 +254,7 @@ export default function MatriculasPage() {
           : enCertificaciones
           ? 'Quien termina la formación se aprueba aquí, y Certifex emite su título'
           : `${stats.total || 0} ${stats.total === 1 ? 'solicitud' : 'solicitudes'} en ${campusDelServidor.find((c) => String(c.id) === filtros.campusId)?.nombre || nombreAmbito}`}
-        actions={enDiplomas ? (verDiplomas ? <VerRecorrido id="diplomas" /> : null)
+        actions={enDiplomas ? null
           : enCertificaciones ? (verConsultas ? <VerRecorrido id="certificaciones" /> : null)
           : <VerRecorrido id="solicitud-admision" listo={!loading} />}
       />
@@ -276,7 +277,7 @@ export default function MatriculasPage() {
             <PlugsConnected size={14} /> <span className="hidden sm:inline">Webhooks de admisión</span><span className="sm:hidden">Webhooks</span>
           </button>
         )}
-        {CERTIFEX_PANEL && verConsultas && (
+        {certifexPanel && verConsultas && (
           <button
             onClick={() => navigate('/clientes/matriculas/certificaciones')}
             className={`flex items-center gap-2 px-3 h-9 text-sm font-bold border-b-2 focus:outline-none focus:ring-2 focus:ring-primary/40 ${enCertificaciones ? 'border-primary text-primary' : 'border-transparent text-muted-foreground'}`}
@@ -284,7 +285,7 @@ export default function MatriculasPage() {
             <Certificate size={14} /> Certificaciones
           </button>
         )}
-        {CERTIFEX_PANEL && verDiplomas && (
+        {certifexPanel && verDiplomas && (
           <button
             ref={pestanaDiplomas}
             aria-current={enDiplomas ? 'page' : undefined}
@@ -363,7 +364,7 @@ export default function MatriculasPage() {
         <BarraFiltros
           busqueda={search}
           onBusqueda={setSearch}
-          placeholder="Buscar por nombre, email o DNI"
+          placeholder="Buscar por nombre, email, DNI o ID de ficha"
           hayFiltros={hayFiltros}
           onLimpiar={quitarFiltros}
           onActualizar={load}
