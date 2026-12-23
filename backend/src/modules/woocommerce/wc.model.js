@@ -1,6 +1,7 @@
 import { query, getClient } from '../../shared/config/db.js';
 import { decodificarEntidades } from '../../shared/utils/entidadesHtml.js';
-
+import { encrypt, decrypt } from '../../shared/utils/crypto.js';
+import { logger } from '../../shared/utils/logger.js';
 // Mapping default basado en Fono (scraper-based) — funciona out-of-the-box
 // para cualquier WP-Elementor educativo sin tocar ACF. Se aplica automáticamente
 // al crear las credenciales de un proyecto nuevo si no se especifica otro mapping.
@@ -27,41 +28,97 @@ export const DEFAULT_FIELD_MAPPING = {
   faqs_texto: 'scraper.sections.faqs',
 };
 
+/**
+ * Un secreto de wc_credentials, cifrado o en claro (fila de antes del #1212).
+ * Si está en claro, lo cifra y limpia la columna vieja al vuelo: no hace falta
+ * una migración de datos aparte, se cura sola según se va leyendo (mismo
+ * patrón que CRM-ISEIE#844). `campo` siempre es un literal fijo de este
+ * archivo, nunca algo que venga de fuera.
+ */
+async function descifrarCampo(row, campo) {
+  const enc = row[`${campo}_encrypted`];
+  if (enc) return decrypt(enc, row[`${campo}_iv`], row[`${campo}_auth_tag`]);
+  const plano = row[campo];
+  if (!plano) return plano || '';
+  const { encrypted, iv, authTag } = encrypt(plano);
+  query(
+    `UPDATE wc_credentials SET ${campo} = '', ${campo}_encrypted = $2, ${campo}_iv = $3, ${campo}_auth_tag = $4 WHERE project_id = $1`,
+    [row.project_id, encrypted, iv, authTag]
+  ).catch((err) => logger.error({ err, projectId: row.project_id, campo }, 'No se pudo migrar a cifrado un secreto de WooCommerce'));
+  return plano;
+}
+
+async function conSecretosEnClaro(row) {
+  if (!row) return row;
+  const [consumer_secret, wp_app_password] = await Promise.all([
+    descifrarCampo(row, 'consumer_secret'),
+    descifrarCampo(row, 'wp_app_password'),
+  ]);
+  return { ...row, consumer_secret, wp_app_password };
+}
+
 export async function getCreds(projectId) {
   const { rows } = await query(`SELECT * FROM wc_credentials WHERE project_id = $1`, [projectId]);
-  return rows[0] || null;
+  return rows[0] ? await conSecretosEnClaro(rows[0]) : null;
 }
+
+/** Para saber si es la primera vez que se guardan credenciales de este campus (registro de auditoría, #1212). */
+export async function existeCreds(projectId) {
+  const { rows } = await query(`SELECT 1 FROM wc_credentials WHERE project_id = $1`, [projectId]);
+  return rows.length > 0;
+}
+
+/** Lo que dejó la última «Probar conexión» (#1212). */
+export async function registrarPrueba(projectId, { ok, message }) {
+  await query(
+    `UPDATE wc_credentials SET last_test_status = $2, last_test_message = $3, last_test_at = NOW() WHERE project_id = $1`,
+    [projectId, ok ? 'ok' : 'error', message || null]
+  );
+}
+
 export async function upsertCreds(projectId, data) {
+  // El secreto solo se cifra si llega uno nuevo; si no, se deja el que ya había (igual que antes con '').
+  const secretoNuevo = data.consumer_secret ? encrypt(data.consumer_secret) : null;
+  const appPasswordNuevo = data.wp_app_password ? encrypt(data.wp_app_password) : null;
   const { rows } = await query(
     `INSERT INTO wc_credentials (
         project_id, store_url, consumer_key, consumer_secret,
+        consumer_secret_encrypted, consumer_secret_iv, consumer_secret_auth_tag,
         active, auto_sync_enabled, sync_interval_minutes, default_currency,
         wp_user, wp_app_password,
+        wp_app_password_encrypted, wp_app_password_iv, wp_app_password_auth_tag,
         source_strategy, cpt_endpoints,
         wp_query_token, wp_query_token_param, wp_meta_endpoint,
         scraper_enabled, scrape_strategy, section_keywords,
         field_mapping
      )
      VALUES (
-        $1, $2, $3, $4,
-        COALESCE($5, true), COALESCE($6, false), COALESCE($7, 30), COALESCE($8, 'EUR'),
-        $9, $10,
-        COALESCE($11, 'wc_only'), COALESCE($12, '[]'::jsonb),
-        $13, COALESCE($14, '_token'), $15,
-        COALESCE($16, false), COALESCE($17, 'plain_text'), $18,
-        $19::jsonb
+        $1, $2, $3, '',
+        $4, $5, $6,
+        COALESCE($7, true), COALESCE($8, false), COALESCE($9, 30), COALESCE($10, 'EUR'),
+        $11, NULL,
+        $12, $13, $14,
+        COALESCE($15, 'wc_only'), COALESCE($16, '[]'::jsonb),
+        $17, COALESCE($18, '_token'), $19,
+        COALESCE($20, false), COALESCE($21, 'plain_text'), $22,
+        $23::jsonb
      )
      ON CONFLICT (project_id) DO UPDATE
        SET store_url = EXCLUDED.store_url,
            consumer_key = EXCLUDED.consumer_key,
-           consumer_secret = CASE WHEN EXCLUDED.consumer_secret = '' THEN wc_credentials.consumer_secret ELSE EXCLUDED.consumer_secret END,
+           consumer_secret = '',
+           consumer_secret_encrypted = CASE WHEN EXCLUDED.consumer_secret_encrypted IS NULL THEN wc_credentials.consumer_secret_encrypted ELSE EXCLUDED.consumer_secret_encrypted END,
+           consumer_secret_iv = CASE WHEN EXCLUDED.consumer_secret_encrypted IS NULL THEN wc_credentials.consumer_secret_iv ELSE EXCLUDED.consumer_secret_iv END,
+           consumer_secret_auth_tag = CASE WHEN EXCLUDED.consumer_secret_encrypted IS NULL THEN wc_credentials.consumer_secret_auth_tag ELSE EXCLUDED.consumer_secret_auth_tag END,
            active = EXCLUDED.active,
            auto_sync_enabled = EXCLUDED.auto_sync_enabled,
            sync_interval_minutes = EXCLUDED.sync_interval_minutes,
            default_currency = EXCLUDED.default_currency,
            wp_user = EXCLUDED.wp_user,
-           wp_app_password = CASE WHEN EXCLUDED.wp_app_password = '' OR EXCLUDED.wp_app_password IS NULL
-                                  THEN wc_credentials.wp_app_password ELSE EXCLUDED.wp_app_password END,
+           wp_app_password = NULL,
+           wp_app_password_encrypted = CASE WHEN EXCLUDED.wp_app_password_encrypted IS NULL THEN wc_credentials.wp_app_password_encrypted ELSE EXCLUDED.wp_app_password_encrypted END,
+           wp_app_password_iv = CASE WHEN EXCLUDED.wp_app_password_encrypted IS NULL THEN wc_credentials.wp_app_password_iv ELSE EXCLUDED.wp_app_password_iv END,
+           wp_app_password_auth_tag = CASE WHEN EXCLUDED.wp_app_password_encrypted IS NULL THEN wc_credentials.wp_app_password_auth_tag ELSE EXCLUDED.wp_app_password_auth_tag END,
            source_strategy = EXCLUDED.source_strategy,
            cpt_endpoints = EXCLUDED.cpt_endpoints,
            wp_query_token = CASE WHEN EXCLUDED.wp_query_token = '' OR EXCLUDED.wp_query_token IS NULL
@@ -80,9 +137,11 @@ export async function upsertCreds(projectId, data) {
      RETURNING *`,
     [
       projectId,
-      data.store_url, data.consumer_key, data.consumer_secret || '',
+      data.store_url, data.consumer_key,
+      secretoNuevo?.encrypted ?? null, secretoNuevo?.iv ?? null, secretoNuevo?.authTag ?? null,
       data.active, data.auto_sync_enabled, data.sync_interval_minutes, data.default_currency,
-      data.wp_user || null, data.wp_app_password || null,
+      data.wp_user || null,
+      appPasswordNuevo?.encrypted ?? null, appPasswordNuevo?.iv ?? null, appPasswordNuevo?.authTag ?? null,
       data.source_strategy, JSON.stringify(data.cpt_endpoints || []),
       data.wp_query_token || null, data.wp_query_token_param || null, data.wp_meta_endpoint || null,
       data.scraper_enabled, data.scrape_strategy,
@@ -90,7 +149,7 @@ export async function upsertCreds(projectId, data) {
       JSON.stringify(DEFAULT_FIELD_MAPPING),
     ]
   );
-  return rows[0];
+  return await conSecretosEnClaro(rows[0]);
 }
 export async function deleteCreds(projectId) { await query(`DELETE FROM wc_credentials WHERE project_id = $1`, [projectId]); }
 

@@ -315,6 +315,14 @@ describe('el aviso de WooCommerce (webhook)', () => {
     expect(firmaValida('texto', buena, 's')).toBe(false);
     expect(firmaValida(c, buena, null)).toBe(false);
   });
+
+  it('al generar el secreto lo anota: crear la primera vez, cambiar si ya había', async () => {
+    const [primero] = await q(`SELECT action FROM user_activity_log WHERE details->>'project_id' = $1 AND action LIKE 'credencial.%' ORDER BY id DESC LIMIT 1`, [String(P)]);
+    expect(primero.action).toBe('credencial.crear');
+    await request.post(`/api/woocommerce/webhook-secret?projectId=${P}`).set(como(ADMIN));
+    const [segundo] = await q(`SELECT action FROM user_activity_log WHERE details->>'project_id' = $1 AND action LIKE 'credencial.%' ORDER BY id DESC LIMIT 1`, [String(P)]);
+    expect(segundo.action).toBe('credencial.cambiar');
+  });
 });
 
 describe('el interruptor', () => {
@@ -326,6 +334,9 @@ describe('el interruptor', () => {
     expect((await put(ADMIN, OTRO, true)).status).toBe(403);
     expect((await put(GESTORA, P, true)).status).toBe(403);
     expect((await request.put(`/api/woocommerce/orders-config?projectId=${P}`).set(como(ADMIN)).send({ sync_orders: 'si' })).status).toBe(400);
+    // Lo queda anotado (#1212): quién encendió/apagó, nunca el valor de ninguna clave.
+    const [log] = await q(`SELECT action FROM user_activity_log WHERE details->>'project_id' = $1 ORDER BY id DESC LIMIT 1`, [String(P)]);
+    expect(log.action).toBe('credencial.cambiar');
   });
 
   it('sincronizarPedidos (lo que llama el scheduler) usa la marca de la tienda', async () => {
