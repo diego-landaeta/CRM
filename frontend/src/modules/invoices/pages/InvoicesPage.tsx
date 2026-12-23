@@ -17,6 +17,7 @@ import { formatDateNumeric } from '@/shared/lib/format';
 import { fmtMoneda } from '../currencies';
 import { invoicesApi, invoiceFaltantes, esFacturaEmitida, faltaNifCliente, AVISO_FALTAN_DATOS_FISCALES } from '../api/invoices.api';
 import type { Invoice, Issuer, VentaSinFactura } from '../api/invoices.api';
+import { sociedadPorDefecto } from '../lib/sociedadPorDefecto';
 import InvoiceButton from '../components/InvoiceButton';
 import EmitirBorradorDialog from '../components/EmitirBorradorDialog';
 import AsociarVentaDialog from '../components/AsociarVentaDialog';
@@ -51,6 +52,21 @@ const fmt = (n: number) => new Intl.NumberFormat('es-ES', { style: 'currency', c
 // new Date(s) las fechas puras se leen como UTC y en husos negativos
 // (America/Caracas, Bogota…) se pintaban un dia antes.
 const fmtDate = (s: string | null) => s ? formatDateNumeric(s) : '—';
+
+// 3.1.12 (Diego, 21/12): «factura anulada con la rectificativa tal». Vale tanto si
+// se marcó anulada al abonarla como si solo tiene rectificativas que la cubren
+// (las de antes no se marcaban, y las proformas tampoco). Si el abono no llega al
+// total, «rectificada en parte».
+function anulacionDe(inv: Invoice): null | { entera: boolean; abonos: string | null } {
+  if (inv.tipo === 'rectificativa' || inv.estado === 'cancelada') return null;
+  const abonos = inv.abonos_codigos || inv.anulada_abono_codigo || null;
+  const total = Math.abs(Number(inv.total) || 0);
+  const abonado = Number(inv.abonado_total) || 0;
+  if (inv.anulada_at || (abonos && abonado >= total - 0.005)) return { entera: true, abonos };
+  if (abonos) return { entera: false, abonos };
+  return null;
+}
+const estaAnulada = (inv: Invoice) => anulacionDe(inv)?.entera === true;
 
 const ESTADO_BADGE: Record<string, string> = {
   borrador: 'bg-warning-soft text-warning-soft-foreground border border-warning/30',
@@ -324,13 +340,11 @@ export default function InvoicesPage() {
   // cambiar de proyecto (los emisores del proyecto se recargan).
   useEffect(() => {
     if (!isAdmin || issuers.length === 0) return;
-    // La sociedad por defecto es la del proyecto que estamos consultando
-    // (projects.sociedad_emisora_id). Si no la encontramos, caemos a la default.
-    const soc = activeProject?.sociedad_emisora_id;
-    const match = soc != null ? issuers.find((i) => i.id === soc) : null;
-    const def = match || issuers.find((i) => (i as { es_default?: boolean }).es_default) || issuers[0];
-    if (def) setFilterIssuer(String(def.id));
-  }, [isAdmin, issuers, activeProject?.sociedad_emisora_id]);
+    // La empresa de la cabecera primero; si no, la del proyecto; si no, la de
+    // por defecto. Antes no miraba la cabecera y la pisaba (15/12/2026).
+    const id = sociedadPorDefecto(activeIssuer?.id, activeProject?.sociedad_emisora_id, issuers as Array<{ id: number; es_default?: boolean }>);
+    if (id != null) setFilterIssuer(String(id));
+  }, [isAdmin, issuers, activeProject?.sociedad_emisora_id, activeIssuer?.id]);
 
   async function send(inv: Invoice) {
     if (!inv.cliente_email) {
@@ -662,7 +676,7 @@ export default function InvoicesPage() {
         <div className="relative flex-1 min-w-[200px]">
           <MagnifyingGlass size={14} className="absolute left-2.5 top-1/2 -translate-y-1/2 text-muted-foreground" />
           <input value={filters.search} onChange={(e) => setFilters(f => ({ ...f, search: e.target.value }))}
-            placeholder="Buscar por nº de factura, cliente o NIF…" aria-label="Buscar factura" className="w-full h-9 pl-8 pr-3 rounded-md border border-border bg-background text-sm" />
+            placeholder="Buscar por nº de factura, cliente, NIF o ID de ficha…" aria-label="Buscar factura" className="w-full h-9 pl-8 pr-3 rounded-md border border-border bg-background text-sm" />
         </div>
         {isAdmin && sociedadesVisibles.length > 1 && (
           <select value={filterIssuer}
@@ -670,7 +684,9 @@ export default function InvoicesPage() {
               const id = Number(e.target.value);
               // No se cruza facturación entre sociedades: si piden otra, se avisa
               // y se ofrece el atajo para entrar a uno de sus proyectos.
-              if (id && String(id) !== String(activeProject?.sociedad_emisora_id)) {
+              // La de ahora: la empresa de la cabecera o, si no hay, la del proyecto.
+              const actual = activeIssuer ? activeIssuer.id : activeProject?.sociedad_emisora_id;
+              if (id && String(id) !== String(actual)) {
                 const soc = sociedadesVisibles.find((s) => s.id === id);
                 if (soc) setSocPrompt({ id, nombre: nombreSociedad(soc) });
                 return;
@@ -795,21 +811,27 @@ export default function InvoicesPage() {
                     {inv.rectifica_codigo && (
                       <div className="text-[10px] text-muted-foreground font-normal">rectifica {inv.rectifica_codigo}</div>
                     )}
-                    {/* Anulada (CRM#793): el número sigue ahí, con su motivo y su abono. */}
-                    {inv.anulada_at && inv.tipo !== 'proforma' && inv.estado !== 'cancelada' && (
-                      <div className="mt-0.5 font-normal">
-                        <span className="text-[9px] font-bold px-1.5 py-0.5 rounded bg-destructive-soft text-destructive-soft-foreground"
-                          title="Anulada: sigue en la serie, y su abono la deja a cero">
-                          ANULADA
-                        </span>
-                        <div className="text-[10px] text-muted-foreground whitespace-normal break-words max-w-[16rem]">
-                          {inv.motivo_anulacion}
-                          {inv.anulada_por_nombre ? ` · ${inv.anulada_por_nombre}` : ''}
-                          {inv.anulada_at ? ` · ${fmtDate(inv.anulada_at)}` : ''}
-                          {inv.anulada_abono_codigo ? ` · abono ${inv.anulada_abono_codigo}` : ''}
+                    {/* Anulada (CRM#793) o con rectificativa (3.1.12): el número sigue ahí, con su abono. */}
+                    {(() => {
+                      const an = anulacionDe(inv);
+                      if (!an) return null;
+                      return (
+                        <div className="mt-0.5 font-normal">
+                          <span className={`text-[9px] font-bold px-1.5 py-0.5 rounded ${an.entera ? 'bg-destructive-soft text-destructive-soft-foreground' : 'bg-warning-soft text-warning-soft-foreground'}`}
+                            title={an.entera ? 'Anulada: sigue en la serie, y su rectificativa la deja a cero' : 'Su rectificativa abona solo una parte'}>
+                            {an.entera ? 'ANULADA' : 'RECTIFICADA EN PARTE'}
+                          </span>
+                          <div className="text-[10px] text-muted-foreground whitespace-normal break-words max-w-[16rem]">
+                            {an.abonos
+                              ? `${an.entera ? 'Factura anulada' : 'Rectificada en parte'} con la rectificativa ${an.abonos}`
+                              : 'Factura anulada'}
+                            {inv.motivo_anulacion ? ` · ${inv.motivo_anulacion}` : ''}
+                            {inv.anulada_por_nombre ? ` · ${inv.anulada_por_nombre}` : ''}
+                            {inv.anulada_at ? ` · ${fmtDate(inv.anulada_at)}` : ''}
+                          </div>
                         </div>
-                      </div>
-                    )}
+                      );
+                    })()}
                     {/*
                       Venta nueva o cuota.
 
@@ -1048,7 +1070,7 @@ export default function InvoicesPage() {
                           <CheckCircle size={11} weight="bold" /> Cobrada
                         </button>
                       )}
-                      {inv.estado !== 'borrador' && inv.tipo !== 'rectificativa' && !inv.anulada_at && puedeCorregir && (
+                      {inv.estado !== 'borrador' && inv.tipo !== 'rectificativa' && !estaAnulada(inv) && puedeCorregir && (
                         <button onClick={() => rectificar(inv)}
                           title="Crear factura rectificativa (de abono)"
                           className="h-7 px-2 rounded border border-destructive/40 text-[11px] text-destructive hover:bg-destructive-soft inline-flex items-center gap-1">
@@ -1065,7 +1087,7 @@ export default function InvoicesPage() {
                       )}
                       {/* Eliminar factura + liberar número (errores de carga). */}
                       {/* Anular una emitida (CRM#793): con su motivo; sale su abono. */}
-                      {puedeCorregir && esFacturaEmitida(inv) && inv.tipo !== 'rectificativa' && !inv.anulada_at && inv.estado !== 'cancelada' && (
+                      {puedeCorregir && esFacturaEmitida(inv) && inv.tipo !== 'rectificativa' && !estaAnulada(inv) && inv.estado !== 'cancelada' && (
                         <button onClick={() => setAnularInv(inv)} data-recorrido="factura-anular"
                           title="Anular la factura indicando el motivo: queda apuntado quién y por qué, y sale su abono"
                           className="h-7 px-2 rounded border border-destructive/40 text-[11px] text-destructive hover:bg-destructive-soft inline-flex items-center gap-1">
@@ -1093,7 +1115,7 @@ export default function InvoicesPage() {
                           POR ERROR y con su permiso (CRM#1034): sin enviar, sin cobro y la última de
                           su serie. Lo normal con una emitida es anularla (sale su abono). */}
                       {inv.estado !== 'cancelada' && (esFacturaEmitida(inv)
-                        ? puedeEliminarPorError && inv.tipo !== 'rectificativa' && !inv.anulada_at
+                        ? puedeEliminarPorError && inv.tipo !== 'rectificativa' && !estaAnulada(inv)
                         : puedeCorregir) && (
                         <button onClick={() => (esFacturaEmitida(inv) ? setEliminarErrorInv(inv) : setDeletingInv(inv))} data-recorrido="factura-eliminar"
                           title={esFacturaEmitida(inv) ? 'Eliminar: solo si se emitió por error (si no, «Anular»)' : inv.tipo === 'proforma' ? 'Eliminar la proforma' : 'Eliminar el borrador'}

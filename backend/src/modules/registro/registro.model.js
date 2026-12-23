@@ -318,14 +318,21 @@ export function enCristiano(action, details, { campus = null } = {}) {
     // #1199: desde la ficha de Usuarios. La dirección es la que había pedido.
     'usuario.anular_cambio_correo': `Anuló el cambio de correo pendiente de ${d.nombre || `usuario ${d.usuario_id}`} (a ${d.a || '—'})`,
     'usuario.cambiar_contrasena': `Cambió la contraseña de ${d.nombre || `usuario ${d.usuario_id}`}`,
+    // CRM#1401/CRM-ISEIE#1008: marcar o deshacer la baja de un gestor.
+    'usuario.ya_no_trabaja_aqui': d.marcado
+      ? `Marcó a ${d.nombre || `usuario ${d.usuario_id}`} como que ya no trabaja aquí`
+      : `Deshizo la baja de ${d.nombre || `usuario ${d.usuario_id}`}`,
     // La suya, desde «Mi perfil» (POST /auth/change-password). `change_password`
     // es como se apuntaba antes.
     // CRM#1034: una factura emitida por error, borrada con su motivo.
     'factura.eliminar_por_error': `Eliminó la factura ${d.codigo || `#${d.invoice_id}`}, emitida por error: ${d.motivo || '—'}`,
     // #1276: Configuración › Módulos y tareas programadas.
     'tareas.ajuste': `Cambió la tarea programada «${d.titulo || d.tarea || '—'}»: ${Object.entries(d.cambios || {}).map(([k, v]) => `${k} → ${v === null ? 'la del servidor' : JSON.stringify(v)}`).join(', ') || '—'}`,
-    // #1277: Conexión → MCP → Seguridad. Solo qué ajustes, nunca los valores.
+// Buscar:
+   // #1277: Conexión → MCP → Seguridad. Solo qué ajustes, nunca los valores.
     'mcp.seguridad': `Cambió la seguridad del MCP: ${(d.claves || []).join(', ') || '—'}`,
+    // CRM#1275: Configuración → Avisos del sistema. Solo qué avisos, nunca las direcciones.
+    'avisos_sistema.editar': `Cambió los avisos del sistema: ${(d.claves || []).join(', ') || '—'}`,
     // CRM#1301: borrada sin enviar para rehacerla; su cobro vuelve a la cola.
     'factura.devolver_a_cola': `Devolvió a la cola de facturación la factura ${d.codigo || `#${d.invoice_id}`}${d.total != null ? ` (${d.total} €)` : ''}${d.cobro ? `, cobro del ${d.cobro.fecha}` : ''}: ${d.motivo || '—'}${d.factura_automatica_en_pausa ? ' (factura automática de la venta en pausa)' : ''}`,
     // CRM#1258: Productos › Formaciones › «Ordenar 1…n». Una fila por campus.

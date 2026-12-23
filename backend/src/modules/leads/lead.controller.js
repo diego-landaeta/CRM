@@ -14,6 +14,7 @@ import { pluginMoodleActivo } from '../../shared/config/soloEnPruebas.js';
 import { avanceDelAlumno } from './avance-moodle.js';
 import { suspensionesDelAlumno, suspensionesListas } from './suspensiones-moodle.js';
 import { marcarPuedeEliminar, MOTIVO_CON_VENTA } from './puede-eliminar.js';
+import { marcarPuedeGestionarVenta } from './puede-gestionar-venta.js';
 import { textoFaltaPermiso } from '../../shared/utils/faltaPermiso.js';
 import { deLaFicha as diplomaDeLaFicha } from '../diploma-confirmacion/diploma-confirmacion.model.js';
 
@@ -243,7 +244,7 @@ export async function exportWasapi(req, res, next) {
       email: l.email,
       telefono: l.telefono,
       status: l.status,
-      producto_nombre: l.producto_interes,
+      producto_nombre: l.producto_nombre, // el nombre del curso que trae findAll (producto_interes ya no existe)
     }));
 
     // EXCLUIR estados (CSV): p.ej. excludeStatus=no_interesado,contactado.
@@ -315,6 +316,7 @@ export async function getById(req, res, next) {
     if (isNaN(id)) throw new AppError('ID invalido', 400, 'INVALID_ID');
     await exigirQueSeaSuyo(req, id);
     const lead = await leadService.getById(id);
+    await marcarPuedeGestionarVenta(req, lead);
 
     // Las etiquetas de WhatsApp de esta persona (#138).
     //
