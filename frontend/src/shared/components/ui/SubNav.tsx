@@ -11,6 +11,8 @@ interface Tab {
   icon?: any;
   /** false: sigue marcada en sus subrutas (Matrículas → Certificaciones). */
   end?: boolean;
+  /** La marca `data-recorrido` que señala un recorrido guiado. */
+  recorrido?: string;
 }
 
 interface Props {
@@ -65,12 +67,15 @@ export function BarraDePestanas({ tabs, sectionLabel, sectionIcon: Icon, hueco }
         // Rediseño #1441: pestañas subrayadas, pegadas a la línea de abajo.
         'flex items-end gap-0.5 overflow-x-auto border-b border-border',
         'bg-background px-2 sm:px-4 lg:px-6',
+        // En el móvil y la tableta desliza sin enseñar la barra gris de debajo
+        // (pasada 2); el aviso de que hay más es el degradado del final.
+        'max-lg:sin-barra',
       )}
     >
       {sectionLabel && (
         // El nombre de la sección ya es el título de la cabecera: aquí, solo para lectores de pantalla.
         <span className="sr-only">
-          {Icon && <Icon size={14} weight="bold" />}
+          {Icon && <Icon size={16} />}
           {sectionLabel}
         </span>
       )}
@@ -79,6 +84,8 @@ export function BarraDePestanas({ tabs, sectionLabel, sectionIcon: Icon, hueco }
         <NavLink
           key={tab.to}
           to={tab.to}
+          // La pieza que señala un recorrido (pasada 3: Historial y Configurar de Tareas).
+          data-recorrido={tab.recorrido}
           end={tab.end !== false}
           className={({ isActive }) =>
             cn(
@@ -89,10 +96,11 @@ export function BarraDePestanas({ tabs, sectionLabel, sectionIcon: Icon, hueco }
             )
           }
         >
-          {tab.icon && <tab.icon size={14} />}
+          {/* Pasada 2: las pestañas van sin icono, como las de Prospectos. */}
           {tab.label}
         </NavLink>
       ))}
+      <span aria-hidden="true" className="hay-mas-a-la-derecha lg:hidden" />
     </nav>
   );
 }

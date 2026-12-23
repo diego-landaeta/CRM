@@ -10,6 +10,7 @@ import { TarjetaActividad } from '@/modules/reports/components/ActividadPorComer
 import { ambitoComoObjeto } from '@/shared/lib/ambitoInforme';
 import ParaHoyYManana from '@/shared/components/dashboard/ParaHoyYManana';
 import CifrasDeHoy from '@/shared/components/dashboard/CifrasDeHoy';
+import { BLOQUES_PLANOS } from '@/shared/components/ui/Seccion';
 import NecesitaTuAtencion from '@/shared/components/dashboard/NecesitaTuAtencion';
 import EquipoHoy from '@/shared/components/dashboard/EquipoHoy';
 import ColaDeHoy from '@/shared/components/dashboard/ColaDeHoy';
@@ -25,9 +26,6 @@ const LeadDrawer = lazy(() => import('@/modules/leads/components/LeadDrawer'));
 import AvisoHuecosFacturas from '@/modules/invoices/components/AvisoHuecosFacturas';
 import {
   Users,
-  Sparkle,
-  CheckCircle,
-  ChartLineUp,
   ArrowRight,
   WarningCircle,
   ArrowClockwise,
@@ -46,34 +44,13 @@ import {
 import StatusBadge from '@/shared/components/ui/StatusBadge';
 import ChannelBadge, { CHANNEL_LABELS } from '@/shared/components/ui/ChannelBadge';
 import EmptyState from '@/shared/components/ui/EmptyState';
-import KpiCard from '@/shared/components/ui/KpiCard';
 import PageHeader from '@/shared/components/ui/PageHeader';
 import ComoVoy from '@/modules/reports/components/ComoVoy';
-import SkeletonTable, { SkeletonCard } from '@/shared/components/ui/SkeletonTable';
 import ConversionFunnel from '@/shared/components/dashboard/ConversionFunnel';
 import PerformanceInsights from '@/shared/components/dashboard/PerformanceInsights';
+import { formatCurrencyShort } from '@/shared/lib/format';
 const TopProductsCard = lazy(() => import('@/modules/sales/components/TopProductsCard'));
 const CursosVendidosCard = lazy(() => import('@/modules/sales/components/CursosVendidosCard'));
-
-const STATUS_BAR_COLORS = {
-  nuevo: '#3b82f6',
-  por_contactar: '#ea580c',
-  contactado: '#059669',
-  en_seguimiento: '#d97706',
-  convertido: '#7c3aed',
-  no_interesado: '#dc2626',
-};
-
-const CHANNEL_BAR_COLORS = {
-  meta_ads: '#3b82f6',
-  google_ads: '#eab308',
-  tiktok_ads: '#ec4899',
-  organico: '#10b981',
-  chatgpt_ia: '#8b5cf6',
-  directo: '#0ea5e9',
-  referido: '#14b8a6',
-  otro: '#64748b',
-};
 
 function CustomTooltip({ active, payload, label, suffix = 'leads' }) {
   if (!active || !payload?.length) return null;
@@ -82,19 +59,62 @@ function CustomTooltip({ active, payload, label, suffix = 'leads' }) {
   // negra sobre fondo negro, y además parecía de otra aplicación — que es
   // justo lo que el #34 viene a quitar.
   return (
-    <div className="rounded-lg border border-border bg-card/95 backdrop-blur shadow-popover px-3 py-2">
+    <div className="rounded-lg border border-border bg-card shadow-popover px-3 py-2">
       <span className="text-secundario font-semibold">{label}: </span>
       <span className="text-secundario font-semibold text-info">{payload[0].value} {suffix}</span>
     </div>
   );
 }
 
-// «Cómo voy» es una tarjeta en otras pantallas; en la columna de «Hoy» se queda
-// plana, como un bloque más (16 arriba y abajo, 22 a los lados, raya fina debajo).
-const COMO_VOY_EN_COLUMNA = 'empty:hidden [&>section]:rounded-none [&>section]:border-0 [&>section]:border-b [&>section]:border-border/60 [&>section]:px-4 [&>section]:py-4 lg:[&>section]:px-[22px]';
+// En una línea (J1), arriba de la columna de la gestora: 12 arriba y abajo.
+const COMO_VOY_EN_LINEA = 'empty:hidden [&>section]:rounded-none [&>section]:border-0 [&>section]:border-b [&>section]:border-border/60 [&>section]:px-4 [&>section]:py-3 lg:[&>section]:px-6';
+
+/**
+ * Mientras carga, la forma de lo que viene (pasada 2, G15): la franja de cifras de
+ * borde a borde y, debajo, las filas de la cola y la columna de la derecha. Antes eran
+ * cuatro tarjetas con un cuadrado de icono y una tabla en caja: el CRM de antes.
+ */
+function EsqueletoDeHoy() {
+  const barra = 'rounded-md bg-muted';
+  return (
+    <div role="status" aria-busy="true" className="motion-safe:animate-pulse">
+      <span className="sr-only">Cargando…</span>
+      <div className="grid grid-cols-2 border-b border-border lg:flex">
+        {[0, 1, 2, 3].map((i) => (
+          <div key={i} className="min-w-0 flex-1 space-y-2 border-border/60 px-4 py-3.5 max-lg:border-b max-lg:odd:border-r lg:px-6 lg:[&+&]:border-l">
+            <div className={`${barra} h-3 w-24`} />
+            <div className={`${barra} h-5 w-20`} />
+          </div>
+        ))}
+      </div>
+      <div className="grid lg:grid-cols-[minmax(0,1fr)_420px]">
+        <div className="min-w-0">
+          {Array.from({ length: 6 }).map((_, i) => (
+            <div key={i} className="flex items-center gap-3 border-b border-border/60 px-4 py-3 lg:px-6">
+              <div className="h-7 w-7 shrink-0 rounded-full bg-muted" />
+              <div className="min-w-0 flex-1 space-y-1.5">
+                <div className={`${barra} h-3.5 w-40`} />
+                <div className={`${barra} h-3 w-64 max-w-full`} />
+              </div>
+              <div className={`${barra} hidden h-7 w-20 sm:block`} />
+            </div>
+          ))}
+        </div>
+        <div className="hidden border-l border-border lg:block">
+          {[0, 1, 2].map((i) => (
+            <div key={i} className="space-y-2 border-b border-border/60 px-6 py-4">
+              <div className={`${barra} h-3.5 w-32`} />
+              <div className={`${barra} h-3 w-48`} />
+            </div>
+          ))}
+        </div>
+      </div>
+    </div>
+  );
+}
 
 function fmtMoney(n) {
-  return new Intl.NumberFormat('es-ES', { style: 'currency', currency: 'EUR', maximumFractionDigits: 0 }).format(Number(n || 0));
+  return formatCurrencyShort(Number(n || 0));
 }
 function fmtNum(n) { return new Intl.NumberFormat('es-ES').format(Number(n || 0)); }
 function fmtPct(n) { return `${(Number(n) || 0).toFixed(2)}%`; }
@@ -161,7 +181,13 @@ function SaasMonitor({ projectId }) {
   );
 }
 
-export default function DashboardPage() {
+// Rediseño #1441 (pasada 3): «Hoy» se queda con lo del día —las cifras, lo que espera
+// a alguien, la cola y el equipo— y lo demás (el podio del equipo, los productos
+// vendidos, el embudo, ayer y hoy y los prospectos recientes) pasa a «Cifras»
+// (`/informes/cifras`), la misma página con `vista="cifras"`. No se quita nada: cambia
+// de sitio, y «Hoy» lleva un enlace a ella.
+export default function DashboardPage({ vista = 'hoy' }) {
+  const enCifras = vista === 'cifras';
   const navigate = useNavigate();
   const { activeProject, activeIssuer, activeIssuerId } = useProjectContext();
   const { stats, leadsRecientes, today, loading, error, refetch } = useDashboard();
@@ -194,7 +220,10 @@ export default function DashboardPage() {
   // Los bloques que cada uno se queda en Preferencias › Mi vista (#1420). Sin
   // vista todavía (cargando), todos: lo de siempre.
   const { view } = useAuth();
-  const muestra = (bloque) => !view?.dashboard_widgets?.length || view.dashboard_widgets.includes(bloque);
+  // «Productos vendidos», además, con `ventas.view`: es lo que pide `/ventas/facturado`; sin él
+  // las dos tarjetas recibían un 403 y se quedaban vacías.
+  const muestra = (bloque) => (bloque !== 'productos_vendidos' || can('ventas.view'))
+    && (!view?.dashboard_widgets?.length || view.dashboard_widgets.includes(bloque));
   // El recorrido de «Hoy» señala el primer plegado que se vea (QA de #1420):
   // antes iba siempre en «Productos vendidos», y sin él se perdía el paso.
   const primerPlegado = ['productos_vendidos', 'embudo', 'ayer_hoy', 'prospectos_recientes'].find(muestra);
@@ -204,12 +233,9 @@ export default function DashboardPage() {
 
   if (loading) {
     return (
-      <div className="space-y-8">
-        <PageHeader title="Hoy" subtitle="Cargando datos..." />
-        <div className="grid grid-cols-2 md:grid-cols-2 lg:grid-cols-4 gap-4">
-          {[1, 2, 3, 4].map((i) => <SkeletonCard key={i} />)}
-        </div>
-        <SkeletonTable rows={5} columns={5} />
+      <div className="-m-4 bg-card lg:-m-6">
+        <PageHeader title="Hoy" subtitle="Cargando…" />
+        <EsqueletoDeHoy />
       </div>
     );
   }
@@ -265,6 +291,16 @@ export default function DashboardPage() {
     // Rediseño #1441: «Hoy» va de borde a borde, como la ficha: franjas y columnas
     // separadas por rayas, sin tarjetas. Lo plegado va debajo, con su margen de siempre.
     <div className="-m-4 bg-card lg:-m-6 [&_[data-recorrido]]:scroll-mt-40 max-sm:[&_[data-recorrido]]:scroll-mt-64">
+      {enCifras ? (
+        <PageHeader
+          title="Cifras"
+          detalle={todayDate}
+          subtitle={`El ranking, los productos vendidos, el embudo y la actividad · ${activeIssuer
+            ? activeIssuer.nombre
+            : (activeProject?.nombre || 'Sin proyecto')}`}
+          actions={<SelectorProyecto filtro className="max-lg:hidden" />}
+        />
+      ) : (
       <PageHeader
         // «Hoy» (#534, parte 5): el nombre y, al lado en gris, el día. En el móvil,
         // donde no cabe la fecha, lo que queda de la cola: «9 de 20».
@@ -301,7 +337,9 @@ export default function DashboardPage() {
           </>
         )}
       />
+      )}
 
+      {!enCifras && (<>
       {/* Si falta algun numero en la serie de facturas, se avisa arriba del
           todo: es lo que mira Hacienda y no puede quedarse escondido dentro
           del formulario de crear una factura. */}
@@ -316,24 +354,20 @@ export default function DashboardPage() {
           {muestra('cifras_hoy') && <CifrasDeHoy stats={stats} today={today} />}
 
           {/* Debajo, dos columnas: a la izquierda lo que espera a alguien y lo que
-              toca de la cola (#130); a la derecha, 380 px con el equipo y «Cómo voy». */}
-          <div className="grid lg:grid-cols-[minmax(0,1fr)_380px]">
+              toca de la cola (#130); a la derecha, 380 px con «El equipo hoy», como la
+              propuesta. `items-start`: si una columna es más corta, no se estira un
+              panel en blanco hasta abajo. */}
+          <div className="grid items-start border-b border-border lg:grid-cols-[minmax(0,1fr)_380px]">
             <div className="min-w-0">
-              <NecesitaTuAtencion />
-              {muestra('para_hoy') && <ParaHoyYManana projectId={proyectoReal} projectIds={campusCsv} />}
+              <NecesitaTuAtencion sinGestora={stats?.sin_asignar} />
+              {muestra('para_hoy') && <ParaHoyYManana projectId={proyectoReal} projectIds={campusCsv} conLista onAbrir={setDrawerLeadId} />}
             </div>
             <aside aria-label="El equipo" className="min-w-0 border-border max-lg:border-t lg:border-l">
               <EquipoHoy projectId={proyectoReal} projectIds={campusCsv} />
-              {/* CÓMO VOY, ARRIBA Y A LA VISTA (Diego, 24/11/2026: «no pueden ver su posición de
-                  ranking como estaba en la versión anterior; eso no se tocaba»). Su puesto (y, a
-                  quien dirige, el podio y el ranking de gestoras), por lo cobrado (Diego, 12/11). */}
-              {muestra('como_voy') && (
-                <div className={COMO_VOY_EN_COLUMNA}>
-                  <ComoVoy />
-                </div>
-              )}
             </aside>
           </div>
+          {/* El podio y el ranking de gestoras de quien dirige pasan a «Cifras» (pasada 3).
+              La gestora sigue viendo su puesto aquí, a la vista (Diego, 24/11/2026). */}
         </>
       ) : (
         // Una gestora: a la izquierda su cola; a la derecha (420 px), su puesto, las
@@ -348,34 +382,66 @@ export default function DashboardPage() {
           recargar={recargaCola}
           lado={(
           <aside aria-label="Tu mes" className="min-w-0 border-border max-lg:border-t lg:border-l">
-            {/* Arriba, la persona elegida de la cola; debajo, lo de siempre. */}
-            <div className="max-lg:hidden">
-              <PersonaDeHoy tarea={elegida} onContactado={() => setRecargaCola((n) => n + 1)} />
-            </div>
+            {/* CÓMO VOY, ARRIBA Y A LA VISTA, en una línea (pasada 2, J1): antes empezaba
+                hacia los 630 px, debajo de la persona elegida, y parecía un dato suyo. */}
             {muestra('como_voy') && (
-              <div className={COMO_VOY_EN_COLUMNA}>
-                <ComoVoy />
+              <div className={COMO_VOY_EN_LINEA}>
+                {/* Sin los totales del mes si «CifrasDeHoy» ya los enseña (pasada 1). */}
+                <ComoVoy sinTotales={muestra('cifras_hoy')} enLinea />
               </div>
             )}
-            {muestra('cifras_hoy') && <CifrasDeHoy stats={stats} today={today} enPanel />}
-            {muestra('para_hoy') && <ParaHoyYManana projectId={proyectoReal} projectIds={campusCsv} enPanel />}
-            <EquipoHoy projectId={proyectoReal} projectIds={campusCsv} />
+            {/* Debajo, la persona elegida de la cola, fija mientras se baja por la lista. */}
+            <div className="max-lg:hidden lg:sticky lg:top-0">
+              <PersonaDeHoy tarea={elegida} onContactado={() => setRecargaCola((n) => n + 1)} />
+            </div>
           </aside>
           )}
         >
-          <NecesitaTuAtencion />
+          {/* Con borde: el azul de la gestora es el de su fila elegida (pasada 1). */}
+          <NecesitaTuAtencion sinPrimario sinGestora={stats?.sin_asignar} />
+          {/* Las cifras del mes, los tramos y el equipo pasan a la columna ancha (J1):
+              ocupan el hueco que dejaba la cola y la columna de la derecha queda para la
+              persona. No se ha quitado ninguno, y «Mi vista» sigue mandando en cada uno. */}
+          {muestra('cifras_hoy') && <CifrasDeHoy stats={stats} today={today} />}
+          {muestra('para_hoy') && <ParaHoyYManana projectId={proyectoReal} projectIds={campusCsv} />}
+          <EquipoHoy projectId={proyectoReal} projectIds={campusCsv} enColumnaAncha />
         </ColaDeHoy>
       )}
 
-      {/* TODO LO DEMÁS, PLEGADO (#534, parte 5). Arriba queda lo que se mira
-          cada mañana; esto se abre cuando hace falta y cada bloque recuerda
-          cómo lo dejaste. No se ha quitado nada.
-          El recorrido (#928) señala el primero y cuenta los demás. */}
-      <div className="space-y-6 border-t border-border bg-background p-4 lg:p-6">
+      {/* Lo demás está en «Cifras» (pasada 3): una línea que lo dice y lleva allí.
+          El recorrido de «Hoy» (#928) la señala. */}
+      {(['como_voy', 'productos_vendidos', 'embudo', 'ayer_hoy', 'prospectos_recientes'].some(muestra)) && (
+        <div data-recorrido="hoy-plegados" className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 border-b border-border px-4 py-3 lg:px-6">
+          <p className="text-secundario text-muted-foreground">
+            {llevaEquipo ? 'El ranking del equipo, los productos vendidos' : 'Los productos vendidos'}, el embudo y la actividad de ayer, en Cifras.
+          </p>
+          <Link
+            to="/informes/cifras"
+            className="inline-flex items-center gap-1 rounded text-secundario font-medium text-primary hover:underline focus:outline-none focus-visible:ring-2 focus-visible:ring-ring/40"
+          >
+            Ver cifras <ArrowRight size={14} aria-hidden="true" />
+          </Link>
+        </div>
+      )}
+      </>)}
+
+      {/* «CIFRAS»: TODO LO QUE ANTES IBA PLEGADO DEBAJO DE «HOY» (#534, parte 5; pasada 3).
+          Cada bloque se abre o se pliega y recuerda cómo lo dejaste. No se ha quitado nada.
+          Arriba, el podio y el ranking de gestoras de quien dirige, sin plegar. */}
+      {enCifras && (
+      // Pasada 3: sin cajas. Cada bloque va de borde a borde con una raya fina debajo,
+      // como Reportes (BLOQUES_PLANOS); las tarjetas de dentro pierden el recuadro.
+      <div className={`bg-card ${BLOQUES_PLANOS}`}>
+
+      {llevaEquipo && muestra('como_voy') && (
+        // Su puesto (y, a quien dirige, el podio y el ranking de gestoras), por lo
+        // cobrado (Diego, 12/11). Aquí con sus totales: no hay franja de cifras encima.
+        <ComoVoy />
+      )}
 
       {muestra('productos_vendidos') && (
       <div data-recorrido={primerPlegado === 'productos_vendidos' ? 'hoy-plegados' : undefined}>
-        <BloquePlegable clave="dashboard-productos" titulo="Productos vendidos" resumen="Top 10 del mes">
+        <BloquePlegable clave="dashboard-productos" titulo="Productos vendidos" resumen="Lo facturado y los cinco más vendidos">
           <div className="space-y-6">
             {/* Cursos vendidos (hoy / semana / mes / personalizado) + Programas más vendidos.
                 Las dos tarjetas de productos cuentan lo FACTURADO (#224, Diego
@@ -383,7 +449,8 @@ export default function DashboardPage() {
                 arriba, no: desde el 12/11/2026 va por lo cobrado. */}
             <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
               <Suspense fallback={null}>
-                <CursosVendidosCard projectId={proyectoReal} issuerId={activeIssuerId} medida="facturado" />
+                {/* Dentro del plegable, «Por periodo»: el título «Productos vendidos» ya lo da el bloque (J17). */}
+                <CursosVendidosCard projectId={proyectoReal} issuerId={activeIssuerId} medida="facturado" title="Por periodo" />
               </Suspense>
               <Suspense fallback={null}>
                 <TopProductsCard projectId={proyectoReal} issuerId={activeIssuerId} days={null} limit={5} medida="facturado" />
@@ -398,37 +465,21 @@ export default function DashboardPage() {
       <div data-recorrido={primerPlegado === 'embudo' ? 'hoy-plegados' : undefined}>
       <BloquePlegable clave="dashboard-embudo" titulo="Embudo y orígenes" resumen="Prospectos por estado y por canal">
         <div className="space-y-6">
-          {/* Top KPI row */}
-          <div className="grid grid-cols-2 md:grid-cols-2 lg:grid-cols-4 gap-3">
-            <KpiCard
-              icon={Users}
-              iconBg="bg-info-soft text-info-soft-foreground"
-              label="Total prospectos"
-              numericValue={Number(total) || 0}
-            />
-            <KpiCard
-              icon={Sparkle}
-              iconBg="bg-warning-soft text-warning-soft-foreground"
-              label="Nuevos"
-              numericValue={Number(nuevos) || 0}
-            />
-            <KpiCard
-              icon={CheckCircle}
-              iconBg="bg-primary/10 text-primary"
-              label="Convertidos"
-              numericValue={Number(convertidos) || 0}
-              badge={`${tasa}%`}
-              badgeColor="bg-primary/10 text-primary"
-              trend="up"
-            />
-            <KpiCard
-              icon={ChartLineUp}
-              iconBg="bg-success-soft text-success-soft-foreground"
-              label="Tasa conversión"
-              numericValue={Number(tasa) || 0}
-              format={(n) => `${Math.round(n)}%`}
-            />
-          </div>
+          {/* Las cuatro cifras del embudo en una franja, sin cajas ni iconos de
+              colores: la tasa ya tiene su sitio y no se repite junto a «Convertidos». */}
+          <dl className="grid grid-cols-2 gap-x-8 gap-y-4 lg:grid-cols-4">
+            {[
+              ['Total prospectos', Number(total) || 0],
+              ['Nuevos', Number(nuevos) || 0],
+              ['Convertidos', Number(convertidos) || 0],
+              ['Tasa conversión', `${Math.round(Number(tasa) || 0)}%`],
+            ].map(([etiqueta, valor]) => (
+              <div key={etiqueta} className="min-w-0">
+                <dt className="truncate text-xs text-muted-foreground">{etiqueta}</dt>
+                <dd className="text-xl font-semibold tabular-nums">{valor}</dd>
+              </div>
+            ))}
+          </dl>
 
           {/* Charts row */}
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-3">
@@ -450,7 +501,7 @@ export default function DashboardPage() {
                     <Tooltip content={<CustomTooltip />} cursor={{ fill: 'rgba(0,0,0,0.03)' }} />
                     <Bar dataKey="value" radius={[8, 8, 0, 0]}>
                       {statusBarData.map((entry) => (
-                        <Cell key={entry.key} fill={STATUS_BAR_COLORS[entry.key] || '#64748b'} />
+                        <Cell key={entry.key} fill="hsl(var(--primary))" />
                       ))}
                     </Bar>
                   </BarChart>
@@ -476,7 +527,7 @@ export default function DashboardPage() {
                     <Tooltip content={<CustomTooltip />} cursor={{ fill: 'rgba(0,0,0,0.03)' }} />
                     <Bar dataKey="value" radius={[0, 6, 6, 0]}>
                       {channelBarData.map((entry) => (
-                        <Cell key={entry.key} fill={CHANNEL_BAR_COLORS[entry.key] || '#64748b'} />
+                        <Cell key={entry.key} fill="hsl(var(--primary))" fillOpacity={0.7} />
                       ))}
                     </Bar>
                   </BarChart>
@@ -612,8 +663,9 @@ export default function DashboardPage() {
       </BloquePlegable>
       </div>
       )}
-      {/* Cierra la caja de «lo demás, plegado» (#1441). */}
+      {/* Cierra la caja de «Cifras» (#1441). */}
       </div>
+      )}
 
       {/* Si se ha quitado algún bloque, se dice y se dice dónde volver a ponerlo
           (QA de #1420): si no, quien no se acuerde cree que han desaparecido. */}

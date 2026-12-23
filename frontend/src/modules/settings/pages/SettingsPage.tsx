@@ -10,6 +10,7 @@ import ApisTab from '../components/settings/ApisTab';
 import SecurityTab from '../components/settings/SecurityTab';
 import FormsTab from '../components/settings/FormsTab';
 import AvailabilityTab from '../components/settings/AvailabilityTab';
+import AvisosTab from '../components/settings/AvisosTab';
 
 // Todos los iconos del submenú, del mismo tamaño y del mismo grosor.
 //
@@ -31,6 +32,7 @@ const TAB_CONTENT = {
   forms: FormsTab,
   apis: ApisTab,
   security: SecurityTab,
+  avisos: AvisosTab,
 };
 
 // Pestañas que piden un permiso para leerse (QA de /testeo del 18/11/2026). Sin
@@ -47,6 +49,7 @@ export const PERMISO_DE_PESTANA: Record<string, string> = {
   apis: 'credentials.view',
   roles: 'roles.view',
   webhooks: 'webhooks.view',
+  avisos: 'avisos_sistema.view',
 };
 
 export default function SettingsPage() {

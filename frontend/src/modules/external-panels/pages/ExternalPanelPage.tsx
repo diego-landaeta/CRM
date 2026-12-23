@@ -7,6 +7,7 @@ import { Link, useParams } from 'react-router-dom';
 import { ArrowSquareOut, ArrowsClockwise, Globe, Warning } from '@phosphor-icons/react';
 import { useProjectContext } from '@/contexts/ProjectContext';
 import EmptyState from '@/shared/components/ui/EmptyState';
+import { buttonVariants } from '@/shared/components/ui/button';
 
 interface ExternalPanel {
   id: string;
@@ -57,7 +58,7 @@ export default function ExternalPanelPage() {
           href={panel.url}
           target="_blank"
           rel="noopener noreferrer"
-          className="inline-flex items-center gap-2 h-10 px-4 rounded-md bg-primary text-primary-foreground text-sm font-semibold hover:bg-primary/90"
+          className={buttonVariants({ size: 'lg' })}
         >
           <ArrowSquareOut size={14} weight="bold" /> Abrir {panel.label}
         </a>

@@ -16,6 +16,7 @@ import usePermission from '@/shared/hooks/usePermission';
 import { rutaPermitida, permisoQueFalta } from './Sidebar';
 import { abrirPedirAcceso } from '@/modules/soporte/lib/accesos';
 import { EsqueletoDePantalla } from '@/shared/components/ui/EsqueletoDePantalla';
+import { buttonVariants } from '@/shared/components/ui/button';
 
 // Rutas que SÍ funcionan en modo "Todos los proyectos" (vista global).
 // El resto requiere un proyecto concreto (catálogo, settings, finanzas, etc.).
@@ -490,9 +491,9 @@ function PantallaConPermiso({ pathname, children }) {
           <button
             type="button"
             onClick={() => abrirPedirAcceso(falta ? { tipo: 'permiso', permiso: falta } : {})}
-            className="inline-flex items-center gap-1.5 h-9 px-3 rounded-md bg-primary text-primary-foreground text-sm font-semibold hover:opacity-90"
+            className={buttonVariants()}
           >
-            <Key size={14} weight="bold" /> {falta ? 'Pedir este permiso' : 'Pedir acceso o permiso'}
+            <Key size={16} /> {falta ? 'Pedir este permiso' : 'Pedir acceso o permiso'}
           </button>
         )}
       />
@@ -526,7 +527,6 @@ import { CabeceraProvider } from './CabeceraContext';
 import { ProveedorPestanasDelMenu, BarraDePestanasDelMenu } from './PestanasDelMenu';
 
 const FloatingDock = lazy(() => import('./FloatingDock'));
-const ShortcutsFAB = lazy(() => import('./ShortcutsFAB'));
 const PWAInstallPrompt = lazy(() => import('./PWAInstallPrompt'));
 const PWAUpdatePrompt = lazy(() => import('./PWAUpdatePrompt'));
 const KeyboardShortcutsModal = lazy(() => import('./KeyboardShortcutsModal'));
@@ -583,7 +583,6 @@ export default function AppLayout() {
   const [shortcutsOpen, setShortcutsOpen] = useState(false);
   const { pathname } = useLocation();
   const navigate = useNavigate();
-  const hideFloating = pathname.startsWith('/documentos');
 
   // Estado del prefijo "g" para navegación rápida (g + d/l/c/p/r/a/s)
   const gPendingRef = useRef(false);
@@ -688,7 +687,7 @@ export default function AppLayout() {
         avisa, y la barra de arriba del contenido se aparta. */}
     <ProveedorPestanasDelMenu>
     {/* En el móvil el fondo es blanco, como las barras de arriba y de abajo (#1441). */}
-    <div className="min-h-screen bg-lienzo max-lg:bg-card">
+    <div className="min-h-screen bg-lienzo max-lg:bg-card lg:bg-lateral">
       {/* Skip-to-content (a11y) — visible solo con foco por teclado */}
       <a
         href="#main-content"
@@ -724,7 +723,12 @@ export default function AppLayout() {
         Va dentro del margen del menu y es `sticky`, asi que al bajar por una
         tabla larga sigues sabiendo donde estas y en que marca.
       */}
-      <div className={cn('transition-[margin] duration-200', collapsed ? 'lg:ml-16' : 'lg:ml-[248px]')}>
+      {/* El contenido, en su propio panel (pasada 3): separado del menú por un
+          margen y con las esquinas de arriba redondeadas, para que las tablas no
+          vayan pegadas al menú. El scroll sigue siendo el de la ventana: los menús
+          flotantes y los recorridos se colocan con él. */}
+      <div className={cn('transition-[margin] duration-200 lg:px-3 lg:pt-3', collapsed ? 'lg:ml-16' : 'lg:ml-[248px]')}>
+        <div className="min-h-screen bg-lienzo lg:min-h-[calc(100vh-0.75rem)] lg:rounded-t-xl lg:border lg:border-b-0 lg:border-border lg:shadow-[0_1px_3px_rgba(0,0,0,0.04)]">
         <Topbar />
         {/* El recorrido que se pide con «Recorrido» en la cabecera (CRM#1012). */}
         <PresentadorRecorrido />
@@ -765,6 +769,7 @@ export default function AppLayout() {
           </div>
           </Suspense>
         </main>
+        </div>
       </div>
 
       <Toaster />
@@ -774,11 +779,9 @@ export default function AppLayout() {
           <FloatingDock />
         </Suspense>
       )}
-      {!hideFloating && !mobileOpen && (
-        <Suspense fallback={null}>
-          <ShortcutsFAB />
-        </Suspense>
-      )}
+      {/* Los atajos del proyecto ya no flotan (CRM#1441, QA ronda 5): tapaban la esquina
+          de abajo a la derecha en el PC y quedaban detrás de la barra en el móvil. Van
+          en el pie del menú lateral (PC) y en el «Más» (móvil): ver BotonAtajos. */}
       <Suspense fallback={null}>
         <PWAInstallPrompt />
       </Suspense>

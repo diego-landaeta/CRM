@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef } from 'react';
+import { useState, useEffect, useRef, useMemo } from 'react';
 import { Link, NavLink, useNavigate, useLocation } from 'react-router-dom';
 import {
   CalendarCheck,
@@ -65,12 +65,16 @@ import {
   // que una de sus filas, deja de ordenar y pasa a confundir.
   Flask, House, Funnel, Books, ChalkboardTeacher, Bank, Shuffle, ChartPieSlice, EnvelopeSimple, LinkSimple,
   Bell, Sliders, MoneyWavy, SidebarSimple, Question, GearSix,
+  // El rayo de los atajos, en el «Más» del móvil (CRM#1441, QA ronda 5).
+  Lightning,
   // Las entradas y los bloques del menú corto (#1441).
   DotsThreeCircle, Info,
   // Subir al campus (tutoras redactoras, 11/12).
   UploadSimple,
+  // La app de escritorio de WhatsApp (CRM#1572).
+  Desktop,
 } from '@phosphor-icons/react';
-import { IconoHoy, IconoWhatsApp, IconoTareas, IconoProspectos, IconoVentas, IconoPersonas, IconoCobros, IconoAlumnos, IconoCatalogo, IconoDinero, IconoNota, IconoCampana, IconoVista, IconoInformes, IconoConexion, IconoAvisos, IconoAyuda } from '@/shared/components/ui/iconosDelMenu';
+import { IconoHoy, IconoWhatsApp, IconoTareas, IconoProspectos, IconoVentas, IconoCobros, IconoAlumnos, IconoCatalogo, IconoDinero, IconoNota, IconoCampana, IconoVista, IconoInformes, IconoConexion, IconoAvisos, IconoAyuda, IconoClientes, IconoEquipo, IconoTutores, IconoCursos, IconoAnuncios } from '@/shared/components/ui/iconosDelMenu';
 import { linksPagoEncendidos } from '@/shared/lib/linksPago';
 import { funcionEncendida } from '@/shared/lib/funcionesDelServidor';
 import { useAuth } from '@/contexts/AuthContext';
@@ -89,7 +93,12 @@ import { toast } from '@/shared/hooks/useToast';
 import { isBetaAllowed } from '@/shared/config/betaConfig';
 import { VERSION_APP, ETIQUETA_VERSION } from '@/shared/config/version';
 import { moduloApagado } from '@/shared/lib/modulos';
-import { CERTIFEX_PANEL } from '@/shared/lib/certifexPanel';
+// #1278, segunda mitad: el menú ya se puede reconstruir con el valor real del
+// servidor (`construirNavSections`, más abajo). CERTIFEX_PANEL (el de
+// compilar) se queda como valor de serie para las funciones de aquí que no
+// viven dentro de un componente (permisos de ruta, «Mi vista», etiquetas):
+// esas no cambian hoy, no son pantalla.
+import { CERTIFEX_PANEL_AL_COMPILAR as CERTIFEX_PANEL, useCertifexPanel } from '@/shared/lib/certifexPanel';
 import { SOLO_EN_PRUEBAS } from '@/shared/lib/soloEnPruebas';
 import { PANTALLAS_IA } from '@/shared/lib/pantallasIA';
 // Lo del #44 (proyectos IA) solo en pruebas: apagado, un proyecto IA ve el menú de siempre.
@@ -102,6 +111,7 @@ import { soloSupervisaTutores } from '@/shared/lib/soloSupervisaTutores';
 import { reagruparMenu } from './bloquesDelMenu';
 import SelectorProyecto from './SelectorProyecto';
 import BotonRecorrido from './BotonRecorrido';
+import BotonAtajos, { useAtajos, iconoDelAtajo } from './BotonAtajos';
 import useEsPC from '@/shared/hooks/useEsPC';
 import { publicarCuenta, useCuentaDelMenu } from '@/shared/lib/cuentasDelMenu';
 
@@ -144,7 +154,8 @@ export const ROLES_DE_DISENO = ['superadmin', 'admin', 'soporte'];
   bloques de uso (#534, parte 3, `bloquesDelMenu.js`): ahí se dice adónde va cada
   una, y aquí sigue todo lo que decide quién la ve.
 */
-export const SECCIONES_DE_ANTES = [
+export function construirSecciones(certifexPanel = CERTIFEX_PANEL) {
+  return [
   {
     label: 'Testeo',
     icon: Flask,
@@ -241,6 +252,8 @@ export const SECCIONES_DE_ANTES = [
           // la deja tocar el suyo. Estaba solo para administradores, asi que la
           // pantalla existia pero ninguna gestora podia llegar a ella.
           { label: 'Conexión', to: '/whatsapp/conexion', detail: 'Enlazar tu número', icon: QrCode, permiso: 'whatsapp.usar' },
+          // La app de Windows que manda los chats cada noche (CRM#1572): bajarla, su código y cómo va.
+          { label: 'App de escritorio', to: '/whatsapp/app-escritorio', detail: 'Tus chats, cada noche', icon: Desktop, permiso: 'whatsapp.usar' },
           // La guia, en el menu y no escondida: si hay que preguntar donde esta,
           // ya se ha perdido a quien tenia que leerla.
           { label: 'Cómo se usa', to: '/whatsapp/ayuda', detail: 'La guía, paso a paso', icon: BookOpen },
@@ -269,8 +282,8 @@ export const SECCIONES_DE_ANTES = [
     items: [
       // El tutor, su tablero de tutores (Diego, 04/11): con «Ver su tablero».
       { label: 'Mi tablero', to: '/tareas', detail: 'Lo que llevas, supervisas y creaste', icon: Kanban, roles: [...ROLES_TAREAS, 'tutor'], permiso: 'tasks.view_own', oPermiso: 'tasks.view_own' },
-      { label: 'Historial de tareas', to: '/tareas/historial', detail: 'Lo hecho: quién y cuándo', icon: ClockCounterClockwise, roles: [...ROLES_TAREAS, 'tutor'], permiso: 'tasks.view_own', oPermiso: 'tasks.view_own' },
-      { label: 'Configurar tablero', to: '/tareas/configurar', detail: 'Columnas, áreas y proyectos', icon: SlidersHorizontal, roles: ROLES_TAREAS, permiso: 'tasks.manage', oPermiso: 'tasks.manage' },
+      { label: 'Historial de tareas', to: '/tareas/historial', detail: 'Lo hecho: quién y cuándo', icon: ClockCounterClockwise, roles: [...ROLES_TAREAS, 'tutor'], permiso: 'tasks.view_own', oPermiso: 'tasks.view_own', recorrido: 'historial' },
+      { label: 'Configurar tablero', to: '/tareas/configurar', detail: 'Columnas, áreas y proyectos', icon: SlidersHorizontal, roles: ROLES_TAREAS, permiso: 'tasks.manage', oPermiso: 'tasks.manage', recorrido: 'configurar' },
       // «Mi factura» (#202): el colaborador con usuario sube aquí su factura del mes.
       // Y la vendedora de la lista (CRM#710): con su ficha se le da «Subir su factura» a ella
       // (`oPermiso`), sin perder lo que ve como gestora. `conFicha`: solo quien tiene ficha viva;
@@ -430,6 +443,10 @@ export const SECCIONES_DE_ANTES = [
     label: 'Análisis',
     icon: ChartPieSlice,
     items: [
+      // «Cifras» (rediseño #1441, pasada 3): el ranking, los productos vendidos, el embudo
+      // y la actividad, que antes iban plegados debajo de «Hoy». Los mismos datos que «Hoy».
+      // La gestora llega por el enlace «Ver cifras» de Hoy: en su menú no hay «Más».
+      { label: 'Cifras', to: '/informes/cifras', detail: 'Ranking, productos y embudo', icon: ChartBar, roles: ['superadmin', 'admin', 'soporte'] },
       { label: 'Reportes', to: '/informes', detail: 'Números descargables', icon: ChartLineUp, roles: ['superadmin', 'admin'], module: 'reports', permiso: 'reports.view' },
       // Por que no compran: enviados, respondidos y motivos (#170).
       { label: 'Feedback', seguirPorRol: true, to: '/informes/feedback', detail: 'Por qué no compran', icon: ChatCircleText, roles: ['superadmin', 'admin'], module: 'reports', permiso: 'feedback.view' },
@@ -470,7 +487,7 @@ export const SECCIONES_DE_ANTES = [
       // `oPermiso`), y para emitir, quien tenga `diplomas.emit` (Diego, 22/10/2026:
       // «que Dayana pueda emitir»). Se enciende por configuración, como
       // Certificaciones (VITE_CERTIFEX_PANEL).
-      ...(CERTIFEX_PANEL ? [{ label: 'Diplomas', to: '/clientes/matriculas/diplomas', detail: 'Solicitudes y enviados', icon: Certificate, roles: ['superadmin', 'admin'], permiso: ['diplomas.view', 'diplomas.emit'], oPermiso: ['diplomas.view', 'diplomas.emit'] }] : []),
+      ...(certifexPanel ? [{ label: 'Diplomas', to: '/clientes/matriculas/diplomas', detail: 'Solicitudes y enviados', icon: Certificate, roles: ['superadmin', 'admin'], permiso: ['diplomas.view', 'diplomas.emit'], oPermiso: ['diplomas.view', 'diplomas.emit'] }] : []),
     ],
   },
   // Conexión (MCP de Claude). Diego: «estará en el menú en la sección de
@@ -563,7 +580,12 @@ export const SECCIONES_DE_ANTES = [
       { label: 'Manual del CRM', to: '/manual', detail: 'Cómo se usa cada cosa', icon: BookOpen },
     ],
   },
-];
+  ];
+}
+// Versión «tal como se sabe al compilar»: la siguen usando las funciones de
+// aquí que no viven dentro de un componente (permisos de ruta, «Mi vista»,
+// etiquetas) — #1278 no cambia ésas, solo lo que se pinta.
+export const SECCIONES_DE_ANTES = construirSecciones();
 
 // El menú por bloques de uso (#534, parte 3). Los iconos de los bloques nuevos;
 // los que conservan su nombre (Finanzas, Análisis...) conservan el suyo.
@@ -580,7 +602,7 @@ export function anclaDelBloque(label) {
 // «Bloque › Entrada», las entradas nuevas que recogen varias de antes. Cada una con
 // su icono y, si las tiene, sus pestañas que no son entradas (`pestanasExtra`) o
 // las rutas que la encienden sin ser pestaña (`rutasExtra`).
-export const NAV_SECTIONS = reagruparMenu(SECCIONES_DE_ANTES, {
+const BLOQUES_DEL_MENU = {
   Hoy: { icon: House },
   Comercial: { icon: UsersThree },
   Captación: { icon: Funnel },
@@ -589,24 +611,24 @@ export const NAV_SECTIONS = reagruparMenu(SECCIONES_DE_ANTES, {
   Más: { icon: DotsThreeCircle },
   Ajustes: { icon: Gear },
   'Avisos y ayuda': { icon: Info },
-  // Los iconos de las entradas, con el trazo de la propuesta (iconosDelMenu).
+  // Los iconos de las entradas (iconosDelMenu): Phosphor en regular, como todo el CRM.
   'Hoy › Hoy': { icon: IconoHoy },
   'Hoy › WhatsApp': { icon: IconoWhatsApp },
   'Hoy › Tareas': { icon: IconoTareas },
   'Comercial › Prospectos': { icon: IconoProspectos },
   // El análisis de ventas y las ventas sin formación son botones de la cabecera de Ventas.
   'Comercial › Ventas': { icon: IconoVentas, rutasExtra: ['/finanzas/ventas-analisis', '/finanzas/ventas-sin-formacion'] },
-  'Comercial › Clientes': { icon: IconoPersonas },
+  'Comercial › Clientes': { icon: IconoClientes },
   'Captación › Campañas': { icon: IconoCampana },
   'Captación › Formularios y web': { icon: IconoVista },
-  'Captación › Anuncios': { icon: IconoInformes },
-  'Alumnos y campus › Tutores': { icon: IconoAlumnos },
+  'Captación › Anuncios': { icon: IconoAnuncios },
+  'Alumnos y campus › Tutores': { icon: IconoTutores },
   'Alumnos y campus › Mi campus': { icon: IconoAlumnos },
-  'Alumnos y campus › Cursos de Moodle': { icon: IconoCatalogo },
+  'Alumnos y campus › Cursos de Moodle': { icon: IconoCursos },
   'Dinero › Resumen': { icon: IconoDinero },
   'Dinero › Cobros': { icon: IconoCobros },
   'Dinero › Facturación': { icon: IconoNota },
-  'Dinero › Pagos y equipo': { icon: IconoPersonas },
+  'Dinero › Pagos y equipo': { icon: IconoEquipo },
   'Más › Productos': { icon: IconoCatalogo, pestanasExtra: [{ label: 'Formaciones', to: '/productos/formaciones' }] },
   'Más › Informes': { icon: IconoInformes },
   'Ajustes › Conexiones': { icon: IconoConexion },
@@ -615,7 +637,14 @@ export const NAV_SECTIONS = reagruparMenu(SECCIONES_DE_ANTES, {
   'Ajustes › Mi cuenta': { icon: UserCircle },
   'Avisos y ayuda › Avisos': { icon: IconoAvisos },
   'Avisos y ayuda › Ayuda': { icon: IconoAyuda },
-});
+};
+
+/** La versión en vivo (#1278): se le pasa el valor real del servidor. */
+export function construirNavSections(certifexPanel = CERTIFEX_PANEL) {
+  return reagruparMenu(construirSecciones(certifexPanel), BLOQUES_DEL_MENU);
+}
+
+export const NAV_SECTIONS = reagruparMenu(SECCIONES_DE_ANTES, BLOQUES_DEL_MENU);
 
 /**
  * Los bloques que no van en la lista del menú del PC (#1441): «Ajustes» se abre
@@ -1087,8 +1116,8 @@ export function paginasDeLaEntrada(item, { user, can, modules, projectType, solo
  * Cada entrada del menú que ve alguien, con su bloque y sus pantallas
  * (`paginasDeLaEntrada`). Una entrada sin ninguna pantalla que abrir no sale.
  */
-export function entradasDelMenu(ctx) {
-  return NAV_SECTIONS.flatMap((seccion) => entradasDeSeccion(seccion, ctx)
+export function entradasDelMenu(ctx, secciones = NAV_SECTIONS) {
+  return secciones.flatMap((seccion) => entradasDeSeccion(seccion, ctx)
     .map((item) => ({ seccion, item, paginas: paginasDeLaEntrada(item, ctx) }))
     .filter((e) => e.paginas.length > 0));
 }
@@ -1144,7 +1173,7 @@ export function pestanasDeLaRuta(pathname, ctx) {
   const pestanas = [
     ...e.paginas
       .filter((p) => p.to && !p.href && !p.comingSoon && isBetaAllowed(p.to))
-      .map((p) => ({ label: p.pestana || p.label, to: p.to, exacta: !!p.end })),
+      .map((p) => ({ label: p.pestana || p.label, to: p.to, exacta: !!p.end, ...(p.recorrido ? { recorrido: p.recorrido } : {}) })),
     ...(e.item.pestanasExtra || [])
       .filter((t) => rutaPermitida(t.to, ctx.can))
       .map((t) => ({ label: t.label, to: t.to, exacta: false })),
@@ -1184,7 +1213,7 @@ export function EntradaProximamente({ label, icon: Icon, collapsed = false, comp
         !compacta && (collapsed ? 'justify-center h-9' : 'gap-2.5 px-3 py-1.5'),
       )}
     >
-      {!compacta && Icon && <Icon size={movil ? 16 : 18} weight="regular" />}
+      {!compacta && Icon && <Icon size={16} weight="regular" />}
       {!collapsed && (
         <>
           <span className="truncate">{label}</span>
@@ -1223,11 +1252,11 @@ function ExternalPanelItem({ panel, collapsed, onClick, movil = false }) {
           collapsed ? 'justify-center h-9' : 'gap-2.5 px-2.5 h-8',
         )}
       >
-        <Icon size={movil ? 16 : 18} weight="regular" className={movil ? 'text-tenue' : undefined} />
+        <Icon size={16} weight="regular" className={movil ? 'text-tenue' : undefined} />
         {!collapsed && (
           <>
             <span className="truncate">{panel.label}</span>
-            <ArrowSquareOut size={11} weight="bold" className="ml-auto text-muted-foreground/60 flex-shrink-0" />
+            <ArrowSquareOut size={11} className="ml-auto text-muted-foreground/60 flex-shrink-0" />
           </>
         )}
       </a>
@@ -1284,7 +1313,7 @@ const MOSTRAR_SUBTITULOS = false;
 // pastilla, como un número más de la fila.
 // PC (#1441): filas de 32 px, letra de 14 y peso 500; el icono, apagado. La elegida,
 // en blanco con su borde, como una hoja encima del menú. La cuenta, un número azul.
-const ITEM_PC = 'relative flex items-center rounded-[6px] text-sm font-medium transition-colors';
+const ITEM_PC = 'relative flex items-center rounded-md text-sm font-medium transition-colors';
 const ITEM_PC_ABIERTO = 'gap-[9px] px-2 h-8';
 const ITEM_PC_ON = 'bg-lienzo text-foreground shadow-sm ring-1 ring-border';
 const ITEM_PC_OFF = 'text-muted-foreground hover:bg-lienzo/70 hover:text-foreground';
@@ -1442,6 +1471,8 @@ export function NavItem({ to, href, icon: Icon, label, detail, badge, cuentaDeAc
 export default function Sidebar({ onNavigate, collapsed = false, onToggleCollapsed, movil = false }) {
   const navigate = useNavigate();
   const { user, logout, view } = useAuth();
+  // El valor real del servidor (#1278): esto sí es lo que se pinta.
+  const certifexPanel = useCertifexPanel();
   // Lo que se ha quitado del menú en «Mi vista» y lo que quita el rol (#1420).
   const escondidas = view?.rutas_escondidas;
   const { activeProject, switchProject, projects, activeIssuer, switchIssuer } = useProjectContext();
@@ -1450,6 +1481,10 @@ export default function Sidebar({ onNavigate, collapsed = false, onToggleCollaps
   // «Ayuda y manual» en el «Más» del móvil (#1441): cerrada al abrir el «Más».
   const [ayudaAbierta, setAyudaAbierta] = useState(false);
   const [cuentaAbierta, setCuentaAbierta] = useState(false);
+  // Los atajos del proyecto (CRM#1441, QA ronda 5): en el PC, el rayo del pie; en el
+  // «Más» del móvil, una fila que los despliega. Ya no flotan sobre la pantalla.
+  const { atajos, ejecutar: ejecutarAtajo } = useAtajos();
+  const [atajosAbiertos, setAtajosAbiertos] = useState(false);
   const cuentaAvisos = useCuentaDelMenu('avisos') || 0;
   // El recorrido del menú (#928), solo en el menú que se ve: en el PC, el fijo;
   // en el móvil, el del cajón (`onNavigate`). El fijo sigue montado (oculto)
@@ -1484,7 +1519,9 @@ export default function Sidebar({ onNavigate, collapsed = false, onToggleCollaps
   const location = useLocation();
   const soloColab = esSoloColaboraciones(user);
   const ctxMenu = { user, can, modules: activeProject?.modules, projectType: tipoDelMenu(activeProject?.type), soloColab, escondidas };
-  const entradasMenu = entradasDelMenu(ctxMenu);
+  // El menú con el valor real del servidor (#1278): esto sí es lo que se pinta.
+  const navSections = useMemo(() => construirNavSections(certifexPanel), [certifexPanel]);
+  const entradasMenu = entradasDelMenu(ctxMenu, navSections);
   const entradaEncendida = entradaDeLaRuta(location.pathname, entradasMenu);
   const bloqueEncendido = entradaEncendida?.seccion.label;
 
@@ -1494,7 +1531,7 @@ export default function Sidebar({ onNavigate, collapsed = false, onToggleCollaps
   const SECTIONS_KEY = 'crm-sidebar-sections-v2';
   const [openSections, setOpenSections] = useState(() => {
     const out = {};
-    for (const s of NAV_SECTIONS) out[s.label] = !BLOQUES_PLEGADOS.includes(s.label) || s.label === bloqueEncendido;
+    for (const s of navSections) out[s.label] = !BLOQUES_PLEGADOS.includes(s.label) || s.label === bloqueEncendido;
     try {
       const stored = localStorage.getItem(SECTIONS_KEY);
       if (stored) return { ...out, ...JSON.parse(stored), ...(bloqueEncendido ? { [bloqueEncendido]: true } : {}) };
@@ -1810,7 +1847,7 @@ export default function Sidebar({ onNavigate, collapsed = false, onToggleCollaps
   // Los bloques que se pintan, cada uno con sus entradas. En el PC, Ajustes va en la
   // rueda del pie y Avisos y ayuda son la campana y el «?»; plegado el menú, la
   // campana y el «?» no están, así que Avisos y ayuda sigue en la lista.
-  const bloquesAPintar = NAV_SECTIONS
+  const bloquesAPintar = navSections
     .map((section) => ({ section, entradas: entradasMenu.filter((e) => e.seccion === section) }))
     .filter(({ section, entradas }) => entradas.length > 0
       && (movil || section.label !== BLOQUE_EN_LA_RUEDA)
@@ -1880,7 +1917,7 @@ export default function Sidebar({ onNavigate, collapsed = false, onToggleCollaps
           aria-expanded={isOpen}
           className="group flex w-full select-none items-center gap-1.5 rounded-md px-2 pb-1 pt-3.5 text-xs font-medium text-tenue transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
         >
-          <CaretDown size={12} weight="bold" className={cn('shrink-0 transition-transform duration-150', !isOpen && '-rotate-90')} />
+          <CaretDown size={16} className={cn('shrink-0 transition-transform duration-150', !isOpen && '-rotate-90')} />
           <span className="truncate">{sectionLabel}</span>
           {/* Plegado, cuántas entradas guarda: se sabe qué hay sin abrirlo. */}
           {!isOpen && <span className="ml-auto tabular-nums">{entradas.length}</span>}
@@ -1996,7 +2033,7 @@ export default function Sidebar({ onNavigate, collapsed = false, onToggleCollaps
                   aria-expanded={isOpen}
                   className="group flex w-full select-none items-center gap-1.5 rounded-md px-2 pb-1 pt-3.5 text-xs font-medium text-tenue transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                 >
-                  <CaretDown size={12} weight="bold" className={cn('shrink-0 transition-transform duration-150', !isOpen && '-rotate-90')} />
+                  <CaretDown size={16} className={cn('shrink-0 transition-transform duration-150', !isOpen && '-rotate-90')} />
                   <span className="truncate">Registros</span>
                   {!isOpen && <span className="ml-auto tabular-nums">{todas.length}</span>}
                 </button>
@@ -2062,6 +2099,20 @@ export default function Sidebar({ onNavigate, collapsed = false, onToggleCollaps
             <p id="mas-cuenta" className="px-4 pb-0.5 pt-2 text-[12px] font-medium leading-[1.45] text-tenue">Cuenta</p>
             {/* Avisos (#1441): la entrada de la campana, con lo que hay sin leer. */}
             {entradaAvisos && pintarEntrada(entradaAvisos, { cuenta: cuentaAvisos })}
+            {/* «Atajos» (CRM#1441, QA ronda 5): el rayo, que flotaba abajo a la derecha y
+                quedaba detrás de la barra de abajo. Lo mismo que en el pie del PC. */}
+            {atajos.length > 0 && (
+              <>
+                <FilaQueDespliega icon={Lightning} label="Atajos" abierta={atajosAbiertos} id="mas-atajos" onClick={() => setAtajosAbiertos((v) => !v)} />
+                {atajosAbiertos && (
+                  <div id="mas-atajos" role="group" aria-label="Atajos" className="ml-6 border-l border-border">
+                    {atajos.map((s) => (
+                      <FilaCuenta key={s.id} icon={iconoDelAtajo(s.icon)} label={s.label} onClick={cerrarY(() => ejecutarAtajo(s))} />
+                    ))}
+                  </div>
+                )}
+              </>
+            )}
             {/* «Ayuda y manual»: los recorridos —antes, la brújula de la cabecera del
                 móvil—, el manual, soporte y pedir acceso. */}
             <FilaQueDespliega icon={Question} label="Ayuda y manual" abierta={ayudaAbierta} id="mas-ayuda" onClick={() => setAyudaAbierta((v) => !v)} />
@@ -2149,7 +2200,7 @@ export default function Sidebar({ onNavigate, collapsed = false, onToggleCollaps
       role="navigation"
       aria-label="Menu principal"
       className={cn(
-        'border-r border-border bg-lateral h-screen fixed left-0 top-0 flex flex-col z-40 transition-[width] duration-200',
+        'bg-lateral h-screen fixed left-0 top-0 flex flex-col z-40 transition-[width] duration-200',
         collapsed ? 'w-16 p-2' : 'w-[248px] px-2.5 py-3'
       )}
     >
@@ -2165,7 +2216,7 @@ export default function Sidebar({ onNavigate, collapsed = false, onToggleCollaps
             <ProjectAvatar project={activeProject} size="sm" />
           ) : (
             <div className="w-7 h-7 rounded-md bg-foreground flex items-center justify-center text-background flex-shrink-0">
-              <Package size={14} weight="bold" />
+              <Package size={16} />
             </div>
           )
         ) : (
@@ -2179,7 +2230,7 @@ export default function Sidebar({ onNavigate, collapsed = false, onToggleCollaps
             title={collapsed ? 'Expandir (Ctrl+B)' : 'Contraer (Ctrl+B)'}
             className="hidden lg:flex w-7 h-7 rounded-md items-center justify-center text-tenue hover:bg-lienzo hover:text-foreground transition-colors flex-shrink-0"
           >
-            {collapsed ? <CaretRight size={14} weight="bold" /> : <SidebarSimple size={16} weight="regular" />}
+            {collapsed ? <CaretRight size={16} /> : <SidebarSimple size={16} weight="regular" />}
           </button>
         )}
       </div>
@@ -2192,7 +2243,7 @@ export default function Sidebar({ onNavigate, collapsed = false, onToggleCollaps
             type="button"
             data-recorrido="menu-buscar"
             onClick={() => window.dispatchEvent(new Event('crm:open-palette'))}
-            className="min-w-0 flex-1 h-8 px-[9px] rounded-[7px] border border-border bg-lienzo text-tenue hover:text-foreground transition-colors group flex items-center gap-2 text-[13px]"
+            className="min-w-0 flex-1 h-8 px-[9px] rounded-md border border-border bg-lienzo text-tenue hover:text-foreground transition-colors group flex items-center gap-2 text-[13px]"
             aria-label="Abrir buscador (Cmd+K)"
           >
             <MagnifyingGlass size={16} weight="regular" className="flex-shrink-0" />
@@ -2261,20 +2312,33 @@ export default function Sidebar({ onNavigate, collapsed = false, onToggleCollaps
           )}
         </button>
         {collapsed && botonAjustes}
+        {/* Los atajos (CRM#1441, QA ronda 5): antes, un botón fijo abajo a la derecha
+            que tapaba la esquina de cada pantalla. Plegado el menú, debajo de la rueda. */}
+        {collapsed && esPC && !onNavigate && <BotonAtajos />}
         {!collapsed && (
           <span className="flex flex-shrink-0 items-center text-tenue">
-            {/* «Recorrido» (CRM#1012): en el PC, aquí; en el móvil, en la barra de arriba. */}
-            {esPC && !onNavigate && <BotonRecorrido lateral extraGeneral={conRecorrido ? <VerRecorrido id="menu-bloques" comoOpcion /> : null} />}
+            {esPC && !onNavigate && <BotonAtajos />}
             {botonAjustes}
-            <button
-              type="button"
-              onClick={() => { navigate('/manual'); onNavigate?.(); }}
-              aria-label="Ayuda: el manual del CRM"
-              title="Ayuda: el manual del CRM"
-              className="grid h-6 w-6 place-items-center rounded-md text-tenue transition-colors hover:bg-lienzo hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-            >
-              <Question size={16} weight="regular" />
-            </button>
+            {/* La ayuda, al final (pasada 1). En el PC, un solo «?» con los recorridos
+                (CRM#1012) y el manual, como «Ayuda y manual» en el «Más» del móvil:
+                con cuatro iconos, el nombre de quien entra se cortaba. */}
+            {esPC && !onNavigate ? (
+              <BotonRecorrido
+                lateral
+                extraGeneral={conRecorrido ? <VerRecorrido id="menu-bloques" comoOpcion /> : null}
+                alManual={() => navigate('/manual')}
+              />
+            ) : (
+              <button
+                type="button"
+                onClick={() => { navigate('/manual'); onNavigate?.(); }}
+                aria-label="Ayuda: el manual del CRM"
+                title="Ayuda: el manual del CRM"
+                className="grid h-6 w-6 place-items-center rounded-md text-tenue transition-colors hover:bg-lienzo hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              >
+                <Question size={16} weight="regular" />
+              </button>
+            )}
           </span>
         )}
       </div>
@@ -2388,7 +2452,7 @@ export default function Sidebar({ onNavigate, collapsed = false, onToggleCollaps
                   onClick={() => setUserMenuView('main')}
                   className="w-full flex items-center gap-2 px-4 py-2 text-xs font-medium text-muted-foreground hover:text-foreground transition-colors"
                 >
-                  <CaretLeft size={12} weight="bold" /> Volver
+                  <CaretLeft size={16} /> Volver
                 </button>
                 <p className="px-4 pb-2 text-[11px] text-muted-foreground leading-relaxed">
                   Elige cuanto tiempo quedaran ocultas. Puedes restaurarlas desde aqui o desde el icono que aparecera en la esquina.
@@ -2462,7 +2526,7 @@ function UserMenuItem({ icon: Icon, label, onClick, tone = 'default' }) {
       )}
       style={{ width: 'calc(100% - 8px)' }}
     >
-      <Icon size={15} weight="regular" className="flex-shrink-0 text-muted-foreground" />
+      <Icon size={16} weight="regular" className="flex-shrink-0 text-muted-foreground" />
       <span>{label}</span>
     </button>
   );

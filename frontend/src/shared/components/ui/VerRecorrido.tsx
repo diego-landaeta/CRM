@@ -118,7 +118,7 @@ export default function VerRecorrido({ id, compacto = false, soloIcono = false, 
       >
         {/* Rediseño #1441: en la cabecera, solo la brújula salvo en pantallas anchas
             (el nombre sigue en el aria-label y al pasar el ratón). */}
-        <Compass size={compacto ? 13 : 14} weight="bold" aria-hidden="true" />{' '}
+        <Compass size={16} aria-hidden="true" />{' '}
         {!soloIcono && <span className={compacto ? undefined : 'hidden 2xl:inline'}>Ver recorrido</span>}
       </button>
       )}

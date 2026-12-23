@@ -4,6 +4,7 @@ import { Link } from 'react-router-dom';
 import { X, PhoneCall, ArrowRight } from '@phosphor-icons/react';
 import { useAuth } from '@/contexts/AuthContext';
 import { ATAJOS } from '@/shared/lib/rangosDeFecha';
+import ComoSeCuenta from '@/shared/components/ui/ComoSeCuenta';
 import {
   getActividad, getDetalleActividad,
   type Actividad, type FilaActividad, type TipoDeDetalle, type ContactoDeDetalle,
@@ -285,11 +286,13 @@ export default function ActividadPorComercial({ ambito }: { ambito: Ambito }) {
         </div>
       )}
 
-      <p className="text-xs text-muted-foreground mt-3">
+      <ComoSeCuenta>
+      <p>
         <strong className="text-foreground">Llamadas registradas en el CRM:</strong> solo cuentan las apuntadas en el CRM; con
         Zadarma (#137) entrarán solas. Las notas internas no son contactos. «Personas» del equipo no es la suma: dos
         comerciales pueden haber contactado a la misma. Pulsa un número para ver la lista.
       </p>
+      </ComoSeCuenta>
 
       {pulsado && datos && (
         <DetalleActividad ambito={ambito} datos={datos} pulsado={pulsado} onClose={() => setPulsado(null)} />

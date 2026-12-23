@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import client from '@/shared/api/client';
+import { buttonVariants } from '@/shared/components/ui/button';
 
 /**
  * «He olvidado la contraseña» (#37).
@@ -89,7 +90,7 @@ export default function OlvideLaClave({ correoInicial = '' }: { correoInicial?: 
           type="button"
           onClick={pedir}
           disabled={enviando}
-          className="h-9 px-3 rounded-md bg-primary text-primary-foreground text-sm font-semibold disabled:opacity-60 focus:outline-none focus:ring-2 focus:ring-primary/40"
+          className={buttonVariants()}
         >
           {enviando ? 'Enviando...' : 'Enviar'}
         </button>

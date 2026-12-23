@@ -14,7 +14,9 @@ import PreviewModal from './PreviewModal';
 import { downloadDoc } from '../lib/downloadDoc';
 import DatePickerInput from './DatePickerInput';
 import { hoyEnMadrid } from '@/shared/lib/fechas';
+import { buttonVariants } from '@/shared/components/ui/button';
 
+import { formatCurrency } from '@/shared/lib/format';
 const inp = 'w-full h-9 px-3 rounded-md border border-border bg-muted/50 text-sm outline-none focus:border-primary focus:ring-2 focus:ring-primary/10 transition-all';
 
 interface InvoiceLine {
@@ -50,7 +52,7 @@ interface InvoiceFormProps {
 const todayLocal = (): string => hoyEnMadrid();
 
 const fmtMoney = (n: number): string =>
-  new Intl.NumberFormat('es-ES', { style: 'currency', currency: 'EUR', minimumFractionDigits: 2 }).format(n);
+  formatCurrency(n);
 
 export default function InvoiceForm({ onGenerated, initialValues }: InvoiceFormProps) {
   const { activeProject } = useProjectContext();
@@ -376,7 +378,7 @@ export default function InvoiceForm({ onGenerated, initialValues }: InvoiceFormP
         </div>
 
         {/* Desktop header */}
-        <div className="hidden sm:grid grid-cols-12 gap-2 text-[11px] font-semibold text-muted-foreground uppercase tracking-wide px-1 mb-2">
+        <div className="hidden sm:grid grid-cols-12 gap-2 text-[11px] font-semibold text-muted-foreground px-1 mb-2">
           <span className="col-span-6">Descripción</span>
           <span className="col-span-2 text-center">Cantidad</span>
           <span className="col-span-2 text-center">Precio (€)</span>
@@ -564,7 +566,7 @@ export default function InvoiceForm({ onGenerated, initialValues }: InvoiceFormP
         <button
           type="submit"
           disabled={loading || previewing}
-          className="inline-flex items-center justify-center gap-2 h-10 px-6 rounded-md bg-primary text-primary-foreground text-sm font-semibold hover:bg-primary/90 transition-colors disabled:opacity-50 focus:outline-none focus:ring-2 focus:ring-primary/40"
+          className={buttonVariants({ size: 'lg' })}
         >
           <Download size={16} />
           {loading ? 'Generando PDF…' : 'Generar Factura'}

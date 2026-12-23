@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Certificate, Bank, ShieldWarning, ChatCircleText, Receipt, CheckCircle } from '@phosphor-icons/react';
+import { Certificate, Bank, ShieldWarning, ChatCircleText, Receipt, CheckCircle, Clock, UserPlus, ListChecks } from '@phosphor-icons/react';
 import client from '@/shared/api/client';
 import { useProjectContext } from '@/contexts/ProjectContext';
 import usePermission from '@/shared/hooks/usePermission';
@@ -23,7 +23,30 @@ import { Button } from '@/shared/components/ui/button';
  *   · Disputas abiertas: `/stripe-payments/disputas` → resumen.abiertas.
  *   · Consultas sin responder: `/consultas?estado=pendientes` → total.
  *   · Ventas sin factura: `/invoices/ventas-sin-factura` → cuántas.
+ *   · Tareas vencidas: `/tasks?ver=mias&vencidas=true` (lo que lleva, supervisa o
+ *     creó quien mira, sin terminar y con la fecha pasada), como «Solo vencidas».
+ *   · Prospectos sin gestora: el `sin_asignar` de `/leads/stats` que Hoy ya pide;
+ *     solo a quien puede asignar (`leads.assign`), que es quien lo resuelve.
  */
+
+/*
+  POSPONER (pasada 2, como la propuesta): el reloj de cada fila la aparta hasta
+  mañana, en este navegador. No cambia nada en el servidor: lo pendiente sigue
+  pendiente y mañana vuelve a salir. Se guarda la fecha local del día.
+*/
+const CLAVE_POSPUESTAS = 'hoy-atencion-pospuestas';
+function hoyLocal() {
+  const d = new Date();
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+}
+function leerPospuestas(): Record<string, string> {
+  try {
+    const v = JSON.parse(localStorage.getItem(CLAVE_POSPUESTAS) || '{}');
+    return v && typeof v === 'object' ? v : {};
+  } catch {
+    return {};
+  }
+}
 
 interface Fila {
   clave: string;
@@ -39,7 +62,14 @@ const plural = (n: number, uno: string, varios: string) => `${numero(n)} ${n ===
 
 const HORA = 3600 * 1000;
 
-export default function NecesitaTuAtencion() {
+interface Props {
+  /** Todo con borde: en el Hoy de la gestora el azul ya es el de la fila elegida de la cola (pasada 1). */
+  sinPrimario?: boolean;
+  /** Prospectos abiertos sin gestora (de `/leads/stats`, que Hoy ya pide). */
+  sinGestora?: number | null;
+}
+
+export default function NecesitaTuAtencion({ sinPrimario = false, sinGestora = null }: Props = {}) {
   const navigate = useNavigate();
   const { activeProject, activeIssuerId } = useProjectContext();
   const { can } = usePermission();
@@ -131,6 +161,20 @@ export default function NecesitaTuAtencion() {
       }]);
     }
 
+    if (can('tasks.view_own') || can('tasks.view_all')) {
+      peticiones.push(['tareas', async () => {
+        const r: any = await client.get('/tasks?ver=mias&vencidas=true');
+        const lista = Array.isArray(r?.data) ? r.data : [];
+        const n = lista.length;
+        return n > 0 ? {
+          clave: 'tareas', icono: ListChecks,
+          titulo: n === 1 ? 'Una tarea vencida' : `${numero(n)} tareas vencidas`,
+          detalle: 'Tuyas o que supervisas, con la fecha límite pasada',
+          boton: 'Ver tareas', a: '/tareas',
+        } : null;
+      }]);
+    }
+
     setFilas({});
     setPendientes(peticiones.length);
     for (const [clave, pedir] of peticiones) {
@@ -147,9 +191,27 @@ export default function NecesitaTuAtencion() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [activeProject?.id, activeIssuerId]);
 
-  const visibles = ['diplomas', 'banco', 'disputas', 'consultas', 'facturar']
-    .map((k) => filas[k])
-    .filter((f): f is Fila => !!f);
+  const [pospuestas, setPospuestas] = useState<Record<string, string>>(leerPospuestas);
+  const posponer = (clave: string) => {
+    const v = { ...leerPospuestas(), [clave]: hoyLocal() };
+    try { localStorage.setItem(CLAVE_POSPUESTAS, JSON.stringify(v)); } catch { /* sin almacenamiento: solo en esta vista */ }
+    setPospuestas(v);
+  };
+  const hoy = hoyLocal();
+
+  // «Sin gestora» no pide nada: el número llega de Hoy.
+  const nSinGestora = Number(sinGestora || 0);
+  const filaSinGestora: Fila | null = can('leads.assign') && nSinGestora > 0 ? {
+    clave: 'sin_gestora', icono: UserPlus,
+    titulo: `${plural(nSinGestora, 'prospecto', 'prospectos')} sin gestora`,
+    detalle: 'Abiertos y sin nadie que los lleve',
+    boton: 'Asignar', a: '/prospectos?qf=sin-gestora',
+  } : null;
+
+  const visibles = ['tareas', 'sin_gestora', 'diplomas', 'banco', 'disputas', 'consultas', 'facturar']
+    .map((k) => (k === 'sin_gestora' ? filaSinGestora : filas[k]))
+    .filter((f): f is Fila => !!f)
+    .filter((f) => pospuestas[f.clave] !== hoy);
   const cargando = pendientes > 0;
 
   return (
@@ -160,18 +222,27 @@ export default function NecesitaTuAtencion() {
       {visibles.length > 0 && (
         <ul>
           {visibles.map((f, i) => (
-            <li key={f.clave} className="grid grid-cols-[28px_1fr_auto] items-center gap-3 border-b border-border/60 px-4 py-3 lg:px-6">
-              <span className="grid h-7 w-7 place-items-center rounded-[7px] bg-muted text-muted-foreground">
+            <li key={f.clave} className="grid grid-cols-[28px_1fr_auto_auto] items-center gap-3 border-b border-border/60 px-4 py-3 lg:px-6">
+              <span className="grid h-7 w-7 place-items-center rounded-md bg-muted text-muted-foreground">
                 <f.icono size={16} aria-hidden="true" />
               </span>
               <div className="min-w-0">
                 <p className="truncate text-sm font-semibold">{f.titulo}</p>
                 <p className="truncate text-[13px] text-muted-foreground">{f.detalle}</p>
               </div>
-              {/* Un solo botón azul por zona: el de la primera fila. */}
-              <Button type="button" size="sm" variant={i === 0 ? 'default' : 'outline'} onClick={() => navigate(f.a)}>
+              {/* Un solo botón azul por zona: el de la primera fila (ninguno con `sinPrimario`). */}
+              <Button type="button" size="sm" variant={i === 0 && !sinPrimario ? 'default' : 'outline'} onClick={() => navigate(f.a)}>
                 {f.boton}
               </Button>
+              <button
+                type="button"
+                onClick={() => posponer(f.clave)}
+                title="Posponer hasta mañana"
+                aria-label={`Posponer hasta mañana: ${f.titulo}`}
+                className="grid h-7 w-7 place-items-center rounded-md text-muted-foreground hover:bg-muted hover:text-foreground"
+              >
+                <Clock size={16} aria-hidden="true" />
+              </button>
             </li>
           ))}
         </ul>

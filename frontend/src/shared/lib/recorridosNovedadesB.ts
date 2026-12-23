@@ -245,7 +245,7 @@ export const RECORRIDOS_NOVEDADES_B: Record<IdRecorridoNovedadesB, RecorridoNove
       {
         donde: anclaje('prospectos-vistas'),
         titulo: 'Lista y Equipo',
-        texto: 'Se abre en la lista. En «Equipo» están las cifras, cómo vas este mes y el resumen del día.',
+        texto: 'Dos pestañas arriba, junto a Pipeline y Audiencias. Se abre en «Lista». En «Equipo» están las cifras, cómo vas este mes y el resumen del día.',
       },
       {
         donde: anclaje('prospectos-filtros'),
@@ -260,7 +260,7 @@ export const RECORRIDOS_NOVEDADES_B: Record<IdRecorridoNovedadesB, RecorridoNove
       {
         donde: anclaje('prospectos-lista'),
         titulo: 'La lista',
-        texto: 'Pulsa una fila para abrir la ficha rápida. Encima, «Cuándo toca» la deja en los vencidos, los de hoy o los de mañana.',
+        texto: 'Pulsa una fila para abrir la ficha rápida. Encima de los filtros, «Cuándo toca» la deja en los vencidos, los de hoy, los de mañana o los sin contacto, con cuántos hay en cada uno. En el móvil va dentro de «Más filtros».',
       },
       {
         donde: anclaje('prospectos-lo-que-toca'),

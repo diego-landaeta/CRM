@@ -557,11 +557,11 @@ export function useLeadDetail(id: number | string | null | undefined): UseLeadDe
    * que pasó y por eso se marca como nota y no como contacto.
    */
   const ICONO_CANAL: Record<string, string> = {
-    llamada: '📞', whatsapp: '💬', email: '✉️', nota: '📝',
+    llamada: 'Llamada', whatsapp: 'WhatsApp', email: 'Correo', nota: 'Nota',
   };
   const timelineContactos: TimelineItem[] = interacciones.map((it: any, i: number) => ({
     id: `i-${it.id || i}`,
-    action: `${ICONO_CANAL[it.tipo] || '•'} ${it.nota || (it.tipo === 'nota' ? 'Nota' : it.tipo)}`
+    action: `${ICONO_CANAL[it.tipo] || 'Contacto'}: ${it.nota || (it.tipo === 'nota' ? 'Nota' : it.tipo)}`
       + (it.created_by_nombre ? ` · por ${it.created_by_nombre}` : ''),
     date: it.fecha ? new Date(it.fecha).toLocaleString('es-ES') : '',
     _ts: it.fecha ? new Date(it.fecha).getTime() : 0,
@@ -581,7 +581,7 @@ export function useLeadDetail(id: number | string | null | undefined): UseLeadDe
     .filter((x: any) => x.hecho_at)
     .map((x: any, i: number) => ({
       id: `p-${x.id || i}`,
-      action: `✅ Paso ${x.orden} dado por hecho: ${x.nombre || x.clave}`
+      action: `Paso ${x.orden} dado por hecho: ${x.nombre || x.clave}`
         + (x.hecho_por_nombre ? ` · por ${x.hecho_por_nombre}` : ''),
       date: new Date(x.hecho_at).toLocaleString('es-ES'),
       _ts: new Date(x.hecho_at).getTime(),

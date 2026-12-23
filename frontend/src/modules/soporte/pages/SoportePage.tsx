@@ -14,6 +14,8 @@ import {
   TICKET_STATUS, TICKET_KIND,
   type Ticket as TicketDato, type TicketStatus, type TicketKind, type TiemposTickets,
 } from '../lib/tickets';
+import { buttonVariants } from '@/shared/components/ui/button';
+import { FranjaCifras, CifraFranja } from '@/shared/components/ui/FranjaCifras';
 
 /*
   Soporte (CRM#1307). Hasta el 01/12 aquí solo había «usa el icono flotante» y
@@ -117,7 +119,7 @@ export default function SoportePage() {
               type="button"
               onClick={abrirNuevo}
               data-recorrido="soporte-nuevo"
-              className="h-8 px-3 inline-flex items-center gap-1.5 rounded-md bg-primary text-primary-foreground text-[12px] font-semibold hover:opacity-90"
+              className={buttonVariants()}
             >
               <Plus size={14} weight="bold" /> Nuevo ticket
             </button>
@@ -131,12 +133,12 @@ export default function SoportePage() {
         </p>
       )}
       {administra && tiempos && (
-        <section aria-label="Cómo va soporte" data-recorrido="soporte-tiempos" className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+        <FranjaCifras etiqueta="Cómo va soporte" recorrido="soporte-tiempos">
           <Cifra titulo="Abiertos" valor={String(tiempos.abiertos)} nota={`de ${tiempos.total} en total`} />
           <Cifra titulo="Sin responder" valor={String(tiempos.sinResponder)} nota="abiertos que nadie ha contestado" />
           <Cifra titulo="Primera respuesta" valor={duracionCorta(tiempos.medianaRespuestaSeg)} nota="lo normal (mediana)" />
           <Cifra titulo="Cierre" valor={duracionCorta(tiempos.medianaCierreSeg)} nota="lo normal (mediana)" />
-        </section>
+        </FranjaCifras>
       )}
 
       <div data-recorrido="soporte-filtros">
@@ -179,7 +181,7 @@ export default function SoportePage() {
         />
       </div>
 
-      <section aria-label="Tickets" data-recorrido="soporte-lista" className="bg-card border border-border rounded-lg overflow-hidden">
+      <section aria-label="Tickets" data-recorrido="soporte-lista" className="border-y border-border">
         {!cargando && errorLista && (
           <p role="alert" className="p-6 text-center text-sm text-destructive">
             No se pudieron cargar los tickets: {errorLista}. «Actualizar» lo vuelve a intentar.
@@ -193,7 +195,7 @@ export default function SoportePage() {
         {tickets.length > 0 && (
           <div className="overflow-x-auto">
             <table className="w-full text-sm">
-              <thead className="bg-muted/40 text-[11px] uppercase tracking-wider text-muted-foreground">
+              <thead className="bg-muted/40 text-[11px]r text-muted-foreground">
                 <tr>
                   <th className="text-left font-semibold px-3 py-2">Ticket</th>
                   <th className="text-left font-semibold px-3 py-2">Estado</th>
@@ -223,7 +225,7 @@ export default function SoportePage() {
 
       <Link
         to="/novedades"
-        className="flex items-center gap-3 bg-card border border-border rounded-lg p-4 hover:border-primary/30 transition-colors"
+        className="flex items-center gap-3 border-t border-border py-4 hover:text-primary transition-colors"
       >
         <Sparkle size={18} weight="duotone" className="text-primary flex-shrink-0" />
         <span className="flex-1 min-w-0">
@@ -241,13 +243,7 @@ export default function SoportePage() {
 }
 
 function Cifra({ titulo, valor, nota }: { titulo: string; valor: string; nota: string }) {
-  return (
-    <div className="rounded-lg border border-border bg-card p-3">
-      <p className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">{titulo}</p>
-      <p className="text-xl font-bold tabular-nums mt-0.5">{valor}</p>
-      <p className="text-[11px] text-muted-foreground">{nota}</p>
-    </div>
-  );
+  return <CifraFranja titulo={titulo} cifra={valor} detalle={nota} />;
 }
 
 function FilaTicket({ ticket: t, administra, onAbrir, onCambiado }: {

@@ -9,6 +9,7 @@ import { STATUS_LABEL } from '@/modules/tasks/lib/taskUi';
 import { useIdsDelAmbito } from '@/shared/hooks/useAmbito';
 import {
   NAV_SECTIONS,
+  construirNavSections,
   entradasDeSeccion,
   canSeeItem,
   applyLabel,
@@ -20,12 +21,13 @@ import { TRASLADOS_DE_MENU } from '@/shared/components/layout/trasladosDeMenu';
 import { reubicar } from '@/shared/components/layout/bloquesDelMenu';
 import { esCampusMio } from '@/shared/hooks/useCampusMio';
 import { isBetaAllowed } from '@/shared/config/betaConfig';
-import { CERTIFEX_PANEL } from '@/shared/lib/certifexPanel';
+import { CERTIFEX_PANEL_AL_COMPILAR, useCertifexPanel } from '@/shared/lib/certifexPanel';
 import { tipoDelMenu } from '@/shared/lib/proyectosIA';
 import { rolesDe } from '@/shared/lib/roles';
 import client from '@/shared/api/client';
 import { abrirChatCrm } from '@/shared/lib/abrirChatCrm';
 import Iniciales from '@/shared/components/ui/Iniciales';
+import { euros as importe } from '@/shared/lib/format';
 import { STATUS_LABELS, STATUS_STYLES } from '@/shared/components/ui/StatusBadge';
 import {
   MagnifyingGlass,
@@ -148,7 +150,7 @@ export function fuzzyScore(label, keywords, q) {
  * solo, con el nombre que le ponga la empresa, y lo que el menú no enseña
  * tampoco se encuentra aquí.
  */
-export function paginasDelBuscador({ user, can, activeProject }) {
+export function paginasDelBuscador({ user, can, activeProject, navSections = NAV_SECTIONS }) {
   const soloColab = esSoloColaboraciones(user);
   const userRoles = rolesDe(user);
   const modules = activeProject?.modules;
@@ -172,7 +174,7 @@ export function paginasDelBuscador({ user, can, activeProject }) {
     });
   };
 
-  for (const section of NAV_SECTIONS) {
+  for (const section of navSections) {
     if (Array.isArray(section.salvoTipo) && section.salvoTipo.includes(projectType)) continue;
     for (const item of entradasDeSeccion(section, { user, can, modules, projectType, soloColab })) {
       if (Array.isArray(item.children)) {
@@ -196,7 +198,7 @@ export function paginasDelBuscador({ user, can, activeProject }) {
  * Sin excepciones por rol: el tutor solo tiene lo suyo en el catálogo (Diego,
  * 03/11), así que tampoco lo busca.
  */
-export function queBusca({ can }) {
+export function queBusca({ can, certifexPanel = CERTIFEX_PANEL_AL_COMPILAR }) {
   const tiene = (p) => typeof can === 'function' && can(p) === true;
   const personas = tiene('leads.view');
   const productos = tiene('products.view');
@@ -221,7 +223,7 @@ export function queBusca({ can }) {
     tutores: tiene('tutores.gestionar'),
     facturasColaborador: tiene('facturas_colaborador.ver_todas'),
     // Diplomas: con la pantalla encendida (como el menú) y su permiso.
-    diplomas: CERTIFEX_PANEL && (tiene('diplomas.view') || tiene('diplomas.emit')),
+    diplomas: certifexPanel && (tiene('diplomas.view') || tiene('diplomas.emit')),
     cursosMoodle: tiene('moodle.view'),
   };
 }
@@ -370,8 +372,12 @@ export default function CommandPalette() {
   const can = useMemo(() => crearCan(user, permissions), [user, permissions]);
   const idsDelAmbito = useIdsDelAmbito();
 
-  const pages = useMemo(() => paginasDelBuscador({ user, can, activeProject }), [user, can, activeProject]);
-  const busca = useMemo(() => queBusca({ can }), [can]);
+  const certifexPanel = useCertifexPanel();
+  const pages = useMemo(
+    () => paginasDelBuscador({ user, can, activeProject, navSections: construirNavSections(certifexPanel) }),
+    [user, can, activeProject, certifexPanel]
+  );
+  const busca = useMemo(() => queBusca({ can, certifexPanel }), [can, certifexPanel]);
 
   // Crear solo si puede crear y su menú tiene la pantalla: si no, es el muro.
   const quickActions = useMemo(() => [
@@ -679,7 +685,7 @@ export default function CommandPalette() {
         })),
       });
     }
-    const euros = (n) => (n != null && n !== '' ? `${Number(n).toLocaleString('es-ES', { maximumFractionDigits: 2 })} €` : '');
+    const euros = (n) => (n != null && n !== '' ? importe(n) : '');
     const grupo = (label, filas, item) => { if (filas.length) out.push({ label, items: filas.map(item) }); };
     grupo('Ventas', otros.ventas, (v) => ({
       type: 'venta', label: `Venta ${v.id}`, icon: Receipt, to: destinoDeVenta(v), projectId: v.project_id,
@@ -775,10 +781,10 @@ export default function CommandPalette() {
     <div role="dialog" aria-label="Búsqueda rápida" className="fixed inset-0 !m-0 z-[60] flex items-start justify-center pt-[110px] max-sm:pt-[12vh]">
       {/* El velo, del color del texto al 32 %: oscurece sin tapar del todo lo de detrás. */}
       <div className="absolute inset-0 bg-foreground/[.32]" onClick={() => setOpen(false)} />
-      <div className="relative mx-4 w-full max-w-[640px] overflow-hidden rounded-xl border border-border bg-card shadow-dialog">
+      <div className="relative mx-4 w-full max-w-[640px] overflow-hidden rounded-2xl border border-border bg-card shadow-dialog">
         {/* La búsqueda: 52 px, letra de 15 y la lupa a 18. */}
         <div className="flex h-[52px] items-center gap-2.5 border-b border-border px-3 sm:px-[18px]">
-          <MagnifyingGlass size={18} className="flex-shrink-0 text-tenue" />
+          <MagnifyingGlass size={20} className="flex-shrink-0 text-tenue" />
           <input
             ref={inputRef}
             value={query}
@@ -844,7 +850,7 @@ export default function CommandPalette() {
                       {/* Rediseño #1441: una línea por resultado; el estado junto al nombre y el detalle, a la derecha. */}
                       <span className="min-w-0 truncate text-left">{item.label}</span>
                       {item.estado && (
-                        <span className={`ml-1 inline-flex flex-shrink-0 items-center rounded-[10px] px-2 py-px text-xs font-medium ${STATUS_STYLES[item.estado] || 'bg-muted text-muted-foreground'}`}>
+                        <span className={`ml-1 inline-flex flex-shrink-0 items-center rounded-full px-2 py-px text-xs font-medium ${STATUS_STYLES[item.estado] || 'bg-muted text-muted-foreground'}`}>
                           {STATUS_LABELS[item.estado] || item.estado}
                         </span>
                       )}

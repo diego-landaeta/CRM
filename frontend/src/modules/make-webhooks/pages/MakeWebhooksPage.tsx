@@ -8,6 +8,7 @@ import EmptyState from '@/shared/components/ui/EmptyState';
 import SkeletonTable from '@/shared/components/ui/SkeletonTable';
 import { toast } from '@/shared/hooks/useToast';
 import GuiaMake from '../components/GuiaMake';
+import { buttonVariants } from '@/shared/components/ui/button';
 
 interface MakeWebhook {
   id: number;
@@ -70,7 +71,7 @@ export default function MakeWebhooksPage() {
           <button
             onClick={createNew}
             disabled={creating || !activeProject?.id}
-            className="inline-flex items-center gap-2 h-9 px-4 rounded-lg bg-primary text-primary-foreground text-sm font-semibold hover:bg-primary/90 disabled:opacity-50"
+            className={buttonVariants()}
           >
             <Plus size={14} weight="bold" /> Nuevo conector
           </button>

@@ -5,6 +5,7 @@ import { Plus, GitMerge, MagnifyingGlass } from '@phosphor-icons/react';
 import { useAuth } from '@/contexts/AuthContext';
 import { rfcApi, RfcSummary, ESTADO_LABELS, ESTADO_COLORS } from '../api/changeRequests.api';
 import { toast } from '@/shared/hooks/useToast';
+import { buttonVariants } from '@/shared/components/ui/button';
 
 // Lista de solicitudes de cambio (RFCs). Cualquier user ve las suyas;
 // admin/PM/superadmin ven todas.
@@ -74,7 +75,7 @@ export default function ChangeRequestsPage() {
 
       {/* Crear nueva */}
       <div className="bg-card border border-border rounded-lg p-4 space-y-3">
-        <label className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground block">
+        <label className="text-[11px] font-boldr text-muted-foreground block">
           Nueva solicitud de cambio
         </label>
         <div className="flex gap-2 items-stretch flex-wrap sm:flex-nowrap">
@@ -87,7 +88,7 @@ export default function ChangeRequestsPage() {
               title="¿A qué proyecto va dirigida esta solicitud?"
               className="h-10 px-2 rounded-md border border-border bg-card text-sm min-w-[140px]"
             >
-              <option value="general">📊 General</option>
+              <option value="general">General</option>
               {projects.map((p) => (
                 <option key={p.id} value={p.id}>{p.nombre}</option>
               ))}
@@ -104,7 +105,7 @@ export default function ChangeRequestsPage() {
           <button
             onClick={handleCreate}
             disabled={creating}
-            className="h-10 px-4 rounded-md bg-primary text-primary-foreground text-sm font-semibold hover:bg-primary/90 disabled:opacity-50 inline-flex items-center gap-1.5 whitespace-nowrap"
+            className={buttonVariants({ size: 'lg' })}
           >
             <Plus size={14} weight="bold" /> {creating ? 'Creando…' : 'Crear'}
           </button>
@@ -165,7 +166,7 @@ export default function ChangeRequestsPage() {
                       {ESTADO_LABELS[it.estado] || it.estado}
                     </span>
                     {it.n_attachments > 0 && (
-                      <span className="text-[10px] text-muted-foreground">📎 {it.n_attachments}</span>
+                      <span className="text-[10px] text-muted-foreground">{it.n_attachments} adj.</span>
                     )}
                   </div>
                   <h3 className="text-sm font-semibold truncate">{it.titulo}</h3>

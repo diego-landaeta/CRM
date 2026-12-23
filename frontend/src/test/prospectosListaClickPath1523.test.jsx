@@ -217,3 +217,26 @@ describe('CLICK-PATH-012 · los chips de «Cuándo toca» vuelven a la página 1
     expect(d.get('page')).toBeNull();
   });
 });
+
+describe('Pasada 1 · un nombre largo no estira la columna Nombre', () => {
+  // Pasada 2: «Siguiente paso» pasa al final de la fila, como la propuesta, antes del «⋮».
+  it('el nombre se corta con su texto entero en el título, y «Siguiente paso» va al final', async () => {
+    const largo = 'Prospecto Con Un Nombre Muy Largo Que Antes Empujaba La Tabla';
+    api.get.mockImplementation((url) => {
+      if (url.startsWith('/leads?')) {
+        return Promise.resolve({ success: true, data: [{ id: 1, nombre: largo, email: 'l@x.test', estado: 'contactado', project_id: 1 }], pagination: { total: 1, page: 1, totalPages: 1 } });
+      }
+      return Promise.resolve({ success: true, data: [] });
+    });
+    pintar();
+    await listaCargada(largo);
+    const celda = screen.getAllByText(largo).find((el) => el.closest('td'));
+    expect(celda).toBeTruthy();
+    expect(celda).toHaveAttribute('title', largo);
+    expect(celda.className).toMatch(/\btruncate\b/);
+    expect(celda.className).toMatch(/max-w-40/);
+    // La última con nombre visible (detrás solo va la de las acciones, «⋮»).
+    const cabeceras = screen.getAllByRole('columnheader').map((th) => th.textContent.trim()).filter((t) => t && t !== 'Acciones');
+    expect(cabeceras[cabeceras.length - 1]).toBe('Siguiente paso');
+  });
+});

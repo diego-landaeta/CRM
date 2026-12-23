@@ -63,7 +63,7 @@ export default function FloatingDock() {
         title="Mostrar herramientas (soporte)"
         className="fixed bottom-4 max-lg:bottom-20 right-4 z-50 w-9 h-9 rounded-full bg-card border border-border shadow-md text-muted-foreground hover:text-foreground hover:bg-muted hover:scale-110 transition-all flex items-center justify-center"
       >
-        <Wrench size={14} weight="regular" />
+        <Wrench size={16} weight="regular" />
       </button>
     );
   }

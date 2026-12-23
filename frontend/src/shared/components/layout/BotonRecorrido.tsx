@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
 import { useLocation } from 'react-router-dom';
-import { Compass, CaretDown } from '@phosphor-icons/react';
+import { Compass, CaretDown, Question, BookOpen } from '@phosphor-icons/react';
 import { useAuth } from '@/contexts/AuthContext';
+import { useCertifexPanel } from '@/shared/lib/certifexPanel';
 import { useProjectContext } from '@/contexts/ProjectContext';
 import usePermission from '@/shared/hooks/usePermission';
 import { rolesDe } from '@/shared/lib/roles';
@@ -12,7 +13,7 @@ import { recorridosDeLaRuta } from '@/shared/lib/recorridosPorRuta';
 import { abrirRecorrido, useRecorridosApuntados } from '@/shared/lib/lanzadorRecorridos';
 import { NOMBRE_DEL_ROL, pasosDelRecorridoGeneral, type BloqueVisible } from '@/shared/lib/recorridoGeneral';
 import {
-  NAV_SECTIONS, anclaDelBloque, canSeeItem, entradasDeSeccion, esSoloColaboraciones,
+  NAV_SECTIONS, construirNavSections, anclaDelBloque, canSeeItem, entradasDeSeccion, esSoloColaboraciones,
 } from './Sidebar';
 
 /*
@@ -41,12 +42,15 @@ interface Opcion { clave: string; titulo: string; abrir: () => void }
 type Usuario = { id?: number | string; nombre?: string | null; name?: string | null; role?: string | null; roles_extra?: string[] | null } | null;
 
 /** Los bloques del menú tal como los ve esa persona: el MISMO filtro que el menú lateral. */
-export function bloquesQueVe(user: Usuario, can: (p: string) => boolean, proyecto: { type?: string; modules?: unknown } | null, escondidas?: string[]): BloqueVisible[] {
+export function bloquesQueVe(
+  user: Usuario, can: (p: string) => boolean, proyecto: { type?: string; modules?: unknown } | null,
+  escondidas?: string[], navSections: unknown[] = NAV_SECTIONS
+): BloqueVisible[] {
   const projectType = tipoDelMenu(proyecto?.type);
   const soloColab = esSoloColaboraciones(user);
   const modules = proyecto?.modules;
   const roles = rolesDe(user);
-  return (NAV_SECTIONS as Array<{ label: string; salvoTipo?: string[] }>)
+  return (navSections as Array<{ label: string; salvoTipo?: string[] }>)
     .filter((s) => !(Array.isArray(s.salvoTipo) && projectType && s.salvoTipo.includes(projectType)))
     .map((s) => {
       // Lo quitado en «Mi vista» tampoco se señala (#1420): no está en el menú.
@@ -70,13 +74,18 @@ const ES_PC = '(min-width: 1024px)';
 // lista sin desplegable: una fila por recorrido de esta pantalla y otra para el
 // general. `claseFila` es la de las filas del «Más»; `alElegirDePantalla` cierra el
 // «Más» antes de abrir uno de la pantalla, que señala lo que hay debajo.
-export default function BotonRecorrido({ className, lateral = false, extraGeneral = null, enFilas = false, claseFila = '', alElegirDePantalla }: {
+// `alManual` (pasada 1): en el pie del PC, el botón es el de la ayuda («?») y el
+// manual va al final de la misma lista, como «Ayuda y manual» en el «Más» del
+// móvil. Un icono menos en el pie, para que se lea el nombre de quien entra.
+export default function BotonRecorrido({ className, lateral = false, extraGeneral = null, enFilas = false, claseFila = '', alElegirDePantalla, alManual }: {
   className?: string; lateral?: boolean; extraGeneral?: React.ReactNode;
   enFilas?: boolean; claseFila?: string; alElegirDePantalla?: () => void;
+  alManual?: () => void;
 }) {
   const { pathname } = useLocation();
   const { user, view } = useAuth() as { user: Usuario; view?: { rutas_escondidas?: string[] } | null };
   const { can } = usePermission();
+  const certifexPanel = useCertifexPanel();
   const { activeProject } = useProjectContext() as { activeProject: { type?: string; modules?: unknown } | null };
   const apuntados = useRecorridosApuntados();
   const [abierto, setAbierto] = useState(false);
@@ -107,7 +116,7 @@ export default function BotonRecorrido({ className, lateral = false, extraGenera
   function lanzarGeneral() {
     const pasos = pasosDelRecorridoGeneral({
       roles,
-      bloques: bloquesQueVe(user, can, activeProject, view?.rutas_escondidas),
+      bloques: bloquesQueVe(user, can, activeProject, view?.rutas_escondidas, construirNavSections(certifexPanel)),
       nombre: user?.nombre || user?.name || null,
     });
     const abrir = () => abrirRecorrido({ titulo: 'Recorrido general', pasos, clave: `recorrido-general-u${user?.id ?? ''}` });
@@ -198,6 +207,16 @@ export default function BotonRecorrido({ className, lateral = false, extraGenera
           </button>
           {extraGeneral}
         </div>
+        {alManual && (
+          <>
+            <div className="my-1.5 border-t border-border" aria-hidden="true" />
+            <button type="button" role="menuitem" tabIndex={-1} className={cn(item, 'flex items-center gap-2')}
+              onClick={() => { setAbierto(false); alManual(); }}>
+              <BookOpen size={16} weight="regular" aria-hidden="true" className="flex-shrink-0 text-muted-foreground" />
+              El manual del CRM
+            </button>
+          </>
+        )}
       </div>
   );
 
@@ -230,14 +249,19 @@ export default function BotonRecorrido({ className, lateral = false, extraGenera
           ref={flecha}
           type="button"
           onClick={() => setAbierto((v) => !v)}
-          aria-label="Recorrido"
+          aria-label={alManual ? 'Ayuda: recorridos y manual' : 'Recorrido'}
           aria-haspopup="menu"
           aria-expanded={abierto}
           aria-controls="menu-recorrido"
-          title={`Recorridos: ${queAbre}`}
-          className="grid h-6 w-6 place-items-center rounded-md text-tenue transition-colors hover:bg-lienzo hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          title={alManual ? 'Ayuda: los recorridos y el manual del CRM' : `Recorridos: ${queAbre}`}
+          className={cn(
+            'grid h-6 w-6 place-items-center rounded-md text-tenue transition-colors hover:bg-lienzo hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
+            abierto && 'bg-lienzo text-foreground',
+          )}
         >
-          <Compass size={16} weight="regular" aria-hidden="true" />
+          {alManual
+            ? <Question size={16} weight="regular" aria-hidden="true" />
+            : <Compass size={16} weight="regular" aria-hidden="true" />}
         </button>
         {abierto && menu('bottom-full left-0 mb-1.5')}
       </div>
@@ -258,7 +282,7 @@ export default function BotonRecorrido({ className, lateral = false, extraGenera
           data-abre={deLaPantalla.length === 1 ? 'pantalla' : deLaPantalla.length === 0 ? 'general' : 'menu'}
           className="inline-flex items-center gap-1.5 rounded-l-md px-2.5 text-[13px] font-medium hover:bg-muted"
         >
-          <Compass size={16} weight="bold" aria-hidden="true" />
+          <Compass size={16} aria-hidden="true" />
           <span className="hidden sm:inline">Recorrido</span>
         </button>
         <button
@@ -272,7 +296,7 @@ export default function BotonRecorrido({ className, lateral = false, extraGenera
           title="Elegir: el de esta pantalla o el general"
           className="inline-flex items-center rounded-r-md border-l border-border px-1.5 hover:bg-muted"
         >
-          <CaretDown size={11} weight="bold" aria-hidden="true" className={cn('transition-transform', abierto && 'rotate-180')} />
+          <CaretDown size={11} aria-hidden="true" className={cn('transition-transform', abierto && 'rotate-180')} />
         </button>
       </div>
       {abierto && menu('right-0 top-full mt-1.5')}

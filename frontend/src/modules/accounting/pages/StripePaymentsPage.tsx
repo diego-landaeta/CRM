@@ -15,6 +15,7 @@ import usePermission from '@/shared/hooks/usePermission';
 import CobrosDeIA from '@/modules/ia-dashboard/components/CobrosDeIA';
 import { PROYECTOS_IA } from '@/shared/lib/proyectosIA';
 
+import { formatCurrency } from '@/shared/lib/format';
 type Payment = {
   id: number;
   stripe_id: string;
@@ -52,7 +53,7 @@ type Stats = {
   sync: { last_sync_at: string | null; total_imported: number; last_error: string | null } | null;
 };
 
-const fmt = (n: number) => new Intl.NumberFormat('es-ES', { style: 'currency', currency: 'EUR' }).format(Number(n || 0));
+const fmt = (n: number) => formatCurrency(Number(n || 0));
 const fmtDate = (s: string | null) => s ? new Date(s).toLocaleString('es-ES', { day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' }) : '—';
 
 /** Un parrafo en blanco dentro de un `confirm`. */
@@ -344,7 +345,7 @@ export default function StripePaymentsPage() {
         <div className="relative flex-1 min-w-[200px]">
           <MagnifyingGlass size={14} className="absolute left-2.5 top-1/2 -translate-y-1/2 text-muted-foreground" />
           <input aria-label="Buscar por email, nombre o identificador de Stripe" value={filters.search} onChange={(e) => setFilters(f => ({ ...f, search: e.target.value }))}
-            placeholder="Email, nombre o stripe id…"
+            placeholder="Email, nombre, stripe id o ID de ficha…"
             className="w-full h-9 pl-8 pr-3 rounded-md border border-border bg-background text-sm" />
         </div>
         <select aria-label="Estado del pago" value={filters.status} onChange={(e) => setFilters(f => ({ ...f, status: e.target.value }))}
@@ -460,7 +461,7 @@ export default function StripePaymentsPage() {
                       <button onClick={() => setDisputeDialog(p)} data-recorrido="stripe-disputa"
                         className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-warning-soft text-warning-soft-foreground hover:bg-warning-soft/70"
                         title="Ver detalle de disputa">
-                        DISPUTA ↗
+                        DISPUTA
                       </button>
                     ) : (
                       <StatusBadge status={p.status} disputed={false} refunded={p.refunded} />
@@ -605,7 +606,7 @@ function DisputeDialog({ payment, onClose, onUpdated }: { payment: Payment; onCl
           {/* Banner deadline */}
           {dueBy && (
             <div className={`p-3 rounded-lg border ${overdue ? 'bg-destructive-soft border-destructive/30 text-destructive-soft-foreground' : daysLeft! <= 2 ? 'bg-warning-soft border-warning/30 text-warning-soft-foreground' : 'bg-info-soft border-info/30 text-info-soft-foreground'}`}>
-              <p className="font-semibold text-xs">⏰ Fecha límite para responder a Stripe:</p>
+              <p className="font-semibold text-xs">Fecha límite para responder a Stripe:</p>
               <p className="text-lg font-bold tabular-nums">{fmtDate(payment.dispute_evidence_due_by)}</p>
               <p className="text-xs">{overdue ? 'VENCIDO — Stripe ya decidió o pronto lo hará' : `Quedan ${daysLeft} días (${hoursLeft}h)`}</p>
             </div>
@@ -766,7 +767,7 @@ function LinkDialog({ payment, projectId, onClose, onLinked }: { payment: Paymen
         {!sel ? (
           <div className="p-4 space-y-3">
             <input aria-label="Buscar cliente o prospecto por nombre, email o teléfono" value={search} onChange={(e) => setSearch(e.target.value)}
-              placeholder="Buscar cliente o prospecto por nombre, email o teléfono…"
+              placeholder="Buscar cliente o prospecto por nombre, email, teléfono o ID de ficha…"
               className="w-full h-10 px-3 rounded-md border border-border bg-background text-sm" autoFocus />
             <div className="max-h-72 overflow-y-auto space-y-1">
               {results.length === 0 ? (

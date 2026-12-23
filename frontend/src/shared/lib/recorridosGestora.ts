@@ -33,9 +33,9 @@ import { FINAL_RECORRIDO as FINAL } from '@/shared/lib/recorridosComun';
  * «Registrar venta» (en CRM-ISEIE, Clientes es la lista con su buscador).
  */
 const EN_ESTE_CRM = {
-  fichaCabecera: 'El nombre, el estado y de qué campus viene. A la derecha: apuntar una nota, WhatsApp, llamar y link de pago. En «⋮», la proforma, un recordatorio, fusionar un duplicado y, si llevas el equipo, reasignar o compartir.',
+  fichaCabecera: 'El nombre, el estado y de qué campus viene. A la derecha: apuntar una nota, WhatsApp y llamar. En «⋮», crear un link de pago, la proforma, un recordatorio, fusionar un duplicado y, si llevas el equipo, reasignar o compartir.',
   colaEquipo: 'Con una empresa elegida arriba, baja a un campus concreto. Y si llevas el equipo, mira la cola de una gestora o la de todas juntas.',
-  clientesAccesos: 'Solicitud de admisión, Por cobrar, Ventas y Reportes',
+  clientesAccesos: 'Ventas y Reportes',
 };
 
 export type IdRecorridoGestora =
@@ -73,19 +73,14 @@ export const RECORRIDOS_GESTORA: Record<IdRecorridoGestora, RecorridoGestora> = 
         texto: 'Para apuntar una venta nueva, con un campus elegido arriba. A un cliente que ya está en la lista, mejor con el carrito de su fila. Si el prospecto es de otra gestora (o de una que ya no está), se avisa antes de guardar y se puede «Asignármela».',
       },
       {
-        donde: anclaje('como-voy'),
-        titulo: 'Cómo vas este mes',
-        texto: 'Tus ventas y tu tasa de cierre del mes, frente a la del equipo. Si llevas equipo, lo de todo el equipo.',
+        donde: anclaje('clientes-vista'),
+        titulo: 'Lista o cobros y ranking',
+        texto: 'Arriba a la derecha eliges qué ver. «Lista»: las cifras, los filtros y los clientes. «Cobros y ranking»: cómo vas este mes frente al equipo y, si ves Por cobrar, cómo va el cobro y las próximas cuotas, con enlaces a Por cobrar, Ventas y Reportes. La solicitud de admisión, si la tienes, es una pestaña de arriba.',
       },
       {
         donde: anclaje('clientes-cifras'),
         titulo: 'Las cifras',
         texto: 'Cuántos clientes hay y, de los que ves, lo facturado, lo cobrado y lo pendiente. Cambian con los filtros.',
-      },
-      {
-        donde: anclaje('clientes-cobros'),
-        titulo: 'Cobros y accesos',
-        texto: `Si ves Por cobrar: cómo va el cobro y las próximas cuotas, con su cliente. Junto a eso, los accesos a ${EN_ESTE_CRM.clientesAccesos}.`,
       },
       {
         donde: anclaje('clientes-filtros'),

@@ -56,7 +56,7 @@ export function getInitials(name: string | null | undefined): string {
 // Rediseño #1441: la casilla de la propuesta, la misma del buscador de Cobros: 32 px,
 // esquinas de 7, fondo de tarjeta, letra de 13 y un anillo fino al enfocar.
 export const inputClass =
-  'w-full h-8 px-2.5 rounded-[7px] border border-border bg-card text-[13px] outline-none transition-colors focus:border-primary focus:ring-2 focus:ring-ring/40 placeholder:text-tenue';
+  'w-full h-8 px-2.5 rounded-md border border-border bg-card text-[13px] outline-none transition-colors focus:border-primary focus:ring-2 focus:ring-ring/40 placeholder:text-tenue';
 
 /**
  * Los colores con los que se distinguen los roles a medida (#31).

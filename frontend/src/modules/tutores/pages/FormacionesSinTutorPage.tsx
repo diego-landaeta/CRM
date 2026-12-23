@@ -20,8 +20,9 @@ import PageHeader from '@/shared/components/ui/PageHeader';
 import EmptyState from '@/shared/components/ui/EmptyState';
 import { toast } from '@/shared/hooks/useToast';
 
+import { formatCurrency } from '@/shared/lib/format';
 const euros = (n: unknown) =>
-  new Intl.NumberFormat('es-ES', { style: 'currency', currency: 'EUR' }).format(Number(n || 0));
+  formatCurrency(Number(n || 0));
 
 const fecha = (d: unknown) =>
   d ? new Date(String(d)).toLocaleDateString('es-ES', { day: '2-digit', month: 'short', year: 'numeric' }) : '—';
@@ -268,7 +269,7 @@ export default function FormacionesSinTutorPage() {
                           mezclarian con las de ahora y nadie sabria cual
                           genera comision y cual no. */}
                       {f.antes_del_corte && (
-                        <span className="ml-1.5 rounded bg-muted px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">
+                        <span className="ml-1.5 rounded bg-muted px-1.5 py-0.5 text-secundario font-semibold text-muted-foreground">
                           antes del corte
                         </span>
                       )}

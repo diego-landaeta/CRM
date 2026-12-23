@@ -4,6 +4,7 @@ import { ArrowRight, Compass, DownloadSimple, PaperPlaneTilt, Sparkle, Wrench } 
 import { RECORRIDOS_DE_PANTALLA, rutaConRecorrido } from '@/shared/components/layout/RecorridoDeLaDireccion';
 import { RECORRIDOS_COBROS, tienePermiso, type RecorridoCobros } from '@/shared/lib/recorridosCobros';
 import usePermission from '@/shared/hooks/usePermission';
+import { buttonVariants } from '@/shared/components/ui/button';
 
 /** La pantalla del recorrido (la suya, sin «:id»); si no tiene, la de la novedad. */
 const recorridoDe = (id: string) => (RECORRIDOS_COBROS as Record<string, RecorridoCobros | undefined>)[id];
@@ -137,16 +138,16 @@ export default function NovedadesPage() {
         title="Novedades"
         subtitle={`${datos.crm.nombre} · ${v.titulo} · ${fechaLarga(v.fecha)}`}
         actions={(
-          <div className="flex flex-wrap items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2 min-w-0">
             {datos.versiones.length > 1 && (
               <select value={v.version} onChange={(e) => setVersion(e.target.value)} aria-label="Versión"
-                className="h-9 rounded-md border border-border bg-card px-2 text-sm">
+                className="h-9 max-w-full rounded-md border border-border bg-card px-2 text-sm">
                 {datos.versiones.map((x) => <option key={x.version} value={x.version}>Versión {x.version}</option>)}
               </select>
             )}
             {eligePara && (
               <select value={para} onChange={(e) => setPara(e.target.value)} aria-label="Para quién es el PDF y la prueba"
-                data-testid="novedades-para" className="h-9 rounded-md border border-border bg-card px-2 text-sm">
+                data-testid="novedades-para" className="h-9 max-w-full rounded-md border border-border bg-card px-2 text-sm">
                 {PARA_OPCIONES.map((o) => <option key={o.valor} value={o.valor}>{o.valor ? `Para: ${o.texto}` : 'Para: mi rol'}</option>)}
               </select>
             )}
@@ -189,7 +190,7 @@ export default function NovedadesPage() {
                 </p>
               ) : (
                 <button type="button" onClick={() => mandar('equipo')} disabled={!!yendo}
-                  className="flex h-9 items-center gap-1.5 rounded-md bg-primary px-4 text-sm font-bold text-primary-foreground hover:bg-primary/90 disabled:opacity-50">
+                  className={buttonVariants()}>
                   <PaperPlaneTilt size={15} weight="bold" /> {yendo === 'equipo' ? 'Mandando…' : 'Enviar a todo el equipo'}
                 </button>
               )}
@@ -241,7 +242,7 @@ export default function NovedadesPage() {
                         </Link>
                         {it.recorrido && puedeVerRecorrido(it.recorrido) && (
                           <Link to={rutaConRecorrido(pantallaDelRecorrido(it.recorrido, it.ruta), it.recorrido)}
-                            className="inline-flex items-center gap-1.5 rounded-md bg-primary px-3 py-1.5 text-xs font-semibold text-primary-foreground hover:bg-primary/90">
+                            className={buttonVariants()}>
                             <Compass size={12} weight="bold" /> Ver recorrido
                           </Link>
                         )}

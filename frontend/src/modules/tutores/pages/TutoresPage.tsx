@@ -983,7 +983,7 @@ export default function TutoresPage() {
               onChange={(e) => { setVerRetirados(e.target.checked); setElegido(null); }} />
             Ver también los retirados
           </label>
-          <div data-recorrido="tutores-lista" className="max-h-[calc(100vh-268px)] overflow-y-auto divide-y divide-border">
+          <div data-recorrido="tutores-lista" className="lg:max-h-[calc(100vh-268px)] lg:overflow-y-auto divide-y divide-border">
             {falloLista && (
               <div role="alert" className="px-3 py-3 text-sm space-y-2">
                 <p className="text-destructive font-medium">No se ha podido cargar la lista de tutores.</p>
@@ -1018,13 +1018,13 @@ export default function TutoresPage() {
                     </div>
                   )}
                   {hermanos.length > 0 && deAqui.length > 0 && (
-                    <div className="px-3 py-1.5 text-[10px] font-bold uppercase tracking-wider text-muted-foreground bg-muted/40">
+                    <div className="px-3 py-1.5 text-secundario font-boldr text-muted-foreground bg-muted/40">
                       De este proyecto
                     </div>
                   )}
                   {deAqui.map(fila)}
                   {hermanos.length > 0 && (
-                    <div className="px-3 py-1.5 text-[10px] font-bold uppercase tracking-wider text-muted-foreground bg-muted/40">
+                    <div className="px-3 py-1.5 text-secundario font-boldr text-muted-foreground bg-muted/40">
                       Otras marcas de la misma sociedad
                     </div>
                   )}

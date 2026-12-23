@@ -1,3 +1,4 @@
+import { formatCurrencyShort } from '@/shared/lib/format';
 import { useEffect, useState, type ReactNode } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { WarningCircle, UserMinus, ClockCountdown } from '@phosphor-icons/react';
@@ -6,6 +7,7 @@ import { useProjectContext } from '@/contexts/ProjectContext';
 import { ponerAmbito } from '@/shared/lib/ambitoInforme';
 import usePermission from '@/shared/hooks/usePermission';
 import { cn } from '@/shared/lib/utils';
+import { CifraFranja } from '@/shared/components/ui/FranjaCifras';
 
 /**
  * LAS CIFRAS DE HOY (#534, parte 5; rediseño #1441). Una franja de cuatro cifras,
@@ -38,12 +40,16 @@ export interface CifrasDeHoyProps {
 
 interface Cifras { cobrado: number; cobros: number; ventas: number; vendido: number }
 
-const euros = (n: number) =>
-  new Intl.NumberFormat('es-ES', { style: 'currency', currency: 'EUR', maximumFractionDigits: 0 })
-    .format(Number(n || 0));
+// El importe con su punto de miles («4.250 €»), como en el resto del CRM (pasada 2).
+const euros = (n: number) => formatCurrencyShort(n);
 const numero = (n: number) => new Intl.NumberFormat('es-ES').format(Number(n || 0));
 const cuantos = (n: number, uno: string, varios: string) => `${numero(n)} ${Number(n) === 1 ? uno : varios}`;
 
+/**
+ * La celda de «Prospectos nuevos»: la misma medida que `CifraFranja`, pero su línea de
+ * debajo lleva las dos alertas, que son botones y bajan de línea en el móvil (QA a 375 px,
+ * #1441). La pieza corta el detalle en una línea; el resto de cifras ya la usan (pasada 2).
+ */
 function Tarjeta({ titulo, cifra, detalle, ayuda }: { titulo: string; cifra: string; detalle: ReactNode; ayuda: string }) {
   return (
     // Rediseño #1441: una celda de la franja, 14 px arriba y abajo y 24 a los lados
@@ -72,7 +78,7 @@ function Alerta({ icono: Icono, cifra, texto, ayuda, onClick }: {
         hay ? 'text-warning-soft-foreground' : 'text-tenue',
       )}
     >
-      <Icono size={12} aria-hidden="true" />
+      <Icono size={16} aria-hidden="true" />
       <span className="tabular-nums font-medium">{numero(cifra)}</span>
       <span>{texto}</span>
     </button>
@@ -140,19 +146,23 @@ export default function CifrasDeHoy({ stats, today, enPanel = false }: CifrasDeH
       )}
     >
       {mes && (
-        <Tarjeta
+        <CifraFranja
           titulo="Cobrado"
           cifra={euros(mes.cobrado)}
           detalle={`${cuantos(mes.cobros, 'cobro', 'cobros')} · este mes`}
           ayuda="Los pagos registrados este mes, por su fecha de cobro."
         />
       )}
+      {/* Lo vencido manda (J10): en rojo cuando lo hay, y toda la celda lleva a Por
+          cobrar con «Solo vencidas» ya puesto. */}
       {vencidas && (
-        <Tarjeta
+        <CifraFranja
           titulo="Cuotas vencidas"
           cifra={euros(vencidas.importe)}
-          detalle={cuantos(vencidas.personas, 'persona', 'personas')}
-          ayuda="Lo que ya venció y no se ha cobrado: cuotas y pagos únicos, como en «Cuentas por cobrar»."
+          tono={vencidas.importe > 0 ? 'peligro' : 'neutro'}
+          detalle={vencidas.importe > 0 ? `${cuantos(vencidas.personas, 'persona', 'personas')} · ver en Por cobrar` : cuantos(vencidas.personas, 'persona', 'personas')}
+          ayuda="Lo que ya venció y no se ha cobrado: cuotas y pagos únicos, como en «Cuentas por cobrar». Pulsa para verlas."
+          onClick={() => navigate('/finanzas/por-cobrar?vencidas=1')}
         />
       )}
       {/* Como las de dinero: sin su dato, la cifra no sale (un 0 inventado se lee
@@ -200,7 +210,7 @@ export default function CifrasDeHoy({ stats, today, enPanel = false }: CifrasDeH
         </div>
       )}
       {mes && (
-        <Tarjeta
+        <CifraFranja
           titulo="Ventas nuevas"
           cifra={numero(mes.ventas)}
           detalle={`${euros(mes.vendido)} vendidos · este mes`}

@@ -22,7 +22,7 @@ import type { TareaDeHoy } from './ColaDeHoy';
  * prospecto y su resumen), con los mismos permisos; la ficha entera, en la flecha.
  */
 
-const BLOQUE = 'border-b border-border/60 px-[22px] py-4';
+const BLOQUE = 'border-b border-border/60 px-4 py-4 lg:px-6';
 const TITULO = 'mb-2.5 text-xs font-semibold text-tenue';
 const PILDORA = 'inline-flex items-center whitespace-nowrap rounded-[10px] px-2 py-px text-xs font-medium';
 
@@ -115,7 +115,9 @@ export default function PersonaDeHoy({ tarea, onContactado }: { tarea: TareaDeHo
           <Note size={16} aria-hidden="true" /> Nota
         </Button>
         {puedeCobrar && (
-          <Button type="button" size="sm" onClick={() => setCobrar(true)} aria-label="Cobrar: crear un link de pago">
+          // Con borde (pasada 1): el azul de esta persona es el de su fila en la
+          // cola, que hace lo mismo y está al lado. Un solo azul por zona.
+          <Button type="button" size="sm" variant="outline" onClick={() => setCobrar(true)} aria-label="Cobrar: crear un link de pago">
             <LinkSimple size={16} aria-hidden="true" /> Cobrar
           </Button>
         )}

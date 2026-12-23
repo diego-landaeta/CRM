@@ -11,6 +11,7 @@ import { toast } from '@/shared/hooks/useToast';
 import PasoAPaso, { Ruta } from '@/shared/components/ui/PasoAPaso';
 import WebsDelCatalogo from '../components/WebsDelCatalogo';
 import UltimaImportacion, { ESTADO_DE_IMPORTACION, type ImportacionEnCurso } from '../components/UltimaImportacion';
+import { buttonVariants } from '@/shared/components/ui/button';
 
 type SourceStrategy = 'wc_only' | 'wc_plus_cpt';
 type ScrapeStrategy = 'plain_text' | 'preserve_html';
@@ -363,7 +364,7 @@ export default function WooCommercePage() {
     <div className="space-y-5 pb-8">
       <PageHeader title="WooCommerce" subtitle="Importar productos desde tu tienda" />
 
-      <div className="bg-card border border-border rounded-2xl p-5 w-full space-y-3">
+      <div className="w-full space-y-3 border-b border-border pb-6">
         <h3 className="font-bold">Credenciales</h3>
         {cargaFallida && (
           <div role="alert" className="rounded-md border border-destructive/40 bg-destructive/10 px-3 py-2 text-sm text-foreground">
@@ -388,20 +389,20 @@ export default function WooCommercePage() {
         />
         {/* Cada campo con su nombre: el texto de ejemplo desaparece al rellenarlo (QA de la #1409). */}
         <label className="block text-xs">
-          <span className="font-bold uppercase text-muted-foreground">Dirección de la tienda</span>
+          <span className="font-medium text-muted-foreground">Dirección de la tienda</span>
           <input value={form.store_url} onChange={e => setForm({ ...form, store_url: e.target.value })} placeholder="https://tu-tienda.com" className="mt-1 w-full h-10 px-3 rounded-lg border border-border bg-muted/30 text-sm" />
         </label>
         <label className="block text-xs">
-          <span className="font-bold uppercase text-muted-foreground">Clave de cliente</span>
+          <span className="font-medium text-muted-foreground">Clave de cliente</span>
           <input value={form.consumer_key} onChange={e => setForm({ ...form, consumer_key: e.target.value })} placeholder="Consumer key (ck_...)" className="mt-1 w-full h-10 px-3 rounded-lg border border-border bg-muted/30 text-sm font-mono text-xs" />
         </label>
         <label className="block text-xs">
-          <span className="font-bold uppercase text-muted-foreground">Clave secreta de cliente</span>
+          <span className="font-medium text-muted-foreground">Clave secreta de cliente</span>
           <input value={form.consumer_secret} onChange={e => setForm({ ...form, consumer_secret: e.target.value })} type="password" placeholder={creds ? '(sin cambios — dejar vacio para mantener)' : 'Consumer secret (cs_...)'} className="mt-1 w-full h-10 px-3 rounded-lg border border-border bg-muted/30 text-sm font-mono text-xs" />
         </label>
 
         <label className="block text-xs">
-          <span className="font-bold uppercase text-muted-foreground">Divisa por defecto</span>
+          <span className="font-medium text-muted-foreground">Divisa por defecto</span>
           <select
             value={form.default_currency}
             onChange={e => setForm({ ...form, default_currency: e.target.value })}
@@ -421,7 +422,7 @@ export default function WooCommercePage() {
           </label>
           {form.auto_sync_enabled && (
             <label className="block text-xs">
-              <span className="font-bold uppercase text-muted-foreground">Cada cuantos minutos</span>
+              <span className="font-medium text-muted-foreground">Cada cuantos minutos</span>
               <input type="number" min="5" max="1440" value={form.sync_interval_minutes} onChange={e => setForm({ ...form, sync_interval_minutes: Number(e.target.value) })} className="mt-1 w-32 h-9 px-3 rounded-lg border border-border bg-muted/30 text-sm" />
             </label>
           )}
@@ -429,9 +430,9 @@ export default function WooCommercePage() {
         </div>
 
         <div className="pt-3 border-t border-border space-y-2">
-          <h4 className="text-xs font-bold uppercase text-muted-foreground">WordPress REST API (para ACF / CPTs)</h4>
+          <h4 className="text-xs font-medium text-muted-foreground">WordPress REST API (para ACF / CPTs)</h4>
           <label className="block text-xs">
-            <span className="font-bold uppercase text-muted-foreground">Usuario de WordPress</span>
+            <span className="font-medium text-muted-foreground">Usuario de WordPress</span>
             <input
               value={form.wp_user}
               onChange={e => setForm({ ...form, wp_user: e.target.value })}
@@ -440,7 +441,7 @@ export default function WooCommercePage() {
             />
           </label>
           <label className="block text-xs">
-            <span className="font-bold uppercase text-muted-foreground">Contraseña de aplicación</span>
+            <span className="font-medium text-muted-foreground">Contraseña de aplicación</span>
             <input
               value={form.wp_app_password}
               onChange={e => setForm({ ...form, wp_app_password: e.target.value })}
@@ -451,7 +452,7 @@ export default function WooCommercePage() {
           </label>
 
           <label className="block text-xs">
-            <span className="font-bold uppercase text-muted-foreground">Estrategia de origen</span>
+            <span className="font-medium text-muted-foreground">Estrategia de origen</span>
             <select
               value={form.source_strategy}
               onChange={e => setForm({ ...form, source_strategy: e.target.value as SourceStrategy })}
@@ -496,7 +497,7 @@ export default function WooCommercePage() {
 
           {form.source_strategy === 'wc_plus_cpt' && (
             <label className="block text-xs">
-              <span className="font-bold uppercase text-muted-foreground">CPT endpoints (uno por línea — sin /wp/v2/)</span>
+              <span className="font-medium text-muted-foreground">CPT endpoints (uno por línea — sin /wp/v2/)</span>
               <textarea
                 value={form.cpt_endpoints.join('\n')}
                 onChange={e => setForm({ ...form, cpt_endpoints: e.target.value.split(/\r?\n/).map(s => s.trim()).filter(Boolean) })}
@@ -523,7 +524,7 @@ export default function WooCommercePage() {
           {form.scraper_enabled && (
             <>
               <label className="block text-xs">
-                <span className="font-bold uppercase text-muted-foreground">Formato extraído</span>
+                <span className="font-medium text-muted-foreground">Formato extraído</span>
                 <select
                   value={form.scrape_strategy}
                   onChange={e => setForm({ ...form, scrape_strategy: e.target.value as ScrapeStrategy })}
@@ -620,7 +621,7 @@ export default function WooCommercePage() {
         </div>
 
         <div className="flex gap-2 justify-end pt-3 border-t border-border">
-          <button onClick={saveCreds} disabled={saving || !!cargaFallida} className="flex items-center gap-1 px-4 py-2 rounded-lg bg-primary text-primary-foreground text-xs font-bold disabled:opacity-60 disabled:cursor-not-allowed"><FloppyDisk size={14} weight="bold" /> {saving ? 'Guardando…' : 'Guardar'}</button>
+          <button onClick={saveCreds} disabled={saving || !!cargaFallida} className={buttonVariants()}><FloppyDisk size={14} weight="bold" /> {saving ? 'Guardando…' : 'Guardar'}</button>
         </div>
       </div>
 
@@ -628,12 +629,12 @@ export default function WooCommercePage() {
       {activeProject?.id && <WebsDelCatalogo key={activeProject.id} projectId={activeProject.id} />}
 
       {creds && (
-        <div className="bg-card border border-border rounded-2xl p-5 space-y-3">
+        <div className="space-y-3 border-b border-border pb-6">
           <div className="flex items-center justify-between flex-wrap gap-2">
             <h3 className="font-bold">Importar productos</h3>
             <div className="flex gap-2">
               <button onClick={() => preview()} className="flex items-center gap-1 px-3 py-2 rounded-lg bg-muted text-xs font-bold"><Eye size={14} /> Preview primer producto</button>
-              <button onClick={importNow} disabled={importing} className="flex items-center gap-1 px-4 py-2 rounded-lg bg-primary text-primary-foreground text-xs font-bold disabled:opacity-50"><ArrowsClockwise size={14} weight="bold" /> {importing ? 'Iniciando...' : 'Importar ahora'}</button>
+              <button onClick={importNow} disabled={importing} className={buttonVariants()}><ArrowsClockwise size={14} weight="bold" /> {importing ? 'Iniciando...' : 'Importar ahora'}</button>
             </div>
           </div>
           <p className="text-xs text-muted-foreground">
@@ -664,7 +665,7 @@ export default function WooCommercePage() {
 
       {/* === MAPEO CONFIGURABLE === */}
       {previewData && previewData.targets && previewData.schema && (
-        <div className="bg-card border border-border rounded-2xl p-5 space-y-4">
+        <div className="space-y-4 border-b border-border pb-6">
           <div className="flex items-center justify-between flex-wrap gap-2">
             <div>
               <h3 className="font-bold">Mapeo de campos WC → CRM</h3>
@@ -675,7 +676,7 @@ export default function WooCommercePage() {
             <button
               onClick={saveMapping}
               disabled={savingMapping}
-              className="flex items-center gap-1 px-4 py-2 rounded-lg bg-primary text-primary-foreground text-xs font-bold disabled:opacity-50"
+              className={buttonVariants()}
             >
               <FloppyDisk size={14} weight="bold" /> {savingMapping ? 'Guardando…' : 'Guardar mapeo'}
             </button>
@@ -696,7 +697,7 @@ export default function WooCommercePage() {
           <div className="space-y-4">
             {Array.from(new Set(previewData.targets.filter(t => t.type !== 'array_subfield' && t.type !== 'wildcard_object').map(t => t.group))).map((group) => (
               <div key={group}>
-                <h4 className="text-[11px] font-bold uppercase text-muted-foreground mb-2">{group}</h4>
+                <h4 className="text-[11px] font-medium text-muted-foreground mb-2">{group}</h4>
                 <div className="space-y-1.5">
                   {previewData.targets!.filter(t => t.group === group && t.type !== 'array_subfield' && t.type !== 'wildcard_object').map((target) => {
                     const cur = mapping[target.key];
@@ -835,7 +836,7 @@ export default function WooCommercePage() {
         </div>
       )}
 
-      <div className="bg-card border border-border rounded-2xl overflow-hidden">
+      <div className="border-y border-border">
         <div className="px-4 py-3 border-b border-border"><h3 className="font-bold text-sm">Historial de importaciones</h3></div>
         {loading ? <SkeletonTable rows={4} columns={6} className="border-0" /> : cargaFallida ? (
           <p className="p-6 text-center text-sm text-muted-foreground">No se ha podido cargar el historial.</p>

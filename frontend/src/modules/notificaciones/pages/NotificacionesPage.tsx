@@ -14,6 +14,7 @@ import { useNotifications } from '../hooks/useNotifications';
 import { useAuth } from '@/contexts/AuthContext';
 import { soloEsTutor, soloEsTutorRedactor, soloEsColaborador } from '@/shared/lib/roles';
 import { KIND_META, type NotificationKind, type NotificationChannel } from '../lib/preferences';
+import { buttonVariants } from '@/shared/components/ui/button';
 
 const CHANNEL_META: Record<NotificationChannel, { label: string; Icon: typeof Bell; help: string }> = {
   inApp: { label: 'En la app', Icon: ChatCircle, help: 'Toast + campana' },
@@ -199,7 +200,7 @@ export default function NotificacionesPage() {
                 <button
                   type="button"
                   onClick={handleEnable}
-                  className="inline-flex items-center gap-1.5 h-9 px-4 rounded-md bg-primary text-primary-foreground text-sm font-semibold hover:bg-primary/90"
+                  className={buttonVariants()}
                 >
                   <BellRinging size={14} weight="bold" /> Activar notificaciones
                 </button>

@@ -201,7 +201,8 @@ export default function LeadDetailPage() {
   }
 
   // Lo de siempre (sin cambiar quién puede): con el permiso, y suya o de admin.
-  const gestionaVentas = can('conversions.edit') && (user?.role === 'admin' || user?.role === 'superadmin' || lead.responsable_id === user?.id);
+  // El alcance lo decide el servidor, con el equipo de una líder incluido (gemela de CRM-ISEIE#1225).
+  const gestionaVentas = can('conversions.edit') && (user?.role === 'admin' || user?.role === 'superadmin' || !!lead.puede_gestionar_venta);
 
   const interes = (
     <>
@@ -239,7 +240,7 @@ export default function LeadDetailPage() {
           projectId={lead.project_id}
           canManage={gestionaVentas}
           porQueNoBorrar={porQueNoDe('conversions.delete', 'borrar ventas')}
-          porQueNo={gestionaVentas ? null : (porQueNoDe('conversions.edit', 'editar ventas') || 'Es una venta de otra gestora: la gestiona ella o un admin de su campus. Si hay que cambiar algo, pídeselo.')}
+          porQueNo={gestionaVentas ? null : (porQueNoDe('conversions.edit', 'editar ventas') || lead.motivo_no_gestionar_venta || 'Es una venta de otra gestora: la gestiona ella o un admin de su campus. Si hay que cambiar algo, pídeselo.')}
           // Lo que se cobra o se borra aquí, a la cabecera y a la columna (CLICK-PATH-005).
           alCambiar={resumen.recargar}
         />
@@ -256,6 +257,7 @@ export default function LeadDetailPage() {
     <AgendaDelProspecto
       enSeccion
       leadId={lead.id}
+      contactos={interacciones?.length || 0}
       // Marcar un paso mueve el estado del prospecto: sin esto la
       // cabecera seguiria diciendo el de antes hasta recargar.
       alCambiar={() => refetch?.()}

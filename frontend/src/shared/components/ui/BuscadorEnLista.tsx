@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { MagnifyingGlass, X } from '@phosphor-icons/react';
 import { casaPorTrozos } from '@/shared/lib/buscarPorTrozos';
+import { euros as importe } from '@/shared/lib/format';
 
 // Elegir UNO de una lista larga, escribiendo.
 //
@@ -27,8 +28,8 @@ export interface Elegible {
   nota?: string | number | null;
 }
 
-const euros = (n: string | number | undefined) =>
-  n == null ? '' : Number(n).toLocaleString('es-ES', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' €';
+// El importe de la nota, en el formato común: «1.800 €» (pasada 2).
+const euros = (n: string | number | undefined) => (n == null ? '' : importe(n));
 
 export default function BuscadorEnLista({
   opciones, valor, onElegir, excluir = [], autoFocus = false, id,
@@ -99,7 +100,7 @@ export default function BuscadorEnLista({
 
   if (elegido) {
     return (
-      <div className="flex items-center gap-2 h-8 px-2.5 rounded-[7px] border border-border bg-card text-[13px]">
+      <div className="flex items-center gap-2 h-8 px-2.5 rounded-md border border-border bg-card text-[13px]">
         <span className="flex-1 truncate">{elegido.nombre}</span>
         {elegido.nota != null && elegido.nota !== '' && (
           <span className="text-xs text-muted-foreground tabular-nums shrink-0 truncate max-w-[45%]">
@@ -108,7 +109,7 @@ export default function BuscadorEnLista({
         )}
         <button type="button" onClick={() => onElegir(null)} aria-label="Quitar"
           className="text-muted-foreground hover:text-foreground shrink-0">
-          <X size={14} weight="bold" />
+          <X size={16} />
         </button>
       </div>
     );
@@ -118,8 +119,8 @@ export default function BuscadorEnLista({
     <div ref={caja} className="relative">
       {/* Como `inputClass` (#106): el mismo fondo y el mismo foco que el resto de
           campos del formulario (la caja era blanca al lado de casillas grises). */}
-      <div className="flex items-center gap-2 h-8 px-2.5 rounded-[7px] border border-border bg-card text-[13px] transition-colors focus-within:border-primary focus-within:ring-2 focus-within:ring-ring/40">
-        <MagnifyingGlass size={14} className="text-muted-foreground shrink-0" />
+      <div className="flex items-center gap-2 h-8 px-2.5 rounded-md border border-border bg-card text-[13px] transition-colors focus-within:border-primary focus-within:ring-2 focus-within:ring-ring/40">
+        <MagnifyingGlass size={16} className="text-muted-foreground shrink-0" />
         <input autoComplete="off"
           id={id}
           value={texto}
@@ -138,7 +139,7 @@ export default function BuscadorEnLista({
         {texto && (
           <button type="button" onClick={() => setTexto('')} aria-label="Limpiar"
             className="text-muted-foreground hover:text-foreground shrink-0">
-            <X size={13} weight="bold" />
+            <X size={16} />
           </button>
         )}
       </div>

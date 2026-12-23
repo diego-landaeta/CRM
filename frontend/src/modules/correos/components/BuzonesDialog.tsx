@@ -14,6 +14,7 @@ import {
   correosApi, type Buzon, type BuzonForm, type OfertaCorreoEmpresa,
 } from '../api/correos.api';
 import PasoAPaso, { EnlaceFuera, Ruta } from '@/shared/components/ui/PasoAPaso';
+import { buttonVariants } from '@/shared/components/ui/button';
 
 /**
  * Los buzones de correo que lee la Bandeja (CRM#1032).
@@ -280,7 +281,7 @@ export default function BuzonesDialog({ onCerrar, onCambio, senalado = null }: P
               </div>
               <footer className="p-4 border-t border-border flex justify-end">
                 <button type="button" onClick={() => setEditando('nuevo')}
-                  className="h-9 px-4 rounded-lg bg-primary text-primary-foreground text-sm font-bold inline-flex items-center gap-1.5 hover:bg-primary/90">
+                  className={buttonVariants()}>
                   <Plus size={14} weight="bold" /> Conectar un buzón
                 </button>
               </footer>
@@ -496,7 +497,7 @@ function FormBuzon({ buzon, onCancelar, onGuardado }: {
           Cancelar
         </button>
         <button type="submit" disabled={guardando}
-          className="h-9 px-4 rounded-lg bg-primary text-primary-foreground text-sm font-bold hover:bg-primary/90 disabled:opacity-50 transition-colors">
+          className={buttonVariants()}>
           {guardando ? 'Guardando…' : cambio ? 'Guardar' : 'Conectar'}
         </button>
       </footer>

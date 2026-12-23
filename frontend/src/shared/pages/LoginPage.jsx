@@ -7,6 +7,7 @@ import OlvideLaClave from '@/shared/components/OlvideLaClave';
 import { RedTopografica } from '@/shared/components/TopografiaDelAcceso';
 import { MARCA } from '@/shared/config/marca';
 import { ETIQUETA_VERSION } from '@/shared/config/version';
+import { buttonVariants } from '@/shared/components/ui/button';
 
 const CAMPO =
   'w-full h-11 px-4 rounded-lg border border-border bg-muted/30 text-sm caret-primary outline-none ' +

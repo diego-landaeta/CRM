@@ -89,9 +89,9 @@ export default function MenuAcciones({ etiqueta = 'Más acciones', children, cla
         title={etiqueta}
         aria-haspopup="menu"
         aria-expanded={abierto}
-        className={cn('grid h-8 w-8 place-items-center rounded-[7px] text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring', botonClassName)}
+        className={cn('grid h-8 w-8 place-items-center rounded-md text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring', botonClassName)}
       >
-        <DotsThreeVertical size={16} weight="bold" aria-hidden="true" />
+        <DotsThreeVertical size={16} aria-hidden="true" />
       </button>
       {flotante ? createPortal(menu, document.body) : menu}
     </div>

@@ -15,7 +15,31 @@ vi.mock('@/contexts/ProjectContext', () => ({
 vi.mock('@/shared/hooks/usePermission', () => ({ default: () => ({ can: () => true }) }));
 vi.mock('@/shared/hooks/useToast', () => ({ toast: vi.fn() }));
 vi.mock('@/shared/components/ui/VerRecorrido', () => ({ default: () => null }));
-vi.mock('@/shared/api/client', () => ({ default: { get: vi.fn().mockResolvedValue({ success: true, data: [] }) } }));
+// El panel «Ajustes» (#1202) pide /facturacion-ajustes con forma propia; el
+// resto de endpoints de esta prueba siguen con el genérico data: [].
+vi.mock('@/shared/api/client', () => ({
+  default: {
+    get: vi.fn((url) => {
+      if (String(url) === '/facturacion-ajustes') {
+        return Promise.resolve({
+          success: true,
+          data: {
+            global: {
+              dias: { valor: 7, origen: 'serie' },
+              enviarPdf: { valor: true, origen: 'serie' },
+              auditoriaEstado: { valor: 'apagada', origen: 'serie' },
+              auditoriaCorreos: { valor: [], origen: 'serie' },
+              auditoriaDesde: { valor: null, origen: 'serie' },
+              actualizado: null,
+            },
+            campus: [],
+          },
+        });
+      }
+      return Promise.resolve({ success: true, data: [] });
+    }),
+  },
+}));
 vi.mock('@/modules/factura-automatica/components/PorEnviar', () => ({ default: () => null }));
 vi.mock('@/modules/factura-automatica/api/facturaAutomatica.api', () => ({
   facturaAutomaticaApi: {
@@ -42,7 +66,9 @@ describe('Facturación automática (#1391)', () => {
 
   it('el reparto de las facturas solas va en una línea bajo las tarjetas, no en la pastilla', async () => {
     await abrir(RESUMEN);
-    const tarjeta = screen.getByText('Facturas solas').closest('div[class*="rounded"]');
+    // Rediseño (#1441): la cifra va en la franja, sin caja; lo que se defiende es que el reparto
+    // no vaya pegado a la cifra. Su bloque es el padre de la etiqueta.
+    const tarjeta = screen.getByText('Facturas solas').parentElement;
     expect(tarjeta.textContent).not.toMatch(/PDF/);
     expect(screen.getByTestId('fa-reparto').textContent)
       .toBe('4 facturas emitidas solas: 3 con el PDF enviado al alumno · 1 la envía la gestora.');

@@ -93,7 +93,7 @@ export default function BarraFiltros({
         <div className={cn('grid items-start gap-2', REJILLA)}>
           <label className="relative min-w-0">
             <span className="sr-only">{placeholder}</span>
-            <MagnifyingGlass size={14} className="absolute left-2.5 top-1/2 -translate-y-1/2 text-muted-foreground" />
+            <MagnifyingGlass size={16} className="absolute left-2.5 top-1/2 -translate-y-1/2 text-muted-foreground" />
             {/* Sin el autocompletado del navegador: Edge ofrecía aquí el correo guardado
                 de quien está usando el CRM, porque el texto dice «email». */}
             <input
@@ -131,7 +131,7 @@ export default function BarraFiltros({
                 onClick={onLimpiar}
                 className={BOTON}
               >
-                <Broom size={14} />
+                <Broom size={16} />
                 Limpiar
               </button>
             )}
@@ -142,7 +142,7 @@ export default function BarraFiltros({
                 aria-label={nuevos > 0 ? `Actualizar. Han entrado ${nuevos}` : 'Actualizar'}
                 className={cn(BOTON, 'relative')}
               >
-                <ArrowClockwise size={14} className={actualizando ? 'animate-spin' : undefined} />
+                <ArrowClockwise size={16} className={actualizando ? 'animate-spin' : undefined} />
                 Actualizar
                 {nuevos > 0 && (
                   <span className="absolute -right-1.5 -top-1.5 flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-success px-1 text-[10px] font-medium text-success-foreground">

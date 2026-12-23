@@ -91,7 +91,7 @@ export default function VerComoFunciona({ id, apagada = false, alAbrir, compacto
           ? 'inline-flex items-center gap-1 h-8 px-2.5 rounded-md border border-border bg-card text-xs font-semibold hover:bg-muted'
           : 'inline-flex items-center gap-1.5 h-9 px-3 rounded-md border border-border bg-card text-sm font-semibold hover:bg-muted'}
       >
-        <Compass size={compacto ? 13 : 14} weight="bold" aria-hidden="true" /> {texto || 'Ver cómo funciona'}
+        <Compass size={compacto ? 13 : 14} aria-hidden="true" /> {texto || 'Ver cómo funciona'}
       </button>
       {abierto && createPortal(
         <RecorridoGuiado

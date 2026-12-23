@@ -8,7 +8,8 @@ import { toast } from '@/shared/hooks/useToast';
 import { paisDelCliente } from '../lib/paisDelCliente';
 import { errorNifEscrito, limpiarNif, motivoNifNoValido, nifEstrictoPara } from '@/shared/lib/nifCliente';
 
-const fmt = (n: number) => new Intl.NumberFormat('es-ES', { style: 'currency', currency: 'EUR' }).format(Number(n || 0));
+import { formatCurrency } from '@/shared/lib/format';
+const fmt = (n: number) => formatCurrency(Number(n || 0));
 
 // Campo (fuera del componente para no perder el foco al re-render).
 // `bloqueado`: en una factura ya emitida, lo que ya tiene no se cambia (CRM#793).
@@ -111,7 +112,7 @@ export default function EmitirBorradorDialog({ invoice, onClose, onEmitted }: { 
         <div className="p-4 space-y-3 text-sm">
           {!completo && (
             <div className="text-[11px] rounded-md border border-warning/30 bg-warning-soft text-warning-soft-foreground px-3 py-2">
-              ⚠️ Para {esBorrador ? 'emitir' : 'descargar o enviar'} la factura debes rellenar estos datos (marcados en ámbar).
+              Para {esBorrador ? 'emitir' : 'descargar o enviar'} la factura debes rellenar estos datos (marcados en ámbar).
             </div>
           )}
           <F label="Nombre" value={nombre} onChange={setNombre} bloqueado={fijo(invoice.cliente_nombre)} />

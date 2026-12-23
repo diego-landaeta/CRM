@@ -11,6 +11,7 @@ import {
   estadoDeSolicitud, TEXTO_SOLICITUD, TEXTO_RESULTADO, tonoDelResultado,
   textoDeLaVentana, pasaDelTope,
 } from '../lib/ofrecimiento';
+import { buttonVariants } from '@/shared/components/ui/button';
 
 /**
  * Las becas de esta persona, en su ficha (#86).
@@ -147,7 +148,7 @@ export default function ConvocatoriasDelProspecto({
       {abriendo && (
         <div className="mb-3 rounded-lg border border-border bg-muted/40 p-2.5">
           <div className="flex items-center justify-between gap-2">
-            <p className="text-[11px] font-bold uppercase tracking-wide text-muted-foreground">Ofrecerle una beca</p>
+            <p className="text-[11px] font-bold text-muted-foreground">Ofrecerle una beca</p>
             <button type="button" aria-label="Cerrar" className="text-muted-foreground hover:text-foreground" onClick={() => setAbriendo(false)}>
               <X size={12} weight="bold" />
             </button>
@@ -190,7 +191,7 @@ export default function ConvocatoriasDelProspecto({
             </label>
           </div>
           <button type="button" disabled={ocupado} onClick={enviarOfrecimiento}
-            className="mt-2 rounded-md bg-primary px-3 py-1.5 text-[12px] font-medium text-primary-foreground hover:opacity-90 disabled:opacity-50 focus:outline-none focus:ring-2 focus:ring-primary/40">
+            className={buttonVariants({ className: 'mt-2' })}>
             {ocupado ? 'Guardando…' : 'Registrar el ofrecimiento'}
           </button>
         </div>

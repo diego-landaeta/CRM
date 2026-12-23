@@ -932,6 +932,8 @@ export default function LeadsPage() {
             onClick={() => setQuickFilter(valor)}
             aria-pressed={quickFilter === valor}
             cuenta={typeof cuantos === 'number' ? cuantos : null}
+            // Un cero no pide nada: en gris, para que salten a la vista los que sí tienen gente.
+            cuentaTenue={cuantos === 0}
           >
             {texto}
           </Chip>
@@ -1031,7 +1033,6 @@ export default function LeadsPage() {
                 <Th>Programa</Th>
                 <Th>Origen</Th>
                 <Th>Entró</Th>
-                <Th>Siguiente paso</Th>
                 <Th className="hidden 2xl:table-cell">Teléfono</Th>
                 <Th className="hidden 2xl:table-cell">Valor</Th>
                 {showProjectColumn && (
@@ -1041,6 +1042,9 @@ export default function LeadsPage() {
                 {/* Quién lo lleva: para quien ve a las gestoras. A una gestora
                     le sobra, son todos suyos. */}
                 {veGestoras && <Th>Gestor</Th>}
+                {/* Lo que toca, al final de la fila como en la propuesta (pasada 2), justo
+                    antes del «⋮»: con las columnas estrechas cabe entera a 1280 px. */}
+                <Th>Siguiente paso</Th>
                 <Th className="w-12"><span className="sr-only">Acciones</span></Th>
               </tr>
             </thead>
@@ -1075,19 +1079,22 @@ export default function LeadsPage() {
                     />
                   </Td>
                   <Td>
-                    <div className="flex items-center gap-[9px]">
+                    {/* Un nombre largo se corta (con el nombre entero al pasar
+                        el ratón) para que no empuje «Siguiente paso» fuera de
+                        la primera vista a 1280 (pasada 1). */}
+                    <div className="flex min-w-0 items-center gap-[9px]">
                       <Iniciales nombre={lead.nombre} tamano="xs" neutro />
-                      <span className="font-medium">{lead.nombre}</span>
-                      {lead.reincidente && <LeadFlagBadge kind="reincidente" />}
-                      {lead.es_propuesto && <LeadFlagBadge kind="propuesto" />}
-                      {lead.has_pending_spam_report && user?.role === 'superadmin' && <LeadFlagBadge kind="spam_pending" />}
-                      {!lead.reincidente && lead.lead_duplicado_de && <LeadFlagBadge kind="duplicado" />}
-                      {lead.estado === 'contactado' && !lead.last_interaction_at && <LeadFlagBadge kind="sin_interaccion" />}
+                      <span className="min-w-0 max-w-40 truncate font-medium" title={lead.nombre}>{lead.nombre}</span>
+                      {lead.reincidente && <LeadFlagBadge kind="reincidente" className="shrink-0" />}
+                      {lead.es_propuesto && <LeadFlagBadge kind="propuesto" className="shrink-0" />}
+                      {lead.has_pending_spam_report && user?.role === 'superadmin' && <LeadFlagBadge kind="spam_pending" className="shrink-0" />}
+                      {!lead.reincidente && lead.lead_duplicado_de && <LeadFlagBadge kind="duplicado" className="shrink-0" />}
+                      {lead.estado === 'contactado' && !lead.last_interaction_at && <LeadFlagBadge kind="sin_interaccion" className="shrink-0" />}
                       {lead.dias_inactivo != null &&
                        lead.dias_alerta_inactividad != null &&
                        lead.dias_inactivo > lead.dias_alerta_inactividad &&
                        !['convertido', 'no_interesado'].includes(lead.estado) && (
-                        <LeadFlagBadge kind="inactivo" daysInactive={lead.dias_inactivo} />
+                        <LeadFlagBadge kind="inactivo" daysInactive={lead.dias_inactivo} className="shrink-0" />
                       )}
                     </div>
                   </Td>
@@ -1101,7 +1108,7 @@ export default function LeadsPage() {
                   </Td>
                   <Td className="text-muted-foreground">
                     {lead.producto_interes ? (
-                      <span className="block max-w-[280px] truncate" title={lead.producto_interes}>
+                      <span className="block max-w-36 truncate" title={lead.producto_interes}>
                         {lead.producto_interes}
                       </span>
                     ) : lead.landing_url ? (
@@ -1115,7 +1122,7 @@ export default function LeadsPage() {
                           label = `Desde: ${last.replace(/-/g, ' ').replace(/^(.)/, (c) => c.toUpperCase())}`;
                         } catch { /* mantener fallback */ }
                         return (
-                          <span className="block max-w-[280px] truncate text-tenue" title={lead.landing_url}>
+                          <span className="block max-w-36 truncate text-tenue" title={lead.landing_url}>
                             {label}
                           </span>
                         );
@@ -1137,16 +1144,6 @@ export default function LeadsPage() {
                       </span>
                     ) : <span className="text-tenue">—</span>}
                   </Td>
-                  <Td className="tabular-nums">
-                    {toca ? (
-                      <span
-                        className={toca.vencido ? 'font-medium text-destructive' : toca.hoy ? 'text-foreground' : 'text-muted-foreground'}
-                        title={toca.vencido ? 'Vencido' : undefined}
-                      >
-                        {toca.texto}
-                      </span>
-                    ) : <span className="text-muted-foreground">—</span>}
-                  </Td>
                   <Td className="hidden 2xl:table-cell text-muted-foreground">{lead.telefono || <span className="text-tenue">—</span>}</Td>
                   <Td className="hidden 2xl:table-cell">
                     {lead.valor_oportunidad === 'alto' && <Badge variant="exito" title="Producto de valor alto">Alto</Badge>}
@@ -1161,9 +1158,26 @@ export default function LeadsPage() {
                     {lead.last_interaction_at ? formatFecha(lead.last_interaction_at) : <span className="text-tenue">Sin contacto</span>}
                   </Td>
                   {veGestoras && (
-                    <Td className="text-muted-foreground">{lead.responsable_id ? <NombreGestora id={lead.responsable_id} nombre={lead.responsable_nombre || lead.gestor || 'Sin asignar'} /> : (lead.responsable_nombre || lead.gestor || 'Sin asignar')}</Td>
+                    // Solo las iniciales (pasada 2), con el nombre entero al pasar el ratón y
+                    // para los lectores de pantalla: a 1440 la columna se salía por la derecha.
+                    <Td>
+                      <span className="inline-flex" title={lead.responsable_nombre || lead.gestor || 'Sin asignar'}>
+                        <Iniciales nombre={lead.responsable_nombre || lead.gestor || '?'} tamano="xs" neutro />
+                        <span className="sr-only">{lead.responsable_id ? <NombreGestora id={lead.responsable_id} nombre={lead.responsable_nombre || lead.gestor || 'Sin asignar'} /> : (lead.responsable_nombre || lead.gestor || 'Sin asignar')}</span>
+                      </span>
+                    </Td>
                   )}
-                  <Td className="pr-5 text-right">
+                  <Td className="tabular-nums">
+                    {toca ? (
+                      <span
+                        className={toca.vencido ? 'font-medium text-destructive' : toca.hoy ? 'text-foreground' : 'text-muted-foreground'}
+                        title={toca.vencido ? 'Vencido' : undefined}
+                      >
+                        {toca.texto}
+                      </span>
+                    ) : <span className="text-muted-foreground">—</span>}
+                  </Td>
+                  <Td className="pr-4 text-right">
                     <QuickActions comoMenu lead={lead} onFichaRapida={() => setDrawerLeadId(lead.id)} onMarkContacted={handleMarkContacted} onConvert={handleConvert} onLogInteraction={handleLogInteraction} onCreateReminder={handleCreateReminder} onEnrollSequence={(l) => setEnrollLeadId(l.id)} onSoftDelete={puedeEliminar(lead) ? (l) => setDeletingLead(l) : undefined} motivoNoEliminar={puedeEliminar(lead) ? undefined : (lead.motivo_no_eliminar || porQueNo('leads.delete', 'borrar prospectos') || undefined)} onReportSpam={(user?.role === 'superadmin' || user?.role === 'admin') ? (l) => setReportingSpamLead(l) : undefined} templates={waTemplates} projectName={activeProject?.nombre} onEditTemplates={() => navigate('/whatsapp/plantillas')} />
                   </Td>
                 </Fila>

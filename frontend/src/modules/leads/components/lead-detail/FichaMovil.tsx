@@ -1,7 +1,6 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import { ChatCircle, LinkSimple, NoteBlank, Phone, X } from '@phosphor-icons/react';
-import Chip from '@/shared/components/ui/Chip';
-import { PanelPestana } from '@/shared/components/ui/Pestanas';
+import Pestanas, { PanelPestana } from '@/shared/components/ui/Pestanas';
 import Portal from '@/shared/components/ui/portal';
 import usePermission from '@/shared/hooks/usePermission';
 import { useLinksPagoEncendidos } from '@/shared/lib/linksPago';
@@ -14,6 +13,7 @@ import QuickStatusChange from '../QuickStatusChange';
 import type { TimelineItem } from '../../hooks/useLeads';
 import { cuotaCobrada, cuotaVencida, type ResumenDeLaFicha } from '../../hooks/useResumenDeLaFicha';
 import { useContactarDesdeLaFicha } from '../../hooks/useContactarDesdeLaFicha';
+import LlamarConZadarma from '@/modules/zadarma/components/LlamarConZadarma';
 import { ActividadEnMovil, loQuePende, quePosponer, type QuePosponer } from './FichaActividad';
 import { DiplomasDeLaFicha, SeccionDuplicados } from './FichaColumnaDatos';
 import { getInitials } from './InfoField';
@@ -44,7 +44,6 @@ export type PestanaMovil = 'resumen' | 'actividad' | 'cuotas' | 'campus';
 const BLOQUE = 'border-b border-border/60 px-[22px] py-4';
 const TITULO = 'mb-2.5 text-[12px] font-semibold text-tenue';
 const BOTON = 'inline-flex h-8 items-center justify-center gap-[7px] whitespace-nowrap rounded-[7px] border px-3 text-[13px] font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring';
-const BOTON_PRIMARIO = cn(BOTON, 'border-primary bg-primary text-primary-foreground hover:bg-primary/90');
 const BOTON_NORMAL = cn(BOTON, 'border-border bg-card text-foreground hover:bg-muted');
 
 interface Fila { nombre: string; valor: string; pendiente?: boolean }
@@ -124,11 +123,13 @@ function PendienteMovil({ resumen, reminders, onIrACobrar, onPosponer: posponer,
     const dias = -(diasHasta(vencida.fecha_vencimiento) ?? 0);
     titulo = `Cobrar la cuota ${vencida.numero} · ${euros(vencida.importe_previsto)}`;
     detalle = `Vencida ${dias === 1 ? 'ayer' : `hace ${dias} días`}`;
-    principal = <button type="button" onClick={onIrACobrar} className={cn(BOTON_PRIMARIO, 'flex-1')}>Ir a cobrar</button>;
+    // Con borde (pasada 1): el único azul de la ficha es el «Cobrar» redondo de
+    // arriba, como «Link de pago» en el PC. Dos azules a 150 px parecían dos pasos.
+    principal = <button type="button" onClick={onIrACobrar} className={cn(BOTON_NORMAL, 'flex-1')}>Ir a cobrar</button>;
   } else {
     titulo = `Recordatorio · ${formatDia(recordatorio!.fecha_recordatorio)}`;
     detalle = recordatorio!.nota || 'Sin nota';
-    principal = <button type="button" onClick={() => onHecho(recordatorio!.id)} className={cn(BOTON_PRIMARIO, 'flex-1')}>Hecho</button>;
+    principal = <button type="button" onClick={() => onHecho(recordatorio!.id)} className={cn(BOTON_NORMAL, 'flex-1')}>Hecho</button>;
   }
   return (
     <section aria-label="Pendiente" className={BLOQUE} role="status">
@@ -264,23 +265,23 @@ export default function FichaMovil({
         <div className="grid gap-2 border-b border-border px-4 py-3" style={{ gridTemplateColumns: `repeat(${Math.max(botones.length, 1)}, minmax(0, 1fr))` }}>
           {botones}
         </div>
+        {/* Por la centralita (#137): solo si el campus tiene Zadarma (si no, no se pinta nada). */}
+        {lead.telefono && <div className="flex justify-end border-b border-border px-4 py-2 empty:hidden"><LlamarConZadarma leadId={lead.id} projectId={lead.project_id} /></div>}
       </div>
 
-      <div role="tablist" aria-label="Partes de la ficha" className="flex gap-1.5 overflow-x-auto border-b border-border px-4 py-2.5">
-        {PESTANAS.map((p) => (
-          <Chip
-            key={p.clave}
-            role="tab"
-            aria-selected={pestana === p.clave}
-            activo={pestana === p.clave}
-            onClick={() => onPestana(p.clave)}
-            // Los pasos «Interacciones» e «Historial de compras» del recorrido señalan su pestaña.
-            data-recorrido={p.clave === 'actividad' ? 'ficha-interacciones' : p.clave === 'cuotas' ? 'ficha-ventas' : undefined}
-          >
-            {p.texto}
-          </Chip>
-        ))}
-      </div>
+      {/* Pasada 2: las pestañas de la ficha son pestañas (subrayadas), no chips de filtro. */}
+      <Pestanas
+        etiqueta="Partes de la ficha"
+        className="px-4"
+        activa={pestana}
+        onCambiar={onPestana}
+        // Los pasos «Interacciones» e «Historial de compras» del recorrido señalan su pestaña.
+        pestanas={PESTANAS.map((p) => ({
+          clave: p.clave,
+          texto: p.texto,
+          recorrido: p.clave === 'actividad' ? 'ficha-interacciones' : p.clave === 'cuotas' ? 'ficha-ventas' : undefined,
+        }))}
+      />
 
       {pestana === 'resumen' && (
         <PanelPestana>

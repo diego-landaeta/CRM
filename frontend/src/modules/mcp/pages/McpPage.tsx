@@ -13,6 +13,7 @@ import ActividadMcp from '../components/ActividadMcp';
 import InterruptorMcp from '../components/InterruptorMcp';
 import ConsultasDisponibles from '../components/ConsultasDisponibles';
 import SeguridadMcp from '../components/SeguridadMcp';
+import { buttonVariants } from '@/shared/components/ui/button';
 
 /**
  * Conexión → MCP.
@@ -317,7 +318,7 @@ Su URL no se borra: si le devuelves el acceso, volverá a funcionar sin que teng
               <button
                 onClick={crear}
                 disabled={creando || !nombre.trim()}
-                className="inline-flex items-center gap-1.5 h-9 px-3 rounded-md bg-primary text-primary-foreground text-sm font-semibold hover:bg-primary/90 disabled:opacity-50"
+                className={buttonVariants()}
               ><Plus size={14} weight="bold" /> Crear mi URL personal</button>
               </>)}
             </div>

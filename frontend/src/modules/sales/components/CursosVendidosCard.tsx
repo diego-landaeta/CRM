@@ -4,6 +4,7 @@ import client from '@/shared/api/client';
 import { useProjectContext } from '@/contexts/ProjectContext';
 import { etiquetaProducto } from '@/shared/lib/etiquetas';
 
+import { formatCurrency } from '@/shared/lib/format';
 interface Row {
   product_id: number | null;
   producto: string;
@@ -47,7 +48,7 @@ interface Props {
 type Period = 'hoy' | 'semana' | 'mes' | 'custom';
 
 function fmt(n: number) {
-  return new Intl.NumberFormat('es-ES', { style: 'currency', currency: 'EUR', minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(n || 0);
+  return formatCurrency(n || 0);
 }
 
 // Fecha local en YYYY-MM-DD (sin usar toISOString para no desfasar por zona horaria).
@@ -181,7 +182,7 @@ export default function CursosVendidosCard({ projectId, issuerId = null, respons
     <div className={`bg-card border border-border rounded-lg p-4 ${className}`}>
       <div className="flex items-center justify-between mb-3 gap-2 flex-wrap">
         <h3 className="text-sm font-semibold flex items-center gap-2">
-          <GraduationCap size={16} weight="duotone" className="text-primary" />
+          <GraduationCap size={16} className="text-muted-foreground" aria-hidden="true" />
           {title || `${etiqueta.plural} vendidos`}
         </h3>
         {/* Si el periodo lo manda la pantalla, la tarjeta no pinta su propio
@@ -192,8 +193,11 @@ export default function CursosVendidosCard({ projectId, issuerId = null, respons
               key={p.key}
               type="button"
               onClick={() => setPeriod(p.key)}
-              className={`h-6 px-2 rounded text-[11px] font-medium transition ${
-                period === p.key ? 'bg-primary text-primary-foreground' : 'bg-muted text-muted-foreground hover:bg-muted/70'
+              aria-pressed={period === p.key}
+              // Lo elegido, marcado en blanco y no en azul (pasada 1): el azul lleno
+              // es el de la acción principal, como en Por cobrar y Prospectos.
+              className={`h-6 px-2 rounded text-[11px] transition ${
+                period === p.key ? 'bg-card text-foreground font-semibold shadow-sm ring-1 ring-border' : 'bg-muted text-muted-foreground font-medium hover:bg-muted/70'
               }`}
             >
               {p.label}

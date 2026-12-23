@@ -808,6 +808,27 @@ export const CAMBIOS_DE_MENU = [
     rutas: { 'Sistema › Notificaciones': 'GET /api/notifications/' },
     aprobadoPor: 'Diego, 14/12',
   },
+  {
+    id: 'menu-app-escritorio-1572',
+    que: '«WhatsApp › App de escritorio», nueva: bajar la app de Windows que manda los chats al CRM cada noche, sacar su código y ver cómo va. La ve quien ya tiene «Usar su WhatsApp» (`whatsapp.usar`): los mismos que ven «WhatsApp › Conexión». La tabla de todo el equipo pide además `whatsapp.supervisar`.',
+    motivo: 'CRM#1572 (encargo de Carlos, 16/12). Diego decidió la app (19/12) y aprobó fusionar la PR #1613. Solo añade en WhatsApp: nadie pierde nada.',
+    perfiles: Object.fromEntries(['superadmin', 'admin', 'soporte', 'gestora', 'gestora+admin', 'gestora+tutor',
+      'gestora con factura_manager', 'gestora con editar_fechas_factura', 'gestora con usa_mcp', 'gestora con diplomas.view', 'gestora con tasks.close']
+      .map((perfil) => [perfil, ['+ Principal › WhatsApp › App de escritorio']])),
+    rutas: { 'Principal › WhatsApp › App de escritorio': 'GET /api/whatsapp-app/mia' },
+    aprobadoPor: 'Diego, 19/12',
+  },
+  {
+    id: 'menu-cifras-1441',
+    que: '«Más › Informes › Cifras»: el ranking del equipo, los productos vendidos, el embudo y la actividad que antes iban plegados debajo de «Hoy». Los mismos datos y los mismos permisos que «Hoy»; la gestora llega desde el enlace «Ver cifras» de su «Hoy».',
+    motivo: 'Rediseño (CRM#1441, pasada 3): «Hoy» se queda con lo del día y lo demás pasa a su pantalla. No cambia el acceso: la pantalla usa las mismas consultas que «Hoy».',
+    // Solo menú: la página pide lo mismo que «Hoy», sin ruta nueva en el servidor.
+    soloMenu: true,
+    perfiles: Object.fromEntries(['superadmin', 'admin', 'soporte', 'gestora+admin']
+      .map((perfil) => [perfil, ['+ Más › Informes › Cifras']])),
+    rutas: { 'Más › Informes › Cifras': null },
+    aprobadoPor: 'Pendiente de Diego (CRM#1441)',
+  },
 ];
 
 /**

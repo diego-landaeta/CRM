@@ -32,7 +32,7 @@ export default function PasoAPaso({
     <div data-paso-a-paso={id}>
       <button type="button" onClick={() => setAbierto(!visible)} aria-expanded={visible}
         className="inline-flex items-center gap-1.5 text-xs text-primary hover:underline">
-        <Question size={12} weight="bold" /> {visible ? 'Ocultar los pasos' : etiqueta}
+        <Question size={16} /> {visible ? 'Ocultar los pasos' : etiqueta}
       </button>
       {visible && (
         <div className="mt-2 rounded-md border border-border bg-muted/30 p-3 text-xs space-y-2.5">
@@ -68,7 +68,7 @@ export default function PasoAPaso({
 export function EnlaceFuera({ href, children }: { href: string; children: ReactNode }) {
   return (
     <a href={href} target="_blank" rel="noopener noreferrer" className="text-primary inline-flex items-center gap-0.5 hover:underline">
-      {children} <ArrowSquareOut size={10} weight="bold" />
+      {children} <ArrowSquareOut size={10} />
     </a>
   );
 }

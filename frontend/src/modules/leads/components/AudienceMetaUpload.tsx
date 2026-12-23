@@ -15,7 +15,7 @@ export function UploadStatusCard({ upload, onReset }: { upload: MetaUpload; onRe
   const isDone = upload.status === 'completed';
 
   return (
-    <div className="bg-card border border-border rounded-lg p-4">
+    <div className="border-b border-border py-4">
       <div className="flex items-start gap-3 mb-4">
         <div className="w-9 h-9 rounded-md bg-info-soft text-info-soft-foreground flex items-center justify-center flex-shrink-0">
           <FacebookLogo size={18} weight="bold" />
@@ -81,7 +81,7 @@ export function MetaHistorySection({ history, loading }: { history: MetaUploadHi
   if (loading || !history || history.length === 0) return null;
 
   return (
-    <div className="bg-card border border-border rounded-lg overflow-hidden">
+    <div className="border-y border-border">
       <div className="px-4 py-3 border-b border-border flex items-center gap-2">
         <ClockCounterClockwise size={16} className="text-muted-foreground" />
         <h3 className="font-semibold text-sm">Historial uploads Meta</h3>
