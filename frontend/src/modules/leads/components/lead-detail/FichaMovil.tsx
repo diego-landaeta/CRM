@@ -14,6 +14,7 @@ import type { TimelineItem } from '../../hooks/useLeads';
 import { cuotaCobrada, cuotaVencida, type ResumenDeLaFicha } from '../../hooks/useResumenDeLaFicha';
 import { useContactarDesdeLaFicha } from '../../hooks/useContactarDesdeLaFicha';
 import LlamarConZadarma from '@/modules/zadarma/components/LlamarConZadarma';
+import { useZadarma } from '@/modules/zadarma/hooks/useZadarma';
 import { ActividadEnMovil, loQuePende, quePosponer, type QuePosponer } from './FichaActividad';
 import { DiplomasDeLaFicha, SeccionDuplicados } from './FichaColumnaDatos';
 import { getInitials } from './InfoField';
@@ -209,6 +210,7 @@ export default function FichaMovil({
   const { can } = usePermission();
   const linksEncendidos = useLinksPagoEncendidos();
   const contactar = useContactarDesdeLaFicha(lead, { onLlamada, onWhatsapp });
+  const zadarma = useZadarma(lead.project_id);
   const [cobrar, setCobrar] = useState(false);
 
   const venta = resumen.ventas[0];
@@ -225,6 +227,11 @@ export default function FichaMovil({
     contactar.puedeLlamar && (
       <Redondo key="llamar" icono={<Phone size={16} aria-hidden="true" />} texto="Llamar" onClick={contactar.llamar} disabled={contactar.llamando}
         title="Llamar desde el móvil y apuntarlo" />
+    ),
+    // Por la centralita (#137): solo si el campus tiene Zadarma, para no dejar una
+    // columna vacía entre los botones.
+    contactar.puedeLlamar && zadarma && (
+      <LlamarConZadarma key="zadarma" leadId={lead.id} projectId={lead.project_id} nombre={lead.nombre} variante="redondo" />
     ),
     contactar.puedeWhatsapp && (
       <Redondo key="whatsapp" icono={<ChatCircle size={16} aria-hidden="true" />} texto="WhatsApp" onClick={contactar.abrirWhatsapp} disabled={contactar.abriendoWa}
@@ -265,8 +272,6 @@ export default function FichaMovil({
         <div className="grid gap-2 border-b border-border px-4 py-3" style={{ gridTemplateColumns: `repeat(${Math.max(botones.length, 1)}, minmax(0, 1fr))` }}>
           {botones}
         </div>
-        {/* Por la centralita (#137): solo si el campus tiene Zadarma (si no, no se pinta nada). */}
-        {lead.telefono && <div className="flex justify-end border-b border-border px-4 py-2 empty:hidden"><LlamarConZadarma leadId={lead.id} projectId={lead.project_id} nombre={lead.nombre} /></div>}
       </div>
 
       {/* Pasada 2: las pestañas de la ficha son pestañas (subrayadas), no chips de filtro. */}
