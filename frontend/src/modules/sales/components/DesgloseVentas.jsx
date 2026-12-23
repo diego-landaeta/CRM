@@ -131,7 +131,7 @@ export default function DesgloseVentas({ projectId, issuerId = null, from, to, r
     () => (data?.porCobro || []).map((d) => ({ ...d, n: d.cobros })), [data]);
 
   return (
-    <div className="bg-card border border-border rounded-lg p-4">
+    <div className="border-b border-border bg-card px-4 py-4 lg:px-6">
       <div className="flex items-center justify-between gap-2 mb-3 flex-wrap">
         <h3 className="text-sm font-semibold flex items-center gap-2">
           <ChartPieSlice size={16} weight="duotone" className="text-primary" />

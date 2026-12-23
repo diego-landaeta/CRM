@@ -273,11 +273,12 @@ export default function UsersPanel() {
   }
 
   return (
-    <div className="space-y-5">
-      <div className="flex items-center justify-between gap-4">
+    <div className="space-y-3.5">
+      {/* La misma cabecera que los demás bloques de Configuración. */}
+      <div className="flex items-start justify-between gap-4">
         <div className="min-w-0">
-          <h2 className="text-seccion">Gestión de usuarios</h2>
-          <p className="text-normal text-muted-foreground mt-0.5">Quién entra al CRM, con qué rol y en qué proyectos</p>
+          <h2 className="text-[15px] font-semibold leading-tight">Gestión de usuarios</h2>
+          <p className="mt-0.5 text-[13px] text-muted-foreground">Quién entra al CRM, con qué rol y en qué proyectos</p>
         </div>
         <div className="flex flex-wrap items-center justify-end gap-2">
           {/* Probar los correos bloqueados en Brevo (CRM#856): solo al pulsarlo. */}

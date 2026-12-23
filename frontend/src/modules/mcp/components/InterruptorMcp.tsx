@@ -38,6 +38,7 @@ export default function InterruptorMcp({ estado, puedeApagar, onCambio }: {
 
   if (!estado.apagado && !puedeApagar) return null;
 
+  // Rediseño #1441: una franja de borde a borde; en rojo suave si está apagado.
   return (
     <div className={`rounded-lg p-4 flex flex-wrap items-center gap-3 border ${estado.apagado
       ? 'border-destructive/30 !bg-destructive-soft'
@@ -49,7 +50,7 @@ export default function InterruptorMcp({ estado, puedeApagar, onCambio }: {
         <p className="font-semibold text-sm">
           {estado.apagado ? 'El MCP está apagado: Claude no puede consultar el CRM' : 'Interruptor de emergencia · el MCP está encendido'}
         </p>
-        <p className="text-xs text-muted-foreground">
+        <p className="text-[12.5px] text-muted-foreground">
           {estado.porEnv
             ? 'Apagado desde el servidor (MCP_DISABLED en el .env): el botón de aquí no puede encenderlo. Hay que quitarlo del .env y reiniciar.'
             : estado.apagado
@@ -61,7 +62,7 @@ export default function InterruptorMcp({ estado, puedeApagar, onCambio }: {
           sin más y no se sabía por qué; ahora sale bloqueado y lo dice. */}
       {puedeApagar && estado.porEnv && (
         <button type="button" disabled title="Para encenderlo hay que quitar MCP_DISABLED del .env del servidor y reiniciar"
-          className="inline-flex items-center gap-1.5 h-9 px-3 rounded-md text-sm font-semibold border border-border bg-muted text-muted-foreground cursor-not-allowed">
+          className="inline-flex items-center gap-1.5 border border-border bg-muted text-muted-foreground cursor-not-allowed justify-center h-8 px-3 rounded-[7px] text-[13px] font-medium">
           <Power size={14} weight="bold" /> Apagado desde el servidor
         </button>
       )}

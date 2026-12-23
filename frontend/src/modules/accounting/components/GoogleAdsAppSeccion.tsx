@@ -39,7 +39,7 @@ const mensajeDe = (e: unknown) => {
 export const idDeClienteValido = (v: string) => /^[0-9]+-[a-z0-9]+\.apps\.googleusercontent\.com$/i.test(v.trim());
 
 function DeDonde({ o }: { o: Origen }) {
-  const base = 'text-[10px] px-1.5 py-0.5 rounded-full font-semibold whitespace-nowrap';
+  const base = 'text-[10px] px-1.5 py-0.5 rounded-full font-medium whitespace-nowrap';
   if (o === 'pantalla') return <span className={`${base} bg-primary/10 text-primary`}>del CRM</span>;
   if (o === 'servidor') return <span className={`${base} bg-muted text-muted-foreground`}>del servidor</span>;
   return <span className={`${base} bg-destructive-soft text-destructive-soft-foreground`}>falta</span>;

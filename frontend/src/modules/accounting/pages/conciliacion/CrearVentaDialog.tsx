@@ -101,7 +101,7 @@ export default function CrearVentaDialog({ cargo, onClose, onHecho }: Props) {
   return (
     <Portal>
       <div className="fixed inset-0 !m-0 z-[80] flex items-end sm:items-center justify-center sm:p-4">
-        <div className="fixed inset-0 !m-0 bg-black/60 backdrop-blur-sm" onClick={() => !enviando && onClose()} />
+        <div className="fixed inset-0 !m-0 bg-black/40" onClick={() => !enviando && onClose()} />
         <div ref={ref} role="dialog" aria-modal="true" aria-labelledby={tituloId}
           className="relative bg-card sm:rounded-lg border border-border w-full max-w-lg max-h-[92vh] flex flex-col">
           <div className="px-5 pt-5 pb-3 flex items-start gap-3">

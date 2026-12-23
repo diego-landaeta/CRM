@@ -85,7 +85,7 @@ export default function CertifexConsultasPage({ embebida = false }: { embebida?:
             >
               {rotulo}
               {clave === 'nueva' && nuevas > 0 && (
-                <span className="rounded-full bg-background/80 px-1.5 text-[10px] font-semibold text-foreground">{nuevas}</span>
+                <span className="rounded-full bg-background/80 px-1.5 text-[10px] font-medium text-foreground">{nuevas}</span>
               )}
             </button>
           ))}

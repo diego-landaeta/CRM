@@ -263,7 +263,7 @@ function WebhookEditor({ token, onSave, onClose }: EditorProps) {
 
           {/* El aviso sin datos (#714): la solicitud se queda en el CRM y el correo solo avisa. */}
           <div className="space-y-1">
-            <label htmlFor="webhook-aviso-emails" className="text-[11px] font-bold uppercase text-muted-foreground">Avisar por correo a</label>
+            <label htmlFor="webhook-aviso-emails" className="text-[11px] font-medium text-muted-foreground">Avisar por correo a</label>
             <input id="webhook-aviso-emails" value={avisos} onChange={e => setAvisos(e.target.value)} placeholder="admisiones@tucampus.com, otra@tucampus.com" className="w-full h-9 px-3 rounded-lg border border-border bg-muted/30 focus:outline-none focus:ring-2 focus:ring-primary/40" />
             <p className="text-xs text-muted-foreground">
               El aviso dice solo que ha llegado una solicitud, el curso y su número, con un botón a la ficha. <strong>Sin nombre, sin DNI y sin adjuntos</strong>: los datos y los documentos se quedan en el CRM. Separa los correos con comas; vacío, no avisa a nadie.
@@ -272,7 +272,7 @@ function WebhookEditor({ token, onSave, onClose }: EditorProps) {
 
           {url && (
             <div className="p-3 rounded-xl bg-muted/30 border border-border space-y-2">
-              <p className="text-[11px] font-bold uppercase text-muted-foreground">URL del webhook</p>
+              <p className="text-[11px] font-medium text-muted-foreground">URL del webhook</p>
               <div className="flex gap-2">
                 <code className="flex-1 p-2 bg-card rounded text-[11px] overflow-x-auto break-all">{url}</code>
                 <button
@@ -310,13 +310,13 @@ function WebhookEditor({ token, onSave, onClose }: EditorProps) {
 
           {samplePayload && (
             <div>
-              <p className="text-[11px] font-bold uppercase text-muted-foreground mb-2">Payload capturado · Click en un campo para mapearlo</p>
+              <p className="text-[11px] font-medium text-muted-foreground mb-2">Payload capturado · Click en un campo para mapearlo</p>
               <div className="grid grid-cols-2 gap-3">
                 <div className="border border-border rounded-xl p-3 bg-muted/10 max-h-64 overflow-y-auto">
                   <PayloadTree obj={samplePayload} path="" onSelect={(path) => setMapPath(path)} mapping={mapping} />
                 </div>
                 <div className="border border-border rounded-xl p-3 space-y-2">
-                  <p className="text-[11px] font-bold uppercase text-muted-foreground">Mapping CRM</p>
+                  <p className="text-[11px] font-medium text-muted-foreground">Mapping CRM</p>
                   {MATRICULA_TARGETS.map(t => (
                     <div key={t.key} className="flex items-center gap-2 text-xs">
                       <span className="w-32 font-bold">{t.label}</span>
@@ -339,7 +339,7 @@ function WebhookEditor({ token, onSave, onClose }: EditorProps) {
 
           {!samplePayload && (
             <div>
-              <p className="text-[11px] font-bold uppercase text-muted-foreground mb-1">Mapping manual (opcional)</p>
+              <p className="text-[11px] font-medium text-muted-foreground mb-1">Mapping manual (opcional)</p>
               <p className="text-xs text-muted-foreground mb-2">Si no quieres usar la captura, escribe el JSON directamente.</p>
               <textarea defaultValue={JSON.stringify(mapping, null, 2)} onBlur={e => { try { setMapping(JSON.parse(e.target.value || '{}')); } catch {} }} rows={5} className="w-full px-3 py-2 rounded-lg border border-border bg-muted/30 text-xs font-mono focus:outline-none focus:ring-2 focus:ring-primary/40" />
             </div>

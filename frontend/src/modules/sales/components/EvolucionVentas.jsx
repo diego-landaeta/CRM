@@ -148,11 +148,11 @@ export default function EvolucionVentas({ projectId = null, issuerId = null, fro
   const tinta = oscuro ? '#9a9a9a' : '#6b6b6b';
 
   if (cargando) {
-    return <div className="bg-card border border-border rounded-lg p-6 h-[420px] animate-pulse" />;
+    return <div className="h-[420px] animate-pulse border-b border-border bg-muted/40" />;
   }
   if (error) {
     return (
-      <div className="bg-card border border-border rounded-lg p-6 text-sm text-destructive">
+      <div className="border-b border-border bg-card px-4 py-4 text-[13px] text-destructive lg:px-6">
         {error}
       </div>
     );
@@ -165,10 +165,10 @@ export default function EvolucionVentas({ projectId = null, issuerId = null, fro
   const sinNada = !t.ventas && !t.vendido && !t.leads;
 
   return (
-    <div className="bg-card border border-border rounded-lg p-4 sm:p-5">
+    <div className="border-b border-border bg-card px-4 py-4 lg:px-6">
       <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-3 mb-4">
         <div>
-          <h3 className="text-base font-bold">Evolución</h3>
+          <h3 className="text-sm font-semibold">Evolución</h3>
           <p className="text-xs text-muted-foreground mt-0.5">
             {datos.granularidad === 'mes' ? 'Por meses' : 'Por días'} · comparado con{' '}
             {datos.rangoAnterior?.from} → {datos.rangoAnterior?.to}

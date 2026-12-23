@@ -170,7 +170,7 @@ export default function ColumnsTab({ project, onSaved }) {
 
       {extraOptions.length > 0 && (
         <div>
-          <p className="text-secundario font-bold uppercase text-muted-foreground mb-2">Añadir columna</p>
+          <p className="text-secundario font-medium text-muted-foreground mb-2">Añadir columna</p>
           <div className="flex flex-wrap gap-2">
             {extraOptions.map(c => (
               <button

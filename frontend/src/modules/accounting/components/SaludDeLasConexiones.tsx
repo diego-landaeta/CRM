@@ -81,7 +81,7 @@ function Celda({ c, clave, prestado = null }: { c: Casilla | undefined; clave: s
   // Con el Stripe de otro campus (24/11), «sin configurar» no es verdad: está conectado.
   if (prestado && (clave === 'stripe' || clave === 'stripe_links') && (!c || c.estado === 'sin_configurar')) {
     return (
-      <span data-testid="stripe-prestado" className="inline-flex items-center gap-1 text-[10px] font-bold px-2 py-1 rounded-full whitespace-nowrap bg-success-soft text-success-soft-foreground">
+      <span data-testid="stripe-prestado" className="inline-flex items-center gap-1 text-[10px] font-medium px-2 py-1 rounded-full whitespace-nowrap bg-success-soft text-success-soft-foreground">
         <CheckCircle size={10} weight="fill" /> {textoStripePrestado(prestado)}
       </span>
     );

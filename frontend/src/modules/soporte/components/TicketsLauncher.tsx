@@ -100,7 +100,7 @@ export default function TicketsLauncher() {
       >
         {open ? <X size={18} weight="bold" /> : <Ticket size={20} weight="regular" />}
         {!open && unread > 0 && (
-         <span className="absolute -top-0.5 -right-0.5 min-w-[16px] h-4 px-1 rounded-full bg-warning text-warning-foreground text-[9px] font-bold flex items-center justify-center border-2 border-card">
+         <span className="absolute -top-0.5 -right-0.5 min-w-[16px] h-4 px-1 rounded-full bg-warning text-warning-foreground text-[9px] font-medium flex items-center justify-center border-2 border-card">
           </span>
         )}
       </button>

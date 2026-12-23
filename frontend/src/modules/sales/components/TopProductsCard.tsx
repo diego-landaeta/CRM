@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import client from '@/shared/api/client';
 import { nombreDelRango } from '@/shared/lib/rangosDeFecha';
+import { cn } from '@/shared/lib/utils';
 
 import { formatCurrency } from '@/shared/lib/format';
 interface Row {

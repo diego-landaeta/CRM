@@ -131,7 +131,7 @@ export default function ClientsFiltersBar(props: Props) {
           <Funnel size={14} weight={activePills.length > 0 ? 'fill' : 'bold'} />
           Filtros
           {activePills.length > 0 && (
-            <span className="ml-1 px-1.5 py-0.5 rounded-full bg-primary text-primary-foreground text-[10px] font-bold leading-none">
+            <span className="ml-1 px-1.5 py-0.5 rounded-full bg-primary text-primary-foreground text-[10px] font-medium leading-none">
               {activePills.length}
             </span>
           )}

@@ -89,11 +89,11 @@ function Pastillas<T extends string>({ valor, opciones, onChange, cuenta }: {
 
 function Etiqueta({ fila }: { fila: Fila }) {
   if (fila.devuelto > 0) {
-    return <span className="inline-flex items-center rounded-full bg-destructive-soft px-2 py-0.5 text-[11px] font-semibold text-destructive-soft-foreground">Devuelto</span>;
+    return <span className="inline-flex items-center rounded-full bg-destructive-soft px-2 py-0.5 text-[11px] font-medium text-destructive-soft-foreground">Devuelto</span>;
   }
   return fila.renovacion
-    ? <span className="inline-flex items-center rounded-full bg-info-soft px-2 py-0.5 text-[11px] font-semibold text-info-soft-foreground">Renovación</span>
-    : <span className="inline-flex items-center rounded-full bg-success-soft px-2 py-0.5 text-[11px] font-semibold text-success-soft-foreground">Alta</span>;
+    ? <span className="inline-flex items-center rounded-full bg-info-soft px-2 py-0.5 text-[11px] font-medium text-info-soft-foreground">Renovación</span>
+    : <span className="inline-flex items-center rounded-full bg-success-soft px-2 py-0.5 text-[11px] font-medium text-success-soft-foreground">Alta</span>;
 }
 
 export default function CobrosDeIA({ projectId, nombre }: { projectId: number; nombre?: string }) {

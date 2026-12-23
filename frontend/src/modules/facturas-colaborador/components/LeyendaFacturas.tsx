@@ -35,7 +35,7 @@ export const EXPLICA_ESTADO: Record<EstadoFactura, string> = {
   caducado: 'El enlace caducó sin que la subiera. Reenvía el enlace.',
 };
 
-const pildora = 'rounded-full px-2 py-0.5 text-xs font-semibold whitespace-nowrap';
+const pildora = 'rounded-full px-2 py-0.5 text-xs font-medium whitespace-nowrap';
 
 /** Las otras marcas que salen en la fila, además del estado. */
 const OTRAS = [
@@ -52,7 +52,7 @@ export default function LeyendaFacturas({ conEnlace = false }: {
   conEnlace?: boolean;
 }) {
   return (
-    <details open className="rounded-lg border border-border bg-card px-4 py-3 text-sm" data-testid="leyenda-facturas" data-recorrido="facturas-colab-leyenda">
+    <details open className="border-b border-border bg-card px-4 py-3 text-sm lg:px-6" data-testid="leyenda-facturas" data-recorrido="facturas-colab-leyenda">
       <summary className="cursor-pointer select-none font-semibold">Qué significa cada cosa</summary>
       <div className="mt-3 grid gap-4 md:grid-cols-2">
         <section className="min-w-0 space-y-2">

@@ -109,7 +109,7 @@ export default function MatriculasFiltros({ filtros, onCambio, cursos, campus }:
           <Funnel size={14} weight={pildoras.length > 0 ? 'fill' : 'bold'} />
           Filtros
           {pildoras.length > 0 && (
-            <span className="ml-1 px-1.5 py-0.5 rounded-full bg-primary text-primary-foreground text-[10px] font-bold leading-none">
+            <span className="ml-1 px-1.5 py-0.5 rounded-full bg-primary text-primary-foreground text-[10px] font-medium leading-none">
               {pildoras.length}
             </span>
           )}

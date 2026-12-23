@@ -37,7 +37,7 @@ export default function EtiquetaDelPdf({ f }: { f: Fila }) {
     return (
       <div className="mt-0.5">
         <span title={detalle}
-          className="rounded-full px-2 py-0.5 text-xs font-semibold whitespace-nowrap bg-warning-soft text-warning-soft-foreground">
+          className="rounded-full px-2 py-0.5 text-xs font-medium whitespace-nowrap bg-warning-soft text-warning-soft-foreground">
           No cuadra
         </span>
       </div>
@@ -50,7 +50,7 @@ export default function EtiquetaDelPdf({ f }: { f: Fila }) {
   return (
     <div className="mt-0.5">
       <span title={detalle}
-        className="rounded-full px-2 py-0.5 text-xs font-semibold whitespace-nowrap bg-muted text-muted-foreground">
+        className="rounded-full px-2 py-0.5 text-xs font-medium whitespace-nowrap bg-muted text-muted-foreground">
         {foto ? 'Foto sin leer' : 'PDF sin leer'}
       </span>
     </div>

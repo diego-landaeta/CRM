@@ -1065,7 +1065,7 @@ export default function ManualPage() {
         {/* ── ATAJOS ── */}
         <SectionHeader id="atajos" icon={Keyboard} label="Atajos de teclado" color="indigo"
           description="Navega el CRM sin levantar las manos del teclado" />
-        <p className="text-xs font-bold uppercase text-muted-foreground/60 mt-3 mb-1.5">Generales</p>
+        <p className="text-xs font-medium text-muted-foreground/60 mt-3 mb-1.5">Generales</p>
         <div className="rounded-xl border border-border overflow-hidden mb-3">
           {[
             { keys: ['Ctrl', 'K'], desc: 'Abre la paleta de búsqueda rápida — navega a cualquier sección o busca un prospecto, cliente o producto' },
@@ -1087,7 +1087,7 @@ export default function ManualPage() {
           ))}
         </div>
 
-        <p className="text-xs font-bold uppercase text-muted-foreground/60 mt-3 mb-1.5">Navegación rápida (pulsa G luego la tecla)</p>
+        <p className="text-xs font-medium text-muted-foreground/60 mt-3 mb-1.5">Navegación rápida (pulsa G luego la tecla)</p>
         <div className="rounded-xl border border-border overflow-hidden mb-3">
           {[
             { keys: ['G', 'D'], desc: 'Ir a Dashboard' },
@@ -1112,7 +1112,7 @@ export default function ManualPage() {
           ))}
         </div>
 
-        <p className="text-xs font-bold uppercase text-muted-foreground/60 mt-3 mb-1.5">Acciones contextuales</p>
+        <p className="text-xs font-medium text-muted-foreground/60 mt-3 mb-1.5">Acciones contextuales</p>
         <div className="rounded-xl border border-border overflow-hidden mb-3">
           {[
             { keys: ['N'], desc: 'Crear nuevo según la página actual (prospecto en /leads, producto en /products, etc.)' },

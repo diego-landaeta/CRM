@@ -41,10 +41,10 @@ function Campo({ ajuste, valor, onCambio, onQuitar }: {
       : `El de siempre. Si lo cambias aquí, manda el CRM.`;
 
   return (
-    <div className="py-3 border-t border-border/60 first:border-t-0">
+    <div className="border-t border-border/60 py-3 first:border-t-0">
       <div className="flex flex-wrap items-center gap-2">
         <label htmlFor={id} className="text-sm font-medium flex-1 min-w-[220px]">{ajuste.etiqueta}</label>
-        <span className={`text-[10px] px-1.5 py-0.5 rounded-full font-semibold ${ajuste.origen === 'pantalla'
+        <span className={`inline-flex h-[22px] items-center rounded-[6px] px-2 text-[12px] font-medium ${ajuste.origen === 'pantalla'
           ? 'bg-primary/10 text-primary' : 'bg-muted text-muted-foreground'}`}
         >{ORIGEN[ajuste.origen]}</span>
         {ajuste.tipo === 'siNo' ? (
@@ -53,20 +53,20 @@ function Campo({ ajuste, valor, onCambio, onQuitar }: {
           <input id={id} type="number" inputMode="numeric" value={String(valor)}
             min={ajuste.cero ? 0 : ajuste.min ?? undefined} max={ajuste.max ?? undefined}
             onChange={(e) => onCambio(e.target.value === '' ? '' : Number(e.target.value))}
-            className="h-8 w-28 px-2 rounded-md border border-border bg-background text-sm tabular-nums" />
+            className="h-8 rounded-[7px] bg-card px-2.5 text-[13px] w-28 border border-border tabular-nums" />
         ) : (
           <input id={id} type="text" value={String(valor)} onChange={(e) => onCambio(e.target.value)}
             placeholder={ajuste.tipo === 'franja' ? '0-6' : 'correo@empresa.com, otro@empresa.com'}
-            className="h-8 w-full sm:w-80 px-2 rounded-md border border-border bg-background text-sm" />
+            className="h-8 rounded-[7px] bg-card px-2.5 text-[13px] w-full sm:w-80 border border-border" />
         )}
         {ajuste.origen === 'pantalla' && (
           <button type="button" onClick={onQuitar} title="Quitarlo del CRM: vuelve a mandar el servidor"
-            className="inline-flex items-center gap-1 h-8 px-2 rounded-md border border-border text-xs hover:bg-muted">
+            className="inline-flex items-center gap-1 border border-border hover:bg-muted justify-center h-7 px-2.5 rounded-[7px] text-[13px] font-medium">
             <ArrowCounterClockwise size={12} /> Devolver al servidor
           </button>
         )}
       </div>
-      <p className="text-[11px] text-muted-foreground mt-1">{pie}</p>
+      <p className="text-[12px] text-muted-foreground mt-1">{pie}</p>
     </div>
   );
 }
@@ -76,9 +76,9 @@ function Grupo({ grupo, borrador, onCambio, onQuitar }: {
   onCambio: (clave: string, v: Valor) => void; onQuitar: (clave: string) => void;
 }) {
   return (
-    <section className="rounded-md border border-border p-3">
-      <h4 className="text-sm font-semibold">{grupo.titulo}</h4>
-      <p className="text-xs text-muted-foreground mt-0.5 mb-1">{grupo.ayuda}</p>
+    <section className="border-t border-border/60 px-4 pt-3 lg:px-6">
+      <h4 className="text-sm font-medium">{grupo.titulo}</h4>
+      <p className="mb-1 mt-0.5 text-[12.5px] text-muted-foreground">{grupo.ayuda}</p>
       {grupo.ajustes.map((a) => (
         <Campo key={a.clave} ajuste={a} valor={borrador[a.clave] ?? a.valor}
           onCambio={(v) => onCambio(a.clave, v)} onQuitar={() => onQuitar(a.clave)} />
@@ -138,13 +138,14 @@ export default function SeguridadMcp({ onCambio }: { onCambio?: () => void }) {
     enviar({ [clave]: null }, 'Devuelto al servidor');
   }
 
+  // Rediseño #1441: un bloque de borde a borde que se despliega; cada grupo, separado por una línea.
   return (
-    <div className="bg-card border border-border rounded-lg">
+    <div className="border-b border-border bg-card">
       <button type="button" onClick={() => setAbierta(!abierta)} aria-expanded={abierta}
         className="w-full flex items-center gap-3 text-left">
         <div className="flex-1">
-          <p className="font-semibold text-sm">Seguridad</p>
-          <p className="text-xs text-muted-foreground">
+          <p className="text-sm font-semibold">Seguridad</p>
+          <p className="text-[12.5px] text-muted-foreground">
             Código al conectar, caducidad de las URLs, alertas, máximo de filas y Moodle, para todo el CRM.
             {datos ? ` ${enElCrm ? `${enElCrm} puestos en el CRM; el resto, del servidor o de serie.` : 'Todo sale del servidor o de serie.'}` : ''}
           </p>
@@ -171,8 +172,8 @@ export default function SeguridadMcp({ onCambio }: { onCambio?: () => void }) {
             )}
           </div>
 
-          {error && <p role="alert" className="text-sm text-destructive">No se ha podido cargar la seguridad del MCP: {error}</p>}
-          {!datos && !error && <p className="text-sm text-muted-foreground">Cargando…</p>}
+          {error && <p role="alert" className="border-t border-border/60 bg-destructive-soft px-4 py-2 text-[13px] text-destructive-soft-foreground lg:px-6">No se ha podido cargar la seguridad del MCP: {error}</p>}
+          {!datos && !error && <p className="px-4 py-2 text-[13px] text-muted-foreground lg:px-6">Cargando…</p>}
 
           {datos?.grupos.map((g) => (
             <Grupo key={g.clave} grupo={g} borrador={borrador}

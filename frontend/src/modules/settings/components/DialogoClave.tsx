@@ -86,7 +86,7 @@ export default function DialogoClave({ clave, onCerrar, onGuardada }: Props) {
   return (
     <Portal>
       <div
-        className="fixed inset-0 z-[60] flex items-center justify-center p-4 bg-black/50 backdrop-blur-sm"
+        className="fixed inset-0 z-[60] flex items-center justify-center p-4 bg-black/40"
         onClick={onCerrar}
       >
         <form
@@ -103,7 +103,7 @@ export default function DialogoClave({ clave, onCerrar, onGuardada }: Props) {
 
           <div className="p-5 space-y-4">
             <label className="block">
-              <span className="text-xs font-bold uppercase text-muted-foreground">Servicio *</span>
+              <span className="text-xs font-medium text-muted-foreground">Servicio *</span>
               <select
                 value={service} onChange={(e) => setService(e.target.value)} disabled={cambio}
                 className="mt-1 w-full h-9 px-3 rounded-md border border-border bg-muted/30 text-sm
@@ -114,7 +114,7 @@ export default function DialogoClave({ clave, onCerrar, onGuardada }: Props) {
             </label>
 
             <label className="block">
-              <span className="text-xs font-bold uppercase text-muted-foreground">Proyecto</span>
+              <span className="text-xs font-medium text-muted-foreground">Proyecto</span>
               <select
                 value={projectId} onChange={(e) => setProjectId(e.target.value)} disabled={cambio}
                 className="mt-1 w-full h-9 px-3 rounded-md border border-border bg-muted/30 text-sm
@@ -128,7 +128,7 @@ export default function DialogoClave({ clave, onCerrar, onGuardada }: Props) {
             </label>
 
             <div>
-              <span className="text-xs font-bold uppercase text-muted-foreground">Entorno *</span>
+              <span className="text-xs font-medium text-muted-foreground">Entorno *</span>
               <div className="mt-1 inline-flex bg-muted rounded-lg p-0.5 gap-0.5 w-full">
                 {(['produccion', 'pruebas'] as const).map((e) => (
                   <button
@@ -146,7 +146,7 @@ export default function DialogoClave({ clave, onCerrar, onGuardada }: Props) {
             <GuiaClave servicio={service} nueva={!cambio} />
 
             <label className="block">
-              <span className="text-xs font-bold uppercase text-muted-foreground">
+              <span className="text-xs font-medium text-muted-foreground">
                 {cambio ? 'Clave nueva *' : 'Clave *'}
               </span>
               <input

@@ -2,6 +2,8 @@ import { Link } from 'react-router-dom';
 import { PlugsConnected, ChartLineUp } from '@phosphor-icons/react';
 import PageHeader from '@/shared/components/ui/PageHeader';
 import EmptyState from '@/shared/components/ui/EmptyState';
+import { Pantalla } from '@/shared/components/ui/Seccion';
+import { Button } from '@/shared/components/ui/button';
 
 /**
  * Lo que sale en las pantallas que todavía no tienen datos reales detrás:
@@ -15,8 +17,10 @@ import EmptyState from '@/shared/components/ui/EmptyState';
  */
 export default function AunNoConectadoPage({ titulo }: { titulo: string }) {
   return (
-    <div className="space-y-5 pb-8">
+    // Rediseño #1441: de borde a borde, el aviso en su bloque.
+    <Pantalla>
       <PageHeader title={titulo} />
+      <div className="border-b border-border bg-card">
       <EmptyState
         icon={PlugsConnected}
         title="Aún no conectado"
@@ -30,6 +34,7 @@ export default function AunNoConectadoPage({ titulo }: { titulo: string }) {
           </Link>
         )}
       />
-    </div>
+      </div>
+    </Pantalla>
   );
 }

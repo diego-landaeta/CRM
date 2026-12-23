@@ -1,5 +1,4 @@
-import { UserCheck, Receipt, CheckCircle, Wallet } from '@phosphor-icons/react';
-import { Cifra, FilaDeCifras } from '@/shared/components/ui/Cifra';
+import { FranjaCifras, CifraFranja } from '@/shared/components/ui/FranjaCifras';
 
 import { euros as importe } from '@/shared/lib/format';
 /**
@@ -38,35 +37,32 @@ export default function CifrasClientes({
   const pctCobrado = facturado > 0 ? Math.round((cobrado / facturado) * 100) : 0;
 
   return (
+    // Rediseño #1441: en una franja de borde a borde, sin tarjetas.
     // `data-recorrido`: el paso «Las cifras» del recorrido de Clientes (#941).
     <div data-recorrido="clientes-cifras">
-    <FilaDeCifras>
-      <Cifra
-        icon={UserCheck}
-        etiqueta="Clientes"
-        valor={totalClientes}
+    <FranjaCifras etiqueta="Las cifras de los clientes">
+      <CifraFranja
+        titulo="Clientes"
+        cifra={totalClientes}
         detalle="con los filtros puestos"
       />
-      <Cifra
-        icon={Receipt}
-        etiqueta="Facturado"
-        valor={euros(facturado)}
+      <CifraFranja
+        titulo="Facturado"
+        cifra={euros(facturado)}
         detalle="lo vendido a estos clientes"
       />
-      <Cifra
-        icon={CheckCircle}
-        etiqueta="Cobrado"
-        valor={euros(cobrado)}
+      <CifraFranja
+        titulo="Cobrado"
+        cifra={<span className="text-success">{euros(cobrado)}</span>}
         detalle={facturado > 0 ? `${pctCobrado}% de lo facturado` : 'todavía nada'}
       />
-      <Cifra
-        icon={Wallet}
-        etiqueta="Pendiente"
-        valor={euros(pendiente)}
+      <CifraFranja
+        titulo="Pendiente"
+        cifra={<span className={pendiente > 0 ? 'text-warning' : undefined}>{euros(pendiente)}</span>}
         detalle={pendiente > 0 ? `${100 - pctCobrado}% sin cobrar` : 'todo al día'}
 
       />
-    </FilaDeCifras>
+    </FranjaCifras>
     </div>
   );
 }

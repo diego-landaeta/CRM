@@ -93,9 +93,9 @@ export default function VentasPorPais({ projectId = null, issuerId = null, from 
     };
   }, [filas]);
 
-  if (cargando) return <div className="bg-card border border-border rounded-lg p-6 h-[360px] animate-pulse" />;
+  if (cargando) return <div className="h-[360px] animate-pulse border-b border-border bg-muted/40" />;
   if (error) {
-    return <div className="bg-card border border-border rounded-lg p-6 text-sm text-destructive">{error}</div>;
+    return <div className="border-b border-border bg-card px-4 py-4 text-[13px] text-destructive lg:px-6">{error}</div>;
   }
   if (!conPais.length && !sinTelefono) return null;
 
@@ -106,12 +106,12 @@ export default function VentasPorPais({ projectId = null, issuerId = null, from 
   const tinta = oscuro ? '#9a9a9a' : '#6b6b6b';
 
   return (
-    <div className="bg-card border border-border rounded-lg p-4 sm:p-5">
+    <div className="border-b border-border bg-card px-4 py-4 lg:px-6">
       <div className="flex items-center justify-between gap-3 mb-4">
         <div className="flex items-center gap-2">
           <GlobeHemisphereWest size={18} weight="duotone" className="text-muted-foreground" />
           <div>
-            <h3 className="text-base font-bold">De dónde compran</h3>
+            <h3 className="text-sm font-semibold">De dónde compran</h3>
             <p className="text-xs text-muted-foreground mt-0.5">
               País deducido del prefijo del teléfono · {conPais.length} países
             </p>

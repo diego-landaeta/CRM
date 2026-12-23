@@ -6,6 +6,9 @@ import {
 } from '@phosphor-icons/react';
 import { toast } from '@/shared/hooks/useToast';
 import PageHeader from '@/shared/components/ui/PageHeader';
+import { Pantalla } from '@/shared/components/ui/Seccion';
+import FilaFiltros from '@/shared/components/ui/FilaFiltros';
+import Iniciales from '@/shared/components/ui/Iniciales';
 import EmptyState from '@/shared/components/ui/EmptyState';
 import { Button } from '@/shared/components/ui/button';
 import RangoRapido from '@/shared/components/ui/RangoRapido';
@@ -288,7 +291,7 @@ export default function CorreosPage() {
   return (
     // El margen de scroll de lo que señala el recorrido (#941): la barra fija de
     // arriba no le tapa el principio.
-    <div className="space-y-4 [&_[data-recorrido]]:scroll-mt-40 max-sm:[&_[data-recorrido]]:scroll-mt-64">
+    <Pantalla className="max-sm:[&_[data-recorrido]]:scroll-mt-64">
       <PageHeader
         title="Correos"
         subtitle="Lo que manda el CRM y lo que llega al buzón, con su texto"
@@ -296,25 +299,23 @@ export default function CorreosPage() {
       />
 
       {/* Filtros */}
-      <div className="flex flex-wrap items-center gap-2">
-        <div data-recorrido="correos-pestanas" className="flex flex-wrap items-center gap-1">
+      <div data-recorrido="correos-pestanas" className="flex gap-0.5 overflow-x-auto border-b border-border bg-card px-1.5 sin-barra lg:px-3.5">
           {PESTANAS.map(({ clave, rotulo, icono: Icono }) => (
             <button
               key={clave}
               type="button"
               aria-pressed={pestana === clave}
               onClick={() => setPestana(clave)}
-              className={`h-8 px-3 rounded-md border text-xs font-medium inline-flex items-center gap-1.5 transition-colors ${
-                pestana === clave
-                  ? 'border-primary bg-primary text-primary-foreground'
-                  : 'border-border bg-card text-muted-foreground hover:bg-muted/60'
+              className={`-mb-px inline-flex items-center gap-1.5 whitespace-nowrap border-b-2 px-2.5 py-3 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring ${
+                pestana === clave ? 'border-foreground text-foreground' : 'border-transparent text-muted-foreground hover:text-foreground'
               }`}
             >
-              <Icono size={13} weight="bold" /> {rotulo}
+              <Icono size={15} /> {rotulo}
             </button>
           ))}
-        </div>
+      </div>
 
+      <FilaFiltros etiqueta="Filtros de correos">
         <div data-recorrido="correos-buscar" className="flex items-center gap-2 h-8 px-2.5 rounded-md border border-border bg-card min-w-[15rem]">
           <MagnifyingGlass size={13} className="text-muted-foreground shrink-0" />
           <input
@@ -348,7 +349,7 @@ export default function CorreosPage() {
           </select>
         )}
 
-        <div data-recorrido="correos-buzon" className="ml-auto flex flex-wrap items-center gap-2">
+        <div data-recorrido="correos-buzon" className="flex items-center gap-2 sm:ml-auto">
           {puedeConectar && (
             <Button variant="outline" size="sm" onClick={() => setGestionando(true)}>
               <GearSix size={13} weight="bold" className="mr-1.5" />
@@ -367,15 +368,14 @@ export default function CorreosPage() {
               {trayendo ? 'Leyendo el buzón…' : 'Traer del buzón'}
             </Button>
           )}
-          <Button variant="outline" size="sm" onClick={cargar} disabled={cargando}>
-            <ArrowClockwise size={13} weight="bold" className="mr-1.5" />
-            {cargando ? 'Cargando…' : 'Actualizar'}
+          <Button variant="ghost" size="sm" className="px-2" onClick={cargar} disabled={cargando} aria-label="Actualizar" title="Actualizar">
+            <ArrowClockwise size={15} className={cargando ? 'animate-spin' : undefined} />
           </Button>
         </div>
-      </div>
+      </FilaFiltros>
 
-      <div data-recorrido="correos-lista" className="bg-card border border-border rounded-lg overflow-hidden">
-        <div className="px-4 py-2.5 border-b border-border text-sm text-muted-foreground">
+      <div data-recorrido="correos-lista" className="border-b border-border bg-card">
+        <div className="border-b border-border/60 px-4 py-2 text-xs text-tenue lg:px-6">
           {total} {total === 1 ? 'correo' : 'correos'}
         </div>
 
@@ -386,53 +386,51 @@ export default function CorreosPage() {
             description="Aquí aparece lo que el CRM manda —avisos, recordatorios, plantillas— y lo que llega al buzón."
           />
         ) : (
-          <div className="divide-y divide-border">
+          <div className="divide-y divide-border/60">
             {filas.map((c) => (
               <button
                 key={c.id}
                 type="button"
                 onClick={() => abrir(c)}
                 disabled={abriendo === c.id}
-                className="w-full text-left px-4 py-2.5 flex flex-wrap items-center gap-x-3 gap-y-1 hover:bg-muted/40 transition-colors"
+                className="flex w-full items-start gap-3 px-4 py-3 text-left transition-colors hover:bg-muted/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring lg:px-6"
               >
-                <span className={`text-xs font-semibold shrink-0 w-20 ${COLOR[c.estado] || ''}`}>
-                  {ROTULO[c.estado] || c.estado}
-                </span>
-                <span className="text-xs text-muted-foreground tabular-nums shrink-0 w-24">
-                  {cuando(c.cuando)}
-                </span>
-                {/* En lo que ENTRA el destinatario somos siempre nosotros, así
-                    que lo que hay que leer de un vistazo es QUIÉN escribe. En
-                    lo que sale, a quién. */}
-                <span className="text-sm truncate min-w-[12rem] flex-1">
-                  {/* Con el NOMBRE de la persona del CRM delante de la dirección:
-                      «admisiones@academiaia.ai» a secas no dice que es María
-                      Eugenia (Diego, 09/10). */}
-                  <span className="font-medium">
-                    {c.direccion === 'entrada'
-                      ? conNombre(c.de_quien, c.remitente || '(sin remitente)')
-                      : conNombre(c.para_quien, c.destinatarios)}
+                <Iniciales nombre={c.direccion === 'entrada' ? (c.de_quien || c.remitente) : (c.para_quien || c.destinatarios)} neutro />
+                {/* Como una bandeja: la persona y su asunto; la hora, a la derecha. En lo que
+                    ENTRA se lee quién escribe; en lo que sale, a quién. Con el NOMBRE de la
+                    persona del CRM delante de la dirección (Diego, 09/10). */}
+                <span className="min-w-0 flex-1">
+                  <span className="flex items-baseline justify-between gap-3">
+                    <span className="truncate text-sm font-medium">
+                      {c.direccion === 'entrada'
+                        ? conNombre(c.de_quien, c.remitente || '(sin remitente)')
+                        : conNombre(c.para_quien, c.destinatarios)}
+                    </span>
+                    <span className="flex-none text-xs tabular-nums text-tenue">{cuando(c.cuando)}</span>
                   </span>
-                  <span className="text-muted-foreground"> · {c.asunto}</span>
-                </span>
+                  <span className="block truncate text-[13px] text-muted-foreground">{c.asunto}</span>
+                  <span className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1">
+                    <span className={`flex-none text-xs font-medium ${COLOR[c.estado] || ''}`}>{ROTULO[c.estado] || c.estado}</span>
                 {/* El buzón por el que entró, cuando hay varios (#1032). */}
                 {c.buzon_nombre && (
-                  <span className="text-[11px] px-1.5 py-0.5 rounded bg-info-soft text-info-soft-foreground font-semibold shrink-0"
+                  <span className="text-xs px-1.5 py-0.5 rounded bg-muted text-muted-foreground shrink-0"
                     title={c.buzon_direccion || undefined}>
                     {c.buzon_nombre}
                   </span>
                 )}
                 {c.campus && (
-                  <span className="text-[11px] font-semibold text-muted-foreground shrink-0">{c.campus}</span>
+                  <span className="text-xs text-tenue shrink-0">{c.campus}</span>
                 )}
                 {c.intentos > 1 && (
-                  <span className="text-[11px] text-muted-foreground shrink-0">{c.intentos} intentos</span>
+                  <span className="text-xs text-muted-foreground shrink-0">{c.intentos} intentos</span>
                 )}
                 {!c.tiene_cuerpo && (
-                  <span className="text-[11px] text-muted-foreground italic shrink-0" title="Anterior a que se guardara el texto">
+                  <span className="text-xs text-muted-foreground italic shrink-0" title="Anterior a que se guardara el texto">
                     sin texto
                   </span>
                 )}
+                  </span>
+                </span>
               </button>
             ))}
           </div>
@@ -460,7 +458,7 @@ export default function CorreosPage() {
             className="bg-card border border-border rounded-lg shadow-2xl w-full max-w-2xl max-h-[85vh] overflow-y-auto">
             <div className="flex items-start justify-between gap-3 p-4 border-b border-border">
               <div className="min-w-0">
-                <h2 className="font-bold truncate">{abierto.asunto}</h2>
+                <h2 className="text-[15px] font-semibold truncate">{abierto.asunto}</h2>
                 <p className="text-xs text-muted-foreground truncate">
                   {abierto.remitente ? `${conNombre(abierto.de_quien, abierto.remitente)} → ` : ''}
                   {conNombre(abierto.para_quien, abierto.destinatarios)}
@@ -501,6 +499,6 @@ export default function CorreosPage() {
           </div>
         </div>
       )}
-    </div>
+    </Pantalla>
   );
 }

@@ -29,16 +29,18 @@ export default function ExternalPanelPage() {
 
   if (!panel) {
     return (
-      <div className="p-8">
+      <Pantalla>
+        <div className="border-b border-border bg-card">
         <EmptyState
           icon={Warning}
           title="Panel no encontrado"
           description="Este panel ya no existe en el proyecto activo, o no tiene permiso. Verifica la configuración en Ajustes → Paneles externos."
           action={
-            <Link to="/" className="text-sm font-semibold text-primary hover:underline">Volver al inicio</Link>
+            <Link to="/" className="text-[13px] font-medium text-primary hover:underline">Volver al inicio</Link>
           }
         />
-      </div>
+        </div>
+      </Pantalla>
     );
   }
 
@@ -46,12 +48,13 @@ export default function ExternalPanelPage() {
   // en otra pestaña. Pero por si alguien entra por URL, ofrecemos el botón.
   if (panel.open_in === 'tab') {
     return (
-      <div className="p-8 max-w-md mx-auto text-center space-y-4">
-        <div className="w-14 h-14 mx-auto rounded-full bg-primary/10 text-primary flex items-center justify-center">
-          <Globe size={26} weight="regular" />
+      <Pantalla>
+      <div className="space-y-3 border-b border-border bg-card px-4 py-10 text-center lg:px-6">
+        <div className="mx-auto flex h-10 w-10 items-center justify-center rounded-full bg-primary/10 text-primary">
+          <Globe size={20} weight="regular" aria-hidden="true" />
         </div>
-        <h2 className="text-lg font-semibold">{panel.label}</h2>
-        <p className="text-sm text-muted-foreground">
+        <h2 className="text-[15px] font-semibold">{panel.label}</h2>
+        <p className="mx-auto max-w-md text-[13px] text-muted-foreground">
           Este panel está configurado para abrirse en una pestaña nueva.
         </p>
         <a
@@ -63,16 +66,18 @@ export default function ExternalPanelPage() {
           <ArrowSquareOut size={14} weight="bold" /> Abrir {panel.label}
         </a>
       </div>
+      </Pantalla>
     );
   }
 
   return (
-    <div className="flex flex-col h-[calc(100vh-4rem)]">
-      <header className="flex items-center justify-between gap-3 px-4 sm:px-6 py-2 border-b border-border bg-card flex-shrink-0">
+    // Rediseño #1441: de borde a borde; la barra del panel de 52 px y el marco debajo.
+    <Pantalla className="flex h-[calc(100vh-4rem)] flex-col pb-0">
+      <header className="flex h-[52px] flex-shrink-0 items-center justify-between gap-3 border-b border-border bg-card px-4 lg:px-6">
         <div className="flex items-center gap-2 min-w-0">
-          <Globe size={16} className="text-muted-foreground flex-shrink-0" weight="regular" />
+          <Globe size={15} className="text-muted-foreground flex-shrink-0" weight="regular" aria-hidden="true" />
           <h2 className="text-sm font-semibold truncate">{panel.label}</h2>
-          <span className="text-[11px] text-muted-foreground truncate hidden sm:inline">{panel.url}</span>
+          <span className="text-[12px] text-tenue truncate hidden sm:inline">{panel.url}</span>
         </div>
         <div className="flex items-center gap-1.5 flex-shrink-0">
           <button
@@ -80,7 +85,7 @@ export default function ExternalPanelPage() {
             onClick={() => setReloadKey((k) => k + 1)}
             aria-label="Recargar"
             title="Recargar"
-            className="h-8 w-8 inline-flex items-center justify-center rounded-md border border-border bg-card hover:bg-muted text-muted-foreground"
+            className="h-8 w-8 inline-flex items-center justify-center rounded-[7px] border border-border bg-card hover:bg-muted text-muted-foreground"
           >
             <ArrowsClockwise size={13} weight="bold" />
           </button>
@@ -90,7 +95,7 @@ export default function ExternalPanelPage() {
             rel="noopener noreferrer"
             aria-label="Abrir en pestaña nueva"
             title="Abrir en pestaña nueva"
-            className="h-8 w-8 inline-flex items-center justify-center rounded-md border border-border bg-card hover:bg-muted text-muted-foreground"
+            className="h-8 w-8 inline-flex items-center justify-center rounded-[7px] border border-border bg-card hover:bg-muted text-muted-foreground"
           >
             <ArrowSquareOut size={13} weight="bold" />
           </a>
@@ -108,6 +113,7 @@ export default function ExternalPanelPage() {
         loading="lazy"
         className="flex-1 w-full bg-card"
       />
-    </div>
+    </Pantalla>
   );
-}
+}import { Pantalla } from '@/shared/components/ui/Seccion';
+

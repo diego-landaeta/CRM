@@ -18,6 +18,8 @@ import { tutoresApi, type AnuncioMeta, type FormacionSinTutor } from '../api/tut
 import DialogoBusquedaTutor from '../components/DialogoBusquedaTutor';
 import PageHeader from '@/shared/components/ui/PageHeader';
 import EmptyState from '@/shared/components/ui/EmptyState';
+import { Pantalla } from '@/shared/components/ui/Seccion';
+import { Tabla, Th, Td, Fila } from '@/shared/components/ui/Tabla';
 import { toast } from '@/shared/hooks/useToast';
 
 import { formatCurrency } from '@/shared/lib/format';
@@ -184,8 +186,9 @@ export default function FormacionesSinTutorPage() {
     alumnos: filas.reduce((s, f) => s + f.alumnos, 0),
   }), [filas]);
 
+  // Rediseño #1441: de borde a borde, sin tarjetas.
   return (
-    <div className="space-y-4">
+    <Pantalla>
       <PageHeader
         title="Formaciones sin tutor"
         subtitle={conLasViejas
@@ -196,7 +199,7 @@ export default function FormacionesSinTutorPage() {
              bien para el día a día —antes del corte no se paga nada— pero deja
              fuera formaciones que SIGUEN sin tutor. Aquí se puede mirar la
              lista entera sin cambiarle el criterio a nadie. */
-          <label className="inline-flex items-center gap-2 text-normal">
+          <label className="inline-flex cursor-pointer items-center gap-2 text-[13px] text-muted-foreground">
             <input
               type="checkbox"
               checked={conLasViejas}
@@ -210,13 +213,13 @@ export default function FormacionesSinTutorPage() {
 
       {/* El titular, antes de la lista: es la cifra que decide si esto urge. */}
       {!cargando && filas.length > 0 && (
-        <div className="bg-warning-soft border border-warning/30 rounded-lg p-3">
-          <p className="font-semibold text-warning-soft-foreground flex items-center gap-1.5 text-sm">
+        <div className="border-b border-border bg-warning-soft px-4 py-2.5 text-warning-soft-foreground lg:px-6">
+          <p className="flex items-center gap-1.5 text-[13px] font-semibold">
             <Warning size={16} weight="fill" />
             {euros(total.cobrado)} cobrados en {filas.length}{' '}
             {filas.length === 1 ? 'formación' : 'formaciones'} sin tutor
           </p>
-          <p className="text-xs text-warning-soft-foreground mt-1 leading-relaxed">
+          <p className="mt-0.5 max-w-4xl text-[12.5px] leading-relaxed">
             {total.pagos} {total.pagos === 1 ? 'cobro' : 'cobros'} de {total.alumnos}{' '}
             {total.alumnos === 1 ? 'alumno' : 'alumnos'}. Nadie cobra comisión por ellos.
             Se arregla asignándole un tutor a cada formación.
@@ -320,6 +323,83 @@ export default function FormacionesSinTutorPage() {
         )}
       </div>
 
+      {!cargando && filas.length === 0 ? (
+        <EmptyState icon={GraduationCap} title="Todas tienen tutor"
+          description="Ninguna formación con ventas se ha quedado sin tutor asignado. Cuando entre un cobro de una que no lo tenga, aparecerá aquí." />
+      ) : (
+        <Tabla>
+          <thead>
+            <tr>
+              <Th>Formación</Th>
+              <Th className="hidden md:table-cell">Proyecto</Th>
+              <Th numero>Alumnos</Th>
+              <Th numero>Cobros</Th>
+              <Th numero>Cobrado</Th>
+              <Th className="hidden lg:table-cell">Último</Th>
+              {/* Se llama META porque es como lo llama quien la pidió, pero
+                  dice más que Meta: también cuando se busca sin anuncio. */}
+              <Th>META</Th>
+              <Th><span className="sr-only">Asignar</span></Th>
+            </tr>
+          </thead>
+          <tbody>
+            {vistas.map((f) => (
+              <Fila key={f.id}>
+                <Td className="py-2">
+                  <span className="font-medium">{f.nombre}</span>
+                  {/* Las de antes del corte van marcadas: si no, se
+                      mezclarian con las de ahora y nadie sabria cual
+                      genera comision y cual no. */}
+                  {f.antes_del_corte && (
+                    <span className="ml-1.5 rounded bg-muted px-1.5 py-0.5 text-[11px] font-medium text-muted-foreground">
+                      antes del corte
+                    </span>
+                  )}
+                  {f.precio ? (
+                    <span className="block text-xs text-tenue">
+                      catálogo {euros(f.precio)}
+                    </span>
+                  ) : null}
+                </Td>
+                <Td className="hidden text-muted-foreground md:table-cell">
+                  {f.proyecto || '—'}
+                </Td>
+                <Td numero>{f.alumnos}</Td>
+                <Td numero>{f.pagos}</Td>
+                <Td numero className="font-semibold">
+                  {euros(f.cobrado)}
+                </Td>
+                <Td className="hidden text-muted-foreground lg:table-cell">
+                  {fecha(f.ultimo_cobro)}
+                </Td>
+                <Td className="py-2">
+                  {/* Toda la celda abre el diálogo: el estado y el sitio
+                      donde se cambia son la misma cosa. */}
+                  {/* Se pulsaba la celda entera, pero nada decia que fuera
+                      pulsable: parecia texto. Ahora es un boton con su
+                      borde y su lapiz, que es lo que pidio Diego. */}
+                  <button type="button" onClick={() => abrirBusqueda(f)}
+                    className="inline-flex items-center gap-1.5 rounded-[7px] border border-border px-2 py-1 transition-colors hover:border-foreground/30 hover:bg-muted"
+                    title="Decir si se busca tutor y con qué anuncio">
+                    <Meta f={f} />
+                    <PencilSimple size={12} weight="bold" className="shrink-0 text-tenue" />
+                  </button>
+                </Td>
+                <Td className="pr-5 text-right">
+                  {/* Lleva a Tutores, que es donde se asigna. La formación va
+                      en la dirección para no tener que buscarla otra vez. */}
+                  <button type="button"
+                    onClick={() => navigate(`/tutores?formacion=${f.id}`)}
+                    className="inline-flex items-center gap-1 whitespace-nowrap text-[13px] font-medium text-primary hover:underline">
+                    Asignar tutor <ArrowRight size={12} weight="bold" />
+                  </button>
+                </Td>
+              </Fila>
+            ))}
+          </tbody>
+        </Tabla>
+      )}
+
       {editando && (
         <DialogoBusquedaTutor
           formacion={editando}
@@ -330,6 +410,6 @@ export default function FormacionesSinTutorPage() {
           onCerrar={() => setEditando(null)}
         />
       )}
-    </div>
+    </Pantalla>
   );
 }

@@ -5,6 +5,7 @@ import client from '@/shared/api/client';
 import { toast } from '@/shared/hooks/useToast';
 import { useAuth } from '@/contexts/AuthContext';
 import usePermission from '@/shared/hooks/usePermission';
+import { Button } from '@/shared/components/ui/button';
 
 interface SpamReport {
   id: number;
@@ -70,29 +71,30 @@ export default function SpamReportsSection() {
   }
 
   if (loading) {
-    return <div className="text-sm text-muted-foreground p-4">Cargando reportes…</div>;
+    return <div className="border-b border-border px-4 py-3 text-sm text-muted-foreground lg:px-6">Cargando reportes…</div>;
   }
 
   return (
-    <section className="border border-warning/30 bg-warning-soft rounded-2xl p-5">
-      <div className="flex items-center gap-3 mb-3">
-        <div className="w-10 h-10 rounded-lg bg-warning-soft text-warning-soft-foreground flex items-center justify-center">
-          <Flag size={18} weight="duotone" />
+    // Rediseño #1441: una sección de borde a borde; cada reporte, una fila.
+    <section className="border-b border-border bg-card">
+      <div className="flex items-center gap-2.5 px-4 pb-2 pt-3.5 lg:px-6">
+        <div className="flex h-7 w-7 flex-shrink-0 items-center justify-center rounded-[7px] bg-warning-soft text-warning-soft-foreground">
+          <Flag size={15} weight="duotone" aria-hidden="true" />
         </div>
-        <div className="flex-1">
-          <h2 className="font-semibold text-base">Reportes de spam pendientes</h2>
-          <p className="text-xs text-muted-foreground">
+        <div className="min-w-0 flex-1">
+          <h2 className="text-sm font-semibold">Reportes de spam pendientes</h2>
+          <p className="text-[12.5px] text-muted-foreground">
             {reports.length === 0 ? 'No hay reportes pendientes de revisar' : `${reports.length} reporte${reports.length !== 1 ? 's' : ''} esperando tu decisión`}
           </p>
         </div>
       </div>
 
       {reports.length === 0 ? (
-        <p className="text-sm text-muted-foreground italic">Todo limpio. Cuando una gestora reporte un lead como spam aparecerá aquí.</p>
+        <p className="px-4 pb-4 text-[13px] text-muted-foreground italic lg:px-6">Todo limpio. Cuando una gestora reporte un lead como spam aparecerá aquí.</p>
       ) : (
-        <div className="space-y-2">
+        <div className="divide-y divide-border/60 border-t border-border/60">
           {reports.map((r) => (
-            <div key={r.id} className="bg-card border border-border rounded-lg p-3">
+            <div key={r.id} className="px-4 py-3 transition-colors hover:bg-muted/40 lg:px-6">
               <div className="flex items-start gap-3">
                 <div className="flex-1 min-w-0">
                   <div className="flex items-center gap-2 flex-wrap mb-1">
@@ -103,7 +105,7 @@ export default function SpamReportsSection() {
                       {r.lead_nombre}
                       <ArrowSquareOut size={11} weight="bold" />
                     </button>
-                    <span className="text-[10px] px-1.5 py-0.5 rounded bg-muted text-muted-foreground">{r.proyecto_nombre}</span>
+                    <span className="inline-flex h-[20px] items-center rounded-[6px] bg-muted px-1.5 text-[12px] text-muted-foreground">{r.proyecto_nombre}</span>
                   </div>
                   <p className="text-xs text-muted-foreground truncate">
                     {r.lead_email || '(sin email)'} {r.lead_telefono ? `· ${r.lead_telefono}` : ''}
@@ -116,24 +118,24 @@ export default function SpamReportsSection() {
                   )}
                 </div>
                 <div className="flex flex-col gap-1.5 flex-shrink-0">
-                  <button
+                  <Button
+                    variant="destructive" size="sm"
                     onClick={() => resolve(r.id, 'confirm')}
                     disabled={resolvingId === r.id}
                     title="Confirmar — elimina el lead como spam"
-                    className="inline-flex items-center gap-1 px-2.5 h-7 rounded-md bg-destructive text-destructive-foreground text-[11px] font-semibold hover:bg-destructive/90 disabled:opacity-50">
-                
-                    <CheckCircle size={12} weight="bold" />
+                  >
+                    <CheckCircle size={12} weight="bold" aria-hidden="true" />
                     Confirmar
-                  </button>
-                  <button
+                  </Button>
+                  <Button
+                    variant="outline" size="sm"
                     onClick={() => resolve(r.id, 'dismiss')}
                     disabled={resolvingId === r.id}
                     title="Descartar — el lead sigue activo"
-                    className="inline-flex items-center gap-1 px-2.5 h-7 rounded-md border border-border bg-card text-[11px] font-medium hover:bg-muted disabled:opacity-50"
                   >
-                    <X size={12} weight="bold" />
+                    <X size={12} weight="bold" aria-hidden="true" />
                     Descartar
-                  </button>
+                  </Button>
                 </div>
               </div>
             </div>

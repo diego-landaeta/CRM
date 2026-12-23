@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { PencilSimple, X, Check } from '@phosphor-icons/react';
 import client from '@/shared/api/client';
 import { toast } from '@/shared/hooks/useToast';
+import { cn } from '@/shared/lib/utils';
 
 import { formatCurrency } from '@/shared/lib/format';
 interface MyStats {

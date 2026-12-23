@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { BellSimple, BellSlash, Warning, FloppyDisk, CaretDown } from '@phosphor-icons/react';
 import { toast } from '@/shared/hooks/useToast';
+import { Button } from '@/shared/components/ui/button';
 import {
   leerPreferencias, guardarPreferencias, type Preferencias, type TipoDeAviso,
 } from '../api/avisos.api';
@@ -37,12 +38,12 @@ function Interruptor({
   tipo, apagado, alCambiar, deshabilitado,
 }: { tipo: TipoDeAviso; apagado: boolean; alCambiar: () => void; deshabilitado: boolean }) {
   return (
-    <li className="flex items-start gap-3 px-4 py-3">
+    <li className="flex items-start gap-3 px-4 py-3 lg:px-6">
       <div className="min-w-0 flex-1">
         {/* Sin la etiqueta «Hacer»/«Saber»: la fila ya está dentro de su
             sección, y en el móvil le quitaba el sitio al nombre. */}
-        <span className="block text-sm font-semibold text-foreground">{tipo.etiqueta}</span>
-        {tipo.descripcion && <p className="text-xs text-muted-foreground mt-0.5">{tipo.descripcion}</p>}
+        <span className="block text-sm font-medium text-foreground">{tipo.etiqueta}</span>
+        {tipo.descripcion && <p className="text-[12.5px] text-muted-foreground mt-0.5">{tipo.descripcion}</p>}
       </div>
       <button
         type="button"
@@ -51,7 +52,7 @@ function Interruptor({
         aria-label={`${apagado ? 'Encender' : 'Apagar'} ${tipo.etiqueta}`}
         disabled={deshabilitado}
         onClick={alCambiar}
-        className={`mt-0.5 inline-flex items-center gap-1.5 h-8 px-2.5 rounded-md border text-xs font-semibold flex-shrink-0 transition-colors disabled:opacity-50 disabled:cursor-not-allowed ${
+        className={`mt-0.5 inline-flex items-center gap-1.5 h-7 px-2.5 rounded-[7px] border text-[12.5px] font-medium flex-shrink-0 transition-colors disabled:opacity-50 disabled:cursor-not-allowed ${
           apagado
             ? 'border-border bg-muted text-muted-foreground'
             : 'border-primary/30 bg-primary/10 text-primary'
@@ -88,7 +89,7 @@ function Seccion({
         aria-expanded={abierta}
         aria-controls={id}
         onClick={() => setAbierta((v) => !v)}
-        className="w-full px-4 h-10 flex items-center justify-between gap-3 bg-muted/30 hover:bg-muted/50 transition-colors text-left focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary/40"
+        className="w-full px-4 h-10 flex items-center justify-between gap-3 bg-muted/30 hover:bg-muted/50 transition-colors text-left focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary/40 lg:px-6"
       >
         <span className="text-xs font-boldr text-muted-foreground">{titulo}</span>
         <span className="inline-flex items-center gap-2 text-xs text-muted-foreground">
@@ -97,7 +98,7 @@ function Seccion({
         </span>
       </button>
       {abierta && (
-        <ul id={id} role="list" aria-label={titulo} className="divide-y divide-border border-t border-border">
+        <ul id={id} role="list" aria-label={titulo} className="divide-y divide-border/60 border-t border-border/60">
           {tipos.map((t) => (
             <Interruptor
               key={t.tipo} tipo={t} apagado={apagados.includes(t.tipo)}
@@ -129,21 +130,18 @@ export default function QueAvisosQuiero() {
 
   if (!prefs && fallo) {
     return (
-      <section role="alert" className="bg-card border border-border rounded-xl p-6 flex flex-wrap items-center justify-between gap-3 text-sm text-muted-foreground">
+      <section role="alert" className="flex flex-wrap items-center justify-between gap-3 border-b border-border bg-card px-4 py-4 text-sm text-muted-foreground lg:px-6">
         <span>No se han podido cargar tus preferencias de avisos.</span>
-        <button
-          type="button" onClick={cargar}
-          className="inline-flex items-center h-9 px-3 rounded-md border border-border bg-card text-xs font-medium text-foreground hover:bg-muted"
-        >
+        <Button variant="outline" onClick={cargar}>
           Reintentar
-        </button>
+        </Button>
       </section>
     );
   }
 
   if (!prefs) {
     return (
-      <section className="bg-card border border-border rounded-xl p-6 text-sm text-muted-foreground">
+      <section className="border-b border-border bg-card px-4 py-4 text-sm text-muted-foreground lg:px-6">
         Cargando preferencias…
       </section>
     );
@@ -190,27 +188,28 @@ export default function QueAvisosQuiero() {
 
   return (
     // Sin `overflow-hidden`: con él la barra de «Guardar» no se puede quedar pegada.
-    <section className="bg-card border border-border rounded-xl">
-      <header className="flex items-center px-4 h-12 border-b border-border">
-        <h3 className="text-sm font-bold">Qué avisos quiero</h3>
+    // Rediseño #1441: una sección de borde a borde, sin tarjeta.
+    <section className="border-b border-border bg-card">
+      <header className="flex items-center px-4 pb-2 pt-3.5 lg:px-6">
+        <h3 className="text-sm font-semibold">Qué avisos quiero</h3>
       </header>
 
       {!prefs.guardable && (
         // Se dice y se deshabilita. Dejar los interruptores vivos sabiendo que
         // no se van a guardar es exactamente el fallo que tenia la version
         // anterior.
-        <p className="flex items-start gap-2 px-4 py-3 bg-warning-soft border-b border-warning/20 text-xs text-warning-soft-foreground">
-          <Warning size={14} weight="fill" className="flex-shrink-0 mt-0.5" />
+        <p className="flex items-start gap-2 border-t border-border/60 bg-warning-soft px-4 py-2 text-[13px] text-warning-soft-foreground lg:px-6">
+          <Warning size={14} weight="fill" className="flex-shrink-0 mt-0.5" aria-hidden="true" />
           <span>{prefs.aviso}</span>
         </p>
       )}
 
-      <div className="divide-y divide-border">
+      <div className="divide-y divide-border/60 border-t border-border/60">
         <Seccion id="avisos-para-hacer" titulo="Para hacer" tipos={hacer} apagados={apagados} alternar={alternar} deshabilitado={!prefs.guardable} />
         <Seccion id="avisos-para-saber" titulo="Para saber" tipos={saber} apagados={apagados} alternar={alternar} deshabilitado={!prefs.guardable} />
       </div>
 
-      <p className="px-4 py-2 border-t border-border rounded-b-xl text-[11px] text-muted-foreground">
+      <p className="border-t border-border/60 px-4 py-2 text-[12px] text-muted-foreground lg:px-6">
         Apagar un aviso no lo borra: deja de enseñarse, y al encenderlo vuelve a estar con su fecha.
       </p>
 

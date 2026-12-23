@@ -1,4 +1,5 @@
 import { avatarColorFor, getInitials } from '@/shared/lib/ui';
+import { Tabla, Th, Td, Fila } from '@/shared/components/ui/Tabla';
 import type { AreaMetric, TeamMemberMetric } from '../types';
 import { boardColor } from '../lib/taskUi';
 
@@ -8,6 +9,10 @@ interface TeamTasksMetricsProps {
   onSelectUser: (userId: number) => void;
 }
 
+// Rediseño #1441: de borde a borde, sin recuadro; el aviso de carga o de vacío,
+// una línea con el mismo margen que la tabla.
+const AVISO = 'px-4 py-6 text-[13px] text-muted-foreground lg:px-6';
+
 /**
  * «Todo el equipo» (#210, fase 4): por persona, cuantas tiene abiertas, cuantas
  * vencidas y cuantas cerro esta semana y este mes. Pulsar una fila abre su
@@ -15,10 +20,10 @@ interface TeamTasksMetricsProps {
  */
 export function TeamTasksMetrics({ metrics, loading, onSelectUser }: TeamTasksMetricsProps) {
   if (loading) {
-    return <div className="bg-card border border-border rounded-lg p-6 text-sm text-muted-foreground">Cargando el equipo…</div>;
+    return <p className={AVISO}>Cargando el equipo…</p>;
   }
   if (metrics.length === 0) {
-    return <div className="bg-card border border-border rounded-lg p-6 text-sm text-muted-foreground">Nadie del equipo tiene tablero todavía.</div>;
+    return <p className={AVISO}>Nadie del equipo tiene tablero todavía.</p>;
   }
 
   return (
@@ -80,10 +85,10 @@ interface TeamAreaMetricsProps {
 /** «Todo el equipo» por área: abiertas, vencidas y cerradas de cada área. */
 export function TeamAreaMetrics({ metrics, loading, onSelectArea }: TeamAreaMetricsProps) {
   if (loading) {
-    return <div className="bg-card border border-border rounded-lg p-6 text-sm text-muted-foreground">Cargando las áreas…</div>;
+    return <p className={AVISO}>Cargando las áreas…</p>;
   }
   if (metrics.length === 0) {
-    return <div className="bg-card border border-border rounded-lg p-6 text-sm text-muted-foreground">Todavía no hay tareas en ninguna área.</div>;
+    return <p className={AVISO}>Todavía no hay tareas en ninguna área.</p>;
   }
   return (
     <div className="bg-card border border-border rounded-lg overflow-x-auto shadow-sm">

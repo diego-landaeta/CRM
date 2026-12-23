@@ -2687,7 +2687,7 @@ export function DialogoNuevoDiploma({ campus, alCerrar, alCrear, inicial = null 
   return (
     <Portal>
       <div className="fixed inset-0 !m-0 z-[80] flex items-center justify-center sm:p-4">
-        <div className="fixed inset-0 !m-0 bg-black/60 backdrop-blur-sm" onClick={() => !creando && alCerrar()} />
+        <div className="fixed inset-0 !m-0 bg-black/40" onClick={() => !creando && alCerrar()} />
         <form
           ref={ref}
           role="dialog"
@@ -2970,7 +2970,7 @@ export function DialogoEditar({ c, alCerrar, alGuardar, alCambiarFirma, puedeSin
   return (
     <Portal>
       <div className="fixed inset-0 !m-0 z-[80] flex items-center justify-center sm:p-4">
-        <div className="fixed inset-0 !m-0 bg-black/60 backdrop-blur-sm" onClick={intentarCerrar} />
+        <div className="fixed inset-0 !m-0 bg-black/40" onClick={intentarCerrar} />
         <form
           ref={ref}
           role="dialog"
@@ -3230,7 +3230,7 @@ export function DialogoCorregir({ d, campo = 'alumno_nombre', ocupado, error, al
   return (
     <Portal>
       <div className="fixed inset-0 !m-0 z-[80] flex items-center justify-center sm:p-4">
-        <div className="fixed inset-0 !m-0 bg-black/60 backdrop-blur-sm" onClick={alCancelar} />
+        <div className="fixed inset-0 !m-0 bg-black/40" onClick={alCancelar} />
         <form
           ref={ref}
           role="dialog"

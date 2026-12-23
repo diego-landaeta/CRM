@@ -1,5 +1,8 @@
 import { useEffect, useState } from 'react';
 import { CursorClick } from '@phosphor-icons/react';
+import Chip from '@/shared/components/ui/Chip';
+import { Seccion } from '@/shared/components/ui/Seccion';
+import { Tabla, Th, Td, Fila } from '@/shared/components/ui/Tabla';
 import { widgetApi, type ResumenPulsaciones, type AmbitoPulsaciones } from '../api/widget.api';
 
 /**
@@ -45,32 +48,23 @@ export default function PulsacionesDelBoton({ ambito, titulo }: { ambito: Ambito
   }), { pulsaciones: 0, altas: 0, con_pulsacion: 0 });
 
   return (
-    <div className="bg-card border border-border rounded-md p-4 space-y-3">
-      <div className="flex items-start justify-between gap-3 flex-wrap">
-        <div>
-          <h3 className="font-semibold text-sm flex items-center gap-2"><CursorClick size={16} /> Pulsaciones del botón{titulo ? ` · ${titulo}` : ''}</h3>
-          <p className="text-xs text-muted-foreground mt-0.5">
-            Cuántos pulsan y cuántos pasan a la conversación: las altas por WhatsApp de cada gestora y cuántas tienen una pulsación suya de las 24 h anteriores.
-          </p>
-        </div>
-        <div className="flex gap-1">
-          {PERIODOS.map((p) => (
-            <button
-              key={p.clave}
-              type="button"
-              onClick={() => setPeriodo(p.clave)}
-              className={`h-7 px-2.5 rounded-md border text-xs ${periodo === p.clave ? 'border-primary bg-primary/10 font-semibold text-primary' : 'border-border hover:bg-muted'}`}
-            >
-              {p.etiqueta}
-            </button>
-          ))}
-        </div>
+    <Seccion
+      titulo={<span className="flex items-center gap-2"><CursorClick size={16} /> Pulsaciones del botón{titulo ? ` · ${titulo}` : ''}</span>}
+      detalle="Cuántos pulsan y cuántos pasan a la conversación: las altas por WhatsApp de cada gestora y cuántas tienen una pulsación suya de las 24 h anteriores."
+      sinRelleno
+    >
+      <div className="flex flex-wrap gap-1.5 border-y border-border/60 px-4 py-2.5 lg:px-6">
+        {PERIODOS.map((p) => (
+          <Chip key={p.clave} activo={periodo === p.clave} onClick={() => setPeriodo(p.clave)}>
+            {p.etiqueta}
+          </Chip>
+        ))}
       </div>
 
       {cargando ? (
-        <p className="text-xs text-muted-foreground">Cargando…</p>
+        <p className="px-4 py-3 text-[12.5px] text-muted-foreground lg:px-6">Cargando…</p>
       ) : !filas.length ? (
-        <p className="text-xs text-muted-foreground">
+        <p className="px-4 py-3 text-[12.5px] text-muted-foreground lg:px-6">
           Sin pulsaciones ni altas por WhatsApp en este periodo. Si la web tiene el código de antes, no avisa de las pulsaciones: vuelve a pegar el código de abajo.
         </p>
       ) : (
@@ -121,6 +115,6 @@ export default function PulsacionesDelBoton({ ambito, titulo }: { ambito: Ambito
           )}
         </>
       )}
-    </div>
+    </Seccion>
   );
 }

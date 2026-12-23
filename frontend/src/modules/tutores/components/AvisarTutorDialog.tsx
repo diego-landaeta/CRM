@@ -184,7 +184,7 @@ export default function AvisarTutorDialog({ tutorId, periodo, ambito, onClose, o
   return (
     <Portal>
       <div className="fixed inset-0 !m-0 z-[80] flex items-stretch sm:items-center justify-center sm:p-4">
-        <div className="fixed inset-0 !m-0 bg-black/60 backdrop-blur-sm" onClick={() => !enviando && onClose()} />
+        <div className="fixed inset-0 !m-0 bg-black/40" onClick={() => !enviando && onClose()} />
         <div ref={ref} role="dialog" aria-modal="true" aria-labelledby={tituloId}
           className="relative bg-card border border-border sm:rounded-lg shadow-2xl w-full sm:max-w-3xl h-full sm:h-auto sm:max-h-[90vh] flex flex-col">
           <div className="flex items-start justify-between gap-3 p-4 border-b border-border shrink-0">

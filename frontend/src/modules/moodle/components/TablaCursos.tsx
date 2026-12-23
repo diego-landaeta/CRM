@@ -48,9 +48,9 @@ export default function TablaCursos({ cursos, elegido, onElegir, orden, sentido,
   const cab = { orden, sentido, onOrden };
   return (
     <div className="relative overflow-x-auto">
-      <table className="w-full text-sm" data-testid="tabla-cursos">
-        <thead className="bg-muted/40">
-          <tr className="border-b border-border">
+      <table className="w-full border-collapse text-[13.5px]" data-testid="tabla-cursos">
+        <thead>
+          <tr>
             <Cabecera campo="nombre" etiqueta="Curso" {...cab} />
             <Cabecera campo="categoria" etiqueta="Categoría" soloAncha {...cab} />
             <th scope="col" className={TH}>Estado</th>
@@ -59,7 +59,7 @@ export default function TablaCursos({ cursos, elegido, onElegir, orden, sentido,
             <Cabecera campo="fin" etiqueta="Fin" soloAncha {...cab} />
           </tr>
         </thead>
-        <tbody className="divide-y divide-border">
+        <tbody className="[&>tr]:border-b [&>tr]:border-border/60">
           {cursos.map((c) => {
             const e = ESTADO_DEL_CURSO[c.estado];
             return (
@@ -72,8 +72,8 @@ export default function TablaCursos({ cursos, elegido, onElegir, orden, sentido,
                   >
                     {c.nombre.trim()}
                   </button>
-                  {c.nombre_corto && <span className="mt-0.5 block text-xs text-muted-foreground">{c.nombre_corto}</span>}
-                  {c.categoria && <span className="mt-0.5 block text-xs text-muted-foreground md:hidden">{c.categoria}</span>}
+                  {c.nombre_corto && <span className="mt-0.5 block text-[12px] text-tenue">{c.nombre_corto}</span>}
+                  {c.categoria && <span className="mt-0.5 block text-[12px] text-tenue md:hidden">{c.categoria}</span>}
                 </td>
                 <td className="hidden px-4 py-3 lg:px-6 text-muted-foreground md:table-cell">{c.categoria ?? '—'}</td>
                 <td className="px-4 py-3 lg:px-6"><div className="flex items-center"><StatusDot tono={e.tono} title={e.ayuda}>{e.etiqueta}</StatusDot></div></td>
