@@ -17,7 +17,7 @@ export default function NotFoundPage() {
         <div className="w-16 h-16 rounded-full bg-muted flex items-center justify-center mx-auto mb-5">
           <Compass size={28} weight="regular" className="text-muted-foreground" />
         </div>
-        <p className="text-secundario font-boldr text-muted-foreground mb-2">Error 404</p>
+        <p className="text-secundario font-medium text-muted-foreground mb-2">Error 404</p>
         <h1 className="text-2xl font-semibold mb-2">Página no encontrada</h1>
         <p className="text-sm text-muted-foreground mb-6 leading-relaxed">
           La ruta que buscas no existe o se ha movido. Puedes volver atrás, ir al dashboard o usar la búsqueda rápida.
@@ -41,7 +41,7 @@ export default function NotFoundPage() {
         </div>
 
         <div className="border-t border-border pt-5">
-          <p className="text-secundario font-boldr text-muted-foreground/70 mb-3">Atajos</p>
+          <p className="text-secundario font-medium text-muted-foreground/70 mb-3">Atajos</p>
           <div className="grid grid-cols-2 gap-2">
             {QUICK_LINKS.map((l) => {
               const Icon = l.icon;

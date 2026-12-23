@@ -148,14 +148,14 @@ export default function LinksDePagoPage() {
         hacerlos»): abren el asistente con el pago ya elegido.
       */}
       {puedeCrear && (
-        <div className="grid gap-2 sm:grid-cols-2" role="group" aria-label="Formas de cobrar con un link">
+        <div className="grid border-b border-border bg-card sm:grid-cols-2 sm:[&>*:nth-child(odd)]:border-r [&>*]:border-border/60" role="group" aria-label="Formas de cobrar con un link">
           <button type="button" onClick={() => setCreando('unico')} data-recorrido="links-pantalla-unico"
-            className="text-left rounded-lg border border-border bg-card p-3 hover:bg-muted">
+            className="border-b border-border/60 px-4 py-3 text-left hover:bg-muted sm:border-b-0 lg:px-6">
             <span className="block text-sm font-semibold">Pago único, con otro importe o descuento</span>
             <span className="block text-xs text-muted-foreground">Sale el precio del curso: cámbialo o descuenta en € o en %. El link cobra el total.</span>
           </button>
           <button type="button" onClick={() => setCreando('cuotas')} data-recorrido="links-pantalla-inicial"
-            className="text-left rounded-lg border border-border bg-card p-3 hover:bg-muted">
+            className="border-b border-border/60 px-4 py-3 text-left hover:bg-muted sm:border-b-0 lg:px-6">
             <span className="block text-sm font-semibold">Inicial + cuotas</span>
             <span className="block text-xs text-muted-foreground">El link cobra la inicial y Stripe cobra lo que queda en cuotas iguales, una al mes.</span>
           </button>
@@ -188,7 +188,7 @@ export default function LinksDePagoPage() {
             </p>
             {puedeCrear && !estado && (
               <button type="button" onClick={() => setCreando('unico')}
-                className="inline-flex items-center gap-1.5 h-9 px-3 rounded-md bg-primary text-primary-foreground text-sm font-semibold hover:bg-primary/90">
+                className="inline-flex items-center gap-1.5 h-8 px-3 rounded-[7px] bg-primary text-primary-foreground text-[13px] font-medium hover:bg-primary/90">
                 <Plus size={14} weight="bold" aria-hidden="true" /> Crear el primero
               </button>
             )}
@@ -257,15 +257,15 @@ export default function LinksDePagoPage() {
                     {vivo && l.url && (
                       <>
                         <button type="button" onClick={() => copiarLink(l.url!)}
-                          className="inline-flex items-center gap-1 h-8 px-2.5 rounded-md border border-border bg-card text-xs font-semibold hover:bg-muted">
+                          className="inline-flex items-center gap-1 h-8 px-3 rounded-[7px] border border-border bg-card text-[13px] font-medium hover:bg-muted">
                           <Copy size={13} weight="bold" aria-hidden="true" /> Copiar
                         </button>
                         <a href={l.url} target="_blank" rel="noopener noreferrer"
-                          className="inline-flex items-center gap-1 h-8 px-2.5 rounded-md border border-border bg-card text-xs font-semibold hover:bg-muted">
+                          className="inline-flex items-center gap-1 h-8 px-3 rounded-[7px] border border-border bg-card text-[13px] font-medium hover:bg-muted">
                           <ArrowSquareOut size={13} weight="bold" aria-hidden="true" /> Abrir
                         </a>
                         <button type="button" onClick={() => { setErrorAnular(null); setAnulando(l); }}
-                          className="inline-flex items-center gap-1 h-8 px-2.5 rounded-md border border-border bg-card text-xs font-semibold text-destructive hover:bg-destructive-soft">
+                          className="inline-flex items-center gap-1 h-8 px-3 rounded-[7px] border border-border bg-card text-[13px] font-medium text-destructive hover:bg-destructive-soft">
                           <XCircle size={13} weight="bold" aria-hidden="true" /> Anular
                         </button>
                       </>

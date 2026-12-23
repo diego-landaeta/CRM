@@ -328,7 +328,8 @@ export default function SalesAnalysisPage() {
                   <CifraFranja titulo="Importe por cobrar" cifra={fmt(resumen.cuotas.importe_pendiente)} />
                   <CifraFranja
                     titulo="Vencido"
-                    cifra={`${fmt(resumen.cuotas.importe_vencido)} · ${resumen.cuotas.vencidas} ${resumen.cuotas.vencidas === 1 ? 'cuota' : 'cuotas'}`}
+                    cifra={fmt(resumen.cuotas.importe_vencido)}
+                    detalle={`${resumen.cuotas.vencidas} ${resumen.cuotas.vencidas === 1 ? 'cuota' : 'cuotas'}`}
                     tono={resumen.cuotas.vencidas > 0 ? 'peligro' : 'neutro'}
                   />
                 </FranjaCifras>

@@ -41,12 +41,12 @@ interface Comentario {
 
 /** Un color por motivo, estable: el mismo motivo, el mismo color cada mes. */
 const COLOR: Record<string, string> = {
-  unused: 'bg-emerald-500',
-  missing_features: 'bg-blue-500',
+  unused: 'bg-success',
+  missing_features: 'bg-info',
   switched_service: 'bg-pink-500',
-  too_expensive: 'bg-orange-500',
-  too_complex: 'bg-amber-500',
-  low_quality: 'bg-rose-500',
+  too_expensive: 'bg-warning',
+  too_complex: 'bg-warning',
+  low_quality: 'bg-destructive',
   customer_service: 'bg-violet-500',
   other: 'bg-purple-500',
   sin_motivo: 'bg-muted-foreground/40',

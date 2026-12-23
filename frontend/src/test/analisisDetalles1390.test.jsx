@@ -40,7 +40,7 @@ afterEach(cleanup);
 describe('#1390 · Análisis de ventas, los detalles', () => {
   it('una cuota vencida dice «1 cuota»', async () => {
     render(<MemoryRouter><SalesAnalysisPage /></MemoryRouter>);
-    expect(await screen.findByText(/· 1 cuota$/)).toBeTruthy();
+    expect(await screen.findByText(/^1 cuota$/)).toBeTruthy();
     expect(screen.queryByText(/1 cuotas/)).toBeNull();
   });
 

@@ -453,7 +453,7 @@ export function TaskModal({
           {/* Cabecera */}
           <div className="flex items-center justify-between px-5 py-3.5 border-b border-border bg-muted/30">
             <div className="flex items-center gap-3">
-              <span className="text-xs font-boldr text-muted-foreground">
+              <span className="text-xs font-medium text-muted-foreground">
                 {editando ? `Tarea #${task?.id ?? '…'}` : 'Nueva tarea'}
               </span>
               {editando && (

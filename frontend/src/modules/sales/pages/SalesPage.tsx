@@ -327,7 +327,7 @@ export default function SalesPage() {
         </Suspense>
       )}
 
-      <div className="space-y-6 px-4 py-6 lg:px-6">
+      <div>
       {!hasActiveCtx ? (
         <div className="py-6 text-center text-sm text-muted-foreground">
           Cargando proyectos…
@@ -336,10 +336,10 @@ export default function SalesPage() {
         <>
 
           <Suspense fallback={null}>
-            <CursosVendidosCard projectId={projectIdParam} issuerId={issuerIdParam} responsableId={responsableId} paisEntrada={paisEntrada} compartidas={compartidas} from={rango.from} to={rango.to} />
+            <CursosVendidosCard className="rounded-none border-0 border-b px-4 py-4 lg:px-6" projectId={projectIdParam} issuerId={issuerIdParam} responsableId={responsableId} paisEntrada={paisEntrada} compartidas={compartidas} from={rango.from} to={rango.to} />
           </Suspense>
 
-          <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+          <div className="border-b border-border bg-card px-4 empty:hidden lg:px-6">
             {/* «Mi meta» es de quien vende. Un admin o superadmin no tiene
                 ventas propias y la tarjeta le salia siempre a cero. */}
             {!isAdmin && !esIA && (
@@ -385,7 +385,7 @@ export default function SalesPage() {
           {/* Las ventas por asesora: quien ve las del equipo (la líder, las de su equipo). */}
           {veGestoras && can('ventas.view_equipo') && !esIA && (
             <Suspense fallback={null}>
-              <GestoresStatsTable projectId={projectIdParam} issuerId={issuerIdParam} canEdit={!allProjects} periodo={mes} />
+              <GestoresStatsTable className="border-b border-border bg-card px-4 lg:px-6" projectId={projectIdParam} issuerId={issuerIdParam} canEdit={!allProjects} periodo={mes} />
             </Suspense>
           )}
 

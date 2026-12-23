@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import PageHeader from '@/shared/components/ui/PageHeader';
+import EmptyState from '@/shared/components/ui/EmptyState';
 import BarraFiltros from '@/shared/components/ui/BarraFiltros';
 import VerRecorrido from '@/shared/components/ui/VerRecorrido';
 import usePermission from '@/shared/hooks/usePermission';
@@ -16,6 +17,9 @@ import {
 } from '../lib/tickets';
 import { buttonVariants } from '@/shared/components/ui/button';
 import { FranjaCifras, CifraFranja } from '@/shared/components/ui/FranjaCifras';
+import { Pantalla } from '@/shared/components/ui/Seccion';
+import { Tabla, Th, Td, Fila } from '@/shared/components/ui/Tabla';
+import Persona from '@/shared/components/ui/Persona';
 
 /*
   Soporte (CRM#1307). Hasta el 01/12 aquí solo había «usa el icono flotante» y
@@ -108,12 +112,12 @@ export default function SoportePage() {
   }
 
   return (
-    <div className="space-y-5 pb-8 [&_[data-recorrido]]:scroll-mt-40">
+    <Pantalla>
       <PageHeader
         title="Soporte"
         subtitle="Los tickets del CRM: ábrelos, respóndelos y déjalos resueltos con su solución."
         actions={(
-          <div className="flex flex-wrap gap-2">
+          <div className="flex items-center gap-2">
             <VerRecorrido id="soporte" listo={!cargando} />
             <button
               type="button"
@@ -121,14 +125,14 @@ export default function SoportePage() {
               data-recorrido="soporte-nuevo"
               className={buttonVariants()}
             >
-              <Plus size={14} weight="bold" /> Nuevo ticket
+              <Plus size={16} /> <span className="hidden sm:inline">Nuevo ticket</span><span className="sm:hidden">Nuevo</span>
             </button>
           </div>
         )}
       />
 
       {administra && errorTiempos && (
-        <p role="alert" className="rounded-lg border border-destructive/30 bg-destructive-soft px-3 py-2 text-sm text-destructive-soft-foreground">
+        <p role="alert" className="border-b border-border bg-destructive-soft px-4 py-2.5 text-[13px] text-destructive-soft-foreground lg:px-6">
           No se pudieron cargar las cifras de soporte: {errorTiempos}. «Actualizar» lo vuelve a intentar.
         </p>
       )}
@@ -141,7 +145,7 @@ export default function SoportePage() {
         </FranjaCifras>
       )}
 
-      <div data-recorrido="soporte-filtros">
+      <div data-recorrido="soporte-filtros" className="border-b border-border bg-card px-4 py-2.5 lg:px-6">
         <BarraFiltros
           busqueda={busqueda}
           onBusqueda={setBusqueda}
@@ -168,7 +172,7 @@ export default function SoportePage() {
               aria-label="Quién lo abrió"
               value={autor}
               onChange={(e) => setAutor(e.target.value)}
-              className="h-10 rounded-md border border-border bg-card px-3 text-normal font-medium text-foreground max-w-[180px]"
+              className="h-8 max-w-44 rounded-md border border-border bg-card px-2.5 text-[13px] text-foreground"
             >
               <option value="">Lo abrió: cualquiera</option>
               {opcionesAutor.map(([id, nombre]) => <option key={id} value={id}>{nombre}</option>)}
@@ -181,28 +185,25 @@ export default function SoportePage() {
         />
       </div>
 
-      <section aria-label="Tickets" data-recorrido="soporte-lista" className="border-y border-border">
+      <section aria-label="Tickets" data-recorrido="soporte-lista">
         {!cargando && errorLista && (
-          <p role="alert" className="p-6 text-center text-sm text-destructive">
+          <p role="alert" className="px-4 py-10 text-center text-sm text-destructive lg:px-6">
             No se pudieron cargar los tickets: {errorLista}. «Actualizar» lo vuelve a intentar.
           </p>
         )}
         {!cargando && !errorLista && tickets.length === 0 && (
-          <div className="p-6 text-center text-sm text-muted-foreground">
-            {hayFiltros ? 'Ningún ticket con estos filtros.' : 'Todavía no hay tickets.'}
-          </div>
+          <EmptyState icon={Ticket} title={hayFiltros ? 'Ningún ticket con estos filtros.' : 'Todavía no hay tickets.'}
+            action={hayFiltros ? <button type="button" onClick={limpiar} className="text-[13px] font-medium text-primary hover:underline">Quitar los filtros</button> : null} />
         )}
         {tickets.length > 0 && (
-          <div className="overflow-x-auto">
-            <table className="w-full text-sm">
-              <thead className="bg-muted/40 text-[11px]r text-muted-foreground">
+          <Tabla>
+              <thead>
                 <tr>
-                  <th className="text-left font-semibold px-3 py-2">Ticket</th>
-                  <th className="text-left font-semibold px-3 py-2">Estado</th>
-                  <th className="text-left font-semibold px-3 py-2 max-md:hidden">Campus</th>
-                  <th className="text-left font-semibold px-3 py-2 max-md:hidden">Lo reporta</th>
-                  <th className="text-left font-semibold px-3 py-2 max-lg:hidden">Primera respuesta</th>
-                  <th className="text-left font-semibold px-3 py-2 max-lg:hidden">Cierre</th>
+                  <Th className="max-sm:first:pl-4">Ticket</Th>
+                  <Th>Estado</Th>
+                  <Th className="max-md:hidden">Lo reporta</Th>
+                  <Th numero className="max-lg:hidden">Primera respuesta</Th>
+                  <Th numero className="max-lg:hidden">Cierre</Th>
                 </tr>
               </thead>
               <tbody>
@@ -210,35 +211,25 @@ export default function SoportePage() {
                   <FilaTicket key={t.id} ticket={t} administra={administra} onAbrir={() => navigate(`/soporte/${t.id}`)} onCambiado={() => setVuelta((v) => v + 1)} />
                 ))}
               </tbody>
-            </table>
-          </div>
+          </Tabla>
         )}
         {tickets.length >= 200 && (
-          <p className="px-3 py-2 text-xs text-muted-foreground border-t border-border">Salen los 200 más recientes: filtra para ver los demás.</p>
+          <p className="px-4 py-2.5 text-xs text-muted-foreground lg:px-6">Salen los 200 más recientes: filtra para ver los demás.</p>
         )}
       </section>
 
-      <p className="text-xs text-muted-foreground flex items-center gap-1.5">
-        <Ticket size={12} weight="regular" className="text-primary" />
-        También puedes abrir y ver tus tickets desde el icono <strong className="text-foreground">flotante</strong> de la esquina inferior derecha, estés donde estés.
-      </p>
-
       <Link
         to="/novedades"
-        className="flex items-center gap-3 border-t border-border py-4 hover:text-primary transition-colors"
+        className="group flex items-center gap-3 border-t border-border px-4 py-3.5 transition-colors hover:bg-muted/40 lg:px-6"
       >
-        <Sparkle size={18} weight="duotone" className="text-primary flex-shrink-0" />
-        <span className="flex-1 min-w-0">
-          <span className="block font-semibold text-sm">
-            Novedades{ETIQUETA_VERSION ? ` de la ${ETIQUETA_VERSION}` : ''}
-          </span>
-          <span className="block text-xs text-muted-foreground">
-            Lo nuevo y lo arreglado en cada versión del CRM.
-          </span>
+        <Sparkle size={16} aria-hidden="true" className="flex-shrink-0 text-muted-foreground" />
+        <span className="min-w-0 flex-1 text-[13px]">
+          <span className="font-medium text-foreground">Novedades{ETIQUETA_VERSION ? ` de la ${ETIQUETA_VERSION}` : ''}</span>
+          <span className="text-muted-foreground max-sm:block sm:ml-2">Lo nuevo y lo arreglado en cada versión del CRM.</span>
         </span>
-        <ArrowRight size={14} weight="bold" className="text-muted-foreground flex-shrink-0" />
+        <ArrowRight size={16} aria-hidden="true" className="flex-shrink-0 text-muted-foreground transition-transform group-hover:translate-x-0.5" />
       </Link>
-    </div>
+    </Pantalla>
   );
 }
 
@@ -260,31 +251,38 @@ function FilaTicket({ ticket: t, administra, onAbrir, onCambiado }: {
   // Una petición de acceso la mueve su propia pantalla (con su permiso): aquí, su etiqueta.
   const conDesplegable = administra && t.kind !== 'access';
   return (
-    <tr className="border-t border-border hover:bg-muted/30 cursor-pointer" onClick={onAbrir}>
-      <td className="px-3 py-2 align-top">
-        <Link to={`/soporte/${t.id}`} onClick={(e) => e.stopPropagation()} className="font-semibold hover:underline leading-snug">
-          {t.title}
-        </Link>
-        <div className="flex items-center gap-1.5 text-[11px] text-muted-foreground mt-0.5">
-          <KindIcon size={11} weight="duotone" /> {kind.label} · <span className="font-mono">#{t.id}</span> · {fechaCorta(t.createdAt)}
+    <Fila className="cursor-pointer" onClick={onAbrir}>
+      <Td className="whitespace-normal py-2.5 max-sm:first:pl-4">
+        <div className="flex items-start gap-3">
+          <span className="mt-0.5 grid h-8 w-8 flex-shrink-0 place-items-center rounded-[7px] bg-muted text-muted-foreground max-sm:hidden">
+            <KindIcon size={16} aria-hidden="true" />
+          </span>
+          <div className="min-w-0">
+            <Link to={`/soporte/${t.id}`} onClick={(e) => e.stopPropagation()} className="font-medium leading-snug hover:underline">
+              {t.title}
+            </Link>
+            <div className="mt-0.5 text-xs text-muted-foreground">
+              {kind.label} · #{t.id} · {fechaCorta(t.createdAt)} · <span>{t.projectName || 'General'}</span>
+            </div>
+          </div>
         </div>
-      </td>
-      <td className="px-3 py-2 align-top w-40" onClick={(e) => e.stopPropagation()}>
+      </Td>
+      <Td className="w-40" onClick={(e) => e.stopPropagation()}>
         {conDesplegable
           ? <EstadoTicket ticket={t} onCambiado={onCambiado} />
-          : <span className={`text-[11px] font-bold px-1.5 py-0.5 rounded ${TONE_BG[status.tone]}`}>{status.label}</span>}
-      </td>
-      <td className="px-3 py-2 align-top max-md:hidden">{t.projectName || <span className="text-muted-foreground">General</span>}</td>
-      <td className="px-3 py-2 align-top max-md:hidden">
-        {t.autor || '—'}
-        {t.apuntadoPor && <div className="text-[11px] text-muted-foreground">lo apuntó {t.apuntadoPor}</div>}
-      </td>
-      <td className="px-3 py-2 align-top max-lg:hidden tabular-nums">
-        {respuesta == null ? <span className="text-warning-soft-foreground">Sin responder</span> : duracionCorta(respuesta)}
-      </td>
-      <td className="px-3 py-2 align-top max-lg:hidden tabular-nums">
-        {cierre == null ? <span className="text-muted-foreground">—</span> : duracionCorta(cierre)}
-      </td>
-    </tr>
+          : <span className={`inline-flex rounded-full px-2 py-px text-xs font-medium ${TONE_BG[status.tone]}`}>{status.label}</span>}
+      </Td>
+      <Td className="max-md:hidden">
+        <Persona nombre={t.autor || '—'} debajo={t.apuntadoPor ? <>lo apuntó {t.apuntadoPor}</> : undefined} />
+      </Td>
+      <Td numero className="max-lg:hidden">
+        {respuesta == null
+          ? <span className="inline-flex rounded-full bg-warning-soft px-2 py-px text-xs font-medium text-warning-soft-foreground">Sin responder</span>
+          : duracionCorta(respuesta)}
+      </Td>
+      <Td numero className="max-lg:hidden">
+        {cierre == null ? <span className="text-tenue">—</span> : duracionCorta(cierre)}
+      </Td>
+    </Fila>
   );
 }

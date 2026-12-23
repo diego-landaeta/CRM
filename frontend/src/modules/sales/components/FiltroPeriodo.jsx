@@ -55,7 +55,7 @@ export default function FiltroPeriodo({ valor, onChange, desde, hasta, onFechas 
   // en gris marcado (no en azul lleno) y las dos fechas de 28 de alto al lado.
   return (
     <div className="flex flex-wrap items-center gap-2">
-      <div role="group" aria-label="Periodo" className="inline-flex h-7 overflow-hidden rounded-md border border-border">
+      <div role="group" aria-label="Periodo" className="inline-flex h-7 max-w-full overflow-x-auto rounded-md border border-border [scrollbar-width:none]">
         {OPCIONES.map((o, i) => {
           const puesto = activo && valor === o.k;
           return (
@@ -64,7 +64,7 @@ export default function FiltroPeriodo({ valor, onChange, desde, hasta, onFechas 
               type="button"
               aria-pressed={puesto}
               onClick={() => { onFechas('', ''); onChange(o.k); }}
-              className={`px-2.5 text-[13px] transition-colors ${i ? 'border-l border-border ' : ''}${
+              className={`shrink-0 whitespace-nowrap px-2.5 text-[13px] transition-colors ${i ? 'border-l border-border ' : ''}${
                 puesto ? 'bg-muted font-medium text-foreground' : 'bg-card text-secundario hover:bg-muted'
               }`}
             >

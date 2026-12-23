@@ -1,11 +1,13 @@
 import { useEffect, useState, useCallback } from 'react';
-import { Flag, CheckCircle, X, ArrowSquareOut } from '@phosphor-icons/react';
 import { useNavigate } from 'react-router-dom';
 import client from '@/shared/api/client';
 import { toast } from '@/shared/hooks/useToast';
 import { useAuth } from '@/contexts/AuthContext';
 import usePermission from '@/shared/hooks/usePermission';
+import { Badge } from '@/shared/components/ui/badge';
 import { Button } from '@/shared/components/ui/button';
+import Persona from '@/shared/components/ui/Persona';
+import { Seccion } from '@/shared/components/ui/Seccion';
 
 interface SpamReport {
   id: number;
@@ -71,77 +73,65 @@ export default function SpamReportsSection() {
   }
 
   if (loading) {
-    return <div className="border-b border-border px-4 py-3 text-sm text-muted-foreground lg:px-6">Cargando reportes…</div>;
+    return <div className="border-b border-border px-4 py-4 text-[13px] text-muted-foreground lg:px-6">Cargando reportes…</div>;
   }
 
   return (
     // Rediseño #1441: una sección de borde a borde; cada reporte, una fila.
-    <section className="border-b border-border bg-card">
-      <div className="flex items-center gap-2.5 px-4 pb-2 pt-3.5 lg:px-6">
-        <div className="flex h-7 w-7 flex-shrink-0 items-center justify-center rounded-[7px] bg-warning-soft text-warning-soft-foreground">
-          <Flag size={15} weight="duotone" aria-hidden="true" />
-        </div>
-        <div className="min-w-0 flex-1">
-          <h2 className="text-sm font-semibold">Reportes de spam pendientes</h2>
-          <p className="text-[12.5px] text-muted-foreground">
-            {reports.length === 0 ? 'No hay reportes pendientes de revisar' : `${reports.length} reporte${reports.length !== 1 ? 's' : ''} esperando tu decisión`}
-          </p>
-        </div>
-      </div>
-
-      {reports.length === 0 ? (
-        <p className="px-4 pb-4 text-[13px] text-muted-foreground italic lg:px-6">Todo limpio. Cuando una gestora reporte un lead como spam aparecerá aquí.</p>
-      ) : (
-        <div className="divide-y divide-border/60 border-t border-border/60">
-          {reports.map((r) => (
-            <div key={r.id} className="px-4 py-3 transition-colors hover:bg-muted/40 lg:px-6">
-              <div className="flex items-start gap-3">
-                <div className="flex-1 min-w-0">
-                  <div className="flex items-center gap-2 flex-wrap mb-1">
-                    <button
-                      onClick={() => navigate(`/prospectos/${r.lead_id}`)}
-                      className="font-semibold text-sm hover:text-primary inline-flex items-center gap-1"
-                    >
-                      {r.lead_nombre}
-                      <ArrowSquareOut size={11} weight="bold" />
-                    </button>
-                    <span className="inline-flex h-[20px] items-center rounded-[6px] bg-muted px-1.5 text-[12px] text-muted-foreground">{r.proyecto_nombre}</span>
-                  </div>
-                  <p className="text-xs text-muted-foreground truncate">
-                    {r.lead_email || '(sin email)'} {r.lead_telefono ? `· ${r.lead_telefono}` : ''}
-                  </p>
-                  <p className="text-[11px] text-muted-foreground mt-1">
-                    Reportado por <strong className="text-foreground">{r.reportado_por_nombre}</strong> el {new Date(r.created_at).toLocaleString('es-ES', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' })}
-                  </p>
-                  {r.motivo && (
-                    <p className="text-xs mt-1.5 p-2 rounded bg-muted/50 italic">"{r.motivo}"</p>
-                  )}
-                </div>
-                <div className="flex flex-col gap-1.5 flex-shrink-0">
-                  <Button
-                    variant="destructive" size="sm"
-                    onClick={() => resolve(r.id, 'confirm')}
-                    disabled={resolvingId === r.id}
-                    title="Confirmar — elimina el lead como spam"
-                  >
-                    <CheckCircle size={12} weight="bold" aria-hidden="true" />
-                    Confirmar
-                  </Button>
-                  <Button
-                    variant="outline" size="sm"
-                    onClick={() => resolve(r.id, 'dismiss')}
-                    disabled={resolvingId === r.id}
-                    title="Descartar — el lead sigue activo"
-                  >
-                    <X size={12} weight="bold" aria-hidden="true" />
-                    Descartar
-                  </Button>
-                </div>
-              </div>
-            </div>
-          ))}
-        </div>
+    <Seccion
+      titulo={(
+        <span className="flex items-center gap-2">
+          Reportes de spam pendientes
+          {reports.length > 0 && <Badge variant="aviso">{reports.length}</Badge>}
+        </span>
       )}
-    </section>
+      detalle={reports.length === 0
+        ? 'No hay reportes pendientes de revisar. Cuando una gestora reporte un lead como spam aparecerá aquí.'
+        : `${reports.length} reporte${reports.length !== 1 ? 's' : ''} esperando tu decisión`}
+      sinRelleno
+      className="pb-2"
+    >
+      {reports.length > 0 && (
+        <ul className="mt-1.5 divide-y divide-border/60 border-t border-border/60">
+          {reports.map((r) => (
+            <li key={r.id} className="flex flex-wrap items-start justify-between gap-x-4 gap-y-2 px-4 py-3 transition-colors hover:bg-muted/40 lg:px-6">
+              <div className="min-w-0 flex-[1_1_16rem]">
+                <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1">
+                  <Persona nombre={r.lead_nombre} debajo={`${r.lead_email || '(sin email)'}${r.lead_telefono ? ` · ${r.lead_telefono}` : ''}`}>
+                    <button type="button" onClick={() => navigate(`/prospectos/${r.lead_id}`)}
+                      className="max-w-full truncate rounded text-left text-sm hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+                      {r.lead_nombre}
+                    </button>
+                  </Persona>
+                  <Badge variant="secondary">{r.proyecto_nombre}</Badge>
+                </div>
+                {r.motivo && <p className="mt-1.5 text-[13px] sm:pl-[42px]">«{r.motivo}»</p>}
+                <p className="mt-1 text-xs text-tenue sm:pl-[42px]">
+                  Reportado por <span className="font-medium text-foreground">{r.reportado_por_nombre}</span> el {new Date(r.created_at).toLocaleString('es-ES', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' })}
+                </p>
+              </div>
+              <div className="flex flex-shrink-0 items-center gap-1.5">
+                <Button
+                  variant="ghost" size="sm"
+                  onClick={() => resolve(r.id, 'dismiss')}
+                  disabled={resolvingId === r.id}
+                  title="Descartar — el lead sigue activo"
+                >
+                  Descartar
+                </Button>
+                <Button
+                  variant="outline" size="sm" className="text-destructive"
+                  onClick={() => resolve(r.id, 'confirm')}
+                  disabled={resolvingId === r.id}
+                  title="Confirmar — elimina el lead como spam"
+                >
+                  Confirmar
+                </Button>
+              </div>
+            </li>
+          ))}
+        </ul>
+      )}
+    </Seccion>
   );
 }

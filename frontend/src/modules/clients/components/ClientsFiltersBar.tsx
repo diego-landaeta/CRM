@@ -264,7 +264,7 @@ export default function ClientsFiltersBar(props: Props) {
 function Section({ title, children }: { title: string; children: React.ReactNode }) {
   return (
     <div className="px-3 py-2.5 border-b border-border last:border-b-0">
-      <p className="text-secundario font-boldr text-muted-foreground mb-2">{title}</p>
+      <p className="text-secundario font-medium text-muted-foreground mb-2">{title}</p>
       <div className="space-y-1.5">{children}</div>
     </div>
   );

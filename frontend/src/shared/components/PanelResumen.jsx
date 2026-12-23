@@ -34,8 +34,8 @@ function Sparkline({ data, color = 'currentColor', height = 28 }) {
 function Kpi({ icon: Icon, label, value, trend, spark }) {
   const TrendIcon = trend >= 0 ? TrendUp : TrendDown;
   const trendCls = trend >= 0
-    ? 'text-emerald-600 bg-emerald-50 dark:bg-emerald-950/30 dark:text-emerald-400'
-    : 'text-rose-600 bg-rose-50 dark:bg-rose-950/30 dark:text-rose-400';
+    ? 'text-success-soft-foreground bg-success-soft'
+    : 'text-destructive bg-destructive-soft';
   return (
     <div className="rounded-lg border border-border bg-card p-4">
       <div className="flex items-center justify-between mb-2">
@@ -68,7 +68,7 @@ function HeroTooltip({ active, payload, label, formatea, color, prevValue }) {
       <div className="flex items-baseline gap-2">
         <span className="text-base font-semibold tabular-nums tracking-tight" style={{ color }}>{formatea(v)}</span>
         {delta != null && delta !== 0 && (
-          <span className={`text-[10px] font-bold tabular-nums ${delta >= 0 ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-600 dark:text-rose-400'}`}>
+          <span className={`text-[10px] font-bold tabular-nums ${delta >= 0 ? 'text-success-soft-foreground' : 'text-destructive'}`}>
             {delta >= 0 ? '+' : ''}{delta}%
           </span>
         )}
@@ -167,8 +167,8 @@ export default function PanelResumen({ projectId, issuerId, projectName, from, t
 
   const TrendIcon = (trendRango ?? 0) >= 0 ? TrendUp : TrendDown;
   const deltaCls = (trendRango ?? 0) >= 0
-    ? 'text-emerald-700 bg-emerald-50 dark:bg-emerald-950/40 dark:text-emerald-300 border-emerald-200/60 dark:border-emerald-900/60'
-    : 'text-rose-700 bg-rose-50 dark:bg-rose-950/40 dark:text-rose-300 border-rose-200/60 dark:border-rose-900/60';
+    ? 'text-success-soft-foreground bg-success-soft border-success/60'
+    : 'text-destructive-soft-foreground bg-destructive-soft border-destructive/60';
 
   return (
     <div className="rounded-lg border border-border bg-card p-5 sm:p-6">

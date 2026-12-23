@@ -1,11 +1,10 @@
 import { useEffect, useState } from 'react';
-import { BellSimple, BellSlash, Warning, FloppyDisk, CaretDown } from '@phosphor-icons/react';
+import { Warning, CaretDown } from '@phosphor-icons/react';
 import { toast } from '@/shared/hooks/useToast';
 import { Button } from '@/shared/components/ui/button';
 import {
   leerPreferencias, guardarPreferencias, type Preferencias, type TipoDeAviso,
 } from '../api/avisos.api';
-import { buttonVariants } from '@/shared/components/ui/button';
 
 /**
  * Apagar avisos por tipo (#111).
@@ -38,7 +37,7 @@ function Interruptor({
   tipo, apagado, alCambiar, deshabilitado,
 }: { tipo: TipoDeAviso; apagado: boolean; alCambiar: () => void; deshabilitado: boolean }) {
   return (
-    <li className="flex items-start gap-3 px-4 py-3 lg:px-6">
+    <li className="flex items-center gap-4 px-4 py-2.5 lg:px-6">
       <div className="min-w-0 flex-1">
         {/* Sin la etiqueta «Hacer»/«Saber»: la fila ya está dentro de su
             sección, y en el móvil le quitaba el sitio al nombre. */}
@@ -52,14 +51,12 @@ function Interruptor({
         aria-label={`${apagado ? 'Encender' : 'Apagar'} ${tipo.etiqueta}`}
         disabled={deshabilitado}
         onClick={alCambiar}
-        className={`mt-0.5 inline-flex items-center gap-1.5 h-7 px-2.5 rounded-[7px] border text-[12.5px] font-medium flex-shrink-0 transition-colors disabled:opacity-50 disabled:cursor-not-allowed ${
-          apagado
-            ? 'border-border bg-muted text-muted-foreground'
-            : 'border-primary/30 bg-primary/10 text-primary'
-        }`}
+        title={apagado ? 'Apagado' : 'Encendido'}
+        className="grid h-8 flex-shrink-0 place-items-center rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50"
       >
-        {apagado ? <BellSlash size={13} weight="bold" /> : <BellSimple size={13} weight="bold" />}
-        {apagado ? 'Apagado' : 'Encendido'}
+        <span aria-hidden="true" className={`flex h-5 w-9 items-center rounded-full p-0.5 transition-colors ${apagado ? 'bg-muted-foreground/30' : 'bg-primary'}`}>
+          <span className={`h-4 w-4 rounded-full bg-white transition-transform ${apagado ? '' : 'translate-x-4'}`} />
+        </span>
       </button>
     </li>
   );
@@ -89,12 +86,12 @@ function Seccion({
         aria-expanded={abierta}
         aria-controls={id}
         onClick={() => setAbierta((v) => !v)}
-        className="w-full px-4 h-10 flex items-center justify-between gap-3 bg-muted/30 hover:bg-muted/50 transition-colors text-left focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary/40 lg:px-6"
+        className="flex h-11 w-full items-center justify-between gap-3 px-4 text-left transition-colors hover:bg-muted/40 focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring lg:px-6"
       >
-        <span className="text-xs font-boldr text-muted-foreground">{titulo}</span>
-        <span className="inline-flex items-center gap-2 text-xs text-muted-foreground">
-          <span className={n > 0 ? 'font-semibold text-foreground' : ''}>{resumen}</span>
-          <CaretDown size={12} weight="bold" className={`transition-transform ${abierta ? 'rotate-180' : ''}`} />
+        <span className="text-[13px] font-medium">{titulo}</span>
+        <span className="inline-flex items-center gap-2 text-[12.5px] text-muted-foreground">
+          <span className={n > 0 ? 'font-medium text-foreground' : ''}>{resumen}</span>
+          <CaretDown size={16} aria-hidden="true" className={`text-tenue transition-transform ${abierta ? 'rotate-180' : ''}`} />
         </span>
       </button>
       {abierta && (
@@ -191,7 +188,7 @@ export default function QueAvisosQuiero() {
     // Rediseño #1441: una sección de borde a borde, sin tarjeta.
     <section className="border-b border-border bg-card">
       <header className="flex items-center px-4 pb-2 pt-3.5 lg:px-6">
-        <h3 className="text-sm font-semibold">Qué avisos quiero</h3>
+        <h2 className="text-sm font-semibold">Qué avisos quiero</h2>
       </header>
 
       {!prefs.guardable && (
@@ -199,7 +196,7 @@ export default function QueAvisosQuiero() {
         // no se van a guardar es exactamente el fallo que tenia la version
         // anterior.
         <p className="flex items-start gap-2 border-t border-border/60 bg-warning-soft px-4 py-2 text-[13px] text-warning-soft-foreground lg:px-6">
-          <Warning size={14} weight="fill" className="flex-shrink-0 mt-0.5" aria-hidden="true" />
+          <Warning size={16} className="mt-0.5 flex-shrink-0" aria-hidden="true" />
           <span>{prefs.aviso}</span>
         </p>
       )}
@@ -209,7 +206,7 @@ export default function QueAvisosQuiero() {
         <Seccion id="avisos-para-saber" titulo="Para saber" tipos={saber} apagados={apagados} alternar={alternar} deshabilitado={!prefs.guardable} />
       </div>
 
-      <p className="border-t border-border/60 px-4 py-2 text-[12px] text-muted-foreground lg:px-6">
+      <p className="border-t border-border/60 px-4 py-2 text-xs text-tenue lg:px-6">
         Apagar un aviso no lo borra: deja de enseñarse, y al encenderlo vuelve a estar con su fecha.
       </p>
 
@@ -217,15 +214,11 @@ export default function QueAvisosQuiero() {
         // Pegada al pie de la ventana: con una sección abierta son 47 filas, y
         // quien apaga la última tiene que seguir viendo «Guardar». Abajo y no
         // arriba, porque arriba la taparía la barra superior del CRM.
-        <div className="sticky bottom-0 z-10 flex items-center justify-between gap-3 px-4 py-2 border-t border-border bg-card rounded-b-xl shadow-[0_-4px_12px_-6px_rgba(0,0,0,0.15)]">
-          <span className="text-xs text-muted-foreground">Tienes cambios sin guardar.</span>
-          <button
-            onClick={guardar}
-            disabled={guardando || !prefs.guardable}
-            className={buttonVariants()}
-          >
-            <FloppyDisk size={13} weight="bold" /> {guardando ? 'Guardando…' : 'Guardar'}
-          </button>
+        <div className="sticky bottom-0 z-10 flex items-center justify-between gap-3 border-t border-border bg-card px-4 py-2.5 max-lg:bottom-[calc(4rem+env(safe-area-inset-bottom))] lg:px-6">
+          <span className="text-[13px] text-muted-foreground">Tienes cambios sin guardar.</span>
+          <Button onClick={guardar} disabled={guardando || !prefs.guardable}>
+            {guardando ? 'Guardando…' : 'Guardar'}
+          </Button>
         </div>
       )}
     </section>
