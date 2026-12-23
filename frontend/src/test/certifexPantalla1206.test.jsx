@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, screen, fireEvent, waitFor } from '@testing-library/react';
+import { render, screen, fireEvent, waitFor, act } from '@testing-library/react';
 
 /**
  * CRM#1206 · Certifex en Integraciones, sin `.env`.
@@ -171,6 +171,35 @@ const diplomas = (extra = {}) => ({
 });
 
 describe('el bloque «Diplomas» del campus', () => {
+  it('«volver al de serie» no borra lo escrito sin guardar en otro campo', async () => {
+    const puesto = diplomas();
+    puesto.ajustes.confirmacion = { ...puesto.ajustes.confirmacion, valor: false, origen: 'pantalla' };
+    api.get.mockResolvedValue({ success: true, data: puesto });
+    api.put.mockResolvedValue({ success: true, data: diplomas() });
+    render(<DiplomasDelCampusCard projectId={10} />);
+    fireEvent.change(await screen.findByLabelText('Días para contestar'), { target: { value: '12' } });
+    fireEvent.click(screen.getByRole('button', { name: /volver al de serie/ }));
+    await waitFor(() => expect(screen.queryByText('puesto aquí')).toBeNull());
+    expect(screen.getByLabelText('Días para contestar').value).toBe('12');
+  });
+
+  it('al cambiar de campus, la respuesta tardía del anterior no pisa la del nuevo', async () => {
+    const conDias = (valor) => {
+      const d = diplomas();
+      d.ajustes.dias = { ...d.ajustes.dias, valor };
+      return { success: true, data: d };
+    };
+    let llegaElDiez;
+    api.get.mockImplementation((url) => (url.endsWith('projectId=10')
+      ? new Promise((r) => { llegaElDiez = () => r(conDias(3)); })
+      : Promise.resolve(conDias(20))));
+    const { rerender } = render(<DiplomasDelCampusCard projectId={10} />);
+    rerender(<DiplomasDelCampusCard projectId={11} />);
+    expect((await screen.findByLabelText('Días para contestar')).value).toBe('20');
+    await act(async () => { llegaElDiez(); });
+    expect(screen.getByLabelText('Días para contestar').value).toBe('20');
+  });
+
   it('dice de dónde sale cada ajuste y manda solo lo que cambia', async () => {
     api.get.mockResolvedValue({ success: true, data: diplomas() });
     const despues = diplomas();
