@@ -17,6 +17,7 @@ import {
   CalendarCheck, CaretRight, User, Buildings,
 } from '@phosphor-icons/react';
 import PageHeader from '@/shared/components/ui/PageHeader';
+import FilaFiltros from '@/shared/components/ui/FilaFiltros';
 import { Pantalla } from '@/shared/components/ui/Seccion';
 import { FranjaCifras, CifraFranja } from '@/shared/components/ui/FranjaCifras';
 // El recorrido guiado de la pantalla (#941).
@@ -444,23 +445,24 @@ export default function ColaDelDiaPage() {
 
           Todos los hace el SERVIDOR. Filtrar las 100 filas que se ven diría
           «no hay nadie» teniendo a la persona en la página cuatro. */}
-      <div data-recorrido="cola-filtros" className="flex flex-wrap items-center gap-2 border-b border-border bg-card px-4 py-2.5 lg:px-6">
-        <div className="relative min-w-[220px] flex-1">
+      <FilaFiltros recorrido="cola-filtros" buscador={(
+        <div className="relative min-w-48 flex-1 max-sm:basis-full">
           <MagnifyingGlass size={14} className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-muted-foreground" />
           <input
             value={busca}
             onChange={(e) => setBusca(e.target.value)}
             placeholder="Buscar por nombre, correo, teléfono o ID de ficha…"
             aria-label="Buscar en la cola"
-            className="h-9 w-full rounded-md border border-border bg-card pl-8 pr-3 text-sm"
+            className="h-8 w-full rounded-md border border-border bg-card pl-8 pr-3 text-[13px]"
           />
         </div>
+      )}>
 
         <select
           value={producto}
           onChange={(e) => setProducto(e.target.value)}
           aria-label="Filtrar por formación"
-          className="h-9 rounded-md border border-border bg-card px-2 text-sm"
+          className="h-8 rounded-md border border-border bg-card px-2 text-[13px]"
         >
           <option value="">Cualquier formación</option>
           {productos.map((p) => (
@@ -475,7 +477,7 @@ export default function ColaDelDiaPage() {
           value={estado}
           onChange={(e) => setEstado(e.target.value)}
           aria-label="Filtrar por estado"
-          className="h-9 rounded-md border border-border bg-card px-2 text-sm"
+          className="h-8 rounded-md border border-border bg-card px-2 text-[13px]"
         >
           <option value="">Cualquier estado</option>
           {ESTADOS_DE_LA_COLA.map((e) => (
@@ -486,24 +488,24 @@ export default function ColaDelDiaPage() {
         {/* LAS FECHAS del paso. El tramo de arriba es de brocha gorda
             —atrasados, hoy, esta semana—; esto sirve para pedir un día suelto o
             un trozo de mes. El «hasta» manda sobre el tramo. */}
-        <label className="inline-flex items-center gap-1.5 text-[11px] text-muted-foreground">
+        <label className="inline-flex items-center gap-1.5 text-xs text-muted-foreground">
           Del
           <input
             type="date"
             value={desdeFecha}
             onChange={(e) => setDesdeFecha(e.target.value)}
             aria-label="Desde qué día"
-            className="h-9 rounded-md border border-border bg-card px-2 text-sm"
+            className="h-8 rounded-md border border-border bg-card px-2 text-[13px]"
           />
         </label>
-        <label className="inline-flex items-center gap-1.5 text-[11px] text-muted-foreground">
+        <label className="inline-flex items-center gap-1.5 text-xs text-muted-foreground">
           al
           <input
             type="date"
             value={hastaFecha}
             onChange={(e) => setHastaFecha(e.target.value)}
             aria-label="Hasta qué día"
-            className="h-9 rounded-md border border-border bg-card px-2 text-sm"
+            className="h-8 rounded-md border border-border bg-card px-2 text-[13px]"
           />
         </label>
 
@@ -518,7 +520,7 @@ export default function ColaDelDiaPage() {
             <X size={13} /> Quitar filtros
           </button>
         )}
-      </div>
+      </FilaFiltros>
 
       {/* Con un filtro puesto, los contadores de arriba siguen contando el
           tramo entero: dicen una cosa y la lista otra, y callarlo es peor. */}

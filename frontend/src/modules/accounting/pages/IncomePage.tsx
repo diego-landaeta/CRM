@@ -8,8 +8,7 @@ import { FranjaCifras, CifraFranja } from '@/shared/components/ui/FranjaCifras';
 import EmptyState from '@/shared/components/ui/EmptyState';
 import SkeletonTable from '@/shared/components/ui/SkeletonTable';
 import { Tabla, Th, Td, Fila } from '@/shared/components/ui/Tabla';
-import { RANGO_EN_GRIS } from '@/shared/lib/pastillas';
-import { CurrencyEur, WarningCircle, Plus, CaretDown, User, Users, Robot, FunnelSimple } from '@phosphor-icons/react';
+import { CurrencyEur, WarningCircle, Plus, CaretDown, User, Users, Robot, FunnelSimple, CaretRight } from '@phosphor-icons/react';
 import Chip from '@/shared/components/ui/Chip';
 import usePermission from '@/shared/hooks/usePermission';
 import { formatDate } from '@/shared/lib/format';
@@ -18,7 +17,9 @@ import { decodificarEntidades } from '@/shared/lib/entidadesHtml';
 // Las metas son mensuales: el mes que toque segun el filtro de fechas. Misma
 // funcion que usa SalesPage, para que las dos pantallas digan el mismo mes.
 import { mesDe } from '@/modules/sales/components/FiltroPeriodo';
-import RangoRapido, { rangoDe } from '@/shared/components/ui/RangoRapido';
+import { rangoDe } from '@/shared/components/ui/RangoRapido';
+import SelectorPeriodo from '@/shared/components/ui/SelectorPeriodo';
+import MenuAcciones, { OPCION } from '@/shared/components/ui/MenuAcciones';
 import { esProyectoIA } from '@/shared/lib/proyectosIA';
 import useUrlFilters from '@/shared/hooks/useUrlFilters';
 import useAmbitoEnUrl from '@/shared/hooks/useAmbitoEnUrl';
@@ -108,7 +109,7 @@ function Tipo({ tipo, compartida }: { tipo: string; compartida?: boolean }) {
         className={`${base} bg-primary/10 text-primary`}
         title="Venta repartida entre dos gestoras. Cada una suma su parte."
       >
-        COMPARTIDO
+        Compartida
       </span>
     </span>
   );
@@ -500,6 +501,16 @@ export default function IncomePage({ title = 'Ingresos', subtitlePrefix = 'Todas
             Nueva venta
           </button>
         ))}
+        {/* Las otras vistas de las ventas (#41): no están en el menú lateral. */}
+        {!esIA && (
+          <MenuAcciones etiqueta="Otras vistas de las ventas">
+            <Link role="menuitem" to="/finanzas/ventas-analisis" className={OPCION}>Análisis de ventas</Link>
+            {/* Solo quien ve las ventas del equipo: al resto le daría «No tienes acceso». */}
+            {can('ventas.view_equipo') && (
+              <Link role="menuitem" to="/finanzas/ventas-sin-formacion" className={OPCION}>Ventas sin formación</Link>
+            )}
+          </MenuAcciones>
+        )}
           </>
         )}
       />
@@ -517,12 +528,13 @@ export default function IncomePage({ title = 'Ingresos', subtitlePrefix = 'Todas
       {(
         // Sin recuadro (pasada 2): los filtros van en la fila de la página, como en Por cobrar.
         <div data-recorrido="ventas-filtros" className="flex flex-wrap items-center gap-2 border-b border-border bg-card px-4 py-2.5 lg:px-6">
-          {/* Una sola fila (pasada 3, como Cobros en la propuesta): el periodo en pastillas,
+          {/* Una sola fila (pasada 3, como Cobros en la propuesta): el periodo en un desplegable,
               «Filtros» con lo demás dentro y, por cada filtro puesto, su pastilla con «×». */}
-          <RangoRapido valor={rango} alElegir={setRango} className={RANGO_EN_GRIS} />
+          <SelectorPeriodo id="ingresos" valor={rango} alElegir={setRango} />
           <div className="relative">
             <Chip
               activo={verFiltros}
+              className="max-sm:rounded-full"
               icono={<FunnelSimple size={14} aria-hidden="true" />}
               aria-haspopup="dialog"
               aria-expanded={verFiltros}
@@ -665,22 +677,6 @@ export default function IncomePage({ title = 'Ingresos', subtitlePrefix = 'Todas
               <option value="enteras">Solo de una gestora</option>
             </select>
           </span>
-          {/* Aqui habia OTRO RangoRapido, ademas del de la fila «Rápido:»: salian
-              dos filas de «Hoy · Ayer · …» en Ingresos y en Ventas, que es esta
-              misma pantalla (#223, #234). Queda el de su fila. */}
-          {/* Igual que «Reparto:» (#1269): cada etiqueta con su control. Sueltas, en
-              el móvil «Ver ventas de:» y «Desde:» se quedaban al final de una fila
-              y su desplegable o su fecha saltaban a la siguiente (QA de #1240). */}
-          <span className="inline-flex items-center">
-            <label className="sr-only" htmlFor="ingresos-desde">Desde:</label>
-            <input id="ingresos-desde" type="date" value={rango.from} onChange={(e) => setRango({ ...rango, from: e.target.value })}
-              className="h-7 rounded-md border border-border bg-card px-2.5 text-[13px] text-secundario" />
-          </span>
-          <span className="inline-flex items-center">
-            <label className="sr-only" htmlFor="ingresos-hasta">Hasta:</label>
-            <input id="ingresos-hasta" type="date" value={rango.to} onChange={(e) => setRango({ ...rango, to: e.target.value })}
-              className="h-7 rounded-md border border-border bg-card px-2.5 text-[13px] text-secundario" />
-          </span>
             </div>
             </>
           </div>
@@ -706,19 +702,6 @@ export default function IncomePage({ title = 'Ingresos', subtitlePrefix = 'Todas
               Quitar filtros
             </button>
           )}
-          {/* «Análisis de ventas» y «Sin formación» (#41) bajan de la cabecera a
-              los filtros (#1390): con ellos arriba los botones caían en dos filas.
-              No están en el menú lateral; desde aquí se llega a un clic. */}
-          {!esIA && (
-            <nav aria-label="Otras vistas de las ventas" className="ml-auto inline-flex items-center gap-3 text-[13px] font-medium">
-              <Link to="/finanzas/ventas-analisis" className="inline-flex items-center min-h-8 text-primary hover:underline">Análisis de ventas</Link>
-              {/* Solo quien ve las ventas del equipo: al resto le daría «No tienes acceso». */}
-              {can('ventas.view_equipo') && (
-                <Link to="/finanzas/ventas-sin-formacion" className="inline-flex items-center min-h-8 text-primary hover:underline">Ventas sin formación</Link>
-              )}
-            </nav>
-          )}
-
         </div>
       )}
 
@@ -845,15 +828,13 @@ export default function IncomePage({ title = 'Ingresos', subtitlePrefix = 'Todas
           pantalla donde se emiten, que cuenta exactamente lo mismo. */}
       {!esIA && totales.pendientesDeFacturar > 0 && (
         <div data-recorrido="ventas-esperan-factura" className="border-b border-border bg-warning-soft px-4 py-2.5 flex flex-wrap items-center gap-x-2 gap-y-1 lg:px-6">
-          <p className="text-sm text-warning-soft-foreground">
+          <p className="text-[13px] text-warning-soft-foreground"
+            title={totales.noRequiereFactura > 0 ? `Otras ${totales.noRequiereFactura} sin factura están marcadas «no requiere factura»` : 'Las demás están facturadas'}>
             <strong>{totales.pendientesDeFacturar}</strong>{' '}
             {totales.pendientesDeFacturar === 1 ? 'venta de estas fechas espera factura' : 'ventas de estas fechas esperan factura'}.
           </p>
-          <p className="text-xs text-warning-soft-foreground">
-            Las {totales.noRequiereFactura > 0 ? `otras ${totales.noRequiereFactura} sin factura están marcadas «no requiere factura»` : 'demás están facturadas'}.
-          </p>
           <button type="button" onClick={() => navigate('/finanzas/facturas')}
-            className="ml-auto text-xs font-semibold text-warning-soft-foreground underline hover:no-underline">
+            className="ml-auto text-[13px] font-medium text-warning-soft-foreground underline underline-offset-2 hover:no-underline">
             Ir a facturarlas
           </button>
         </div>
@@ -871,22 +852,22 @@ export default function IncomePage({ title = 'Ingresos', subtitlePrefix = 'Todas
         Solo sale cuando de verdad hay descuadre que explicar.
       */}
       {totales.facturasDeAntes?.n > 0 && (
-        <div data-recorrido="ventas-facturas-de-antes" className="border-b border-border px-4 py-3 lg:px-6">
-          <p className="text-sm">
-            <strong>{totales.facturasDeAntes.n}</strong>{' '}
-            {totales.facturasDeAntes.n === 1 ? 'factura de este periodo no es de una venta de este periodo' : 'facturas de este periodo no son de ventas de este periodo'}
-            {' '}({fmt(totales.facturasDeAntes.importe)}).
-          </p>
-          <p className="text-xs text-muted-foreground mt-0.5 leading-relaxed max-w-[90ch]">
-            Son cuotas de ventas anteriores: una venta a plazos emite una factura por
-            cada cobro, y esa factura cae en el mes en que se cobra. Por eso Facturación
-            enseña más filas que Ventas en las mismas fechas — aquí se cuentan
-            <strong> ventas</strong>, allí <strong>facturas</strong>. Las dos cifras son correctas.
+        <details data-recorrido="ventas-facturas-de-antes" className="group border-b border-border px-4 lg:px-6">
+          <summary className="flex min-h-11 cursor-pointer list-none items-center gap-2 py-2 text-[13px] [&::-webkit-details-marker]:hidden">
+            <CaretRight size={14} aria-hidden="true" className="shrink-0 text-muted-foreground transition-transform group-open:rotate-90" />
+            <span className="font-medium">Facturas que no son de estas ventas</span>
+            <span className="tabular-nums text-muted-foreground">{totales.facturasDeAntes.n}</span>
+            <span className="ml-auto whitespace-nowrap font-medium tabular-nums">{fmt(totales.facturasDeAntes.importe)}</span>
+          </summary>
+          <div className="pb-3">
+          <p className="max-w-[70ch] text-[13px] text-muted-foreground">
+            Una venta a plazos emite una factura por cada cobro, en el mes en que se cobra. Por eso
+            Facturación enseña más filas que Ventas en las mismas fechas.
           </p>
           {/* El reparto de Facturacion, TAL CUAL: los mismos numeros que se ven
               alli con este filtro. Si no coinciden, es un fallo. */}
           {totales.facturadoEnPeriodo?.n > 0 && (
-            <p className="text-xs text-muted-foreground mt-1">
+            <p className="mt-1 max-w-[70ch] text-[13px] text-muted-foreground">
               En estas fechas se emitieron <strong>{totales.facturadoEnPeriodo.n}</strong>{' '}
               {totales.facturadoEnPeriodo.n === 1 ? 'factura' : 'facturas'} por{' '}
               <strong>{fmt(totales.facturadoEnPeriodo.importe)}</strong>:{' '}
@@ -955,7 +936,8 @@ export default function IncomePage({ title = 'Ingresos', subtitlePrefix = 'Todas
               )}
             </div>
           )}
-        </div>
+          </div>
+        </details>
       )}
 
       {/* «Mi meta», «Programas más vendidos» y «Equipo de ventas» pasan a Análisis de ventas
@@ -1042,26 +1024,18 @@ export default function IncomePage({ title = 'Ingresos', subtitlePrefix = 'Todas
           {/* Mobile cards */}
           <div className="md:hidden divide-y divide-border">
             {visibleItems.map((r: any) => (
-              <button key={r.clave} type="button" onClick={() => navigate(r.venta_id ? `/finanzas/ventas/${r.venta_id}` : `/prospectos/${r.lead_id}`)} className="w-full text-left p-4 space-y-2 hover:bg-muted/30 transition-colors focus:outline-none focus:ring-2 focus:ring-primary/40">
-                <div className="flex items-start justify-between gap-3">
-                  <div className="min-w-0">
-                    <div className="flex items-center gap-2"><Tipo tipo={r.tipo} compartida={r.compartida} /><span className="min-w-0 font-semibold break-words">{r.cliente || 'Sin nombre'}</span></div>
-                    <div className="text-xs text-muted-foreground line-clamp-2 break-words">{decodificarEntidades(r.producto) || '—'}</div>
-                  </div>
-                  <span className={`flex-shrink-0 whitespace-nowrap rounded-full px-2 py-px text-xs font-medium ${
-                    r.estado === 'pagado' ? 'bg-success-soft text-success-soft-foreground' :
-                    r.estado === 'parcial' ? 'bg-warning-soft text-warning-soft-foreground' :
-                    'bg-warning-soft text-warning-soft-foreground'
-                  }`}>{r.estado}</span>
-                </div>
-                <div className="flex items-center justify-between text-sm">
-                  <div className="text-xs text-muted-foreground">{formatDate(r.fecha)}{r.factura ? ` · ${r.factura}` : ''}</div>
-                  <div className="flex items-center gap-3">
-                    <span className="tabular-nums">{fmt(r.pagado)}</span>
-                    <span className="text-muted-foreground">/</span>
-                    <span className="tabular-nums">{fmt(r.total)}</span>
-                  </div>
-                </div>
+              <button key={r.clave} type="button" onClick={() => navigate(r.venta_id ? `/finanzas/ventas/${r.venta_id}` : `/prospectos/${r.lead_id}`)} className="grid w-full grid-cols-[minmax(0,1fr)_auto] items-baseline gap-x-3 gap-y-0.5 px-4 py-3 text-left hover:bg-muted/30 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring">
+                  <span className="min-w-0 text-[13px] font-medium break-words">{r.cliente || 'Sin nombre'}</span>
+                  <span className="text-right text-[13px] font-semibold tabular-nums">{fmt(r.total)}</span>
+                  <span className="truncate text-xs text-muted-foreground">{decodificarEntidades(r.producto) || '—'}</span>
+                  <span className={`text-right text-xs ${r.estado === 'pagado' ? 'text-muted-foreground' : 'font-medium text-warning-soft-foreground'}`}>
+                    {r.estado === 'pagado' ? 'Pagado' : r.estado === 'parcial' ? `Pagado ${fmt(r.pagado)}` : 'Pendiente'}
+                  </span>
+                  <span className="flex min-w-0 flex-wrap items-center gap-x-1.5 text-xs text-muted-foreground">
+                    {formatDate(r.fecha)}{r.factura ? ` · ${r.factura}` : ''}
+                    {/* Una venta es lo normal y no se dice; la cuota, la misma venta y la compartida, sí. */}
+                    {(r.tipo !== 'venta' || r.compartida) && <Tipo tipo={r.tipo} compartida={r.compartida} />}
+                  </span>
               </button>
             ))}
           </div>

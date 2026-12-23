@@ -121,7 +121,7 @@ describe('Finanzas › Ventas (/finanzas/ventas) · los filtros en la dirección
     await waitFor(() => expect(primera.busqueda().get('gestora')).toBe('9'));
     fireEvent.change(await screen.findByDisplayValue('Todos los cursos'), { target: { value: 'Curso de Coaching' } });
     await waitFor(() => expect(primera.busqueda().get('curso')).toBe('Curso de Coaching'));
-    fireEvent.click(screen.getByRole('button', { name: 'Mes pasado' }));
+    fireEvent.change(screen.getByRole('combobox', { name: 'Periodo' }), { target: { value: 'pasado' } });
     await waitFor(() => expect(primera.busqueda().get('desde')).not.toBeNull());
     const { desde, hasta } = Object.fromEntries(primera.busqueda());
     const direccion = primera.router.state.location.pathname + primera.router.state.location.search;
@@ -151,8 +151,8 @@ describe('Finanzas › Ventas (/finanzas/ventas) · los filtros en la dirección
   it('borrar una fecha a mano se conserva como «sin fecha», no vuelve la del mes', async () => {
     const { busqueda } = abrir(IncomePage, INGRESOS, INGRESOS);
     await waitFor(() => expect(ultima('/conversions')).toMatchObject({ from: MES }), ESPERA);
-    const [desde] = screen.getAllByDisplayValue(MES);
-    fireEvent.change(desde, { target: { value: '' } });
+    fireEvent.change(screen.getByRole('combobox', { name: 'Periodo' }), { target: { value: 'fechas' } });
+    fireEvent.change(screen.getByLabelText('Desde'), { target: { value: '' } });
     await waitFor(() => expect(busqueda().get('desde')).toBe('no'));
     await waitFor(() => expect(ultima('/conversions')).not.toHaveProperty('from'), ESPERA);
   }, 30000);

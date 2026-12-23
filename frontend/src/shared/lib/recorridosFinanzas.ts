@@ -72,7 +72,7 @@ export const RECORRIDOS_FINANZAS: Record<IdRecorridoFinanzas, RecorridoFinanzas>
       {
         donde: anclaje('dashboard-fechas'),
         titulo: 'Las fechas',
-        texto: 'Desde y hasta. Todas las cifras de la pantalla se calculan con ellas: cambia una y se recalcula todo.',
+        texto: 'Elige el periodo, o «Elegir fechas» para poner desde y hasta. Todas las cifras de la pantalla se calculan con él.',
       },
       {
         donde: anclaje('dashboard-tarjetas'),

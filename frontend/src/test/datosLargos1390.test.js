@@ -34,7 +34,7 @@ describe('los datos largos se leen enteros en el móvil (#1413)', () => {
     // La cifra de la tarjeta puede partir; antes se cortaba y perdía el «€».
     // Desde el rediseño la cifra es la de la franja (CifraFranja), que parte igual.
     expect(src).toMatch(/<CifraFranja titulo=\{label\}/);
-    expect(leer('shared/components/ui/FranjaCifras.tsx')).toMatch(/text-xl font-semibold[^']*\[overflow-wrap:anywhere\]/);
+    expect(leer('shared/components/ui/FranjaCifras.tsx')).toMatch(/text-\[17px\] font-semibold[^']*\[overflow-wrap:anywhere\]/);
     // Base y Comisión se llevan el ancho; el % solo el suyo.
     expect(src).toMatch(/grid grid-cols-\[1fr_auto_1fr\] gap-3 text-sm/);
   });
