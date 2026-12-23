@@ -1,3 +1,6 @@
+import Persona from '@/shared/components/ui/Persona';
+import { Badge } from '@/shared/components/ui/badge';
+import { diasHasta } from '@/shared/lib/fechas';
 import { useEffect, useMemo, useState, useCallback } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { accountingApi } from '../api/accounting.api';
@@ -332,8 +335,7 @@ export default function ReceivablePage() {
                 {visibles.map(r => (
                   <Fila key={`${r.tipo}-${r.ref_id}`} className="cursor-pointer" onClick={() => navigate(`/prospectos/${r.lead_id}`)}>
                     <Td className="py-2">
-                      <div className="font-semibold">{r.cliente}</div>
-                      <div className="text-xs text-muted-foreground">{r.cliente_email}</div>
+                      <Persona nombre={r.cliente} debajo={r.cliente_email} anchoClassName="max-w-56" />
                     </Td>
                     {/* Una línea por fila (pasada 1): el concepto largo se corta, con
                         el texto entero al pasar el ratón; proyecto, gestora y fecha no

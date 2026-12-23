@@ -1,3 +1,4 @@
+import Persona from '@/shared/components/ui/Persona';
 import { useEffect, useState, lazy, Suspense, useRef } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import client from '@/shared/api/client';
@@ -994,13 +995,7 @@ export default function IncomePage({ title = 'Ingresos', subtitlePrefix = 'Todas
                   <Fila key={r.clave} className="cursor-pointer" title={r.venta_id ? 'Abrir la venta' : 'Abrir la ficha del prospecto'}
                     onClick={() => navigate(r.venta_id ? `/finanzas/ventas/${r.venta_id}` : `/prospectos/${r.lead_id}`)}>
                     <Td className="py-2">
-                      <div className="flex items-center gap-2.5">
-                        <Iniciales nombre={r.cliente} neutro />
-                        <div className="min-w-0 max-w-44 xl:max-w-48 2xl:max-w-96">
-                          <div className="truncate font-medium">{r.cliente || 'Sin nombre'}</div>
-                          <div className="truncate text-xs text-tenue" title={decodificarEntidades(r.producto) || undefined}>{decodificarEntidades(r.producto) || 'Sin programa'}</div>
-                        </div>
-                      </div>
+                      <Persona nombre={r.cliente} debajo={decodificarEntidades(r.producto) || 'Sin programa'} anchoClassName="max-w-44 xl:max-w-48 2xl:max-w-96" />
                     </Td>
                     <Td className="text-secundario">{formatDate(r.fecha)}</Td>
                     <Td>

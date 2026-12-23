@@ -4,6 +4,7 @@
 // pagar varias a la vez y filtrar por gestor). «Cerrar mes» no está: llamaba a
 // /commissions/close-month, que no existe en ningún servidor, y siempre acababa
 // en «Cierre no disponible».
+import Persona from '@/shared/components/ui/Persona';
 import { lazy, Suspense, useEffect, useMemo, useState } from 'react';
 import {
   CurrencyEur, CheckCircle, Gear, DownloadSimple, CalendarBlank, ArrowRight, WarningCircle,
@@ -333,8 +334,7 @@ export default function CommissionsPage() {
                       )}
                       <td className="px-4 py-3 text-muted-foreground whitespace-nowrap">{r.fecha_compra ? formatDate(r.fecha_compra) : '—'}</td>
                       <td className="px-4 py-3 min-w-0">
-                        <div className="font-medium">{isAdmin ? r.user_nombre : r.lead_nombre}</div>
-                        {isAdmin && <div className="text-xs text-muted-foreground">{r.lead_nombre}</div>}
+                        <Persona nombre={isAdmin ? r.user_nombre : r.lead_nombre} debajo={isAdmin ? r.lead_nombre : undefined} />
                       </td>
                       <td className="px-4 py-3 text-xs text-muted-foreground max-w-[220px] truncate" title={r.product_nombre || r.producto_contratado || ''}>
                         {r.product_nombre || r.producto_contratado || '—'}

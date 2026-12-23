@@ -1,3 +1,4 @@
+import Persona from '@/shared/components/ui/Persona';
 import { useState, useEffect, useMemo } from 'react';
 import { useProjectContext } from '@/contexts/ProjectContext';
 import client from '@/shared/api/client';
@@ -182,7 +183,7 @@ export default function RevenuePage() {
                 <tbody>
                   {recent.map((c) => (
                     <tr key={c.id} className="border-b last:border-0 hover:bg-muted/50 transition-colors">
-                      <td className="px-4 py-3 first:pl-4 lg:first:pl-6 font-semibold">{c.lead_nombre || c.lead || '—'}</td>
+                      <td className="px-4 py-3 first:pl-4 lg:first:pl-6"><Persona nombre={c.lead_nombre || c.lead} /></td>
                       <td className="px-4 py-3 first:pl-4 lg:first:pl-6 text-muted-foreground">{c.producto_contratado || '—'}</td>
                       <td className="px-4 py-3 first:pl-4 lg:first:pl-6 font-bold">{fmt(c.importe_total)} &euro;</td>
                       <td className="px-4 py-3 first:pl-4 lg:first:pl-6">
