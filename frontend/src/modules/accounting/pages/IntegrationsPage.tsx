@@ -166,7 +166,7 @@ export default function IntegrationsPage() {
     if (campusId && campusId !== pid && switchProject) switchProject(campusId);
   };
   useEffect(() => {
-    if (!marcada || (marcada !== 'monitask' && !pid)) return undefined;
+    if (!marcada || (!['monitask', 'zadarma'].includes(marcada) && !pid)) return undefined;
     const t = setTimeout(() => document.getElementById(`integracion-${marcada}`)?.scrollIntoView?.({ behavior: 'smooth', block: 'start' }), 150);
     return () => clearTimeout(t);
   }, [marcada, pid]);
@@ -241,6 +241,8 @@ export default function IntegrationsPage() {
       {/* El ritmo de las llamadas a los Moodle (CRM#1244): de todo el CRM. Con «Todos» o una
           empresa arriba sale aquí; con un campus elegido, debajo de su tarjeta Moodle. */}
       {vistaGeneral && <div id="integracion-moodle-ritmo"><RitmoDeLlamadasMoodle /></div>}
+      {/* Zadarma (la centralita): por empresa, como Monitask (Diego, 23/12). */}
+      <div id="integracion-zadarma" className={anillo('zadarma')}><ZadarmaCard issuerId={activeIssuerId} projectId={pid} /></div>
 
       {vistaGeneral ? null : !pid ? (
         <div className="text-center text-muted-foreground">
@@ -277,8 +279,6 @@ export default function IntegrationsPage() {
           {/* Google Ads del campus (PR #1145): ID de cliente, MCC y «Conectar con Google»;
               debajo, la app de Google del CRM (#1273), a quien tiene `google_ads.app`. */}
           <div id="integracion-google-ads" className={anillo('google-ads')}><GoogleAdsCard key={`gads-${pid}`} projectId={pid} /></div>
-          {/* La centralita (#137): llamar desde el CRM y el registro de llamadas. */}
-          <div id="integracion-zadarma" className="scroll-mt-4"><ZadarmaCard key={`zadarma-${pid}`} projectId={pid} /></div>
         </>
       )}
       </div>

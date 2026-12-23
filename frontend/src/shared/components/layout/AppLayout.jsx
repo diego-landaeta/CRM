@@ -541,6 +541,7 @@ const AvisoDeLlamada = lazy(() => import('./AvisoDeLlamada'));
 // Avisa de un mensaje entrante desde cualquier pantalla. Antes de esto el CRM
 // no avisaba de nada cuando entraba un WhatsApp.
 const AvisoDeMensaje = lazy(() => import('./AvisoDeMensaje'));
+const TelefonoZadarma = lazy(() => import('@/modules/zadarma/components/TelefonoZadarma'));
 
 const COLLAPSED_KEY = 'crm.sidebar.collapsed';
 
@@ -803,6 +804,12 @@ export default function AppLayout() {
         <Suspense fallback={null}>
           <AvisoDeLlamada />
           <AvisoDeMensaje />
+        </Suspense>
+      )}
+      {/* El teléfono (Zadarma). Fuera de la ruta: al cambiar de pantalla la llamada sigue. */}
+      {permissions?.['zadarma.llamar'] && (
+        <Suspense fallback={null}>
+          <TelefonoZadarma />
         </Suspense>
       )}
     </div>

@@ -180,7 +180,7 @@ export default function FichaCabecera({
           </button>
         )}
         {/* Por la centralita (#137): solo si el campus tiene Zadarma; la llamada se apunta sola al colgar. */}
-        {lead.telefono && <LlamarConZadarma leadId={lead.id} projectId={lead.project_id} />}
+        {lead.telefono && <LlamarConZadarma leadId={lead.id} projectId={lead.project_id} nombre={lead.nombre} />}
         {menu}
       </div>
     </div>

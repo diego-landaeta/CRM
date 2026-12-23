@@ -266,7 +266,7 @@ export default function FichaMovil({
           {botones}
         </div>
         {/* Por la centralita (#137): solo si el campus tiene Zadarma (si no, no se pinta nada). */}
-        {lead.telefono && <div className="flex justify-end border-b border-border px-4 py-2 empty:hidden"><LlamarConZadarma leadId={lead.id} projectId={lead.project_id} /></div>}
+        {lead.telefono && <div className="flex justify-end border-b border-border px-4 py-2 empty:hidden"><LlamarConZadarma leadId={lead.id} projectId={lead.project_id} nombre={lead.nombre} /></div>}
       </div>
 
       {/* Pasada 2: las pestañas de la ficha son pestañas (subrayadas), no chips de filtro. */}
