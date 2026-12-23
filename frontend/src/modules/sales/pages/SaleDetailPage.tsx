@@ -237,7 +237,7 @@ export default function SaleDetailPage() {
         {/* Primera columna: los datos y quien la vendio, uno debajo del otro, sin cajas (pasada 3). */}
         <div className={`${BLOQUES_PLANOS} [&>*:empty]:hidden [&>*:last-child]:border-b-0 border-b border-border lg:border-b-0 lg:border-r`}>
         <div className="space-y-2.5 text-sm">
-          <h3 className="font-semibold mb-1">Datos de la venta</h3>
+          <h3 className="text-sm font-semibold mb-1">Datos de la venta</h3>
           {/* Con varias líneas, sus cursos en una lista con su cantidad, en vez
               del «1x A + 2x B» que se guardaba en el nombre (#223). */}
           {(venta.items?.length ?? 0) > 1 && (
@@ -316,7 +316,7 @@ export default function SaleDetailPage() {
 
         <div className="min-w-0 px-4 py-5 lg:px-6" data-recorrido="venta-cuotas">
           <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-            <h3 className="font-semibold">Plan de cuotas</h3>
+            <h3 className="text-sm font-semibold">Plan de cuotas</h3>
             {/* Qué documento lleva cada cuota y qué hacer si falta (CRM#1338). */}
             {cuotas.length > 0 && <VerRecorrido id="cuotas-y-facturas" />}
           </div>

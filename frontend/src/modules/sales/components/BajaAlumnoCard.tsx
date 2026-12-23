@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { UserMinus, WarningCircle, ClockCounterClockwise, ShieldWarning } from '@phosphor-icons/react';
+import { WarningCircle, ClockCounterClockwise, ShieldWarning } from '@phosphor-icons/react';
 import { toast } from '@/shared/hooks/useToast';
 import usePermission from '@/shared/hooks/usePermission';
 import { formatDate, formatCurrency } from '@/shared/lib/format';
@@ -166,8 +166,8 @@ export default function BajaAlumnoCard({ conversionId, onCambio, producto }: {
 
   return (
     <section className="bg-card border border-border rounded-lg p-4 space-y-3 text-sm" aria-labelledby={`${idBase}-titulo`}>
-      <h3 id={`${idBase}-titulo`} className="font-semibold flex items-center gap-1.5">
-        <UserMinus size={15} weight="bold" /> Baja del alumno
+      <h3 id={`${idBase}-titulo`} className="text-sm font-semibold">
+        Baja del alumno
       </h3>
       {producto && <p className="-mt-2 text-[12px] text-muted-foreground">{producto}</p>}
 

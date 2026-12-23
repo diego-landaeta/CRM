@@ -1,5 +1,4 @@
 import { useCallback, useEffect, useState } from 'react';
-import { UsersThree } from '@phosphor-icons/react';
 import client from '@/shared/api/client';
 import { toast } from '@/shared/hooks/useToast';
 import DialogoRepartoVenta, { eur, type Reparto } from './DialogoRepartoVenta';
@@ -62,10 +61,7 @@ export default function RepartoVentaCard({ conversionId }: { conversionId: numbe
     <>
       <div className="bg-card border border-border rounded-lg p-4 text-sm">
         <div className="flex items-start justify-between gap-3 mb-3">
-          <h3 className="font-semibold flex items-center gap-2">
-            <UsersThree size={16} weight="duotone" className="text-primary" />
-            Vendedoras
-          </h3>
+          <h3 className="text-sm font-semibold">Vendedoras</h3>
           {puedeRepartir && (
             <button
               type="button"
