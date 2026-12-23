@@ -124,7 +124,7 @@ function PestanaPaypal({ qs, campus, puedeEditar }: { qs: (e?: Record<string, st
   const [enlazado, setEnlazado] = useState<'' | 'si' | 'no'>('no');
   const [cargando, setCargando] = useState(true);
   const [sincronizando, setSincronizando] = useState(false);
-  
+
   const cargar = useCallback(async () => {
     setCargando(true);
     try {
