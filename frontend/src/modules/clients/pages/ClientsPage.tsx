@@ -533,7 +533,7 @@ export default function ClientsPage() {
         className="min-w-64 flex-1"
         busqueda={search}
         onBusqueda={setSearch}
-        placeholder="Buscar por nombre, email o teléfono"
+        placeholder="Buscar por nombre, email, teléfono o ID de ficha"
         desplegables={[]}
         hayFiltros={hasActiveFilters}
         onLimpiar={clearAllFilters}
