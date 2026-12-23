@@ -98,13 +98,11 @@ beforeEach(() => {
   process.env.FACTURA_AUTOMATICA_ACTIVA = '1';
   process.env.FACTURA_AUTOMATICA_CAMPUS = String(proyecto.id);
   process.env.FACTURA_AUTOMATICA_ENVIAR_PDF = '1';
-  delete process.env.FACTURA_ENVIO_REVISION_ADMIN;
 });
 
 afterAll(async () => {
   delete process.env.FACTURA_AUTOMATICA_ACTIVA;
   delete process.env.FACTURA_AUTOMATICA_CAMPUS;
-  delete process.env.FACTURA_ENVIO_REVISION_ADMIN;
   if (proyecto) {
     const ventas = `SELECT id FROM conversions WHERE project_id = ${Number(proyecto.id)}`;
     await q('DELETE FROM invoices WHERE project_id = $1', [proyecto.id]);
@@ -141,7 +139,6 @@ describe('25/11 · sin cobro no hay factura', () => {
   });
 
   it('con el cobro, la factura es por lo cobrado, no por el total', async () => {
-    process.env.FACTURA_ENVIO_REVISION_ADMIN = '1';
     const v = await venta('cobrado.pe25@example.com', 900);
     await fichaCompleta(v, '00000003A');
     await fa.alCobrar({ conversionId: v.id, paymentId: await pagar(v, 300) });
@@ -175,11 +172,11 @@ describe('«Por enviar»: venta en «No», que desde el 01/12 es lo de serie', (
     expect(await facturasDe(v)).toHaveLength(0);
 
     const r = await fa.datosDeLaGestora(v.id, {
-      nif: '00000007F', direccion: 'Calle del Olmo 3', codigo_postal: '28005', ciudad: 'Madrid', pais: 'España',
+      nif: '51739206Q', direccion: 'Calle del Olmo 3', codigo_postal: '28005', ciudad: 'Madrid', pais: 'España',
     });
     expect(r).toMatchObject({ guardado: true, faltan: [] });
     const [lead] = await q('SELECT identificacion_fiscal, ciudad_fiscal FROM leads WHERE id = $1', [v.lead_id]);
-    expect(lead).toMatchObject({ identificacion_fiscal: '00000007F', ciudad_fiscal: 'Madrid' });
+    expect(lead).toMatchObject({ identificacion_fiscal: '51739206Q', ciudad_fiscal: 'Madrid' });
     const [inv] = await facturasDe(v);
     expect(Number(inv.total)).toBe(250);
     expect(inv.envio_nota).toBe(envio.NOTA_POR_ENVIAR);

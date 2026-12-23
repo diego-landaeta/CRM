@@ -116,6 +116,8 @@ const PendienteFacturarPage = lazy(() => import('./modules/accounting/pages/Pend
 const StripePaymentsPage = lazy(() => import('./modules/accounting/pages/StripePaymentsPage'));
 // Cobros de PayPal y extractos del banco (#766).
 const CobrosExternosPage = lazy(() => import('./modules/accounting/pages/CobrosExternosPage'));
+// Impagos y suspensiones (CRM#1439): aviso del vencimiento, suspensión en Moodle y reactivación.
+const ImpagosPage = lazy(() => import('./modules/impagos/pages/ImpagosPage'));
 // Equipo › Actividad (#236): lo que registra Monitask y el cotejo con las facturas.
 const MonitaskActividadPage = lazy(() => import('./modules/monitask/pages/MonitaskActividadPage'));
 const DisputasStripePage = lazy(() => import('./modules/accounting/pages/DisputasStripePage'));
@@ -134,6 +136,8 @@ const ConexionWhatsappPage = lazy(() => import('./modules/whatsapp/pages/Conexio
 const PlantillasWhatsappPage = lazy(() => import('./modules/whatsapp/pages/PlantillasPage'));
 const BancoWhatsappPage = lazy(() => import('./modules/whatsapp/pages/BancoPage'));
 const ActividadWhatsappPage = lazy(() => import('./modules/whatsapp/pages/ActividadWhatsappPage'));
+// La app de escritorio con la que cada comercial conecta su WhatsApp (CRM#1572).
+const AppEscritorioWhatsappPage = lazy(() => import('./modules/whatsapp/pages/AppEscritorioPage'));
 // La guia para quien usa el chat. docs/10-whatsapp.md esta bien para nosotros,
 // pero una gestora no entra al repositorio: lo necesita donde trabaja.
 const AyudaWhatsappPage = lazy(() => import('./modules/whatsapp/pages/AyudaPage'));
@@ -197,11 +201,14 @@ const WebhooksResumenPage = lazy(() => import('./modules/webhooks/pages/Webhooks
 const FieldDefinitionsPage = lazy(() => import('./modules/field-definitions/pages/FieldDefinitionsPage'));
 const ClavesPage = lazy(() => import('./modules/settings/pages/ClavesPage'));
 const TareasProgramadasPage = lazy(() => import('./modules/tareas-programadas/pages/TareasProgramadasPage'));
+const LecturaMensajesPage = lazy(() => import('./modules/lectura-mensajes/pages/LecturaMensajesPage'));
 const McpPage = lazy(() => import('./modules/mcp/pages/McpPage'));
 const MoodlePage = lazy(() => import('./modules/moodle/pages/MoodlePage'));
 const MoodleCampusPage = lazy(() => import('./modules/moodle/pages/MoodleCampusPage'));
 // CRM#957: qué curso de Moodle es cada producto (lo lee la matrícula automática).
 const CursosDeProductosPage = lazy(() => import('./modules/moodle/pages/CursosDeProductosPage'));
+// Subir al campus (tutoras redactoras; Diego, 11/12): archivos, vídeos, tareas… a cada módulo.
+const SubirContenidoPage = lazy(() => import('./modules/moodle/pages/SubirContenidoPage'));
 // CRM#1113: crear y editar una formación con sus módulos (Productos › Formaciones).
 const FormacionesPage = lazy(() => import('./modules/products/pages/FormacionesPage'));
 const FormacionEditorPage = lazy(() => import('./modules/products/pages/FormacionEditorPage'));
@@ -330,6 +337,7 @@ function App() {
           <Route path="/whatsapp/plantillas" element={<PlantillasWhatsappPage />} />
           <Route path="/whatsapp/banco" element={<BancoWhatsappPage />} />
           <Route path="/whatsapp/actividad" element={<ActividadWhatsappPage />} />
+          <Route path="/whatsapp/app-escritorio" element={<AppEscritorioWhatsappPage />} />
           <Route path="/tutores" element={<TutoresPage />} />
           <Route path="/tutores/comisiones" element={<ComisionesTutoresPage />} />
           <Route path="/tutores/sin-tutor" element={<FormacionesSinTutorPage />} />
@@ -396,6 +404,7 @@ function App() {
             <Route path="conversiones" element={<RevenuePage />} />
             <Route path="egresos" element={<ExpensesPage />} />
             <Route path="por-cobrar" element={<ReceivablePage />} />
+            <Route path="impagos" element={<ImpagosPage />} />
             <Route path="por-pagar" element={<AccountsPayablePage />} />
             <Route path="comisiones" element={<CommissionsPage />} />
             <Route path="nominas" element={<PayrollPage />} />
@@ -432,11 +441,15 @@ function App() {
           <Route path="/configuracion/tareas-programadas" element={<TareasProgramadasPage />} />
           {/* Conexión → MCP. Quién puede usarlo lo decide el servidor; la página lo dice. */}
           <Route path="/conexion/mcp" element={<McpPage />} />
+          {/* Conexión → Lectura de mensajes con IA: el Claude que lee los chats de una empresa cada mañana. */}
+          <Route path="/conexion/lectura-mensajes" element={<LecturaMensajesPage />} />
           {/* Conexión → Moodle (#335): cursos, alumnos y recursos de cada campus. Solo super admin y admin: lo corta el servidor. */}
           <Route path="/conexion/moodle" element={<MoodlePage />} />
           <Route path="/conexion/moodle/:campusId" element={<MoodleCampusPage />} />
           {/* Moodle › Conexión del campus (apartado Moodle, Diego 25/11): la tarjeta Moodle de Integraciones. */}
           <Route path="/moodle/conexion" element={<Navigate to="/finanzas/integraciones?seccion=moodle" replace />} />
+          {/* Subir al campus (plugin local_crm 1.19.0): quien tiene «Subir contenido a los módulos». */}
+          <Route path="/moodle/subir" element={<ConPermiso permiso="moodle.subir_contenido"><SubirContenidoPage /></ConPermiso>} />
           {/* Conexión → Conectores (WordPress, tiendas, APIs). Estaba en Captación
               hasta el 29/09; la dirección vieja lleva a la nueva. */}
           <Route path="/conexion/conectores" element={<ConnectorsPage />} />

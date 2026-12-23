@@ -30,6 +30,8 @@ import LeadEmailDialog from '../components/LeadEmailDialog';
 import LeadEmailsCard from '../components/LeadEmailsCard';
 // Links de pago (#680): solo en pruebas; la tarjeta se esconde sola en /crm.
 import LinksDePagoCard from '@/modules/links-pago/components/LinksDePagoCard';
+import OtrosPagadoresCard from '../components/OtrosPagadoresCard';
+import ImpagoFichaCard from '@/modules/impagos/components/ImpagoFichaCard';
 import { usePorQueNo } from '@/shared/lib/faltaPermiso';
 
 function LoadingSkeleton() {
@@ -200,7 +202,8 @@ export default function LeadDetailPage() {
   }
 
   // Lo de siempre (sin cambiar quién puede): con el permiso, y suya o de admin.
-  const gestionaVentas = can('conversions.edit') && (user?.role === 'admin' || user?.role === 'superadmin' || lead.responsable_id === user?.id);
+  // El alcance lo decide el servidor, con el equipo de una líder incluido (gemela de CRM-ISEIE#1225).
+  const gestionaVentas = can('conversions.edit') && (user?.role === 'admin' || user?.role === 'superadmin' || !!lead.puede_gestionar_venta);
 
   return (
     /* El margen de scroll de lo que señala el recorrido de la ficha (#941): la
@@ -263,6 +266,7 @@ export default function LeadDetailPage() {
           <FeedbackDeLaFicha leadId={lead.id} />
           <AgendaDelProspecto
             leadId={lead.id}
+            contactos={interacciones?.length || 0}
             // Marcar un paso mueve el estado del prospecto: sin esto la
             // cabecera seguiria diciendo el de antes hasta recargar.
             alCambiar={() => refetch?.()}
@@ -298,6 +302,8 @@ export default function LeadDetailPage() {
             refreshKey={emailRefreshKey}
           />
           <LinksDePagoCard projectId={lead.project_id} leadId={lead.id} productoId={lead.producto_interes_id} />
+          <OtrosPagadoresCard leadId={lead.id} emailDeLaFicha={lead.email} />
+          <ImpagoFichaCard leadId={lead.id} />
           <div data-section="compras" data-recorrido="ficha-ventas" className="bg-card p-5 rounded-lg border border-border">
             <h3 className="font-semibold mb-3 flex items-center gap-2">
               <CurrencyEur size={16} weight="regular" /> Historial de compras
@@ -307,7 +313,7 @@ export default function LeadDetailPage() {
               projectId={lead.project_id}
               canManage={gestionaVentas}
               porQueNoBorrar={porQueNoDe('conversions.delete', 'borrar ventas')}
-              porQueNo={gestionaVentas ? null : (porQueNoDe('conversions.edit', 'editar ventas') || 'Es una venta de otra gestora: la gestiona ella o un admin de su campus. Si hay que cambiar algo, pídeselo.')}
+              porQueNo={gestionaVentas ? null : (porQueNoDe('conversions.edit', 'editar ventas') || lead.motivo_no_gestionar_venta || 'Es una venta de otra gestora: la gestiona ella o un admin de su campus. Si hay que cambiar algo, pídeselo.')}
             />
           </div>
           <LeadRemindersCard

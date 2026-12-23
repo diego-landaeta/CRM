@@ -2,6 +2,7 @@ import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import express from 'express';
 import supertest from 'supertest';
 import jwt from 'jsonwebtoken';
+import { dniValido } from './helpers/dniValido.js';
 
 /**
  * 25/11 · Ana (gestora con «Emitir desde la cola») y la venta 540.
@@ -42,7 +43,7 @@ const one = async (sql, p) => (await q(sql, p))[0];
 const ids = { users: [], projects: [], issuers: [], leads: [], conversions: [] };
 let SUPER;
 const como = (u) => ({ Authorization: `Bearer ${jwt.sign({ userId: u.id, role: u.role }, process.env.JWT_SECRET, { expiresIn: '10m' })}` });
-const dia = async (n) => (await one(`SELECT (CURRENT_DATE + $1::int)::text AS d`, [n])).d;
+const dia = async (n) => (await one(`SELECT ((NOW() AT TIME ZONE 'Europe/Madrid')::date + $1::int)::text AS d`, [n])).d;
 
 let campus = 0;
 async function nuevoCampus() {
@@ -62,7 +63,7 @@ async function venta(P, nombre, { total = 900, cobros = [] } = {}) {
   ids.leads.push(l.id);
   const cobrado = cobros.reduce((a, c) => a + c.importe, 0);
   const v = (await one(`INSERT INTO conversions (lead_id, project_id, producto_contratado, importe_total, importe_pagado, fecha_conversion)
-                         VALUES ($1, $2, 'Curso', $3, $4, CURRENT_DATE) RETURNING id`, [l.id, P, total, cobrado])).id;
+                         VALUES ($1, $2, 'Curso', $3, $4, (NOW() AT TIME ZONE 'Europe/Madrid')::date) RETURNING id`, [l.id, P, total, cobrado])).id;
   ids.conversions.push(v);
   const cps = [];
   for (const c of cobros) {
@@ -74,7 +75,7 @@ async function venta(P, nombre, { total = 900, cobros = [] } = {}) {
 
 const factura = (P, V, total, extra = {}) => request.post('/api/invoices').set(como(SUPER)).send({
   projectId: P, conversionId: V.venta, leadId: V.lead,
-  clienteNombre: `${MARCA} cliente`, clienteNif: `T${MARCA.slice(-6).toUpperCase()}${total}`,
+  clienteNombre: `${MARCA} cliente`, clienteNif: dniValido(),
   clienteDireccion: 'Calle 1', clienteCiudad: 'Madrid', clienteCp: '28001', clientePais: 'España',
   items: [{ descripcion: 'Curso', cantidad: 1, precio_unitario: total }], ivaPct: 0,
   metodoPago: 'tarjeta', confirmar_duplicada: true, ...extra,

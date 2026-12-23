@@ -11,7 +11,7 @@ import { pathAllowsAll, rutaAceptaSociedad } from '@/shared/components/layout/Ap
 
 const { cabecera, get, roles } = vi.hoisted(() => ({ cabecera: { value: {} }, get: vi.fn(), roles: { value: ['superadmin'] } }));
 
-vi.mock('@/contexts/ProjectContext', () => ({ useProjectContext: () => cabecera.value }));
+vi.mock('@/contexts/ProjectContext', () => ({ useProjectContextOpcional: () => null, useProjectContext: () => cabecera.value }));
 // Todo permitido salvo «Cambiar el estado», que va como en el catálogo (admin,
 // soporte y superadmin): los botones de estado miran ese permiso, no el rol.
 vi.mock('@/shared/hooks/usePermission', () => ({ default: () => ({
@@ -19,6 +19,11 @@ vi.mock('@/shared/hooks/usePermission', () => ({ default: () => ({
   tieneRol: (...r) => r.some((x) => roles.value.includes(x)),
 }) }));
 vi.mock('@/shared/api/client', () => ({ default: { get, post: vi.fn(), patch: vi.fn() }, API_BASE_URL: '/crm/api' }));
+// #1278: ya no es una constante suelta, es un hook que lee /auth/me (useAuth).
+// En producción está apagado hasta aprobarse; aquí, como en pruebas, true.
+// Este archivo importa AppLayout (Sidebar), que también lee el valor al
+// compilar: hace falta mockear los dos nombres.
+vi.mock('@/shared/lib/certifexPanel', () => ({ useCertifexPanel: () => true, CERTIFEX_PANEL_AL_COMPILAR: true }));
 
 import MatriculasPage from '@/modules/matriculas/pages/MatriculasPage';
 
@@ -142,12 +147,12 @@ describe('el listado sigue a la cabecera', () => {
     cabecera.value = { activeIssuerId: null, activeIssuer: null, activeProject: { id: -1 } };
     abrir();
     await screen.findByText('Aún no ha llegado ninguna solicitud');
-    fireEvent.change(screen.getByLabelText('Buscar por nombre, email o DNI'), { target: { value: 'nadie' } });
+    fireEvent.change(screen.getByLabelText('Buscar por nombre, email, DNI o ID de ficha'), { target: { value: 'nadie' } });
     expect(await screen.findByText('Ninguna solicitud con estos filtros')).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Quitar filtros' }));
     await screen.findByText('Aún no ha llegado ninguna solicitud');
     expect(pedido().get('search')).toBeNull();
-    expect(screen.getByLabelText('Buscar por nombre, email o DNI').value).toBe('');
+    expect(screen.getByLabelText('Buscar por nombre, email, DNI o ID de ficha').value).toBe('');
   });
 
   it('el desplegable «Filtros», como en Prospectos: estado, curso, campus de la empresa y fechas', async () => {

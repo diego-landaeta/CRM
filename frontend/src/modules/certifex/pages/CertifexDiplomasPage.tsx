@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import {
   ArrowClockwise, ArrowCounterClockwise, ArrowSquareOut, BookOpenText, Certificate, CheckCircle, DownloadSimple, Envelope, Eye, FileXls, FilePdf,
-  FlagCheckered, HourglassMedium, LinkSimple, NotePencil, PaperPlaneTilt, PencilSimple, PlugsConnected, Plus, Printer, Prohibit, SealCheck, Signature, Trash, UploadSimple, Warning, X, XCircle,
+  FlagCheckered, HourglassMedium, LinkSimple, NotePencil, PaperPlaneTilt, PencilSimple, PlugsConnected, Plus, Printer, Prohibit, SealCheck, Signature, TextT, Trash, UploadSimple, Warning, X, XCircle,
 } from '@phosphor-icons/react';
 import { toast, useToast } from '@/shared/hooks/useToast';
 import { useModalAccesible } from '@/shared/hooks/useDialogA11y';
@@ -20,6 +20,8 @@ import { cn } from '@/shared/lib/utils';
 import { copyToClipboard } from '@/shared/lib/clipboard';
 import { runExport, type ExportColumn } from '@/shared/lib/export';
 import client from '@/shared/api/client';
+import { useProjectContextOpcional } from '@/contexts/ProjectContext';
+import { centroDelProyecto } from '../lib/centroDelProyecto';
 import {
   diplomasApi, emisionesApi,
   type CambiosSolicitud, type CampusCertifex, type CatalogoDelCampus, type ConexionCertifex, type CursoCertifex, type Diploma, type FiltroAviso,
@@ -30,7 +32,11 @@ import {
 } from '../components/piezas';
 import EnviosBrevo, { fechaHoraMadrid } from '../components/EnviosBrevo';
 import { contarFuera, errorDeTanda, motivoSinEnviar, TANDA_ENVIO_LOTE, textoFuera, textoMotivos, TOPE_ENVIO_LOTE } from '../components/envioEnLote';
-import { dia, EtiquetaDiploma, leerConfirmacion } from '@/modules/diploma-confirmacion/components/EstadoDelDiploma';
+import { dia, EtiquetaDiploma, leerConfirmacion, textoRecordatorios } from '@/modules/diploma-confirmacion/components/EstadoDelDiploma';
+import VerRecorrido from '@/shared/components/ui/VerRecorrido';
+import {
+  CasillaTemarioRevisado, REVISAR_EL_TEMARIO, TemarioQueSeImprime, temarioValidado, textoSinTemario, TITULO_REVISAR_TEMARIO,
+} from '../components/temarioRevisado';
 
 /**
  * Certifex · Diplomas (#272): lo que los alumnos piden desde Moodle y los diplomas ya
@@ -44,7 +50,10 @@ import { dia, EtiquetaDiploma, leerConfirmacion } from '@/modules/diploma-confir
  *  2. El DNI (o NIE o pasaporte) se pone aquí («Sin DNI · Poner») y es OBLIGATORIO (Diego,
  *     20/10): sin él, «Aprobar y emitir» y «Emitir» no se pueden pulsar, y el servidor
  *     tampoco lo aprueba ni lo emite. La firma del alumno no va (FIRMA_EN_DIPLOMA).
- *  3. «Aprobar y emitir»: visto bueno y diploma, en un paso. NO avisa al alumno.
+ *  3. «Aprobar y emitir»: visto bueno y diploma, en un paso. NO avisa al alumno. Antes, el
+ *     temario que se imprimirá tiene que estar revisado (#1340): sin elegir la formación ni
+ *     escribir el programa en «Editar», el botón dice «Revisar el temario» y lleva ahí; al
+ *     emitir, se ve la formación con sus módulos y hay que marcar «He revisado el temario».
  *  4. El diploma queda «pendiente de aviso»: se ve el PDF y, si está bien, «Enviar
  *     diploma al alumno». Solo entonces sale el correo, y solo si una persona lo aprueba.
  *  5. Un nombre mal escrito se CORRIGE (mismo número, queda registrado); revocar es para
@@ -125,6 +134,22 @@ const errorDeDni = (n: string) => (n && (!/^[A-Z0-9](?:[A-Z0-9.-]*[A-Z0-9])?$/.t
   ? 'Solo letras y números (con «-» o «.» por dentro), de 5 a 20.' : null);
 const MSG_FALTA_DNI = 'Falta el DNI (o NIE o pasaporte): es obligatorio en el diploma.';
 
+/**
+ * Tipo de documento que se imprime delante del número (Diego, 14/12/2026: una alumna mexicana
+ * dio su CURP y el diploma decía «DNI»). «DNI» es el de siempre (se guarda como vacío).
+ */
+const TIPOS_DOCUMENTO = ['DNI', 'NIE', 'Pasaporte', 'CURP', 'INE', 'Cédula', 'C.C.', 'C.I.', 'DPI', 'RUT', 'RUN', 'CPF'];
+
+/** Desplegable del tipo de documento, a la izquierda del número. */
+function SelectorTipoDocumento({ valor, alCambiar, className }: { valor: string; alCambiar: (v: string) => void; className: string }) {
+  const opciones = TIPOS_DOCUMENTO.includes(valor) ? TIPOS_DOCUMENTO : [...TIPOS_DOCUMENTO, valor];
+  return (
+    <select value={valor} onChange={(e) => alCambiar(e.target.value)} aria-label="Tipo de documento" className={cn(className, 'w-32 shrink-0 px-2')}>
+      {opciones.map((t) => <option key={t} value={t}>{t}</option>)}
+    </select>
+  );
+}
+
 /** Lo que se añade al aviso de un lote si el servidor dejó alguna fuera por el DNI. */
 const avisoSinDni = (res: ResultadoAprobarEmitir[]) => {
   const n = res.filter((r) => r.codigo === 'FALTA_DNI').length;
@@ -161,7 +186,8 @@ type Dialogo =
   | null
   // `sinDni`: las que se quedaron fuera por no tener DNI (se dice en la confirmación).
   // `esperando`: las que se quedaron fuera por esperar al alumno (#1135, `esperaAlAlumno`).
-  | { tipo: 'aprobarEmitir'; ids: number[]; sinDni?: number; esperando?: FueraPorConfirmacion }
+  // `sinTemario` (#1340): las que se quedaron fuera por no tener el temario revisado.
+  | { tipo: 'aprobarEmitir'; ids: number[]; sinDni?: number; esperando?: FueraPorConfirmacion; sinTemario?: number }
   | { tipo: 'emitir'; ids: number[]; sinDni?: number }
   | { tipo: 'rechazar'; ids: number[] }
   // `lote` (#1201): «Enviar al alumno (n)» de Emitidos; `omitidos`, lo que se quedó fuera y por qué.
@@ -170,7 +196,8 @@ type Dialogo =
   | { tipo: 'revocar'; d: Diploma }
   // #624: un diploma de «Emitidos, falta enviarlos» (la fila trae la matrícula y el diploma).
   | { tipo: 'revertir'; nexpediente: string; quien: string }
-  | { tipo: 'corregir'; d: Diploma };
+  // `campo` (10/12/2026): el nombre del alumno o el título del diploma.
+  | { tipo: 'corregir'; d: Diploma; campo: CampoCorregible };
 
 const ROTULO_AVISO: Record<string, string> = {
   enviado: 'enviado',
@@ -214,6 +241,18 @@ function NombreDiploma({ c }: { c: Solicitud }) {
           </span>
         )}
       </div>
+    </div>
+  );
+}
+
+/** El título que llevará el diploma, si alguien lo cambió a mano antes de emitir (#1504). */
+function TituloCambiado({ c }: { c: Solicitud }) {
+  const t = c.edicion?.tituloEditado;
+  if (!t) return null;
+  return (
+    <div className="mt-1 max-w-[260px]">
+      <Etiqueta tono="info">Título cambiado a mano</Etiqueta>
+      <div className="mt-0.5 truncate text-xs text-info-soft-foreground" title={`El diploma dirá: ${t}`}>El diploma dirá: {t}</div>
     </div>
   );
 }
@@ -328,7 +367,7 @@ function FirmaEnFila({ c, alSubir, deshabilitado }: { c: Solicitud; alSubir: () 
  */
 function DniEnFila({ c, alPoner, deshabilitado }: { c: Solicitud; alPoner: () => void; deshabilitado?: boolean }) {
   if (tieneDni(c)) {
-    return <div className="mt-1"><Etiqueta tono="neutral">DNI {c.titular.dni}</Etiqueta></div>;
+    return <div className="mt-1"><Etiqueta tono="neutral">{c.titular.tipoDocumento || 'DNI'} {c.titular.dni}</Etiqueta></div>;
   }
   return (
     <button type="button" onClick={alPoner} disabled={deshabilitado} title={TITULO_SIN_DNI}
@@ -457,8 +496,11 @@ function EstadoAviso({ d, verEnvio }: { d: Diploma; verEnvio?: () => void }) {
     </button>
   );
   const destino = d.titularEmail ? <div className="max-w-[220px] truncate text-xs" title={d.titularEmail}>a {d.titularEmail}</div> : null;
-  const aprobado = a && (
-    <div className="max-w-[220px] truncate text-[11px] text-muted-foreground" title={a.por}>aprobado por {a.porNombre || a.por.replace(/\s*\(CRM\b[^)]*\)\s*$/i, '')}</div>
+  // Sin `por` (el servidor lo trata como opcional), sin «aprobado por»: antes rompía la
+  // pantalla entera (CRM#1423).
+  const quien = a ? a.porNombre || (a.por ?? '').replace(/\s*\(CRM\b[^)]*\)\s*$/i, '') : '';
+  const aprobado = a && quien && (
+    <div className="max-w-[220px] truncate text-[11px] text-muted-foreground" title={a.por}>aprobado por {quien}</div>
   );
   if (!a && !delCrm(d)) {
     return (
@@ -516,8 +558,9 @@ function Casilla({ id, etiqueta, marcada, alCambiar }: { id: string; etiqueta: s
   return <input id={id} type="checkbox" aria-label={etiqueta} checked={marcada} onChange={alCambiar} className="h-4 w-4 accent-[hsl(var(--primary))]" />;
 }
 
-const Th = ({ children, className }: { children?: React.ReactNode; className?: string }) => (
-  <th className={cn('px-2 py-2 text-left font-medium', className)}>{children}</th>
+/** Lo demás (`data-recorrido`, #1340) pasa tal cual a la celda. */
+const Th = ({ children, className, ...resto }: React.ThHTMLAttributes<HTMLTableCellElement> & { 'data-recorrido'?: string }) => (
+  <th className={cn('px-2 py-2 text-left font-medium', className)} {...resto}>{children}</th>
 );
 
 function Esqueleto() {
@@ -658,6 +701,25 @@ export default function CertifexDiplomasPage({ soloLectura = false, soloEmitir =
   const [comprobar, setComprobar] = useState(0);
   const [campus, setCampus] = useState<CampusCertifex[] | null>(null);
   const [centro, setCentro] = useState('');
+  // El campus elegido arriba manda al abrir (Diego, 10/12/2026: en Academia IA salía
+  // «todo Psiko Aprende», porque el panel abría con «Todos los campus»). Solo una vez:
+  // después, el filtro es de quien lo usa. Con «Todos» o una empresa, todos.
+  const proyectoCtx = useProjectContextOpcional() as { activeProject?: { id?: number | null } | null; projects?: { id: number; nombre?: string; slug?: string }[]; isAllProjects?: boolean } | null;
+  const centroInicialPuesto = useRef(false);
+  useEffect(() => {
+    if (centroInicialPuesto.current || !campus?.length) return;
+    centroInicialPuesto.current = true;
+    if (!proyectoCtx || proyectoCtx.isAllProjects || !proyectoCtx.activeProject?.id) return;
+    const c = centroDelProyecto(campus, proyectoCtx.activeProject.id, proyectoCtx.projects ?? []);
+    if (c) setCentro(c.codigo);
+  }, [campus, proyectoCtx]);
+  // «Nuevo diploma» (Diego, 10/12/2026: «salen todos los campus»): con un campus elegido
+  // arriba, solo ese. Con «Todos» o una empresa, todos los que ve quien lo crea.
+  const campusDelNuevo = (lista: CampusCertifex[]) => {
+    if (!proyectoCtx || proyectoCtx.isAllProjects || !proyectoCtx.activeProject?.id) return lista;
+    const c = centroDelProyecto(lista, proyectoCtx.activeProject.id, proyectoCtx.projects ?? []);
+    return c ? [c] : lista;
+  };
   const [cursos, setCursos] = useState<CursoCertifex[]>([]);
   const [curso, setCurso] = useState('');
   const [desde, setDesde] = useState('');
@@ -670,6 +732,8 @@ export default function CertifexDiplomasPage({ soloLectura = false, soloEmitir =
   const [recarga, setRecarga] = useState(0);
 
   const [resumen, setResumen] = useState<ResumenDiplomas | null>(null);
+  // Si Certifex no da el resumen: «—» y un aviso, no «…» para siempre (CRM#1423).
+  const [errorResumen, setErrorResumen] = useState<string | null>(null);
   const [solicitudes, setSolicitudes] = useState<Solicitud[]>([]);
   const [terminados, setTerminados] = useState<Terminado[]>([]);
   const [diplomas, setDiplomas] = useState<Diploma[]>([]);
@@ -681,6 +745,9 @@ export default function CertifexDiplomasPage({ soloLectura = false, soloEmitir =
   const [elegidas, setElegidas] = useState<Set<string>>(new Set());
   const [elegidasAviso, setElegidasAviso] = useState<Set<string>>(new Set());
   const [dialogo, setDialogo] = useState<Dialogo>(null);
+  // #1340: «He revisado el temario», en el diálogo de emitir. Cada vez que se abre, sin marcar.
+  const [temarioRevisado, setTemarioRevisado] = useState(false);
+  useEffect(() => { setTemarioRevisado(false); }, [dialogo]);
   const [trabajando, setTrabajando] = useState(false);
   const [lote, setLote] = useState<{ hechas: number; total: number } | null>(null);
   const [fallos, setFallos] = useState<Fallo[]>([]);
@@ -822,7 +889,14 @@ export default function CertifexDiplomasPage({ soloLectura = false, soloEmitir =
 
   useEffect(() => {
     if (!conexion?.conectado) return;
-    diplomasApi.resumen(centro || undefined).then((r) => setResumen(r.data)).catch(() => setResumen(null));
+    // `vivo`, como la lista: con un campus elegido arriba se pide primero el de todos y
+    // luego el de ese campus; si el de todos llega tarde, no pisa al otro (CRM#1423).
+    let vivo = true;
+    setErrorResumen(null);
+    diplomasApi.resumen(centro || undefined)
+      .then((r) => { if (vivo) setResumen(r.data); })
+      .catch((e) => { if (vivo) { setResumen(null); setErrorResumen((e as Error).message || 'Certifex no respondió.'); } });
+    return () => { vivo = false; };
   }, [conexion?.conectado, centro, recarga]);
 
   useEffect(() => {
@@ -942,6 +1016,11 @@ export default function CertifexDiplomasPage({ soloLectura = false, soloEmitir =
     }
     return { noSeEmitiran, sinTemario };
   };
+  /** #1340: las filas de un lote a emitir, para enseñar su temario (Pendientes y Aprobados sin diploma). */
+  const filasDe = (ids: number[]) => {
+    const porId = new Map([...solicitudes, ...despues.sinEmitir].map((c) => [c.matriculaId, c]));
+    return ids.map((id) => porId.get(id)).filter((c): c is Solicitud => !!c);
+  };
   const nombreDe = (exp: string | null) => {
     const d = diplomas.find((x) => x.nexpediente === exp) ?? despues.porAvisar.find((c) => c.nexpediente === exp)?.diploma;
     return d ? `${d.alumno} (${exp})` : exp ?? 'Diploma';
@@ -967,10 +1046,14 @@ export default function CertifexDiplomasPage({ soloLectura = false, soloEmitir =
   const elegidasEmitibles = elegidasPendientes.filter((c) => !esperaAlAlumno(c));
   const elegidasConDni = elegidasEmitibles.filter(tieneDni).map((c) => c.matriculaId);
   const elegidasSinDni = elegidasEmitibles.length - elegidasConDni.length;
+  // #1340: con DNI, pero sin el temario revisado, tampoco: se quedan fuera, y se dice.
+  const elegidasListas = elegidasEmitibles.filter((c) => tieneDni(c) && temarioValidado(c)).map((c) => c.matriculaId);
+  const elegidasSinTemario = elegidasConDni.length - elegidasListas.length;
   const sinEmitirConDni = despues.sinEmitir.filter(tieneDni);
   const sinEmitirSinDni = despues.sinEmitir.length - sinEmitirConDni.length;
   const conFechas = pestana !== 'terminados';
   const hayFiltros = !!(centro || curso || (conFechas && (desde || hasta)) || buscar || filtroAviso);
+  const sinCifra = errorResumen ? '—' : '…';
   const contar = (p: PestanaDiplomas) => {
     if (!resumen) return undefined;
     if (p === 'pendientes') return resumen.pendientes + resumen.porAvisar + resumen.sinEmitir;
@@ -1150,11 +1233,12 @@ export default function CertifexDiplomasPage({ soloLectura = false, soloEmitir =
     toast({ title: 'Diploma revocado', description: `${d.nexpediente}: la verificación pública ya dice «revocado». No se ha avisado al alumno.` });
   });
 
-  const corregir = (d: Diploma, valor: string, motivo: string) => ejecutarEnDialogo(async () => {
-    await diplomasApi.corregirNombre(d.nexpediente, valor, motivo);
+  const corregir = (d: Diploma, campo: CampoCorregible, valor: string, motivo: string) => ejecutarEnDialogo(async () => {
+    if (campo === 'titulacion') await diplomasApi.corregirTitulo(d.nexpediente, valor, motivo);
+    else await diplomasApi.corregirNombre(d.nexpediente, valor, motivo);
     setVersiones((v) => ({ ...v, [d.nexpediente]: Date.now() }));
     toast({
-      title: 'Nombre corregido',
+      title: campo === 'titulacion' ? 'Título corregido' : 'Nombre corregido',
       description: d.aviso ? 'Mismo número y mismo QR. El alumno ya recibió el anterior: usa «Reenviar» si quieres mandarle el corregido.' : 'Mismo número y mismo QR. Revisa el PDF antes de enviarlo.',
     });
   });
@@ -1355,7 +1439,7 @@ export default function CertifexDiplomasPage({ soloLectura = false, soloEmitir =
   const enviablesDeMas = enviables.length > TOPE_ENVIO_LOTE;
 
   return (
-    <div className="space-y-5 pb-24">
+    <div className="space-y-5 pb-24 [&_[data-recorrido]]:scroll-mt-40">
       <div className="flex flex-wrap items-center justify-between gap-2 text-sm text-muted-foreground">
         <span className="inline-flex flex-wrap items-center gap-2">
           {conexion?.conectado
@@ -1371,6 +1455,8 @@ export default function CertifexDiplomasPage({ soloLectura = false, soloEmitir =
           )}
         </span>
         <div className="flex flex-wrap gap-2">
+          {/* #1340: el recorrido de Diplomas, con el paso de revisar el temario. */}
+          <VerRecorrido id="diplomas" compacto />
           {!soloLectura && (
             <Button size="sm" onClick={() => setCreandoNuevo(true)} disabled={!conexion?.conectado || !campus?.length}>
               <Plus size={13} weight="bold" className="mr-1.5" /> Nuevo diploma
@@ -1389,17 +1475,22 @@ export default function CertifexDiplomasPage({ soloLectura = false, soloEmitir =
       <SaludCampus campus={campus} />
 
       {/* Certifex en una dirección local: sus enlaces no abrirían (Certifex#96). */}
-      <AvisoCasiListo />
+      <AvisoCasiListo soloLectura={soloLectura} />
       <AvisoDireccionPublica conexion={conexion} />
 
       {/* Contadores: del campus elegido, o de todos. */}
+      {errorResumen && (
+        <p role="alert" className="rounded-lg border border-warning/40 bg-warning-soft px-4 py-2.5 text-sm text-warning-soft-foreground">
+          No se pudieron cargar las cifras de arriba: {errorResumen.replace(/\.?$/, '.')} La lista de abajo sí está al día; «Actualizar» lo vuelve a intentar.
+        </p>
+      )}
       <div className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-5">
-        <KpiCard icon={HourglassMedium} iconBg="bg-info-soft text-info-soft-foreground" label="Por decidir" value={resumen ? resumen.pendientes.toLocaleString('es') : '…'} />
+        <KpiCard icon={HourglassMedium} iconBg="bg-info-soft text-info-soft-foreground" label="Por decidir" value={resumen ? resumen.pendientes.toLocaleString('es') : sinCifra} />
         {/* Lo mismo que el filtro «Pendiente de aviso» de Emitidos: emitido por el CRM y sin aviso. */}
-        <KpiCard icon={PaperPlaneTilt} iconBg="bg-warning-soft text-warning-soft-foreground" label="Por enviar al alumno" value={resumen ? (resumen.porEnviar ?? resumen.porAvisar).toLocaleString('es') : '…'} />
-        <KpiCard icon={SealCheck} iconBg="bg-success-soft text-success-soft-foreground" label="Diplomas vigentes" value={resumen ? resumen.vigentes.toLocaleString('es') : '…'} />
-        <KpiCard icon={XCircle} iconBg="bg-destructive-soft text-destructive-soft-foreground" label="Rechazadas" value={resumen ? resumen.rechazadas.toLocaleString('es') : '…'} />
-        <KpiCard icon={Prohibit} iconBg="bg-muted text-muted-foreground" label="Revocados" value={resumen ? resumen.revocados.toLocaleString('es') : '…'} />
+        <KpiCard icon={PaperPlaneTilt} iconBg="bg-warning-soft text-warning-soft-foreground" label="Por enviar al alumno" value={resumen ? (resumen.porEnviar ?? resumen.porAvisar).toLocaleString('es') : sinCifra} />
+        <KpiCard icon={SealCheck} iconBg="bg-success-soft text-success-soft-foreground" label="Diplomas vigentes" value={resumen ? resumen.vigentes.toLocaleString('es') : sinCifra} />
+        <KpiCard icon={XCircle} iconBg="bg-destructive-soft text-destructive-soft-foreground" label="Rechazadas" value={resumen ? resumen.rechazadas.toLocaleString('es') : sinCifra} />
+        <KpiCard icon={Prohibit} iconBg="bg-muted text-muted-foreground" label="Revocados" value={resumen ? resumen.revocados.toLocaleString('es') : sinCifra} />
       </div>
 
       {correoApagado && (
@@ -1462,7 +1553,7 @@ export default function CertifexDiplomasPage({ soloLectura = false, soloEmitir =
 
       <Card padding="none">
         {/* Pestañas y filtros */}
-        <CardSection className="flex flex-wrap items-center gap-2">
+        <CardSection className="flex flex-wrap items-center gap-2" data-recorrido="diplomas-pestanas">
           {PESTANAS.filter((p) => p.clave !== 'revertidos' || !sinRevertidos || pestana === 'revertidos').map((p) => (
             <Pestana key={p.clave} activa={pestana === p.clave} cuenta={contar(p.clave)} onClick={() => irA(p.clave)}>{p.rotulo}</Pestana>
           ))}
@@ -1634,8 +1725,8 @@ export default function CertifexDiplomasPage({ soloLectura = false, soloEmitir =
                 </div>
                 <ul className="mt-2 flex flex-wrap gap-1.5">
                   {despues.sinEmitir.slice(0, 20).map((c) => (
-                    <li key={c.matriculaId} className="inline-flex items-center gap-1">
-                      <Etiqueta tono={!tieneDni(c) ? 'destructive' : c.programaCrm?.programa ? 'info' : 'warning'}>
+                    <li key={c.matriculaId} className="inline-flex max-w-full flex-wrap items-center gap-1">
+                      <Etiqueta partir tono={!tieneDni(c) ? 'destructive' : c.programaCrm?.programa ? 'info' : 'warning'}>
                         {nombre(c.matriculaId)}{c.solicitud?.revisado ? ' (nombre revisado)' : ''} · {c.curso.nombre} · {lineaPrograma(c.programaCrm)}{tieneDni(c) ? '' : ' · falta el DNI'}
                       </Etiqueta>
                       {c.revertido && (
@@ -1672,11 +1763,11 @@ export default function CertifexDiplomasPage({ soloLectura = false, soloEmitir =
                     <tr className="border-b border-border">
                       {!soloLectura && <th className="w-10 px-4 py-2 text-left"><Casilla id="diplomas-elegir-todas" etiqueta="Elegir toda la página" marcada={todas} alCambiar={() => setElegidas(todas ? new Set() : new Set(filasClave))} /></th>}
                       <Th className={soloLectura ? 'pl-4' : undefined}>Nombre para el diploma</Th>
-                      <Th>Formación · programa a imprimir</Th>
+                      <Th data-recorrido="diplomas-temario">Formación · programa a imprimir</Th>
                       <Th>Solicitado</Th>
                       <Th className="text-right">Nota · avance</Th>
                       <Th className={soloLectura ? 'pr-4' : undefined}>En el CRM</Th>
-                      {!soloLectura && <Th className={cn('pr-4 text-right', ACCIONES_TH)}>Acciones</Th>}
+                      {!soloLectura && <Th data-recorrido="diplomas-aprobar" className={cn('pr-4 text-right', ACCIONES_TH)}>Acciones</Th>}
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-border">
@@ -1697,7 +1788,7 @@ export default function CertifexDiplomasPage({ soloLectura = false, soloEmitir =
                               {datos && <EtiquetaDiploma lectura={datos} className="mt-1" />}
                               {soloLectura
                                 ? (tieneDni(c)
-                                  ? <div className="mt-1"><Etiqueta tono="neutral">DNI {c.titular.dni}</Etiqueta></div>
+                                  ? <div className="mt-1"><Etiqueta tono="neutral">{c.titular.tipoDocumento || 'DNI'} {c.titular.dni}</Etiqueta></div>
                                   : <div className="mt-1"><Etiqueta tono="destructive">Sin DNI</Etiqueta></div>)
                                 : <DniEnFila c={c} alPoner={() => setEditando(c)} deshabilitado={trabajando} />}
                             </div>
@@ -1705,6 +1796,7 @@ export default function CertifexDiplomasPage({ soloLectura = false, soloEmitir =
                           <td className="px-2 py-3">
                             <div className="max-w-[260px] truncate" title={c.curso.nombre}>{c.curso.nombre}</div>
                             <div className="text-xs text-muted-foreground">{nombreCampus(c.centro)}</div>
+                            <TituloCambiado c={c} />
                             <ProgramaAImprimir p={c.programaCrm} deMoodle={esDeMoodle(c)} />
                           </td>
                           <td className="whitespace-nowrap px-2 py-3 text-xs">{fecha(c.solicitud?.en)}</td>
@@ -1727,8 +1819,19 @@ export default function CertifexDiplomasPage({ soloLectura = false, soloEmitir =
                                       {c.confirmacion?.estado === 'pendiente'
                                         ? `Datos pedidos. Hasta el ${dia(c.confirmacion.caducaEn)}.`
                                         : 'Corrigió sus datos: pásalos antes de emitir.'}
+                                      {/* #1260: el recordatorio al alumno, si ya salió. */}
+                                      {c.confirmacion?.estado === 'pendiente' && textoRecordatorios(c.confirmacion) && (
+                                        <span className="mt-0.5 block" data-recordatorio="">{textoRecordatorios(c.confirmacion)}</span>
+                                      )}
                                     </span>
                                   </div>
+                                ) : !temarioValidado(c) ? (
+                                  // #1340: sin el temario revisado no se aprueba: primero, a «Editar».
+                                  <Button size="sm" variant="secondary" disabled={trabajando} title={TITULO_REVISAR_TEMARIO}
+                                    data-temario="sin-revisar"
+                                    onClick={() => setEditando(c)} aria-label={`${REVISAR_EL_TEMARIO} de ${nombre(c.matriculaId)}`}>
+                                    <BookOpenText size={14} className="mr-1.5" /> {REVISAR_EL_TEMARIO}
+                                  </Button>
                                 ) : (
                                   <Button size="sm" disabled={trabajando || !tieneDni(c)} title={tieneDni(c) ? undefined : TITULO_SIN_DNI}
                                     aria-describedby={tieneDni(c) ? undefined : `diplomas-sin-dni-${k}`}
@@ -1903,7 +2006,8 @@ export default function CertifexDiplomasPage({ soloLectura = false, soloEmitir =
                           )}
                           {pestana === 'enviados' && administra && (
                             <>
-                              <IconoAccion etiqueta="Corregir nombre" disabled={trabajando} onClick={() => abrir({ tipo: 'corregir', d })}><PencilSimple size={15} /></IconoAccion>
+                              <IconoAccion etiqueta="Corregir nombre" disabled={trabajando} onClick={() => abrir({ tipo: 'corregir', d, campo: 'alumno_nombre' })}><PencilSimple size={15} /></IconoAccion>
+                              <IconoAccion etiqueta="Corregir título" disabled={trabajando} onClick={() => abrir({ tipo: 'corregir', d, campo: 'titulacion' })}><TextT size={15} /></IconoAccion>
                               <IconoAccion etiqueta="Revocar" peligro disabled={trabajando} onClick={() => abrir({ tipo: 'revocar', d })}><Prohibit size={15} /></IconoAccion>
                             </>
                           )}
@@ -1961,11 +2065,19 @@ export default function CertifexDiplomasPage({ soloLectura = false, soloEmitir =
                     {textoFueraPorConfirmacion(fueraPorConfirmacion)}
                   </span>
                 )}
-                <Button size="sm" disabled={trabajando || elegidasConDni.length === 0}
-                  title={elegidasConDni.length > 0 ? undefined : elegidasSinDni > 0 ? TITULO_SIN_DNI : 'Esperan al alumno: se podrán emitir cuando conteste o venza el plazo.'}
-                  onClick={() => setDialogo({ tipo: 'aprobarEmitir', ids: elegidasConDni, sinDni: elegidasSinDni, esperando: fueraPorConfirmacion })}>
+                {/* #1340: sin el temario revisado tampoco, y se dice. */}
+                {elegidasSinTemario > 0 && (
+                  <span className="self-center text-xs font-medium text-muted-foreground" role="status" data-fuera="sin-temario">
+                    {textoSinTemario(elegidasSinTemario)}
+                  </span>
+                )}
+                <Button size="sm" disabled={trabajando || elegidasListas.length === 0}
+                  title={elegidasListas.length > 0 ? undefined
+                    : elegidasSinTemario > 0 ? TITULO_REVISAR_TEMARIO
+                      : elegidasSinDni > 0 ? TITULO_SIN_DNI : 'Esperan al alumno: se podrán emitir cuando conteste o venza el plazo.'}
+                  onClick={() => setDialogo({ tipo: 'aprobarEmitir', ids: elegidasListas, sinDni: elegidasSinDni, esperando: fueraPorConfirmacion, sinTemario: elegidasSinTemario })}>
                   <SealCheck size={14} className="mr-1.5" />
-                  {trabajando && lote ? `Emitiendo ${lote.hechas} de ${lote.total}…` : `Aprobar y emitir (${elegidasConDni.length})`}
+                  {trabajando && lote ? `Emitiendo ${lote.hechas} de ${lote.total}…` : `Aprobar y emitir (${elegidasListas.length})`}
                 </Button>
               </>
             )}
@@ -2045,6 +2157,11 @@ export default function CertifexDiplomasPage({ soloLectura = false, soloEmitir =
                 {textoFueraPorConfirmacion({ alumno: 0, sinPasar: dialogo.esperando.sinPasar })}. Pasa sus datos antes de emitir.
               </strong>
             )}
+            {dialogo?.tipo === 'aprobarEmitir' && !!dialogo.sinTemario && (
+              <strong className="mt-2 block text-foreground" data-fuera="sin-temario">
+                {textoSinTemario(dialogo.sinTemario)}. Revísalo y emítelo después.
+              </strong>
+            )}
             {/* #624, prevención: lo que saldría «Con lo de Moodle», dicho antes y con «Editar» a mano. */}
             {(dialogo?.tipo === 'aprobarEmitir' || dialogo?.tipo === 'emitir') && (() => {
               const { noSeEmitiran, sinTemario: moodle } = avisosDeTemario(dialogo.ids);
@@ -2107,11 +2224,19 @@ export default function CertifexDiplomasPage({ soloLectura = false, soloEmitir =
                 </>
               );
             })()}
+            {/* #1340: lo que se imprimirá, a la vista, y «He revisado el temario» para poder emitir. */}
+            {(dialogo?.tipo === 'aprobarEmitir' || dialogo?.tipo === 'emitir') && (
+              <>
+                <TemarioQueSeImprime filas={filasDe(dialogo.ids)} nombre={nombre} esDeMoodle={esDeMoodle} />
+                <CasillaTemarioRevisado marcada={temarioRevisado} alCambiar={setTemarioRevisado} />
+              </>
+            )}
           </>
         }
         confirmLabel="Emitir"
         tone="warning"
         loading={trabajando}
+        confirmDisabled={!temarioRevisado}
         onCancel={() => setDialogo(null)}
         onConfirm={() => {
           const d = dialogo;
@@ -2225,16 +2350,17 @@ export default function CertifexDiplomasPage({ soloLectura = false, soloEmitir =
       {dialogo?.tipo === 'corregir' && (
         <DialogoCorregir
           d={dialogo.d}
+          campo={dialogo.campo}
           ocupado={trabajando}
           error={errorDialogo}
           alCancelar={() => !trabajando && setDialogo(null)}
-          alConfirmar={(valor, motivo) => { void corregir(dialogo.d, valor, motivo); }}
+          alConfirmar={(valor, motivo) => { void corregir(dialogo.d, dialogo.campo, valor, motivo); }}
         />
       )}
 
       {creandoNuevo && campus && (
         <DialogoNuevoDiploma
-          campus={campus}
+          campus={campusDelNuevo(campus)}
           alCerrar={() => setCreandoNuevo(false)}
           alCrear={(r) => {
             setCreandoNuevo(false);
@@ -2254,6 +2380,7 @@ export default function CertifexDiplomasPage({ soloLectura = false, soloEmitir =
         <DialogoEditar
           c={editando}
           puedeSincronizar={administra}
+          pedirTemario
           alCambiarFirma={() => { firmaCambiada.current = true; }}
           alCerrar={() => {
             setEditando(null);
@@ -2442,7 +2569,10 @@ export async function buscarParaDiploma(proyectoId: number, q: string): Promise<
   return out.slice(0, 10);
 }
 
-interface ClienteLite { id: number; nombre: string | null; email: string | null; telefono?: string | null }
+export interface ClienteLite { id: number; nombre: string | null; email: string | null; telefono?: string | null }
+
+/** El nombre de la ficha, sin lo que no puede ir en un diploma (paréntesis, cifras, símbolos). */
+const nombreParaDiploma = (n: string | null | undefined) => (n ?? '').replace(/[()[\]{}0-9_@#*]+/g, ' ').replace(/\s+/g, ' ').trim();
 
 /**
  * «Nuevo diploma» (Diego, 19/10: «Academia IA está sin Moodle, así que tiene que crear el
@@ -2450,27 +2580,35 @@ interface ClienteLite { id: number; nombre: string | null; email: string | null;
  * campus), formación del catálogo y el nombre que se imprimirá. Crea la solicitud en
  * Certifex: queda en «Por decidir» para aprobarla y emitirla como las de Moodle.
  */
-function DialogoNuevoDiploma({ campus, alCerrar, alCrear }: {
-  campus: CampusCertifex[]; alCerrar: () => void;
+/** Lo que llega ya puesto al abrirlo desde la ficha del cliente (10/12/2026). */
+export interface NuevoDiplomaInicial { centro: string; cliente: ClienteLite; productoId?: number | null }
+
+export function DialogoNuevoDiploma({ campus, alCerrar, alCrear, inicial = null }: {
+  campus: CampusCertifex[]; alCerrar: () => void; inicial?: NuevoDiplomaInicial | null;
   alCrear: (r: { matriculaId: number; yaExistia: boolean; curso: string; nombre: string; vinculadaMoodle?: boolean; avisoDni?: string | null }) => void;
 }) {
-  const [centro, setCentro] = useState(campus.length === 1 ? campus[0]!.codigo : '');
+  const [centro, setCentro] = useState(inicial?.centro ?? (campus.length === 1 ? campus[0]!.codigo : ''));
   const [catalogo, setCatalogo] = useState<CatalogoDelCampus | null>(null);
   const [errorCatalogo, setErrorCatalogo] = useState<string | null>(null);
   const [busqueda, setBusqueda] = useState('');
   const [resultados, setResultados] = useState<ClienteLite[]>([]);
   const [buscando, setBuscando] = useState(false);
-  const [cliente, setCliente] = useState<ClienteLite | null>(null);
-  const [producto, setProducto] = useState('');
-  const [nombreD, setNombreD] = useState('');
+  const [cliente, setCliente] = useState<ClienteLite | null>(inicial?.cliente ?? null);
+  const [producto, setProducto] = useState(inicial?.productoId ? String(inicial.productoId) : '');
+  const [nombreD, setNombreD] = useState(inicial?.cliente ? nombreParaDiploma(inicial.cliente.nombre) : '');
+  // Lo que vino de la ficha no se borra al cargar el catálogo de su campus (sí si se cambia de campus).
+  const conservarInicial = useRef(!!inicial);
   // El DNI que se imprimirá: obligatorio (Diego, 20/10), como en «Revisar datos».
   const [dniD, setDniD] = useState('');
+  const [tipoD, setTipoD] = useState('DNI');
   const [creando, setCreando] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   // El catálogo (y el proyecto del CRM) del campus elegido.
   useEffect(() => {
-    setCatalogo(null); setErrorCatalogo(null); setCliente(null); setResultados([]); setProducto('');
+    setCatalogo(null); setErrorCatalogo(null); setResultados([]);
+    if (conservarInicial.current) conservarInicial.current = false;
+    else { setCliente(null); setProducto(''); }
     if (!centro) return;
     let vivo = true;
     diplomasApi.formaciones(centro)
@@ -2500,7 +2638,7 @@ function DialogoNuevoDiploma({ campus, alCerrar, alCrear }: {
     setCliente(c);
     setResultados([]);
     // El nombre impreso arranca con el de la ficha (sin lo que no puede ir en un diploma).
-    setNombreD((c.nombre ?? '').replace(/[()[\]{}0-9_@#*]+/g, ' ').replace(/\s+/g, ' ').trim());
+    setNombreD(nombreParaDiploma(c.nombre));
   };
 
   const errorNombre = !cliente ? null : !nombreD.trim() ? 'Falta el nombre: es el que se imprimirá en el diploma.' : !nombreValido(nombreD) ? MSG_NOMBRE : null;
@@ -2511,13 +2649,29 @@ function DialogoNuevoDiploma({ campus, alCerrar, alCrear }: {
 
   const ref = useRef<HTMLFormElement>(null);
   useModalAccesible(ref, { onClose: () => !creando && alCerrar(), bloqueado: creando });
+  // El buscador lleva `data-autofocus`, pero está desactivado hasta tener el proyecto del
+  // campus (sin campus, o mientras carga): no admite el foco y este se quedaba fuera de la
+  // ventana. Al abrir, el foco va al campo Campus, antes de que el modal lo intente; con
+  // él dentro, el modal ya no lo mueve. Si el campus venía elegido, cuando el buscador se
+  // activa el foco pasa a él, salvo que quien usa la ventana ya lo haya movido (CRM#1423).
+  const campusDeSalida = useRef(!!centro);
+  useEffect(() => {
+    document.getElementById('nuevo-diploma-campus')?.focus();
+  }, []);
+  useEffect(() => {
+    if (!proyectoId || !campusDeSalida.current) return;
+    campusDeSalida.current = false;
+    if (document.activeElement?.id === 'nuevo-diploma-campus') {
+      (ref.current?.querySelector('input[data-autofocus]:not(:disabled)') as HTMLInputElement | null)?.focus();
+    }
+  }, [proyectoId]);
 
   async function crear() {
     if (!listo || !cliente) return;
     setCreando(true);
     setError(null);
     try {
-      const r = await diplomasApi.nuevo({ centro, leadId: cliente.id, productoId: Number(producto), nombre: nombreValido(nombreD) ?? undefined, dni: dniN });
+      const r = await diplomasApi.nuevo({ centro, leadId: cliente.id, productoId: Number(producto), nombre: nombreValido(nombreD) ?? undefined, dni: dniN, ...(tipoD !== 'DNI' ? { tipoDocumento: tipoD } : {}) });
       alCrear(r.data);
     } catch (e) {
       setError((e as Error).message);
@@ -2554,7 +2708,7 @@ function DialogoNuevoDiploma({ campus, alCerrar, alCrear }: {
           <div className="flex-1 space-y-5 overflow-y-auto px-5 py-4">
             <label className="block text-sm">
               <span className="text-xs font-medium text-muted-foreground">Campus</span>
-              <Select<string> value={centro} onChange={setCentro} ariaLabel="Campus" className="mt-1 w-full"
+              <Select<string> value={centro} onChange={setCentro} ariaLabel="Campus" id="nuevo-diploma-campus" className="mt-1 w-full"
                 options={[{ value: '', label: 'Elige el campus' }, ...campus.map((c) => ({ value: c.codigo, label: c.nombre }))]} />
               {errorCatalogo && <span className="mt-1 block text-xs text-destructive" role="alert">{errorCatalogo}</span>}
               {catalogo && !catalogo.proyecto && <span className="mt-1 block text-xs text-destructive" role="alert">{catalogo.motivo || 'Ese campus no tiene proyecto en el CRM.'}</span>}
@@ -2618,10 +2772,13 @@ function DialogoNuevoDiploma({ campus, alCerrar, alCrear }: {
 
             {cliente && (
               <label className="block text-sm">
-                <span className="text-xs font-medium text-muted-foreground">DNI / NIE / pasaporte (obligatorio)</span>
-                <input value={dniD} onChange={(e) => setDniD(e.target.value)} maxLength={30} placeholder="Ej.: 12345678Z" aria-invalid={!!errorDni} aria-required="true"
-                  autoComplete="off" className={cn(campo, 'uppercase')} />
-                <span className="mt-1 block text-xs text-muted-foreground">Se imprime en el diploma junto al nombre. Sin él no se puede emitir.</span>
+                <span className="text-xs font-medium text-muted-foreground">Documento de identidad (obligatorio)</span>
+                <span className="flex gap-2">
+                  <SelectorTipoDocumento valor={tipoD} alCambiar={setTipoD} className={campo} />
+                  <input value={dniD} onChange={(e) => setDniD(e.target.value)} maxLength={30} placeholder="Ej.: 12345678Z" aria-invalid={!!errorDni} aria-required="true"
+                    aria-label="Número del documento" autoComplete="off" className={cn(campo, 'uppercase')} />
+                </span>
+                <span className="mt-1 block text-xs text-muted-foreground">Se imprime en el diploma junto al nombre, con su tipo delante (por ejemplo, «CURP …»). Sin él no se puede emitir.</span>
                 {errorDni && <span className="mt-0.5 block text-xs text-destructive" role="alert">{errorDni}</span>}
               </label>
             )}
@@ -2639,13 +2796,21 @@ function DialogoNuevoDiploma({ campus, alCerrar, alCrear }: {
   );
 }
 
+/** Los espacios de un texto, como los deja el servidor: uno entre palabras y ninguno en los bordes. */
+const espacios = (t: string) => t.replace(/\s+/g, ' ').trim();
+
 /**
  * «Revisar datos antes de aprobar». También desde Certificaciones › Emisiones (#624,
  * prevención), donde puede no haber solicitud: entonces el nombre no se toca aquí (es el de la
  * solicitud, que vive en Certifex; sin ella sale el de Moodle) y no bloquea guardar el resto.
  */
-export function DialogoEditar({ c, alCerrar, alGuardar, alCambiarFirma, puedeSincronizar = true }: {
+export function DialogoEditar({ c, alCerrar, alGuardar, alCambiarFirma, puedeSincronizar = true, pedirTemario = false }: {
   c: Solicitud; alCerrar: () => void; alGuardar: (fila: Solicitud) => void;
+  /**
+   * #1340 (desde Diplomas): si el temario no está revisado, se dice arriba qué hacer para
+   * poder aprobar, con «Es esta formación» para dar por buena la que el CRM encontró sola.
+   */
+  pedirTemario?: boolean;
   /**
    * «Sincronizar módulos con el producto» escribe en el catálogo: es de administración.
    * Quien solo emite (22/10/2026) revisa y edita el programa, pero no toca el catálogo.
@@ -2660,7 +2825,10 @@ export function DialogoEditar({ c, alCerrar, alGuardar, alCambiarFirma, puedeSin
   const [nombreD, setNombreD] = useState(c.solicitud?.nombre ?? '');
   // El DNI que se imprimirá (Carlos, 20/10): hasta que llegue de la admisión, a mano.
   const [dniD, setDniD] = useState(c.titular.dni ?? '');
+  const [tipoD, setTipoD] = useState(c.titular.tipoDocumento || 'DNI');
   const [correo, setCorreo] = useState(ed?.emailCrm ?? '');
+  // El título que se imprimirá (#1504): el cambiado a mano o, si no, el nombre del curso.
+  const [tituloD, setTituloD] = useState(ed?.tituloEditado ?? c.curso.nombre ?? '');
   const [producto, setProducto] = useState(ed?.productoId ? String(ed.productoId) : '');
   // `tocado`: el programa es el escrito a mano. Si no, se imprime el del catálogo.
   const [tocado, setTocado] = useState(!!ed?.programaEditado);
@@ -2739,21 +2907,32 @@ export function DialogoEditar({ c, alCerrar, alGuardar, alCambiarFirma, puedeSin
   const dniN = normalizarDni(dniD);
   const errorDni = conSolicitud ? errorDeDni(dniN) : null;
 
+  // Título del diploma (#1504): solo si este CRM ya lo manda a Certifex. Vacío o igual que el
+  // curso es «sin cambiar»: sale el nombre del curso.
+  const conTitulo = !!catalogo?.tituloAlEmitir;
+  const delCurso = espacios(c.curso.nombre ?? '');
+  const tituloN = espacios(tituloD);
+  const tituloNuevo = tituloN && tituloN !== delCurso ? tituloN : null;
+  const errorTitulo = conTitulo && tituloNuevo && (tituloNuevo.length < 3 || tituloNuevo.length > 300)
+    ? 'El título del diploma tiene de 3 a 300 caracteres.' : null;
+
   const cambios: CambiosSolicitud = { matriculaId: c.matriculaId };
   if (conSolicitud && nombreN !== normalizarNombre(c.solicitud?.nombre ?? '')) cambios.nombre = nombreN;
   // Sin solicitud (desde Emisiones, #624) solo se elige la formación y su programa: ni el DNI ni
   // el correo se cambian desde aquí (el servidor tampoco lo admite).
   if (conSolicitud && dniN !== (c.titular.dni ?? '').toUpperCase()) cambios.dni = dniN || null;
+  if (conSolicitud && tipoD !== (c.titular.tipoDocumento || 'DNI')) cambios.tipoDocumento = tipoD === 'DNI' ? null : tipoD;
   if (conSolicitud && correoN !== (ed?.emailCrm ?? '')) cambios.emailCrm = correoN || null;
   const productoN = producto ? Number(producto) : null;
   if (productoN !== (ed?.productoId ?? null)) cambios.productoId = productoN;
   if (tocado && prog.programa && !mismoPrograma(prog.programa, ed?.programaEditado)) cambios.programa = prog.programa;
   if (!tocado && ed?.programaEditado) cambios.programa = null;
+  if (conTitulo && tituloNuevo !== (ed?.tituloEditado ?? null)) cambios.titulo = tituloNuevo;
   const hayCambios = Object.keys(cambios).length > 1;
   // Sin solicitud (desde Emisiones), el servidor la busca en su campus: se le dice cuál.
   const envio: CambiosSolicitud = conSolicitud ? cambios
     : { ...cambios, centro: c.centro, ...(c.titular.email ? { q: c.titular.email } : {}) };
-  const listo = !guardando && hayCambios && !errorNombre && !errorDni && !errorCorreo && !prog.error;
+  const listo = !guardando && hayCambios && !errorNombre && !errorDni && !errorCorreo && !errorTitulo && !prog.error;
 
   // Con cambios sin guardar, Escape, el fondo o «Cancelar» preguntan antes de descartar.
   const [preguntar, setPreguntar] = useState(false);
@@ -2816,8 +2995,8 @@ export function DialogoEditar({ c, alCerrar, alGuardar, alCambiarFirma, puedeSin
                 <span className="block text-xs font-medium text-muted-foreground">Nombre para el diploma</span>
                 <span className="text-foreground">{c.titular.nombre || '—'}</span>
                 <span className="mt-1 block text-xs text-muted-foreground">El alumno no ha pedido el diploma: sale el nombre de Moodle. Para revisarlo, pásalo a Pendientes.</span>
-                <span className="mt-2 block text-xs font-medium text-muted-foreground">DNI / NIE / pasaporte</span>
-                <span className="text-foreground">{c.titular.dni || '—'}</span>
+                <span className="mt-2 block text-xs font-medium text-muted-foreground">Documento de identidad</span>
+                <span className="text-foreground">{c.titular.dni ? `${c.titular.tipoDocumento || 'DNI'} ${c.titular.dni}` : '—'}</span>
                 <span className="mt-1 block text-xs text-muted-foreground">Aquí solo se elige la formación vendida y su programa.</span>
               </p>
             ) : (
@@ -2834,11 +3013,14 @@ export function DialogoEditar({ c, alCerrar, alGuardar, alCambiarFirma, puedeSin
                 Sin solicitud (desde Emisiones, #624) solo se elige la formación y su programa. */}
             {conSolicitud && (<>
             <label className="block text-sm">
-              <span className="text-xs font-medium text-muted-foreground">DNI / NIE / pasaporte (obligatorio)</span>
-              <input value={dniD} onChange={(e) => setDniD(e.target.value)} maxLength={30} placeholder="Ej.: 12345678Z" aria-invalid={!!errorDni}
-                autoComplete="off" className={cn(campo, 'uppercase')} />
+              <span className="text-xs font-medium text-muted-foreground">Documento de identidad (obligatorio)</span>
+              <span className="flex gap-2">
+                <SelectorTipoDocumento valor={tipoD} alCambiar={setTipoD} className={campo} />
+                <input value={dniD} onChange={(e) => setDniD(e.target.value)} maxLength={30} placeholder="Ej.: 12345678Z" aria-invalid={!!errorDni}
+                  aria-label="Número del documento" autoComplete="off" className={cn(campo, 'uppercase')} />
+              </span>
               <span className="mt-1 block text-xs text-muted-foreground">
-                Se imprime en el diploma junto al nombre. Es obligatorio: sin él no se puede aprobar ni emitir.
+                Se imprime en el diploma junto al nombre, con su tipo delante (por ejemplo, «CURP …» si es de México). Es obligatorio: sin él no se puede aprobar ni emitir.
               </span>
               {!dniN && (
                 <span className="mt-0.5 block text-xs font-medium text-destructive" role="status">
@@ -2857,6 +3039,49 @@ export function DialogoEditar({ c, alCerrar, alGuardar, alCambiarFirma, puedeSin
               {errorCorreo && <span className="mt-0.5 block text-xs text-destructive">{errorCorreo}</span>}
             </label>
             </>)}
+
+            {/* #1340: sin el temario revisado no se puede aprobar. Se dice qué hacer. */}
+            {pedirTemario && !temarioValidado(c) && (
+              <div role="note" data-temario="sin-revisar" className="rounded-md border border-warning/40 bg-warning-soft px-3 py-2 text-sm text-warning-soft-foreground">
+                <p className="flex items-start gap-1.5 font-semibold">
+                  <BookOpenText size={16} className="mt-0.5 flex-none" aria-hidden="true" /> Revisa el temario antes de aprobar
+                </p>
+                <p className="mt-1 text-xs">
+                  Mira la formación y los módulos de «Programa a imprimir»: es lo que saldrá en el diploma.
+                  {producto || tocado
+                    ? ' Cuando estén bien, pulsa «Guardar»: con eso queda revisado.'
+                    : automatico?.formacion
+                      ? ' Si la formación es la buena, pulsa «Es esta formación»; si no, elige la vendida o escribe los módulos. Después, «Guardar».'
+                      : ' Elige la formación vendida o escribe los módulos. Después, «Guardar».'}
+                </p>
+                {automatico?.formacion && !producto && !tocado && (
+                  <Button type="button" size="sm" variant="outline" className="mt-2" disabled={!catalogo}
+                    onClick={() => elegirFormacion(String(automatico.formacion!.id))}>
+                    <CheckCircle size={14} className="mr-1.5" /> Es esta formación: {automatico.formacion.nombre}
+                  </Button>
+                )}
+              </div>
+            )}
+
+            {conTitulo && (
+            <label className="block text-sm">
+              <span className="flex flex-wrap items-center justify-between gap-2">
+                <span className="text-xs font-medium text-muted-foreground">Título del diploma</span>
+                {tituloNuevo && <Etiqueta tono="info">Cambiado a mano</Etiqueta>}
+              </span>
+              <input value={tituloD} onChange={(e) => setTituloD(e.target.value)} maxLength={300} aria-invalid={!!errorTitulo}
+                placeholder={delCurso || 'Nombre de la formación'} className={campo} />
+              <span className="mt-1 block text-xs text-muted-foreground">
+                Es lo que se imprime como titulación. Sin cambiarlo, sale el nombre del curso{delCurso ? <>: <span className="text-foreground">{delCurso}</span></> : ''}.
+              </span>
+              {tituloNuevo && (
+                <button type="button" onClick={() => setTituloD(delCurso)} className="mt-1 text-xs font-medium text-primary hover:underline">
+                  Volver al nombre del curso
+                </button>
+              )}
+              {errorTitulo && <span className="mt-0.5 block text-xs text-destructive" role="alert">{errorTitulo}</span>}
+            </label>
+            )}
 
             <div className="text-sm">
               <span className="text-xs font-medium text-muted-foreground">Formación vendida</span>
@@ -2971,23 +3196,37 @@ export function DialogoEditar({ c, alCerrar, alGuardar, alCambiarFirma, puedeSin
   );
 }
 
+/** Lo que se puede corregir de un diploma ya emitido (Certifex: `/api/crm/v1/corregir`). */
+type CampoCorregible = 'alumno_nombre' | 'titulacion';
+
+/** El título del diploma: hasta 300 caracteres, como Certifex. */
+export const MAX_TITULO = 300;
+/** El título como lo guarda el servidor: sin espacios de más. */
+export const limpiarTitulo = (t: string) => t.replace(/\s+/g, ' ').trim();
+
 /**
- * Corregir el nombre: mismo número y mismo QR, con motivo. La misma regla que Certifex
- * (nombre y apellido, solo letras, de 3 a 160) y el motivo de 3 a 500. Si el servidor
- * dice que no (p. ej. «Es el mismo valor…»), el diálogo sigue abierto con lo escrito.
+ * Corregir el nombre o el título (Diego, 10/12/2026): mismo número y mismo QR, con motivo.
+ * El nombre, con la regla de Certifex (nombre y apellido, solo letras, de 3 a 160); el título,
+ * hasta 300 caracteres; el motivo, de 3 a 500. Si el servidor dice que no (p. ej. «Es el mismo
+ * valor…»), el diálogo sigue abierto con lo escrito.
  */
-function DialogoCorregir({ d, ocupado, error, alCancelar, alConfirmar }: {
-  d: Diploma; ocupado: boolean; error: string | null; alCancelar: () => void; alConfirmar: (valor: string, motivo: string) => void;
+export function DialogoCorregir({ d, campo = 'alumno_nombre', ocupado, error, alCancelar, alConfirmar }: {
+  d: Pick<Diploma, 'nexpediente' | 'alumno' | 'titulacion'>; campo?: CampoCorregible; ocupado: boolean; error: string | null;
+  alCancelar: () => void; alConfirmar: (valor: string, motivo: string) => void;
 }) {
-  const [valor, setValor] = useState(d.alumno);
+  const esTitulo = campo === 'titulacion';
+  const actual = (esTitulo ? d.titulacion : d.alumno) ?? '';
+  const [valor, setValor] = useState(actual);
   const [motivo, setMotivo] = useState('');
   const ref = useRef<HTMLFormElement>(null);
   useModalAccesible(ref, { onClose: alCancelar, bloqueado: ocupado });
-  const limpio = nombreValido(valor);
-  const errorNombre = !valor.trim() ? 'Falta el nombre.' : !limpio ? MSG_NOMBRE : limpio === d.alumno.trim() ? 'Es el mismo nombre que ya tiene.' : null;
+  const limpio = esTitulo ? (limpiarTitulo(valor) || null) : nombreValido(valor);
+  const errorValor = esTitulo
+    ? (!valor.trim() ? 'Falta el título.' : limpiarTitulo(valor).length > MAX_TITULO ? `El título no puede pasar de ${MAX_TITULO} caracteres.` : limpio === limpiarTitulo(actual) ? 'Es el mismo título que ya tiene.' : null)
+    : (!valor.trim() ? 'Falta el nombre.' : !limpio ? MSG_NOMBRE : limpio === actual.trim() ? 'Es el mismo nombre que ya tiene.' : null);
   const m = motivo.trim();
   const errorMotivo = m && m.length < MOTIVO_MIN ? `Escribe al menos ${MOTIVO_MIN} caracteres.` : null;
-  const listo = !ocupado && !errorNombre && m.length >= MOTIVO_MIN && m.length <= MOTIVO_MAX;
+  const listo = !ocupado && !errorValor && m.length >= MOTIVO_MIN && m.length <= MOTIVO_MAX;
   return (
     <Portal>
       <div className="fixed inset-0 !m-0 z-[80] flex items-center justify-center sm:p-4">
@@ -3002,9 +3241,9 @@ function DialogoCorregir({ d, ocupado, error, alCancelar, alConfirmar }: {
         >
           <div className="space-y-3 px-5 pb-3 pt-5">
             <div className="flex items-start gap-3">
-              <div className="flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-md bg-primary/10 text-primary"><PencilSimple size={20} /></div>
+              <div className="flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-md bg-primary/10 text-primary">{esTitulo ? <TextT size={20} /> : <PencilSimple size={20} />}</div>
               <div className="min-w-0 flex-1">
-                <h2 id="corregir-titulo" className="text-base font-semibold">Corregir el nombre</h2>
+                <h2 id="corregir-titulo" className="text-base font-semibold">{esTitulo ? 'Corregir el título' : 'Corregir el nombre'}</h2>
                 <p className="mt-1 text-sm text-muted-foreground">
                   <span className="font-mono text-xs">{d.nexpediente}</span>. Mismo número y mismo QR; queda registrado quién, cuándo y por qué. No se avisa al alumno.
                 </p>
@@ -3012,15 +3251,21 @@ function DialogoCorregir({ d, ocupado, error, alCancelar, alConfirmar }: {
               <button type="button" onClick={alCancelar} disabled={ocupado} aria-label="Cerrar" className="rounded-md p-1.5 text-muted-foreground hover:bg-muted hover:text-foreground"><X size={16} /></button>
             </div>
             <label className="block text-sm">
-              <span className="text-xs font-medium text-muted-foreground">Nombre correcto</span>
-              <input data-autofocus value={valor} onChange={(e) => setValor(e.target.value)} maxLength={160} aria-invalid={!!errorNombre}
-                className="mt-1 h-10 w-full rounded-md border border-border bg-muted/30 px-3 text-sm focus:outline-none focus:ring-2 focus:ring-primary/40" />
-              {errorNombre && valor !== d.alumno && <span className="mt-0.5 block text-xs text-destructive">{errorNombre}</span>}
+              <span className="text-xs font-medium text-muted-foreground">{esTitulo ? 'Título correcto (el que se imprime en el diploma)' : 'Nombre correcto'}</span>
+              {esTitulo ? (
+                <textarea data-autofocus value={valor} onChange={(e) => setValor(e.target.value)} rows={3} maxLength={MAX_TITULO + 20} aria-invalid={!!errorValor}
+                  className="mt-1 w-full rounded-md border border-border bg-muted/30 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-primary/40" />
+              ) : (
+                <input data-autofocus value={valor} onChange={(e) => setValor(e.target.value)} maxLength={160} aria-invalid={!!errorValor}
+                  className="mt-1 h-10 w-full rounded-md border border-border bg-muted/30 px-3 text-sm focus:outline-none focus:ring-2 focus:ring-primary/40" />
+              )}
+              {errorValor && valor !== actual && <span className="mt-0.5 block text-xs text-destructive">{errorValor}</span>}
+              {esTitulo && <span className="mt-0.5 block text-right text-xs tabular-nums text-muted-foreground">{limpiarTitulo(valor).length}/{MAX_TITULO}</span>}
             </label>
             <label className="block text-sm">
               <span className="text-xs font-medium text-muted-foreground">Motivo (obligatorio)</span>
               <textarea value={motivo} onChange={(e) => setMotivo(e.target.value)} rows={3} maxLength={MOTIVO_MAX} aria-invalid={!!errorMotivo}
-                placeholder="Ej.: faltaba una tilde, el segundo apellido estaba mal…"
+                placeholder={esTitulo ? 'Ej.: el curso cambió de nombre, faltaba «Máster en»…' : 'Ej.: faltaba una tilde, el segundo apellido estaba mal…'}
                 className="mt-1 w-full rounded-md border border-border bg-muted/30 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-primary/40" />
               <span className="mt-0.5 flex justify-between gap-2 text-xs">
                 <span className={errorMotivo ? 'text-destructive' : 'text-muted-foreground'}>{errorMotivo || (!m ? `Mínimo ${MOTIVO_MIN} caracteres.` : '')}</span>

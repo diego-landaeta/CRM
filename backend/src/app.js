@@ -15,6 +15,8 @@ import dossiersModule from './modules/dossiers/index.js';
 import conversionsModule from './modules/conversions/index.js';
 import salesModule from './modules/sales/index.js';
 import whatsappModule from './modules/whatsapp/index.js';
+import whatsappAppModule from './modules/whatsapp-app/index.js';
+import zadarmaModule from './modules/zadarma/index.js';
 import tutoresModule from './modules/tutores/index.js';
 import consultasModule from './modules/consultas/index.js';
 import notificationsModule from './modules/notifications/index.js';
@@ -26,6 +28,8 @@ import accountingModule from './modules/accounting/index.js';
 import expensesModule from './modules/expenses/index.js';
 import integrationsModule from './modules/integrations/index.js';
 import stripePaymentsModule from './modules/stripe-payments/index.js';
+// Impago: aviso del vencimiento, suspensión en Moodle y reactivación (CRM#1439).
+import impagosModule from './modules/impagos/index.js';
 import invoicesModule from './modules/invoices/index.js';
 // Auditoría de facturación cada 2 horas y pausa de la emisión (#765).
 import facturacionAuditoriaModule from './modules/facturacion-auditoria/index.js';
@@ -43,6 +47,7 @@ import matriculasModule from './modules/matriculas/index.js';
 import feedbackModule from './modules/feedback/index.js';
 // Factura automática con formulario de datos fiscales (#764): apagada de serie.
 import facturaAutomaticaModule from './modules/factura-automatica/index.js';
+import facturacionAjustesModule from './modules/facturacion-ajustes/index.js';
 import novedadesModule from './modules/novedades/index.js';
 import emailSequencesModule from './modules/email-sequences/index.js';
 import formsModule from './modules/forms/index.js';
@@ -91,6 +96,7 @@ import clientErrorsModule from './modules/client-errors/index.js';
 import copiaDiariaModule from './modules/copia-diaria/index.js';
 import informeMensualModule from './modules/informe-mensual/index.js';
 import mcpModule from './modules/mcp/index.js';
+import avisosSistemaModule from './modules/avisos-sistema/index.js';
 import moodleModule from './modules/moodle/index.js';
 import tasksModule from './modules/tasks/index.js';
 import facturasColaboradorModule from './modules/facturas-colaborador/index.js';
@@ -108,6 +114,7 @@ import { startStripePaymentsSyncScheduler } from './jobs/stripePaymentsSyncSched
 import { startPaypalCobrosSyncScheduler } from './jobs/paypalCobrosSyncScheduler.js';
 import { startMonitaskSyncScheduler } from './jobs/monitaskSyncScheduler.js';
 import { startStripeDisputasScheduler } from './jobs/stripeDisputasScheduler.js';
+import { startImpagoScheduler } from './jobs/impagoScheduler.js';
 import { startDocumentOrphanScheduler } from './jobs/documentOrphanScheduler.js';
 import { startGoogleAdsTokenScheduler } from './jobs/googleAdsTokenScheduler.js';
 import { startMetaAdsSyncScheduler } from './jobs/metaAdsSyncScheduler.js';
@@ -121,6 +128,8 @@ import { startConsultasCampusScheduler } from './jobs/consultasCampusScheduler.j
 import { startMoodleSincronizacionScheduler } from './jobs/moodleSincronizacionScheduler.js';
 import { startConsultasAlumnosScheduler } from './jobs/consultasAlumnosScheduler.js';
 import { startConsultasResumenScheduler } from './jobs/consultasResumenScheduler.js';
+import { startSupervisionResumenScheduler } from './jobs/supervisionResumenScheduler.js';
+import { startWhatsappSeguimientoScheduler } from './jobs/whatsappSeguimientoScheduler.js';
 import { startConsultasPlazoScheduler } from './jobs/consultasPlazoScheduler.js';
 import { startConsultasCargaScheduler } from './jobs/consultasCargaScheduler.js';
 import { startCertifexReversionesScheduler } from './jobs/certifexReversionesScheduler.js';
@@ -142,6 +151,8 @@ import { refrescar as refrescarTareas, iniciarAjustes as iniciarAjustesTareas } 
 import { refrescarModulos, iniciarModulos } from './shared/config/modulosPantalla.js';
 import { soloConModulo } from './shared/middleware/soloConModulo.js';
 import { iniciarAjustes as iniciarAjustesMcp } from './modules/mcp/mcp.ajustes.js';
+import { iniciarAjustes as iniciarAjustesAvisos } from './modules/avisos-sistema/avisos.ajustes.js';
+import { iniciarAjustes as iniciarRitmoMoodle } from './shared/services/moodle.ritmo.js';
 import { startCorreoEntranteScheduler } from './jobs/correoEntranteScheduler.js';
 import { startPasoVencidoScheduler } from './jobs/pasoVencidoScheduler.js';
 import { startFeedbackDia7Scheduler } from './jobs/feedbackDia7Scheduler.js';
@@ -224,6 +235,12 @@ app.use('/api/github/webhook', soloConModulo(() => tareasActivas() && githubTabl
 app.use('/api/stripe-webhook', express.raw({ type: 'application/json', limit: '2mb' }));
 // Igual el de PayPal (#766): la firma se comprueba con el cuerpo tal cual llegó.
 app.use('/api/paypal-webhook', express.raw({ type: 'application/json', limit: '1mb' }));
+
+// El archivo de un mensaje que sube la app de escritorio (CRM#1572), en bruto y
+// sea del tipo que sea (un .json de un alumno no puede pasar por express.json).
+// 19 MB: por debajo de los 20 MB de Nginx, como la admisión, para que lo que no
+// quepa lo diga la app («demasiado grande») y no un 413 de Nginx.
+app.use('/api/whatsapp-app/app/adjunto', express.raw({ type: () => true, limit: '19mb' }));
 
 app.use(express.json({ limit: '5mb' }));
 app.use(express.urlencoded({ extended: true, limit: '5mb' }));  // Elementor envía form-encoded
@@ -340,6 +357,11 @@ const ALL_MODULES = [
   { name: 'conversions', mod: conversionsModule },
   { name: 'sales', mod: salesModule },
   { name: 'whatsapp', mod: whatsappModule },
+  // La app de escritorio de WhatsApp de los comerciales (CRM#1572): su clave y los chats que manda.
+  { name: 'whatsapp-app', mod: whatsappAppModule },
+  // Zadarma (#137): llamar por la centralita, el registro de cada llamada y su
+  // reporte. Migración 384. Apagado en cada campus sin credenciales.
+  { name: 'zadarma', mod: zadarmaModule },
   { name: 'tutores', mod: tutoresModule },
   // Consultas de alumnos (#188): la bandeja del tutor y el panel.
   { name: 'consultas', mod: consultasModule },
@@ -356,6 +378,7 @@ const ALL_MODULES = [
   { name: 'expenses', mod: expensesModule },
   { name: 'integrations', mod: integrationsModule },
   { name: 'stripe-payments', mod: stripePaymentsModule },
+  { name: 'impagos', mod: impagosModule },
   { name: 'invoices', mod: invoicesModule },
   { name: 'facturacion-auditoria', mod: facturacionAuditoriaModule },
   { name: 'conciliacion', mod: conciliacionModule },
@@ -374,6 +397,7 @@ const ALL_MODULES = [
   { name: 'apostillas', mod: apostillasModule },
   { name: 'feedback', mod: feedbackModule },
   { name: 'factura-automatica', mod: facturaAutomaticaModule },
+  { name: 'facturacion-ajustes', mod: facturacionAjustesModule },
   { name: 'novedades', mod: novedadesModule },
   { name: 'email-sequences', mod: emailSequencesModule },
   { name: 'forms', mod: formsModule },
@@ -405,6 +429,9 @@ const ALL_MODULES = [
   { name: 'correos', mod: correosModule },
   // Conexion de Claude por MCP: solo consulta, con token personal.
   { name: 'mcp', mod: mcpModule },
+  // A quién llegan los avisos del sistema y la lista blanca de pruebas, desde
+  // la pantalla (CRM#1275).
+  { name: 'avisos-sistema', mod: avisosSistemaModule },
   { name: 'moodle', mod: moodleModule },
   { name: 'certifex', mod: certifexModule },
   // El alumno confirma los datos de su diploma antes de emitirlo (#768). Apagado de serie.
@@ -570,6 +597,12 @@ if (process.env.NODE_ENV !== 'test') {
   // minuto. Se ESPERA antes de escuchar (revisión de Diego en la #1286): si no,
   // las primeras peticiones tras un reinicio iban con lo del `.env`.
   await iniciarAjustesMcp();
+  // CRM#1275: a quién llegan los avisos del sistema y la lista blanca de
+  // pruebas, puestos en la pantalla — mismo motivo, mismo mecanismo.
+  await iniciarAjustesAvisos();
+  // CRM#1244: el ritmo de las llamadas a los Moodle puesto en la pantalla, antes de la
+  // primera llamada a un campus (y al día cada minuto).
+  await iniciarRitmoMoodle();
   app.listen(PORT, async () => {
     logger.info(`CRM API corriendo en puerto ${PORT}`);
     // #1276: lo puesto en «Módulos y tareas programadas», antes de la primera vuelta de
@@ -588,6 +621,7 @@ if (process.env.NODE_ENV !== 'test') {
     startMonitaskSyncScheduler();
     // Disputas de Stripe (#396): traerlas de cada cuenta y avisar a los admins. Solo con STRIPE_DISPUTAS_ACTIVO=1.
     startStripeDisputasScheduler();
+    startImpagoScheduler();
     startDocumentOrphanScheduler();
     startGoogleAdsTokenScheduler();
     startMetaAdsSyncScheduler();
@@ -607,6 +641,10 @@ if (process.env.NODE_ENV !== 'test') {
     startMoodleSincronizacionScheduler();
     startConsultasAlumnosScheduler();
     startConsultasResumenScheduler();
+    // El resumen de los lunes al supervisor de tutores (#1259). El correo, solo con su interruptor (Módulos y tareas programadas).
+    startSupervisionResumenScheduler();
+    // El seguimiento de WhatsApp de cada mañana (CRM#1572).
+    startWhatsappSeguimientoScheduler();
     startConsultasPlazoScheduler();
     startConsultasCargaScheduler();
     // Diplomas revertidos que el CRM no llegó a apuntar (#624).
