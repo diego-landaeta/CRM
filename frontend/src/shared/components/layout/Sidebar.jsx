@@ -100,6 +100,7 @@ import { reagruparMenu } from './bloquesDelMenu';
 
 const ProjectSettingsDialog = lazy(() => import('@/modules/settings/components/ProjectSettingsDialog'));
 const NotificationsBell = lazy(() => import('./NotificationsBell'));
+const BotonTelefono = lazy(() => import('@/modules/zadarma/components/BotonTelefono'));
 const IS_REDESIGN_NAV_ENABLED = import.meta.env.DEV
   || (import.meta.env.BASE_URL || '').startsWith('/testeo/')
   || (import.meta.env.BASE_URL || '').startsWith('/testeo2/');
@@ -1653,6 +1654,11 @@ export default function Sidebar({ onNavigate, collapsed = false, onToggleCollaps
           {conRecorrido && <VerRecorrido id="menu-bloques" compacto />}
         </div>
       )}
+
+      {/* Llamar desde el CRM (Zadarma): solo lo ve quien tiene extensión. */}
+      <Suspense fallback={null}>
+        <BotonTelefono enMenu plegado={collapsed} onAbrir={onNavigate} />
+      </Suspense>
 
       {configOpen && activeProject && (
         <Suspense fallback={null}>
