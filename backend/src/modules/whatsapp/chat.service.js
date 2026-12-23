@@ -534,6 +534,11 @@ export async function recibir(cuerpo) {
   // La otra llave de esta persona, si el mensaje la trae. Ver `otraLlaveDe`.
   const otraLlave = otraLlaveDe(key);
 
+  // Lo que manda la app de escritorio (CRM#1572) no viene de Evolution: esa
+  // instancia no existe allí, así que no se le pide la foto, el grupo ni el
+  // adjunto. El archivo lo sube la propia app después (whatsapp-app).
+  const deLaApp = cuerpo?.origen === 'app';
+
   // En un grupo, `pushName` es QUIEN ESCRIBIO, no el grupo.
   //
   // Usarlo como nombre de la conversacion hacia que «Psiko Aprende General»
@@ -604,7 +609,7 @@ export async function recibir(cuerpo) {
   // Con el historial no se pide: son miles de mensajes seguidos y la respuesta no
   // llega a tiempo de evitar la siguiente peticion. Eso dejo sin contestar al
   // servidor de WhatsApp (23/12/2026). La trae su siguiente mensaje de verdad.
-  if (!cuerpo?.delArchivo && !conv.avatar_url && !esGrupo && tocaPedirLaFoto(conv)) {
+  if (!deLaApp && !cuerpo?.delArchivo && !conv.avatar_url && !esGrupo && tocaPedirLaFoto(conv)) {
     evolution.fotoDe(conv.telefono, instancia)
       .then((url) => (url ? model.actualizarAvatar(instancia, conv.jid, url) : null))
       .catch(() => {});
@@ -621,7 +626,7 @@ export async function recibir(cuerpo) {
   // Se pregunta tambien si YA tiene nombre: puede ser uno malo heredado, y el
   // asunto de verdad lo corrige. Una vez cada seis horas por grupo basta —
   // preguntarlo en cada mensaje serian cientos de llamadas de mas.
-  if (esGrupo && !cuerpo?.delArchivo && tocaMirarElGrupo(conv)) {
+  if (!deLaApp && esGrupo && !cuerpo?.delArchivo && tocaMirarElGrupo(conv)) {
     evolution.grupoDe(conv.jid, instancia)
       .then((g) => (g ? model.datosDeGrupo(instancia, conv.jid, g.asunto, g.foto) : null))
       .catch(() => {});
@@ -680,6 +685,16 @@ export async function recibir(cuerpo) {
     conversacionId: conv.id,
     waId: key.id,
     direccion: key.fromMe ? 'saliente' : 'entrante',
+    // QUIÉN lo mandó, también cuando se escribe desde el móvil (CRM#1621).
+    //
+    // Lo que se envía desde el CRM ya llevaba su autor, pero lo que la
+    // comercial escribe en su teléfono llega solo por aquí y se guardaba sin
+    // nadie: en una semana, 726 mensajes salientes de un número conectado, y
+    // el seguimiento comercial los contaba como «sin comercial». La instancia
+    // es de una persona (`crm-u<id>`), así que lo que sale de ella lo escribió
+    // esa persona. Si el envío del CRM llega antes con otro autor, manda ese:
+    // el guardado solo rellena el hueco, no pisa.
+    enviadoPor: key.fromMe ? evolution.usuarioDeInstancia(instancia) : null,
     tipo,
     texto: media.textoDe(m),
     mediaMime: m.audioMessage?.mimetype || m.imageMessage?.mimetype
@@ -730,14 +745,14 @@ export async function recibir(cuerpo) {
   // conversacion, y no hay nada que esperar.
   if (esHistorial) pulsoHistorial.set(instancia, Date.now());
   let enCola = false;
-  if (fila && tipo !== 'texto' && tipo !== 'otro') {
+  if (!deLaApp && fila && tipo !== 'texto' && tipo !== 'otro') {
     if (media.mereceDescarga({ tipo, ts: fila.ts, esHistorial })) {
       media.encolar({ mensajeId: fila.id, key, message: m, instancia }, !esHistorial);
       enCola = true;
     }
   }
 
-  return { conversacionId: conv.id, guardado: Boolean(fila), duplicado: !fila, tipo, enCola };
+  return { conversacionId: conv.id, mensajeId: fila?.id ?? null, guardado: Boolean(fila), duplicado: !fila, tipo, enCola };
 }
 
 /**
