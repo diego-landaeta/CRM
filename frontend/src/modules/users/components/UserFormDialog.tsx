@@ -68,6 +68,8 @@ interface Props {
   verCuentaMoodle?: boolean;
   /** Sus cursos de Moodle con su rol (CRM#1426): solo con tutores.cursos_moodle, y si es tutora. */
   verCursosMoodle?: boolean;
+  /** «Matricular en cursos» y, si está retirado, «Quitarle los cursos» (CRM#1395, #1425): solo con tutores.matricular_moodle. */
+  puedeMatricularMoodle?: boolean;
   loading: boolean;
   onClose: () => void;
   onSubmit: (values: UserFormValues) => void | Promise<void>;
@@ -79,7 +81,7 @@ const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 export default function UserFormDialog({
   user, projects, canResetPassword, canChangeEmail, loading, onClose, onSubmit, onCheckEmail, onResetPassword,
   empresas, faltaMigracionEmpresas = false, bloqueoBrevo = null, onDesbloquearBrevo,
-  verCambiosDeCorreo = false, verCuentaMoodle = false, verCursosMoodle = false,
+  verCambiosDeCorreo = false, verCuentaMoodle = false, verCursosMoodle = false, puedeMatricularMoodle = false,
 }: Props) {
   const esEdicion = !!user;
   // Escape cierra, como los demás formularios (#106). Con el hook común de las
@@ -510,7 +512,7 @@ export default function UserFormDialog({
 
             {/* Sus cursos de Moodle, con su rol y si cuenta como tutora (CRM#1426). Solo si da clase. */}
             {esEdicion && user && verCursosMoodle && [role, ...rolesExtra].some((r) => ROLES_DE_TUTOR.includes(r)) && (
-              <CursosMoodleDelTutor tutorId={user.id} className="rounded-lg border border-border p-3" />
+              <CursosMoodleDelTutor tutorId={user.id} tutorNombre={user.nombre} puedeMatricular={puedeMatricularMoodle} className="rounded-lg border border-border p-3" />
             )}
 
             {esEdicion && !canResetPassword && (

@@ -29,6 +29,7 @@ import { confirmacionCambioCorreo, problemaDeContrasena } from '@/modules/users/
 import ConsultasDelTutor from '../components/ConsultasDelTutor';
 import RedaccionEnMoodle from '../components/RedaccionEnMoodle';
 import CursosMoodleDelTutor from '../components/CursosMoodleDelTutor';
+import QuitarCursosMoodle from '../components/QuitarCursosMoodle';
 import { SOLO_EN_PRUEBAS } from '@/shared/lib/soloEnPruebas';
 import usePermission from '@/shared/hooks/usePermission';
 import { hoyEnMadrid } from '@/shared/lib/fechas';
@@ -213,6 +214,8 @@ export default function TutoresPage() {
   const [claveRepetida, setClaveRepetida] = useState('');
   const [claveCopiada, setClaveCopiada] = useState(false);
   const [popupRetiro, setPopupRetiro] = useState(false);
+  // Tras retirarlo, se ofrece quitarle los cursos en Moodle (CRM#1425), con vista previa.
+  const [quitarMoodleDe, setQuitarMoodleDe] = useState<{ id: number; nombre: string } | null>(null);
   const [procesando, setProcesando] = useState(false);
   // «Añadir formación» ofrece las de TODOS los campus de quien asigna, cada una
   // con el suyo (#384), no solo las del campus de arriba.
@@ -465,6 +468,7 @@ export default function TutoresPage() {
         variant: pendienteDePagar > 0 ? 'destructive' : undefined,
       });
       setPopupRetiro(false);
+      if (can('tutores.matricular_moodle')) setQuitarMoodleDe({ id: elegido.id, nombre: elegido.nombre });
       setElegido(null);
       cargar();
     } catch (err) {
@@ -1173,7 +1177,7 @@ export default function TutoresPage() {
               {/* Consultas de alumnos (#187): campus, empresas y matrícula. */}
               <ConsultasDelTutor key={elegido.id} tutorId={elegido.id} puedeGestionar data-recorrido="tutor-consultas" />
               {/* Sus cursos de Moodle, campus a campus, con su rol y si cuenta como tutora (#1426). */}
-              {can('tutores.cursos_moodle') && <CursosMoodleDelTutor key={`cursos-moodle-${elegido.id}`} tutorId={elegido.id} />}
+              {can('tutores.cursos_moodle') && <CursosMoodleDelTutor key={`cursos-moodle-${elegido.id}`} tutorId={elegido.id} tutorNombre={elegido.nombre} puedeMatricular={can('tutores.matricular_moodle')} />}
               {/* La redactora en Moodle (#1026): su cuenta y su rol en los cursos que redacta. Aún en pruebas. */}
               {SOLO_EN_PRUEBAS && <RedaccionEnMoodle key={`redaccion-${elegido.id}`} tutorId={elegido.id} />}
             </>
@@ -1683,6 +1687,10 @@ export default function TutoresPage() {
         </div>
       )}
 
+      {quitarMoodleDe && (
+        <QuitarCursosMoodle tutorId={quitarMoodleDe.id} tutorNombre={quitarMoodleDe.nombre} onClose={() => setQuitarMoodleDe(null)} />
+      )}
+
       {popupRetiro && elegido && (
         <div className="fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4"
           onClick={() => setPopupRetiro(false)}>
@@ -1702,6 +1710,9 @@ export default function TutoresPage() {
               <li>Sus {elegido.formaciones} {elegido.formaciones === 1 ? 'curso se cierra' : 'cursos se cierran'} con la fecha de hoy, así que no genera más comisión.</li>
               <li><strong>Lo que ya devengó se queda</strong>: si le debes algo, sigue debiéndoselo y te lo diremos al retirarlo.</li>
               <li>Se puede deshacer desde «ver también los retirados».</li>
+              {can('tutores.matricular_moodle') && (
+                <li>Después podrás quitarle los cursos en Moodle, con vista previa: solo la matrícula de profesor, nunca su cuenta.</li>
+              )}
             </ul>
             <div className="flex gap-2">
               <Button variant="outline" className="flex-1" onClick={() => setPopupRetiro(false)}>Cancelar</Button>
