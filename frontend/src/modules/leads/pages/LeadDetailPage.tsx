@@ -266,6 +266,7 @@ export default function LeadDetailPage() {
           <FeedbackDeLaFicha leadId={lead.id} />
           <AgendaDelProspecto
             leadId={lead.id}
+            contactos={interacciones?.length || 0}
             // Marcar un paso mueve el estado del prospecto: sin esto la
             // cabecera seguiria diciendo el de antes hasta recargar.
             alCambiar={() => refetch?.()}
