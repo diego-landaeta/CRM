@@ -1,5 +1,7 @@
 import { useState } from 'react';
+import { createPortal } from 'react-dom';
 import { GraduationCap, X, Minus, ArrowsOutSimple } from '@phosphor-icons/react';
+import { OpcionMenu } from '@/shared/components/ui/MenuAcciones';
 
 // Botón "Tutorial" + reproductor flotante minimizable. Se abre como una ventana
 // tipo picture-in-picture (abajo a la derecha) para poder seguir el vídeo mientras
@@ -10,9 +12,11 @@ interface Props {
   title?: string;
   /** Pequeño, como los «Ver cómo funciona» de al lado (#1391). */
   compacto?: boolean;
+  /** Como opción de un menú «⋮» (Facturas). */
+  comoOpcion?: boolean;
 }
 
-export default function TutorialButton({ src = 'tutoriales/facturacion.mp4', title = 'Tutorial: Facturación', compacto = false }: Props) {
+export default function TutorialButton({ src = 'tutoriales/facturacion.mp4', title = 'Tutorial: Facturación', compacto = false, comoOpcion = false }: Props) {
   const [open, setOpen] = useState(false);
   const [min, setMin] = useState(false);
 
@@ -22,6 +26,11 @@ export default function TutorialButton({ src = 'tutoriales/facturacion.mp4', tit
 
   return (
     <>
+      {comoOpcion ? (
+        <OpcionMenu icono={<GraduationCap size={16} aria-hidden="true" />} onClick={() => { setOpen(true); setMin(false); }}>
+          Vídeo tutorial
+        </OpcionMenu>
+      ) : (
       <button
         type="button"
         onClick={() => { setOpen(true); setMin(false); }}
@@ -32,8 +41,10 @@ export default function TutorialButton({ src = 'tutoriales/facturacion.mp4', tit
       >
         <GraduationCap size={compacto ? 13 : 15} weight="bold" /> {compacto ? 'Vídeo tutorial' : 'Tutorial'}
       </button>
+      )}
 
-      {open && (
+      {/* En el `body`: dentro del menú se escondería al cerrarse este. */}
+      {open && createPortal(
         <div
           className={`fixed z-[90] bottom-4 right-4 bg-card border border-border rounded-xl shadow-2xl overflow-hidden transition-all ${
             min ? 'w-56' : 'w-[min(92vw,640px)]'
@@ -72,7 +83,8 @@ export default function TutorialButton({ src = 'tutoriales/facturacion.mp4', tit
               className="w-full max-h-[70vh] block"
             />
           </div>
-        </div>
+        </div>,
+        document.body,
       )}
     </>
   );

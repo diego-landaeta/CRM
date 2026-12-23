@@ -28,6 +28,7 @@ import CobrarProformaDialog from '../components/CobrarProformaDialog';
 import AnularFacturaDialog from '../components/AnularFacturaDialog';
 import EliminarPorErrorDialog from '../components/EliminarPorErrorDialog';
 import DevolverAColaDialog, { devolverAColaEstado, AYUDA_DEVOLVER_A_COLA, NO_ES_LA_ULTIMA } from '../components/DevolverAColaDialog';
+import MenuAcciones from '@/shared/components/ui/MenuAcciones';
 import TutorialButton from '../components/TutorialButton';
 import VerRecorrido from '@/shared/components/ui/VerRecorrido';
 import VerComoFunciona from '@/shared/components/ui/VerComoFunciona';
@@ -444,30 +445,25 @@ export default function InvoicesPage() {
                 {esAbonos ? 'Nuevo abono' : esProformas ? 'Nueva proforma' : 'Nueva factura'}
               </Link>
             )}
+            {/* El vídeo (para todos) y los recorridos de lo nuevo (CRM#856, para quien factura),
+                en el «⋮»: antes eran una fila de botones debajo de las pestañas (#1391). */}
+            <MenuAcciones etiqueta="Ver cómo funciona" className="self-center">
+              <TutorialButton comoOpcion />
+              {(can('facturas.cola') || can('facturas.auditoria') || can('facturas.emitir')) && (
+                <>
+                  {interruptores.facturaAutomatica !== null && (
+                    <VerComoFunciona id="factura-automatica" texto="Factura automática" apagada={!interruptores.facturaAutomatica} comoOpcion />
+                  )}
+                  {interruptores.auditoria !== null && (
+                    <VerComoFunciona id="auditoria-facturacion" texto="Auditoría y pausa" apagada={!interruptores.auditoria} comoOpcion />
+                  )}
+                  <VerComoFunciona id="factura-duplicada" texto="Factura duplicada" comoOpcion />
+                </>
+              )}
+            </MenuAcciones>
           </div>
         )}
       />
-
-      {/* Probar lo nuevo de staging (CRM#856): un recorrido por función, solo al pulsarlo.
-          Apagada en este servidor, el botón lo dice. */}
-      {/* #1391: el vídeo del tutorial va aquí, con los recorridos, y no en la
-          cabecera: con cinco botones la cabecera caía en dos filas a 1280 px.
-          El vídeo es para todos; los recorridos, para quien factura. */}
-      <div className="flex flex-wrap items-center gap-2 border-b border-border px-4 py-2 text-xs text-muted-foreground lg:px-6">
-        <span>Ver cómo funciona:</span>
-        <TutorialButton compacto />
-        {(can('facturas.cola') || can('facturas.auditoria') || can('facturas.emitir')) && (
-          <>
-            {interruptores.facturaAutomatica !== null && (
-              <VerComoFunciona id="factura-automatica" texto="Factura automática" apagada={!interruptores.facturaAutomatica} compacto />
-            )}
-            {interruptores.auditoria !== null && (
-              <VerComoFunciona id="auditoria-facturacion" texto="Auditoría y pausa" apagada={!interruptores.auditoria} compacto />
-            )}
-            <VerComoFunciona id="factura-duplicada" texto="Factura duplicada" compacto />
-          </>
-        )}
-      </div>
 
       {/* Si la serie tiene agujeros, se dice aqui: es donde se factura. */}
       <AvisoHuecosFacturas projectId={activeProject?.id} />

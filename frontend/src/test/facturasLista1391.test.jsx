@@ -74,12 +74,12 @@ const pintar = async () => {
 };
 
 describe('#1391 · Facturas, la lista', () => {
-  it('la cabecera ya no lleva «Tutorial»: el vídeo va en «Ver cómo funciona»', async () => {
+  it('el vídeo va en el menú «Ver cómo funciona», no como botón suelto', async () => {
     await pintar();
     const nueva = screen.getByRole('link', { name: /Nueva factura/ });
-    expect(within(nueva.parentElement).queryByText(/Tutorial/)).toBeNull();
-    const video = screen.getByRole('button', { name: /Vídeo tutorial/ });
-    expect(video.parentElement.textContent).toMatch(/Ver cómo funciona:/);
+    expect(screen.queryByRole('button', { name: /tutorial/i })).toBeNull();
+    const menu = screen.getByRole('menu', { name: 'Ver cómo funciona' });
+    expect(within(menu).getByRole('menuitem', { name: /Vídeo tutorial/ })).toBeTruthy();
     // «Facturación automática» y «Configuración», junto a las pestañas y no en la cabecera.
     expect(within(nueva.parentElement).queryByText(/Facturación automática|Configuración/)).toBeNull();
     const otras = screen.getByRole('navigation', { name: 'Otras pantallas de Facturas' });
