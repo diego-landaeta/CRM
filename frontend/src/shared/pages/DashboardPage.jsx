@@ -220,7 +220,10 @@ export default function DashboardPage({ vista = 'hoy' }) {
   // Los bloques que cada uno se queda en Preferencias › Mi vista (#1420). Sin
   // vista todavía (cargando), todos: lo de siempre.
   const { view } = useAuth();
-  const muestra = (bloque) => !view?.dashboard_widgets?.length || view.dashboard_widgets.includes(bloque);
+  // «Productos vendidos», además, con `ventas.view`: es lo que pide `/ventas/facturado`; sin él
+  // las dos tarjetas recibían un 403 y se quedaban vacías.
+  const muestra = (bloque) => (bloque !== 'productos_vendidos' || can('ventas.view'))
+    && (!view?.dashboard_widgets?.length || view.dashboard_widgets.includes(bloque));
   // El recorrido de «Hoy» señala el primer plegado que se vea (QA de #1420):
   // antes iba siempre en «Productos vendidos», y sin él se perdía el paso.
   const primerPlegado = ['productos_vendidos', 'embudo', 'ayer_hoy', 'prospectos_recientes'].find(muestra);

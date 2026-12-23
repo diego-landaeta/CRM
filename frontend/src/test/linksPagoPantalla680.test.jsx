@@ -266,12 +266,12 @@ describe('«Crear link de pago» arriba, en las fichas', () => {
     expect(container.textContent).toBe('');
   });
 
-  it('la ficha del prospecto y la de la venta lo llevan en su cabecera', async () => {
+  it('la ficha del prospecto lo lleva en su menú «⋮» y la de la venta, en su cabecera', async () => {
     const fs = await import('fs');
     const path = await import('path');
     const leer = (f) => fs.readFileSync(path.resolve(__dirname, '..', f), 'utf8');
-    // En la ficha del prospecto, como «Link de pago» (el nombre accesible sigue siendo «Crear link de pago»).
-    expect(leer('modules/leads/components/lead-detail/FichaCabecera.tsx')).toMatch(/<BotonCrearLink leadId=\{lead\.id\} texto="Link de pago" \/>/);
+    // En la ficha del prospecto va en el menú: como botón se salía por la derecha con nombres largos.
+    expect(leer('modules/leads/components/lead-detail/FichaCabecera.tsx')).toMatch(/<BotonCrearLink leadId=\{lead\.id\} texto="Crear link de pago" comoOpcion \/>/);
     expect(leer('modules/sales/pages/SaleDetailPage.tsx')).toMatch(/<BotonCrearLink leadId=\{venta\.lead_id\} conversionId=\{venta\.id\} \/>/);
     expect(leer('App.jsx')).toMatch(/path="\/links-pago" element=\{<LinksDePagoPage \/>\}/);
   });

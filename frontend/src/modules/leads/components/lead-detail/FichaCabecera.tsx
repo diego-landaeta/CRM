@@ -22,7 +22,7 @@ import LlamarConZadarma from '@/modules/zadarma/components/LlamarConZadarma';
 const BotonCrearLink = lazy(() => import('@/modules/links-pago/components/BotonCrearLink'));
 const CompartirVentaBoton = lazy(() => import('@/modules/sales/components/CompartirVentaBoton'));
 
-// Los botones de la cabecera: 32 px, borde fino, letra de 13. El único azul es «Link de pago».
+// Los botones de la cabecera: 32 px, borde fino, letra de 13. Sin azul: «Crear link de pago» va en el menú «⋮».
 const BOTON = 'inline-flex h-8 items-center gap-[7px] whitespace-nowrap rounded-[7px] border border-border bg-card px-3 text-[13px] font-medium text-foreground transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50';
 
 /**
@@ -107,6 +107,8 @@ export default function FichaCabecera({
       {lead.email && <OpcionMenu icono={<EnvelopeSimple size={16} aria-hidden="true" />} onClick={onCorreo}>Enviar correo</OpcionMenu>}
       <OpcionMenu icono={<FileText size={16} aria-hidden="true" />} title="Emitir una proforma (presupuesto) para este prospecto, sin convertir"
         onClick={() => navigate(`/finanzas/facturas/nueva?tipo=proforma&leadId=${lead.id}`)}>Emitir proforma</OpcionMenu>
+      {/* Antes era el botón azul de la cabecera y se salía por la derecha con nombres largos. */}
+      <Suspense fallback={null}><BotonCrearLink leadId={lead.id} texto="Crear link de pago" comoOpcion /></Suspense>
       {onInteres && <OpcionMenu icono={<BookmarkSimple size={16} aria-hidden="true" />} onClick={onInteres}>Añadir programa de interés</OpcionMenu>}
       <SeparadorMenu />
       {reasigna && <OpcionMenu icono={<UserSwitch size={16} aria-hidden="true" />} onClick={onReasignar}>Reasignar</OpcionMenu>}
@@ -144,13 +146,15 @@ export default function FichaCabecera({
       <span aria-hidden="true" className="grid h-[30px] w-[30px] flex-none place-items-center rounded-full bg-muted text-[11px] font-semibold text-muted-foreground">
         {getInitials(lead.nombre)}
       </span>
-      {/* El nombre no se corta para dejar sitio al campus y la gestora: se corta lo de la derecha. */}
-      <h1 className="max-w-[45%] flex-none truncate text-[15px] font-semibold">{lead.nombre}</h1>
+      {/* El nombre no se corta para dejar sitio al campus y la gestora: se corta antes lo de la
+          derecha (shrink-[999]). Pero sí encoge si no caben las acciones: con un nombre largo y
+          «flex-none», «Link de pago» se salía 115 px a 1280. */}
+      <h1 className="min-w-0 max-w-[45%] shrink truncate text-[15px] font-semibold">{lead.nombre}</h1>
       {/* El estado se cambia aquí mismo: el paso «Cambiar estado» del recorrido (#941). */}
       <span data-recorrido="ficha-estado" className="flex-none">
         <QuickStatusChange leadId={lead.id} currentStatus={lead.estado} responsableId={lead.responsable_id} onChanged={onEstadoCambiado} alConvertir={onConvertir} aviso={aviso} />
       </span>
-      <span className="hidden min-w-0 truncate text-[13px] text-tenue md:inline">
+      <span className="hidden min-w-0 shrink-[999] truncate text-[13px] text-tenue md:inline">
         {campus}{campus && ' · '}
         {entrada && <>entró por <span className="font-medium text-muted-foreground" data-testid="entrada-del-prospecto">{entrada}</span> · </>}
         {reasigna ? (
@@ -177,9 +181,6 @@ export default function FichaCabecera({
         )}
         {/* Por la centralita (#137): solo si el campus tiene Zadarma; la llamada se apunta sola al colgar. */}
         {lead.telefono && <LlamarConZadarma leadId={lead.id} projectId={lead.project_id} />}
-        <Suspense fallback={null}>
-          <BotonCrearLink leadId={lead.id} texto="Link de pago" />
-        </Suspense>
         {menu}
       </div>
     </div>
