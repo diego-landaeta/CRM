@@ -121,6 +121,7 @@ import { startMetaAdsSyncScheduler } from './jobs/metaAdsSyncScheduler.js';
 import { startGoogleAnalyticsSyncScheduler } from './jobs/googleAnalyticsSyncScheduler.js';
 import { startSearchConsoleSyncScheduler } from './jobs/searchConsoleSyncScheduler.js';
 import { startGoogleAdsSyncScheduler } from './jobs/googleAdsSyncScheduler.js';
+import { startMetaPortfolioSyncScheduler } from './jobs/metaPortfolioSyncScheduler.js';
 import { startMetaTokensScheduler } from './jobs/metaTokensScheduler.js';
 import { startTutorCommissionsScheduler } from './jobs/tutorCommissionsScheduler.js';
 import { startTutoresCampusScheduler } from './jobs/tutoresCampusScheduler.js';
@@ -631,6 +632,7 @@ if (process.env.NODE_ENV !== 'test') {
     startSearchConsoleSyncScheduler();
     // Sincronización de Google Ads (CRM#54). Se enciende por campus en su tarjeta de Integraciones; GOOGLE_ADS_SYNC_ACTIVO es solo la reserva.
     startGoogleAdsSyncScheduler();
+    startMetaPortfolioSyncScheduler();
     // Renovación diaria de tokens de Meta e Instagram (#471). Se enciende en Meta Ads › Configuración › App de Meta (#1209).
     startMetaTokensScheduler();
     startTutorCommissionsScheduler();
