@@ -4,7 +4,9 @@ import { useNavigate } from 'react-router-dom';
 import { abrirChatCrm } from '@/shared/lib/abrirChatCrm';
 import { telefonoParaWhatsapp, telefonoImposible } from '@/shared/lib/telefono';
 import { toast } from '@/shared/hooks/useToast';
+import LlamarConZadarma from '@/modules/zadarma/components/LlamarConZadarma';
 import InfoField, { inputClass } from './InfoField';
+import NombreGestora from '@/modules/users/components/NombreGestora';
 import Field from '@/shared/components/ui/Field';
 import FilaCampos from '@/shared/components/ui/FilaCampos';
 import Select from '@/shared/components/ui/Select';
@@ -177,7 +179,7 @@ export default function LeadInfoCard({ lead, onUpdate, onLlamada, onWhatsapp }: 
           <InfoField label="Email">{lead.email || <span className="text-muted-foreground">Sin correo</span>}</InfoField>
           <InfoField label="Teléfono">
             {lead.telefono ? (
-              <span className="inline-flex items-center gap-2">
+              <span className="inline-flex flex-wrap items-center gap-2">
                 {lead.telefono}
                 {/* Llamar desde la ficha. El CRM prepara, el telefono llama:
                     por WhatsApp no hay canal de audio y por la linea normal el
@@ -191,6 +193,9 @@ export default function LeadInfoCard({ lead, onUpdate, onLlamada, onWhatsapp }: 
                   <PhoneCall size={12} />
                   {llamando ? 'Apuntando…' : 'Llamar'}
                 </button>
+                {/* Por la centralita (#137): solo si el campus tiene Zadarma. La
+                    llamada se apunta sola al colgar, con su duración. */}
+                <LlamarConZadarma leadId={lead.id} projectId={lead.project_id} />
                 {/* Con el criterio del backend: si no hay numero utilizable no
                     se ofrece el boton, en vez de ofrecerlo y que el chat falle. */}
                 {telefonoParaWhatsapp(lead.telefono) && (
@@ -218,7 +223,7 @@ export default function LeadInfoCard({ lead, onUpdate, onLlamada, onWhatsapp }: 
             )}
           </InfoField>
           <InfoField label="Producto de interés">{lead.producto_nombre || lead.producto_interes || 'Sin producto'}</InfoField>
-          <InfoField label="Gestor asignado">{lead.responsable_nombre || 'Sin asignar'}</InfoField>
+          <InfoField label="Gestor asignado">{lead.responsable_id ? <NombreGestora id={lead.responsable_id} nombre={lead.responsable_nombre || 'Sin asignar'} /> : (lead.responsable_nombre || 'Sin asignar')}</InfoField>
           <InfoField label="Fecha de solicitud">
             {lead.fecha_solicitud ? new Date(lead.fecha_solicitud).toLocaleString('es-ES') : '--'}
           </InfoField>

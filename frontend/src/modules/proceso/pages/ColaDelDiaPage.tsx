@@ -28,6 +28,8 @@ import { traerCola, traerResumen, type PasoEnCola, type ResumenCola, type Formac
 import { iconoDeCanal, nombreDeCanal } from '../lib/canales';
 import { contarPorPaso, trasSacar } from '../lib/cola';
 import PanelDeCola from '../components/PanelDeCola';
+// El seguimiento de WhatsApp de hoy (CRM#1572).
+import SeguimientoWhatsapp from '@/modules/whatsapp/components/SeguimientoWhatsapp';
 import StatusBadge, { STATUS_LABELS } from '@/shared/components/ui/StatusBadge';
 import { toast } from '@/shared/hooks/useToast';
 import { MagnifyingGlass, X } from '@phosphor-icons/react';
@@ -90,7 +92,7 @@ export default function ColaDelDiaPage() {
   const campus = useProyectosDelAmbito<{ id: number; nombre: string }>();
   // La cola del equipo y el filtro de gestora: por permiso y alcance, no por rol
   // (Diego, 25/11/2026: a la líder de equipo le salía «Tu día» sin filtro).
-  const { veGestoras: esAdmin } = usePermission();
+  const { veGestoras: esAdmin, can } = usePermission();
 
   const [cola, setCola] = useState<PasoEnCola[]>([]);
   const [resumen, setResumen] = useState<ResumenCola | null>(null);
@@ -371,6 +373,15 @@ export default function ColaDelDiaPage() {
         )}
       />
 
+      {/* EL WHATSAPP DE HOY (CRM#1572): a quién contestar y a quién volver a
+          escribir. El suyo o, con una gestora elegida en el filtro, el de ella. */}
+      {(gestoraId ? can('whatsapp.supervisar') : can('whatsapp.usar')) && (
+        <SeguimientoWhatsapp
+          usuarioId={gestoraId}
+          abiertoAlEmpezar={params.get('seguimiento') === '1'}
+        />
+      )}
+
       {/* CÓMO VA EL DÍA. Diego, 15/09: «no hay gráficas de cómo va, ni la
           salud». Cuatro números sueltos obligan a compararlos de cabeza; la
           barra dice en medio segundo si el día está bajo control. No inventa
@@ -460,7 +471,7 @@ export default function ColaDelDiaPage() {
           <input
             value={busca}
             onChange={(e) => setBusca(e.target.value)}
-            placeholder="Buscar por nombre, correo o teléfono…"
+            placeholder="Buscar por nombre, correo, teléfono o ID de ficha…"
             aria-label="Buscar en la cola"
             className="h-9 w-full rounded-md border border-border bg-card pl-8 pr-3 text-sm"
           />
@@ -740,8 +751,8 @@ export default function ColaDelDiaPage() {
       )}
 
       <p className="text-[11px] text-muted-foreground">
-        Un contacto con la persona <strong className="text-foreground">cierra el paso que toca</strong> si ya ha
-        llegado su día, y solo uno por día: apuntar varios no adelanta los siguientes. Para mover una fecha o
+        Registrar un contacto con la persona <strong className="text-foreground">tacha el paso que toca</strong>,
+        uno por día como mucho: apuntar varios el mismo día no adelanta los siguientes. Para mover una fecha o
         saltarse un paso, entra en su ficha.
       </p>
       {/* LA PAGINACIÓN. Antes la cola cortaba en 300 sin decirlo mientras los

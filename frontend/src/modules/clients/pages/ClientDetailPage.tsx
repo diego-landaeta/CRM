@@ -4,6 +4,7 @@
 // que aún están en .jsx con tipos inferidos demasiado estrictos. La
 // migración completa de los componentes UI compartidos es follow-up.
 import { avatarColorFor } from '@/shared/lib/ui';
+import NombreGestora from '@/modules/users/components/NombreGestora';
 
 import { useState, useEffect, useRef, lazy, Suspense } from 'react';
 import type { Lead, Conversion } from '@/shared/types';
@@ -28,6 +29,8 @@ import {
 import ChannelBadge from '@/shared/components/ui/ChannelBadge';
 import { useAvanceMoodle } from '../hooks/useAvanceMoodle';
 import AvanceMoodleBloque from '../components/AvanceMoodle';
+import { useSuspensionesMoodle } from '../hooks/useSuspensionesMoodle';
+import SuspensionesMoodleBloque, { EtiquetaSuspendido } from '../components/SuspensionesMoodle';
 // #1135: el diploma (datos pedidos, contestados o emitido).
 import DiplomaDelAlumno from '../components/DiplomaDelAlumno';
 import GenerarDiplomaDelCliente from '@/modules/certifex/components/GenerarDiplomaDelCliente';
@@ -140,18 +143,22 @@ export default function ClientDetailPage() {
   // Su avance en Moodle (#532). Se pide al abrir la ficha; la pestaña solo sale si el
   // servidor lo tiene encendido (el plugin del CRM aprobado en ese entorno).
   const avance = useAvanceMoodle(id);
+  // Sus suspensiones en Moodle (CRM#531): solo lee el CRM; si está apagado, disponible: false.
+  const suspensiones = useSuspensionesMoodle(id);
 
   // Dos condiciones, y hacen falta las dos: que el rol tenga el permiso, y que
-  // el cliente sea suyo. El permiso dice QUE puede hacer; ser el responsable
-  // dice SOBRE QUIEN. Un gestor sin `conversions.edit` no toca ni los propios.
+  // el cliente entre en su alcance. El permiso dice QUE puede hacer; el alcance,
+  // SOBRE QUIEN. El alcance lo decide el servidor (`puede_gestionar_venta`, con
+  // el equipo de una líder incluido: gemela de CRM-ISEIE#1225); aquí no se
+  // recalcula, para no repetir el fallo de CRM#1220 con la venta.
   const canManage = can('conversions.edit')
     && (user?.role === 'admin'
       || user?.role === 'superadmin'
-      || lead?.responsable_id === user?.id);
+      || !!lead?.puede_gestionar_venta);
   // Y si no, por qué (CRM#1341): falta el permiso, o es de otra gestora.
   const porQueNoDe = usePorQueNo();
   const porQueNoGestionar = canManage ? null
-    : (porQueNoDe('conversions.edit', 'editar ventas') || 'Es una venta de otra gestora: la gestiona ella o un admin de su campus. Si hay que cambiar algo, pídeselo.');
+    : (porQueNoDe('conversions.edit', 'editar ventas') || lead?.motivo_no_gestionar_venta || 'Es una venta de otra gestora: la gestiona ella o un admin de su campus. Si hay que cambiar algo, pídeselo.');
 
   // Token de request: evita que la respuesta lenta de un cliente anterior pise
   // los datos del cliente actual al navegar rápido entre fichas.
@@ -255,6 +262,7 @@ export default function ClientDetailPage() {
             <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-bold bg-success-soft text-success-soft-foreground">
               <CheckCircle size={11} weight="fill" /> Cliente
             </span>
+            <EtiquetaSuspendido datos={suspensiones.datos} />
             {lead.origen && <ChannelBadge channel={lead.origen} />}
           </div>
           <div className="flex flex-wrap gap-x-4 gap-y-1 mt-1.5 text-sm text-muted-foreground">
@@ -262,7 +270,7 @@ export default function ClientDetailPage() {
             {lead.telefono && <span>{lead.telefono}</span>}
             {lead.responsable_nombre && (
               <span className="flex items-center gap-1">
-                <User size={12} /> {lead.responsable_nombre}
+                <User size={12} /> {lead.responsable_id ? <NombreGestora id={lead.responsable_id} nombre={lead.responsable_nombre} /> : lead.responsable_nombre}
               </span>
             )}
           </div>
@@ -365,7 +373,7 @@ export default function ClientDetailPage() {
                 // prospecto.
                 { id: 'compras', label: `Compras y cobros${conversions.length > 0 ? ` (${conversions.length})` : ''}`, icon: ShoppingCart },
                 { id: 'interacciones', label: `Interacciones${interacciones.length > 0 ? ` (${interacciones.length})` : ''}`, icon: ChatCircleDots },
-                ...(avance.datos?.disponible ? [{ id: 'campus', label: 'Campus', icon: GraduationCap }] : []),
+                ...(avance.datos?.disponible || suspensiones.datos?.disponible ? [{ id: 'campus', label: suspensiones.datos?.suspendido ? 'Campus · suspensión' : 'Campus', icon: GraduationCap }] : []),
               ].map(t => {
                 const Icon = t.icon;
                 return (
@@ -400,12 +408,18 @@ export default function ClientDetailPage() {
                 </Suspense>
               )}
               {tab === 'campus' && (
-                <AvanceMoodleBloque
-                  datos={avance.datos}
-                  cargando={avance.cargando}
-                  error={avance.error}
-                  onActualizar={avance.actualizar}
-                />
+                <div className="space-y-4">
+                  {/* Arriba, si está suspendido y por qué (CRM#531); debajo, su avance (#532). */}
+                  <SuspensionesMoodleBloque datos={suspensiones.datos} cargando={suspensiones.cargando} error={suspensiones.error} />
+                  {avance.datos?.disponible !== false && (
+                    <AvanceMoodleBloque
+                      datos={avance.datos}
+                      cargando={avance.cargando}
+                      error={avance.error}
+                      onActualizar={avance.actualizar}
+                    />
+                  )}
+                </div>
               )}
               {tab === 'interacciones' && (
                 <div>
@@ -492,7 +506,7 @@ export default function ClientDetailPage() {
               <div className="pt-3">
                 <InfoRow label="Responsable">
                   {lead.responsable_nombre
-                    ? <span className="flex items-center gap-1.5"><User size={13} className="text-muted-foreground" />{lead.responsable_nombre}</span>
+                    ? <span className="flex items-center gap-1.5"><User size={13} className="text-muted-foreground" />{lead.responsable_id ? <NombreGestora id={lead.responsable_id} nombre={lead.responsable_nombre} /> : lead.responsable_nombre}</span>
                     : <span className="text-muted-foreground">Sin asignar</span>}
                 </InfoRow>
               </div>
