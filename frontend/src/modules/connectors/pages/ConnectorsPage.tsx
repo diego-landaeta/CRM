@@ -77,7 +77,7 @@ function hace(iso: string | null): string {
 function Estado({ c }: { c: Conector }) {
   if (!c.last_sync_at) {
     return (
-      <span className="inline-flex items-center gap-1.5 text-[12.5px] text-muted-foreground">
+      <span className="inline-flex items-center gap-1.5 text-xs text-muted-foreground">
         <Clock size={13} /> Sin importar todavía
       </span>
     );
@@ -85,7 +85,7 @@ function Estado({ c }: { c: Conector }) {
   const cuantos = c.last_sync_count ?? 0;
   if (c.last_sync_status === 'success') {
     return (
-      <span className="inline-flex items-center gap-1.5 text-[12.5px] text-success">
+      <span className="inline-flex items-center gap-1.5 text-xs text-success">
         <CheckCircle size={13} weight="fill" /> {cuantos} traídos · {hace(c.last_sync_at)}
       </span>
     );
@@ -94,7 +94,7 @@ function Estado({ c }: { c: Conector }) {
     // «0 traídos, hubo fallos» tiene que leerse distinto de «12 traídos, hubo
     // fallos»: en el primero no entró NADA y el mensaje no puede sonar a que sí.
     return (
-      <span className="inline-flex items-center gap-1.5 text-[12.5px] text-warning">
+      <span className="inline-flex items-center gap-1.5 text-xs text-warning">
         <WarningCircle size={13} weight="fill" />
         {cuantos === 0
           ? `No entró ninguno: todos fallaron · ${hace(c.last_sync_at)}`
@@ -104,7 +104,7 @@ function Estado({ c }: { c: Conector }) {
   }
   if (c.last_sync_status === 'error') {
     return (
-      <span className="inline-flex items-center gap-1.5 text-[12.5px] text-destructive">
+      <span className="inline-flex items-center gap-1.5 text-xs text-destructive">
         <XCircle size={13} weight="fill" /> Falló · {hace(c.last_sync_at)}
       </span>
     );
@@ -115,7 +115,7 @@ function Estado({ c }: { c: Conector }) {
   // prueba con `last_sync_status = 'ok'` —los buenos son success, partial y
   // error— y la pantalla dijo «Falló» de algo que nunca llegó a fallar.
   return (
-    <span className="inline-flex items-center gap-1.5 text-[12.5px] text-muted-foreground">
+    <span className="inline-flex items-center gap-1.5 text-xs text-muted-foreground">
       <Question size={13} /> Terminó, pero no se sabe cómo · {hace(c.last_sync_at)}
     </span>
   );
@@ -131,7 +131,7 @@ function Estado({ c }: { c: Conector }) {
 function QueNoEsEsto() {
   return (
     <div className="border-b border-border bg-card">
-      <p className="px-4 pb-1.5 pt-4 text-[12.5px] font-medium text-tenue lg:px-6">
+      <p className="px-4 pb-1.5 pt-4 text-xs font-medium text-tenue lg:px-6">
         Si buscabas otra cosa
       </p>
 
@@ -140,8 +140,8 @@ function QueNoEsEsto() {
         className="flex items-start gap-3 border-t border-border/60 px-4 py-3 transition-colors hover:bg-muted/40 lg:px-6"
       >
         <ArrowSquareOut size={16} className="mt-0.5 shrink-0 text-muted-foreground" />
-        <span className="min-w-0 text-[12.5px]">
-          <span className="block text-[13.5px] font-medium">Que te avisen cuando entre un prospecto → Webhooks</span>
+        <span className="min-w-0 text-xs">
+          <span className="block text-sm font-medium">Que te avisen cuando entre un prospecto → Webhooks</span>
           <span className="block text-muted-foreground">
             Ahí el de fuera empuja y el CRM espera. Aquí es al revés: el CRM va a buscar,
             cuando tú le das a importar.
@@ -154,8 +154,8 @@ function QueNoEsEsto() {
         className="flex items-start gap-3 border-t border-border/60 px-4 py-3 transition-colors hover:bg-muted/40 lg:px-6"
       >
         <Robot size={16} className="mt-0.5 shrink-0 text-muted-foreground" />
-        <span className="min-w-0 text-[12.5px]">
-          <span className="block text-[13.5px] font-medium">Consultar el CRM desde Claude → Conexión → MCP</span>
+        <span className="min-w-0 text-xs">
+          <span className="block text-sm font-medium">Consultar el CRM desde Claude → Conexión → MCP</span>
           <span className="block text-muted-foreground">
             Las conexiones de Claude, con su URL, para quién son y quién las creó, están allí.
           </span>
@@ -167,8 +167,8 @@ function QueNoEsEsto() {
         className="flex items-start gap-3 border-t border-border/60 px-4 py-3 transition-colors hover:bg-muted/40 lg:px-6"
       >
         <ShoppingBag size={16} className="mt-0.5 shrink-0 text-muted-foreground" />
-        <span className="min-w-0 text-[12.5px]">
-          <span className="block text-[13.5px] font-medium">Una tienda WooCommerce → tiene su propia pantalla</span>
+        <span className="min-w-0 text-xs">
+          <span className="block text-sm font-medium">Una tienda WooCommerce → tiene su propia pantalla</span>
           <span className="block text-muted-foreground">
             Trae lo mismo que un conector y además sincroniza sola cada X minutos y saca
             el temario de la ficha del curso. Un conector de WooCommerce importa cuando
@@ -301,7 +301,7 @@ export default function ConnectorsPage() {
       />
 
       {error && (
-        <div className="flex items-center gap-2 border-b border-border bg-destructive-soft px-4 py-2 text-[13px] text-destructive-soft-foreground lg:px-6">
+        <div className="flex items-center gap-2 border-b border-border bg-destructive-soft px-4 py-2 text-sm text-destructive-soft-foreground lg:px-6">
           <XCircle size={16} weight="fill" className="text-destructive shrink-0" /> {error}
         </div>
       )}
@@ -338,20 +338,20 @@ export default function ConnectorsPage() {
                     {/* De quién es: todo el sistema, una empresa entera o un campus. */}
                     {(c.alcance !== 'campus' || variosCampus) && <ParaQuien c={c} />}
                     {!c.active && (
-                      <span className="inline-flex h-[22px] items-center rounded-[6px] bg-muted px-2 text-[12px] font-medium text-muted-foreground">
+                      <span className="inline-flex h-[22px] items-center rounded-[6px] bg-muted px-2 text-xs font-medium text-muted-foreground">
                         Apagado
                       </span>
                     )}
                   </div>
-                  <p className="mt-0.5 text-[12.5px] text-muted-foreground">
+                  <p className="mt-0.5 text-xs text-muted-foreground">
                     {nombreTipo(c.type)} → {nombreDestino(c.destination)}
                     {c.alcance && c.alcance !== 'campus' && c.proyecto && ` · por defecto a ${c.proyecto}`}
                   </p>
                   {c.config?.base_url && (
-                    <p className="mt-0.5 truncate text-[12px] text-tenue">{c.config.base_url}</p>
+                    <p className="mt-0.5 truncate text-xs text-tenue">{c.config.base_url}</p>
                   )}
                   {c.creado_por && (
-                    <p className="mt-0.5 text-[12px] text-tenue">Creado por {c.creado_por}</p>
+                    <p className="mt-0.5 text-xs text-tenue">Creado por {c.creado_por}</p>
                   )}
                 </div>
                 {c.puede_tocar !== false && (

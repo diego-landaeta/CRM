@@ -38,8 +38,8 @@ export default function ProjectsTab() {
     <div className="space-y-5">
       <div className="flex items-center justify-between">
         <div>
-          <h2 className="text-[15px] font-semibold leading-tight">Proyectos</h2>
-          <p className="mt-0.5 text-[13px] text-muted-foreground">Campus y empresas del CRM</p>
+          <h2 className="text-base font-semibold leading-tight">Proyectos</h2>
+          <p className="mt-0.5 text-sm text-muted-foreground">Campus y empresas del CRM</p>
         </div>
         {canCreate && (
           <button onClick={() => { setEditing(null); setDialogOpen(true); }} className={buttonVariants({ className: 'flex-shrink-0' })}>

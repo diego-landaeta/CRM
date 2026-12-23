@@ -80,7 +80,7 @@ export default function IADashboardPage() {
         <div className="border-b border-border bg-card px-4 py-8 text-center text-sm lg:px-6">
           <WarningCircle size={24} className="text-destructive mx-auto mb-2" weight="regular" aria-hidden="true" />
           <p className="text-destructive font-semibold mb-1">No se pudieron cargar las metricas</p>
-          <p className="text-[12.5px] text-muted-foreground">{error}</p>
+          <p className="text-xs text-muted-foreground">{error}</p>
         </div>
       ) : loading ? (
         <div className="grid grid-cols-2 border-b border-border md:grid-cols-4" aria-busy="true">
@@ -96,7 +96,7 @@ export default function IADashboardPage() {
           {metrics?.api_configured === false ? (
             <>
               <p className="font-semibold text-sm">{activeProject.nombre} todavía no está conectado a Stripe</p>
-              <p className="mx-auto mt-2 max-w-md text-[13px] text-muted-foreground">
+              <p className="mx-auto mt-2 max-w-md text-sm text-muted-foreground">
                 Falta su clave. Se pega en Integraciones con este proyecto elegido: al guardarla
                 solo se valida y se cifra, no se descarga nada todavía. Vale una clave
                 <strong> restringida</strong> de solo lectura — es mejor que la secreta, porque
@@ -108,7 +108,7 @@ export default function IADashboardPage() {
               >
                 Ir a Integraciones <ArrowRight size={14} weight="bold" />
               </Link>
-              <p className="mt-3 text-[11px] text-muted-foreground">
+              <p className="mt-3 text-xs text-muted-foreground">
                 Antes de conectarlo, comprueba la <strong>fecha de corte</strong>: lo cobrado antes
                 de esa fecha no entra, y si no se pone, manda el día de alta del proyecto.
               </p>
@@ -116,13 +116,13 @@ export default function IADashboardPage() {
           ) : (
             <>
               <p className="font-semibold text-sm">Conectado, pero sin cobros todavía</p>
-              <p className="mx-auto mt-2 max-w-md text-[13px] text-muted-foreground">
+              <p className="mx-auto mt-2 max-w-md text-sm text-muted-foreground">
                 La clave de {activeProject.nombre} está guardada y responde. Aún no hay
                 suscripciones ni cobros posteriores a su fecha de corte — en cuanto entre el
                 primero, esto se llena solo.
               </p>
               {metrics?.warning && (
-                <p className="mx-auto mt-3 max-w-md rounded-[7px] bg-warning-soft px-2.5 py-2 text-[12.5px] text-warning-soft-foreground">
+                <p className="mx-auto mt-3 max-w-md rounded-[7px] bg-warning-soft px-2.5 py-2 text-xs text-warning-soft-foreground">
                   {metrics.warning}
                 </p>
               )}
@@ -183,7 +183,7 @@ export default function IADashboardPage() {
               titulo="Evolucion MRR"
               detalle="Últimos 12 meses"
               accion={mrrDelta && (
-                <span className={`text-[12.5px] font-semibold ${mrrDelta.growing ? 'text-success' : 'text-destructive'}`}>
+                <span className={`text-xs font-semibold ${mrrDelta.growing ? 'text-success' : 'text-destructive'}`}>
                   {mrrDelta.growing ? '↑' : '↓'} {Math.abs(mrrDelta.pct)}% vs mes anterior
                 </span>
               )}
@@ -208,7 +208,7 @@ export default function IADashboardPage() {
               titulo={<MetricLabel term="Churn">Churn rate mensual</MetricLabel>}
               detalle="Tendencia de cancelaciones"
               accion={churnTrend && (
-                <span className={`text-[12.5px] font-semibold ${churnTrend.improving ? 'text-success' : 'text-destructive'}`}>
+                <span className={`text-xs font-semibold ${churnTrend.improving ? 'text-success' : 'text-destructive'}`}>
                   {churnTrend.improving ? '↓' : '↑'} {Math.abs(churnTrend.delta)} pp vs mes ant.
                 </span>
               )}

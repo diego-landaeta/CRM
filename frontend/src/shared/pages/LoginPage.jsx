@@ -72,7 +72,7 @@ export default function LoginPage() {
           <div className="w-9 h-9 rounded-lg bg-primary text-primary-foreground flex items-center justify-center shadow-sm">
             <Package size={18} />
           </div>
-          <span className="font-semibold text-base">{MARCA}</span>
+          <span className="font-semibold text-[16px]">{MARCA}</span>
         </div>
 
         {/* Form al centro vertical */}
@@ -80,7 +80,7 @@ export default function LoginPage() {
           <div className="w-full max-w-[340px]">
             <div className="mb-6">
               <h1 className="text-xl font-semibold">Inicia sesión</h1>
-              <p className="text-muted-foreground text-sm mt-1">Introduce tus credenciales para continuar.</p>
+              <p className="text-muted-foreground text-[14px] mt-1">Introduce tus credenciales para continuar.</p>
             </div>
 
             <form onSubmit={handleSubmit} aria-label="Formulario de inicio de sesión" className="space-y-4">
@@ -96,7 +96,7 @@ export default function LoginPage() {
                   placeholder="nombre@empresa.com"
                   autoComplete="email"
                   autoFocus
-                  className="w-full h-11 px-4 rounded-lg border border-border bg-muted/30 text-sm outline-none transition-all focus:border-primary focus:bg-background focus:ring-2 focus:ring-primary/20 placeholder:text-muted-foreground"
+                  className="w-full h-11 px-4 rounded-lg border border-border bg-muted/30 text-[14px] outline-none transition-all focus:border-primary focus:bg-background focus:ring-2 focus:ring-primary/20 placeholder:text-muted-foreground"
                 />
               </div>
 
@@ -112,7 +112,7 @@ export default function LoginPage() {
                     onChange={(e) => setPassword(e.target.value)}
                     placeholder="Tu contraseña"
                     autoComplete="current-password"
-                    className="w-full h-11 px-4 pr-11 rounded-lg border border-border bg-muted/30 text-sm outline-none transition-all focus:border-primary focus:bg-background focus:ring-2 focus:ring-primary/20 placeholder:text-muted-foreground"
+                    className="w-full h-11 px-4 pr-11 rounded-lg border border-border bg-muted/30 text-[14px] outline-none transition-all focus:border-primary focus:bg-background focus:ring-2 focus:ring-primary/20 placeholder:text-muted-foreground"
                   />
                   <button
                     type="button"
@@ -126,7 +126,7 @@ export default function LoginPage() {
               </div>
 
               {error && (
-                <div role="alert" className="text-sm text-destructive-soft-foreground bg-destructive-soft border border-destructive/30 rounded-lg px-4 py-2.5 font-medium">
+                <div role="alert" className="text-[14px] text-destructive-soft-foreground bg-destructive-soft border border-destructive/30 rounded-lg px-4 py-2.5 font-medium">
                   {error}
                 </div>
               )}

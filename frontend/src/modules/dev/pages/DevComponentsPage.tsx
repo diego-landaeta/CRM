@@ -46,7 +46,7 @@ function Section({ title, description, children }: { title: string; description?
 function Demo({ label, children }: { label: string; children: ReactNode }) {
   return (
     <div className="space-y-2">
-      <p className="text-[11px] font-medium text-muted-foreground">{label}</p>
+      <p className="text-xs font-medium text-muted-foreground">{label}</p>
       <div>{children}</div>
     </div>
   );

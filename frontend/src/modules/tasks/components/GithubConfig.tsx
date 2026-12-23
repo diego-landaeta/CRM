@@ -81,14 +81,14 @@ export function GithubConfig() {
 
   if (error) {
     return (
-      <div role="alert" className="flex flex-wrap items-center gap-x-3 gap-y-2 border-b border-border bg-destructive-soft px-4 py-3 text-[13px] text-destructive-soft-foreground lg:px-6">
+      <div role="alert" className="flex flex-wrap items-center gap-x-3 gap-y-2 border-b border-border bg-destructive-soft px-4 py-3 text-sm text-destructive-soft-foreground lg:px-6">
         <p className="font-semibold">No se pudo cargar la conexión con GitHub</p>
         <p>{error}</p>
         <Button size="sm" variant="outline" onClick={recargar}><ArrowClockwise size={14} /> Reintentar</Button>
       </div>
     );
   }
-  if (!e) return <p className="px-4 py-8 text-center text-[13px] text-muted-foreground lg:px-6">Cargando…</p>;
+  if (!e) return <p className="px-4 py-8 text-center text-sm text-muted-foreground lg:px-6">Cargando…</p>;
 
   const personas = e.personas.map((p) => ({ value: p.id, label: p.nombre }));
   const equipos = e.equipos.map((t) => ({ value: t.id, label: t.empresa ? `${t.name} · ${t.empresa}` : t.name }));
@@ -96,7 +96,7 @@ export function GithubConfig() {
 
   return (
     <section className="bg-card" data-testid="github-config">
-      <p className="border-b border-border/60 px-4 py-3 text-[13px] text-muted-foreground lg:px-6">
+      <p className="border-b border-border/60 px-4 py-3 text-sm text-muted-foreground lg:px-6">
         Cada issue de <strong>{e.config?.repo || 'el repositorio'}</strong> es una tarea del equipo. GitHub manda y el
         tablero lo refleja: abierta → «Por hacer», PR a <code>staging</code> → «En revisión», cerrada → «Hecha»,
         reabierta → «En curso». Nada del CRM sube a GitHub.
@@ -121,7 +121,7 @@ export function GithubConfig() {
       />
       </div>
 
-      <div className={`flex items-start gap-2 border-b border-border px-4 py-3 text-[13px] lg:px-6 ${listo ? 'bg-success-soft' : 'bg-warning-soft'}`}>
+      <div className={`flex items-start gap-2 border-b border-border px-4 py-3 text-sm lg:px-6 ${listo ? 'bg-success-soft' : 'bg-warning-soft'}`}>
         {listo ? <Check size={16} className="mt-0.5 text-success" aria-hidden /> : <Warning size={16} className="mt-0.5 text-warning" aria-hidden />}
         <div className="space-y-1">
           {!e.activo && <p><strong>Apagado en el servidor</strong> (GITHUB_TABLERO_ACTIVO): el webhook no está montado.</p>}

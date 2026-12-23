@@ -62,9 +62,9 @@ export default function PulsacionesDelBoton({ ambito, titulo }: { ambito: Ambito
       </div>
 
       {cargando ? (
-        <p className="px-4 py-3 text-[12.5px] text-muted-foreground lg:px-6">Cargando…</p>
+        <p className="px-4 py-3 text-xs text-muted-foreground lg:px-6">Cargando…</p>
       ) : !filas.length ? (
-        <p className="px-4 py-3 text-[12.5px] text-muted-foreground lg:px-6">
+        <p className="px-4 py-3 text-xs text-muted-foreground lg:px-6">
           Sin pulsaciones ni altas por WhatsApp en este periodo. Si la web tiene el código de antes, no avisa de las pulsaciones: vuelve a pegar el código de abajo.
         </p>
       ) : (
@@ -72,7 +72,7 @@ export default function PulsacionesDelBoton({ ambito, titulo }: { ambito: Ambito
           <div className="overflow-x-auto">
             <table className="w-full text-sm">
               <thead>
-                <tr className="text-[11px] text-muted-foreground border-b border-border">
+                <tr className="text-xs text-muted-foreground border-b border-border">
                   <th className="text-left py-1.5 pr-2 font-semibold">Gestora</th>
                   <th className="text-right py-1.5 px-2 font-semibold">Pulsaciones</th>
                   <th className="text-right py-1.5 px-2 font-semibold">Altas por WhatsApp</th>
@@ -102,7 +102,7 @@ export default function PulsacionesDelBoton({ ambito, titulo }: { ambito: Ambito
           </div>
           {!!datos?.paginas.length && (
             <div>
-              <p className="text-[11px] text-muted-foreground font-semibold mb-1">Páginas desde las que más se pulsa</p>
+              <p className="text-xs text-muted-foreground font-semibold mb-1">Páginas desde las que más se pulsa</p>
               <ul className="text-xs space-y-0.5">
                 {datos.paginas.map((p) => (
                   <li key={p.pagina} className="flex justify-between gap-3">

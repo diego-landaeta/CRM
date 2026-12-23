@@ -74,7 +74,7 @@ export default function ToleranciaCuota() {
 
   if (!puedeCambiar) {
     return (
-      <span className="text-[12.5px] text-muted-foreground" title={ayuda}>
+      <span className="text-xs text-muted-foreground" title={ayuda}>
         Tolerancia de la cuota: {a.margen.toLocaleString('es-ES', { minimumFractionDigits: 2 })} €
       </span>
     );
@@ -82,12 +82,12 @@ export default function ToleranciaCuota() {
 
   return (
     // Rediseño #1441: campo y botón de 32 px, como los de la barra donde vive.
-    <form onSubmit={guardar} className="inline-flex items-center gap-1.5 text-[13px]" data-recorrido="tolerancia-cuota">
+    <form onSubmit={guardar} className="inline-flex items-center gap-1.5 text-sm" data-recorrido="tolerancia-cuota">
       <label htmlFor={`${id}-t`} className="text-muted-foreground" title={ayuda}>Tolerancia de la cuota</label>
       <span className="relative">
         <input id={`${id}-t`} inputMode="decimal" value={texto} onChange={(e) => setTexto(e.target.value)}
           aria-invalid={valor === null || undefined} aria-describedby={`${id}-ayuda`}
-          className="h-8 w-20 rounded-[7px] border border-border bg-card pl-2 pr-6 text-right text-[13px] tabular-nums outline-none focus:border-primary focus:ring-2 focus:ring-ring/40" />
+          className="h-8 w-20 rounded-[7px] border border-border bg-card pl-2 pr-6 text-right text-sm tabular-nums outline-none focus:border-primary focus:ring-2 focus:ring-ring/40" />
         <span className="absolute right-2 top-1/2 -translate-y-1/2 text-muted-foreground text-xs" aria-hidden="true">€</span>
       </span>
       {cambiado && (
@@ -95,7 +95,7 @@ export default function ToleranciaCuota() {
           {guardando ? 'Guardando…' : 'Guardar'}
         </Button>
       )}
-      <span id={`${id}-ayuda`} className={valor === null ? 'text-[12.5px] text-destructive font-medium' : 'sr-only'}>
+      <span id={`${id}-ayuda`} className={valor === null ? 'text-xs text-destructive font-medium' : 'sr-only'}>
         {valor === null ? 'Entre 0 y 50 €, con dos decimales como mucho.' : ayuda}
       </span>
     </form>

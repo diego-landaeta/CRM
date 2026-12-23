@@ -504,7 +504,7 @@ export default function TutoresPage() {
       <div className="min-w-0">
       <div className="flex items-center justify-between gap-2">
         <span className="font-medium text-sm truncate">{t.nombre}</span>
-        <span className={`text-[11px] ${grisDeFila(t)} shrink-0 tabular-nums`}>
+        <span className={`text-xs ${grisDeFila(t)} shrink-0 tabular-nums`}>
           {t.formaciones} {t.formaciones === 1 ? 'curso' : 'cursos'}
         </span>
       </div>
@@ -528,13 +528,13 @@ export default function TutoresPage() {
         </div>
       )}
       {t.marcas && (
-        <div className={`text-[11px] ${grisDeFila(t)} truncate mt-0.5`}>{t.marcas}</div>
+        <div className={`text-xs ${grisDeFila(t)} truncate mt-0.5`}>{t.marcas}</div>
       )}
       {t.active === false && (
-        <div className="text-[11px] text-muted-foreground font-semibold mt-0.5">retirado</div>
+        <div className="text-xs text-muted-foreground font-semibold mt-0.5">retirado</div>
       )}
       {t.pendiente_de_entrar && (
-        <div className="text-[11px] text-warning-soft-foreground font-semibold mt-0.5">
+        <div className="text-xs text-warning-soft-foreground font-semibold mt-0.5">
           aún no ha entrado
         </div>
       )}
@@ -952,7 +952,7 @@ export default function TutoresPage() {
                 value={soloCampus ?? ''}
                 onChange={(e) => setSoloCampus(e.target.value ? Number(e.target.value) : null)}
                 aria-label={`Campus de ${activeIssuer.nombre}`}
-                className="h-8 px-2 rounded-[7px] border border-border bg-card text-[13px]">
+                className="h-8 px-2 rounded-[7px] border border-border bg-card text-sm">
                 <option value="">Todos los campus</option>
                 {campus.map((c) => <option key={c.id} value={c.id}>{c.nombre}</option>)}
               </select>
@@ -1060,7 +1060,7 @@ export default function TutoresPage() {
                       pago: habia que saber que ese boton era el sitio. */}
                   {elegido.active !== false && !elegido.iban && (
                     <button type="button" onClick={() => setPopupPago(true)}
-                      className="mt-1 min-h-8 text-left text-[11px] font-semibold text-destructive hover:underline inline-flex items-center gap-1">
+                      className="mt-1 min-h-8 text-left text-xs font-semibold text-destructive hover:underline inline-flex items-center gap-1">
                       <Bank size={12} weight="bold" />
                       Sin IBAN · poner el suyo para poder pagarle
                     </button>
@@ -1324,13 +1324,13 @@ export default function TutoresPage() {
                 </Field>
               </FilaCampos>
 
-              <p className="text-[11px] text-muted-foreground">
+              <p className="text-xs text-muted-foreground">
                 Dejar «hasta» en blanco es <strong>en adelante</strong>. Cambiar el porcentaje no rehace
                 las comisiones ya calculadas: solo manda de aquí en adelante.
               </p>
 
               {!editColab.activa && (
-                <p className="text-[11px] text-warning-soft-foreground">
+                <p className="text-xs text-warning-soft-foreground">
                   Está desactivada, así que no genera comisión aunque cambies las fechas. Reactívala desde su fila.
                 </p>
               )}
@@ -1591,7 +1591,7 @@ export default function TutoresPage() {
             </Field>
             <input type="hidden" name="productId" value={cursoColab ?? ''} />
             {elegido.marcas && (
-              <p className="text-[11px] text-muted-foreground">
+              <p className="text-xs text-muted-foreground">
                 Está en: {elegido.marcas}. Si eliges una de otro campus, te preguntaremos si añadirlo.
               </p>
             )}

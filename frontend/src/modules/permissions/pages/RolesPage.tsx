@@ -204,7 +204,7 @@ export default function RolesPage() {
                   </span>
                 )}
                 {medida && puedeCambiar && (
-                  <button type="button" className="h-8 rounded-[7px] px-2.5 text-[13px] font-medium text-muted-foreground hover:bg-muted hover:text-foreground"
+                  <button type="button" className="h-8 rounded-[7px] px-2.5 text-sm font-medium text-muted-foreground hover:bg-muted hover:text-foreground"
                     onClick={async () => { await api.guardarRolAMedida(medida.id, { activo: !medida.activo }); await cargar(); }}>
                     {medida.activo ? 'Desactivar' : 'Activar'}
                   </button>
@@ -215,7 +215,7 @@ export default function RolesPage() {
               <nav role="tablist" aria-label="Qué ver del rol" className="-mt-1 flex items-center border-b border-border">
                 {([['permisos', 'Permisos'], ['vista', 'Vista'], ...(puedeCambiar ? [['cambios', 'Cambios']] as const : [])] as const).map(([id, texto]) => (
                   <button key={id} type="button" role="tab" aria-selected={pestana === id} onClick={() => setPestana(id)}
-                    className={cn('-mb-px h-10 border-b-2 px-3 text-[13px] font-medium transition-colors',
+                    className={cn('-mb-px h-10 border-b-2 px-3 text-sm font-medium transition-colors',
                       pestana === id ? 'border-foreground text-foreground' : 'border-transparent text-muted-foreground hover:text-foreground')}>
                     {texto}
                   </button>

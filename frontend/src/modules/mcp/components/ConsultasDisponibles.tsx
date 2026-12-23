@@ -32,7 +32,7 @@ export default function ConsultasDisponibles({ herramientas, verMoodle }: { herr
     <details className="group border-b border-border bg-card" data-testid="consultas-disponibles">
       <summary className="flex cursor-pointer list-none items-center justify-between gap-2 px-4 py-3.5 transition-colors hover:bg-muted/40 lg:px-6">
         <span className="text-sm font-semibold">Consultas disponibles</span>
-        <span className="flex items-center gap-2 text-[12.5px] text-muted-foreground">
+        <span className="flex items-center gap-2 text-xs text-muted-foreground">
           {herramientas.length} consultas en {grupos.length} apartados
           <CaretDown size={14} className="transition-transform group-open:rotate-180" />
         </span>
@@ -50,7 +50,7 @@ export default function ConsultasDisponibles({ herramientas, verMoodle }: { herr
               {consultas.map((h) => (
                 <li key={h.nombre} className="text-sm leading-snug">
                   <span className="font-medium">{h.titulo}</span>
-                  <span className="block text-[12.5px] text-muted-foreground">{resumen(h.descripcion)}</span>
+                  <span className="block text-xs text-muted-foreground">{resumen(h.descripcion)}</span>
                 </li>
               ))}
             </ul>

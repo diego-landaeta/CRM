@@ -326,7 +326,7 @@ export default function ReportsDownloadSection({ projectId, issuerId, projectNam
             <select
               value={paisEntrada}
               onChange={(e) => setPaisEntrada(e.target.value)}
-              className="h-8 rounded-[7px] bg-card px-2.5 text-[13px] border border-border text-foreground"
+              className="h-8 rounded-[7px] bg-card px-2.5 text-sm border border-border text-foreground"
               aria-label="País de entrada de las descargas"
             >
               <option value="">Todos</option>
@@ -338,7 +338,7 @@ export default function ReportsDownloadSection({ projectId, issuerId, projectNam
           type="button"
           onClick={() => comprobarAntes(bajarTodo)}
           disabled={bajandoTodo}
-          className="inline-flex items-center gap-2 bg-primary text-primary-foreground hover:opacity-90 disabled:opacity-50 justify-center h-8 px-3 rounded-[7px] text-[13px] font-medium"
+          className="inline-flex items-center gap-2 bg-primary text-primary-foreground hover:opacity-90 disabled:opacity-50 justify-center h-8 px-3 rounded-[7px] text-sm font-medium"
           title="Un solo Excel con resumen, evolución, asesoras, países, formaciones y el detalle de ventas"
         >
           <DownloadSimple size={16} weight="bold" />
@@ -357,20 +357,20 @@ export default function ReportsDownloadSection({ projectId, issuerId, projectNam
                 </div>
                 <div className="min-w-0">
                   <h3 className="text-sm font-semibold text-foreground">{r.label}</h3>
-                  <p className="text-[12px] leading-snug text-muted-foreground">{r.desc}</p>
+                  <p className="text-xs leading-snug text-muted-foreground">{r.desc}</p>
                 </div>
               </div>
               <div className="mt-3 flex items-center gap-2">
                 <button type="button" disabled={busy !== null || !ready} onClick={() => openPreview(r)}
-                  className="inline-flex items-center gap-1.5 border border-border bg-card hover:bg-muted text-muted-foreground hover:text-foreground disabled:opacity-60 justify-center h-8 px-3 rounded-[7px] text-[13px] font-medium">
+                  className="inline-flex items-center gap-1.5 border border-border bg-card hover:bg-muted text-muted-foreground hover:text-foreground disabled:opacity-60 justify-center h-8 px-3 rounded-[7px] text-sm font-medium">
                   <Eye size={13} weight="bold" /> {busy === `${r.key}:preview` ? 'Cargando…' : 'Vista previa'}
                 </button>
                 <button type="button" disabled={busy !== null || !ready} onClick={() => comprobarAntes(() => run(r, 'xlsx'))}
-                  className="inline-flex items-center gap-1.5 bg-primary text-primary-foreground hover:bg-primary/90 disabled:opacity-60 justify-center h-8 px-3 rounded-[7px] text-[13px] font-medium">
+                  className="inline-flex items-center gap-1.5 bg-primary text-primary-foreground hover:bg-primary/90 disabled:opacity-60 justify-center h-8 px-3 rounded-[7px] text-sm font-medium">
                   <FileXls size={13} weight="bold" /> {busy === `${r.key}:xlsx` ? 'Generando…' : 'Excel'}
                 </button>
                 <button type="button" disabled={busy !== null || !ready} onClick={() => comprobarAntes(() => run(r, 'csv'))}
-                  className="inline-flex items-center gap-1.5 border border-border bg-card hover:bg-muted text-muted-foreground hover:text-foreground disabled:opacity-60 justify-center h-8 px-3 rounded-[7px] text-[13px] font-medium">
+                  className="inline-flex items-center gap-1.5 border border-border bg-card hover:bg-muted text-muted-foreground hover:text-foreground disabled:opacity-60 justify-center h-8 px-3 rounded-[7px] text-sm font-medium">
                   <FileCsv size={13} weight="bold" /> {busy === `${r.key}:csv` ? 'Generando…' : 'CSV'}
                 </button>
               </div>
@@ -387,22 +387,22 @@ export default function ReportsDownloadSection({ projectId, issuerId, projectNam
             <div className="flex items-center justify-between px-4 h-12 border-b border-border">
               <div className="min-w-0">
                 <h3 className="text-sm font-semibold truncate">{preview.report.label}</h3>
-                <p className="text-[12px] text-muted-foreground">{preview.rows.length} fila{preview.rows.length === 1 ? '' : 's'} · mostrando las primeras {Math.min(50, preview.rows.length)}</p>
+                <p className="text-xs text-muted-foreground">{preview.rows.length} fila{preview.rows.length === 1 ? '' : 's'} · mostrando las primeras {Math.min(50, preview.rows.length)}</p>
               </div>
               <div className="flex items-center gap-2">
                 <button onClick={() => comprobarAntes(() => run(preview.report, 'xlsx', preview))} disabled={busy !== null}
-                  className="inline-flex items-center gap-1.5 bg-primary text-primary-foreground hover:bg-primary/90 disabled:opacity-60 justify-center h-8 px-3 rounded-[7px] text-[13px] font-medium">
+                  className="inline-flex items-center gap-1.5 bg-primary text-primary-foreground hover:bg-primary/90 disabled:opacity-60 justify-center h-8 px-3 rounded-[7px] text-sm font-medium">
                   <FileXls size={13} weight="bold" /> Excel
                 </button>
                 <button onClick={() => comprobarAntes(() => run(preview.report, 'csv', preview))} disabled={busy !== null}
-                  className="inline-flex items-center gap-1.5 border border-border bg-card hover:bg-muted justify-center h-8 px-3 rounded-[7px] text-[13px] font-medium">
+                  className="inline-flex items-center gap-1.5 border border-border bg-card hover:bg-muted justify-center h-8 px-3 rounded-[7px] text-sm font-medium">
                   <FileCsv size={13} weight="bold" /> CSV
                 </button>
                 <button onClick={() => setPreview(null)} className="p-1 rounded hover:bg-muted text-muted-foreground"><X size={16} weight="bold" /></button>
               </div>
             </div>
             <div className="overflow-auto">
-              <table className="w-full border-collapse text-[13.5px]">
+              <table className="w-full border-collapse text-sm">
                 <thead className="sticky top-0 bg-card">
                   <tr>{preview.report.cols.map((c) => <th key={c.k} className="h-9 whitespace-nowrap px-3.5 first:pl-4 lg:first:pl-6 text-left">{c.h}</th>)}</tr>
                 </thead>
@@ -457,12 +457,12 @@ export default function ReportsDownloadSection({ projectId, issuerId, projectNam
 
             <div className="flex items-center justify-end gap-2 pt-1">
               <button type="button" onClick={() => { setAviso(null); setPendiente(null); }}
-                className="inline-flex border border-border hover:bg-muted/50 items-center justify-center gap-[7px] h-8 px-3 rounded-[7px] text-[13px] font-medium">
+                className="inline-flex border border-border hover:bg-muted/50 items-center justify-center gap-[7px] h-8 px-3 rounded-[7px] text-sm font-medium">
                 Cancelar
               </button>
               <button type="button"
                 onClick={() => { const f = pendiente; setAviso(null); setPendiente(null); f?.(); }}
-                className="inline-flex bg-primary text-primary-foreground items-center justify-center gap-[7px] h-8 px-3 rounded-[7px] text-[13px] font-medium">
+                className="inline-flex bg-primary text-primary-foreground items-center justify-center gap-[7px] h-8 px-3 rounded-[7px] text-sm font-medium">
                 Descargar igual
               </button>
             </div>

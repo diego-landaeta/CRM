@@ -97,7 +97,7 @@ export default function ActividadWhatsappPage() {
         actions={<VerRecorrido id="whatsapp-actividad" listo={!cargando} />}
       />
 
-      <div data-recorrido="wa-actividad-periodo" className="flex flex-wrap items-center gap-2 border-b border-border px-4 py-2.5 lg:px-6">
+      <div data-recorrido="wa-actividad-periodo" className="fila-desliza flex flex-wrap items-center gap-2 border-b border-border px-4 py-2.5 lg:px-6">
         {PERIODOS.map((p) => (
           <Chip
             key={p.clave}
@@ -112,16 +112,16 @@ export default function ActividadWhatsappPage() {
 
       <div data-recorrido="wa-actividad-tabla" className="border-b border-border bg-card">
         {cargando ? (
-          <p className="px-4 py-8 text-center text-[13px] text-muted-foreground lg:px-6">Cargando…</p>
+          <p className="px-4 py-8 text-center text-sm text-muted-foreground lg:px-6">Cargando…</p>
         ) : error ? (
-          <p className="border-b border-border bg-destructive-soft px-4 py-2 text-[13px] text-destructive-soft-foreground lg:px-6">{error}</p>
+          <p className="border-b border-border bg-destructive-soft px-4 py-2 text-sm text-destructive-soft-foreground lg:px-6">{error}</p>
         ) : !filas.length ? (
-          <p className="px-4 py-8 text-center text-[13px] text-muted-foreground lg:px-6">Nadie ha tenido actividad en este periodo.</p>
+          <p className="px-4 py-8 text-center text-sm text-muted-foreground lg:px-6">Nadie ha tenido actividad en este periodo.</p>
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full text-sm">
               <thead>
-                <tr className="text-[11px] text-muted-foreground border-b border-border">
+                <tr className="text-xs text-muted-foreground border-b border-border">
                   <th className="text-left py-1.5 pr-2 font-semibold">Gestora</th>
                   <th className="text-left py-1.5 px-2 font-semibold">Su número</th>
                   <th className="text-right py-1.5 px-2 font-semibold" title="Chats en los que la persona escribió">Le escribieron</th>

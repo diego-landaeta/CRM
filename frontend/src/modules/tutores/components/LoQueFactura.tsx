@@ -140,7 +140,7 @@ export default function LoQueFactura({
           <dd className="tabular-nums font-bold text-sm">{euros(f.total)}</dd>
         </div>
       </dl>
-      <ul className="mt-2 space-y-0.5 text-[11px] text-muted-foreground">
+      <ul className="mt-2 space-y-0.5 text-xs text-muted-foreground">
         <li>— Comisión sujeta a IVA (21 %).</li>
         <li>— Retención de IRPF orientativa: cada profesional aplica la suya; el 15 % es la más común.</li>
       </ul>

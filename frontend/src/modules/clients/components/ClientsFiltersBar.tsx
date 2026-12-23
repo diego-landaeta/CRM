@@ -114,24 +114,24 @@ export default function ClientsFiltersBar(props: Props) {
   }
 
   return (
-    <div className="flex flex-wrap items-center gap-2 relative">
+    <div className="contents">
       {/* Botón Filtros */}
-      <div className="relative" ref={popoverRef}>
+      <div className="relative flex-none" ref={popoverRef}>
         <button
           ref={botonFiltrosRef}
           type="button"
           onClick={() => setOpen(!open)}
           aria-expanded={open}
-          className={`h-8 inline-flex items-center gap-1.5 px-3 rounded-md border text-sm font-semibold transition-colors focus:outline-none focus:ring-2 focus:ring-primary/40 ${
+          className={`h-8 inline-flex items-center gap-1.5 px-3 rounded-[7px] border text-sm font-medium transition-colors focus:outline-none focus:ring-2 focus:ring-primary/40 ${
             activePills.length > 0
-              ? 'border-primary/40 bg-primary/10 text-primary'
+              ? 'border-foreground/30 bg-muted text-foreground'
               : 'border-border bg-card hover:bg-muted'
           }`}
         >
           <Funnel size={14} weight={activePills.length > 0 ? 'fill' : 'bold'} />
           Filtros
           {activePills.length > 0 && (
-            <span className="ml-1 px-1.5 py-0.5 rounded-full bg-primary text-primary-foreground text-[10px] font-medium leading-none">
+            <span className="ml-1 px-1.5 py-0.5 rounded-full bg-primary text-primary-foreground text-[11px] font-medium leading-none">
               {activePills.length}
             </span>
           )}
@@ -139,7 +139,7 @@ export default function ClientsFiltersBar(props: Props) {
         </button>
 
         {open && (
-          <div className="absolute left-0 top-full mt-2 z-40 w-[min(540px,calc(100vw-2rem))] bg-card border border-border rounded-lg shadow-xl overflow-hidden">
+          <div className="absolute right-0 top-full mt-2 z-40 w-[540px] max-sm:fixed max-sm:inset-x-4 max-sm:top-auto max-sm:w-auto bg-card border border-border rounded-lg shadow-xl overflow-hidden">
             <div className="max-h-[70vh] overflow-y-auto">
               {/* Sin buscador aquí: ya está en la fila de arriba, y dos buscadores
                   eran dos sitios donde escribir y dos que limpiar. */}
@@ -275,7 +275,7 @@ function Section({ title, children }: { title: string; children: React.ReactNode
 function Row({ label, children }: { label: string; children: React.ReactNode }) {
   return (
     <label className="grid grid-cols-1 gap-1 sm:grid-cols-[140px_1fr] sm:items-center sm:gap-2">
-      <span className="text-[11px] font-medium text-muted-foreground">{label}</span>
+      <span className="text-xs font-medium text-muted-foreground">{label}</span>
       <span className="min-w-0 block">{children}</span>
     </label>
   );

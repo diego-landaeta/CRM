@@ -95,14 +95,14 @@ export default function PayableDialog({ projectId, onClose, onSaved }: Props) {
             <button
               type="button"
               onClick={onClose}
-              className="h-9 px-4 rounded-lg border border-border bg-card text-sm font-semibold hover:bg-muted focus:outline-none focus:ring-2 focus:ring-primary/40"
+              className="h-8 px-4 rounded-lg border border-border bg-card text-sm font-semibold hover:bg-muted focus:outline-none focus:ring-2 focus:ring-primary/40"
             >
               Cancelar
             </button>
             <button
               type="submit"
               disabled={saving}
-              className="h-9 px-4 rounded-lg bg-primary text-primary-foreground text-sm font-semibold hover:bg-primary/90 disabled:opacity-50 focus:outline-none focus:ring-2 focus:ring-primary/40"
+              className="h-8 px-4 rounded-lg bg-primary text-primary-foreground text-sm font-semibold hover:bg-primary/90 disabled:opacity-50 focus:outline-none focus:ring-2 focus:ring-primary/40"
             >
               {saving ? 'Guardando...' : 'Crear factura'}
             </button>

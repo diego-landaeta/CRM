@@ -130,7 +130,7 @@ export default function GestoresStatsTable({ projectId, issuerId = null, classNa
             ? (from === to ? formatDate(from) : `${formatDate(from)} a ${formatDate(to)}`)
             : periodo === 'all' ? 'histórico' : periodo}
         </h3>
-        <span className="text-[11px] text-muted-foreground whitespace-nowrap">{rows.length} {rows.length === 1 ? 'gestor' : 'gestores'}</span>
+        <span className="text-xs text-muted-foreground whitespace-nowrap">{rows.length} {rows.length === 1 ? 'gestor' : 'gestores'}</span>
       </div>
       {loading ? (
         <div className="space-y-2">
@@ -141,7 +141,7 @@ export default function GestoresStatsTable({ projectId, issuerId = null, classNa
       ) : (
         <div className="overflow-x-auto">
           <table className="tabla-cifras w-full text-sm">
-            <thead className="text-[11px] text-muted-foreground border-b border-border">
+            <thead className="text-xs text-muted-foreground border-b border-border">
               <tr>
                 <th className="text-left py-2 font-medium">Gestor</th>
                 <th className="text-right py-2 font-medium">Ventas / Meta</th>
@@ -162,8 +162,8 @@ export default function GestoresStatsTable({ projectId, issuerId = null, classNa
                 return (
                   <tr key={r.user_id} className="border-b last:border-0 border-border">
                     <td className="py-2.5 pr-2">
-                      <p className="font-medium text-[13px] truncate" title={r.email}>{r.nombre}</p>
-                      <p className="text-[11px] text-muted-foreground flex items-center gap-1.5">
+                      <p className="font-medium text-sm truncate" title={r.email}>{r.nombre}</p>
+                      <p className="text-xs text-muted-foreground flex items-center gap-1.5">
                         <span className="capitalize">{r.role}</span>
                         {r.recibe_leads === false && <span className="px-1.5 py-0.5 rounded bg-warning-soft text-warning-soft-foreground">No recibe leads</span>}
                       </p>
@@ -181,7 +181,7 @@ export default function GestoresStatsTable({ projectId, issuerId = null, classNa
                               siendo el total real de la empresa. */}
                           {!!r.compartidas && (
                             <span
-                              className="text-[11px] text-primary block"
+                              className="text-xs text-primary block"
                               title="Ventas atendidas a medias con otra gestora. Cada una suma su parte."
                             >
                               {r.compartidas === 1 ? '1 compartida' : `${r.compartidas} compartidas`}

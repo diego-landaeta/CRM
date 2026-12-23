@@ -132,7 +132,7 @@ export default function SoportePage() {
       />
 
       {administra && errorTiempos && (
-        <p role="alert" className="border-b border-border bg-destructive-soft px-4 py-2.5 text-[13px] text-destructive-soft-foreground lg:px-6">
+        <p role="alert" className="border-b border-border bg-destructive-soft px-4 py-2.5 text-sm text-destructive-soft-foreground lg:px-6">
           No se pudieron cargar las cifras de soporte: {errorTiempos}. «Actualizar» lo vuelve a intentar.
         </p>
       )}
@@ -172,7 +172,7 @@ export default function SoportePage() {
               aria-label="Quién lo abrió"
               value={autor}
               onChange={(e) => setAutor(e.target.value)}
-              className="h-8 max-w-44 rounded-md border border-border bg-card px-2.5 text-[13px] text-foreground"
+              className="h-8 max-w-44 rounded-md border border-border bg-card px-2.5 text-sm text-foreground"
             >
               <option value="">Lo abrió: cualquiera</option>
               {opcionesAutor.map(([id, nombre]) => <option key={id} value={id}>{nombre}</option>)}
@@ -193,7 +193,7 @@ export default function SoportePage() {
         )}
         {!cargando && !errorLista && tickets.length === 0 && (
           <EmptyState icon={Ticket} title={hayFiltros ? 'Ningún ticket con estos filtros.' : 'Todavía no hay tickets.'}
-            action={hayFiltros ? <button type="button" onClick={limpiar} className="text-[13px] font-medium text-primary hover:underline">Quitar los filtros</button> : null} />
+            action={hayFiltros ? <button type="button" onClick={limpiar} className="text-sm font-medium text-primary hover:underline">Quitar los filtros</button> : null} />
         )}
         {tickets.length > 0 && (
           <Tabla>
@@ -223,7 +223,7 @@ export default function SoportePage() {
         className="group flex items-center gap-3 border-t border-border px-4 py-3.5 transition-colors hover:bg-muted/40 lg:px-6"
       >
         <Sparkle size={16} aria-hidden="true" className="flex-shrink-0 text-muted-foreground" />
-        <span className="min-w-0 flex-1 text-[13px]">
+        <span className="min-w-0 flex-1 text-sm">
           <span className="font-medium text-foreground">Novedades{ETIQUETA_VERSION ? ` de la ${ETIQUETA_VERSION}` : ''}</span>
           <span className="text-muted-foreground max-sm:block sm:ml-2">Lo nuevo y lo arreglado en cada versión del CRM.</span>
         </span>

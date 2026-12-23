@@ -13,9 +13,7 @@ import { FranjaCifras, CifraFranja } from '@/shared/components/ui/FranjaCifras';
 import EmptyState from '@/shared/components/ui/EmptyState';
 import { toast } from '@/shared/hooks/useToast';
 import {
-  Users, CurrencyEur, ChartBar, Package, Megaphone, UserList, DownloadSimple,
-  FilePdf, ChartLineUp, Sparkle,
-  Buildings,
+  Users, CurrencyEur, Package, Megaphone, DownloadSimple, FilePdf, ChartLineUp, Sparkle, Buildings,
 } from '@phosphor-icons/react';
 import ReportsIAView from '@/modules/reports-ia/components/ReportsIAView';
 import { exportReportPDF } from '../lib/exportPdf';
@@ -190,6 +188,7 @@ import { ponerAmbito, ambitoComoObjeto, sociedadSinCampus } from '@/shared/lib/a
 import { ATAJOS, rangoPorDefecto, atajoDe } from '@/shared/lib/rangosDeFecha';
 
 import { formatCurrencyShort } from '@/shared/lib/format';
+import EntreFechas from '@/shared/components/ui/EntreFechas';
 function fmt(n) {
   return formatCurrencyShort(Number(n || 0));
 }
@@ -347,7 +346,7 @@ function PantallaDeReportes() {
                 onClick={() => exportReportCSV(data, nombreAmbito, range, panelResumen, panelSeguimiento, panelFeedback)}
                 aria-label="Exportar reporte a CSV"
                 title="Exportar CSV"
-                className="inline-flex items-center gap-1.5 h-8 px-2.5 rounded-[7px] text-muted-foreground hover:bg-muted hover:text-foreground transition-colors text-[13px] font-medium focus:outline-none focus:ring-2 focus:ring-primary/40"
+                className="inline-flex items-center gap-1.5 h-8 px-2.5 rounded-[7px] text-muted-foreground hover:bg-muted hover:text-foreground transition-colors text-sm font-medium focus:outline-none focus:ring-2 focus:ring-primary/40"
               >
                 <DownloadSimple size={14} weight="bold" /> <span className="hidden sm:inline">CSV</span>
               </button>
@@ -362,7 +361,7 @@ function PantallaDeReportes() {
                 }}
                 aria-label="Exportar reporte a PDF"
                 title="Exportar PDF"
-                className="inline-flex items-center gap-1.5 h-8 px-2.5 rounded-[7px] text-muted-foreground hover:bg-muted hover:text-foreground transition-colors text-[13px] font-medium focus:outline-none focus:ring-2 focus:ring-primary/40"
+                className="inline-flex items-center gap-1.5 h-8 px-2.5 rounded-[7px] text-muted-foreground hover:bg-muted hover:text-foreground transition-colors text-sm font-medium focus:outline-none focus:ring-2 focus:ring-primary/40"
               >
                 <FilePdf size={14} weight="bold" /> <span className="hidden sm:inline">PDF</span>
               </button>
@@ -399,7 +398,7 @@ function PantallaDeReportes() {
       {/* Pasada 3: UNA fila de filtros bajo la cabecera, como en Ventas y Cobros.
           El periodo en pastillas, el rango a medida al lado y, a la derecha,
           el periodo dicho con palabras (#325). */}
-      <div data-recorrido="reportes-periodo" className="flex flex-wrap items-center gap-2 border-b border-border bg-card px-4 py-2.5 lg:px-6">
+      <div data-recorrido="reportes-periodo" className="fila-desliza flex flex-wrap items-center gap-2 border-b border-border bg-card px-4 py-2.5 lg:px-6">
               {/* Se puede bajar al campus, pero hay que pedirlo: el que
                   manda es el conjunto. Solo sale cuando hay mas de uno. */}
               {socDelProyecto && !activeIssuerId && campusDeLaSociedad.length > 1 && (
@@ -432,21 +431,10 @@ function PantallaDeReportes() {
                 esteAno
                 className={RANGO_EN_GRIS}
               />
-              <input
-                type="date"
-                value={range.from}
-                onChange={e => setRange({ ...range, from: e.target.value })}
-                aria-label="Fecha desde"
-                className="h-8 w-[8.5rem] px-2 rounded-[7px] border border-border bg-card text-[13px] tabular-nums focus:outline-none focus:ring-2 focus:ring-primary/40"
-              />
-              <span className="text-xs text-muted-foreground" aria-hidden="true">–</span>
-              <input
-                type="date"
-                value={range.to}
-                onChange={e => setRange({ ...range, to: e.target.value })}
-                aria-label="Fecha hasta"
-                className="h-8 w-[8.5rem] px-2 rounded-[7px] border border-border bg-card text-[13px] tabular-nums focus:outline-none focus:ring-2 focus:ring-primary/40"
-              />
+              <EntreFechas desde={range.from} hasta={range.to}
+                onDesde={(d) => setRange({ ...range, from: d })}
+                onHasta={(d) => setRange({ ...range, to: d })}
+                nombreDesde="Fecha desde" nombreHasta="Fecha hasta" />
       </div>
 
       {/* Lo primero, las cifras del periodo, de borde a borde. */}
@@ -488,7 +476,7 @@ function PantallaDeReportes() {
       {(data.por_proyecto || []).length > 1 && (
         <div className="bg-card border border-border rounded-lg p-4">
           <h3 className="font-semibold text-sm mb-3 flex items-center gap-2">
-            <Buildings size={16} /> Cuánto pone cada proyecto
+            Cuánto pone cada proyecto
           </h3>
           <div className="grid grid-cols-1 lg:grid-cols-3 gap-4 items-start">
           <div className="lg:col-span-2 overflow-x-auto">
@@ -621,7 +609,7 @@ function PantallaDeReportes() {
       {/* Pipeline de leads + ingresos mensual */}
       <div className="grid grid-cols-1 gap-x-12 gap-y-8 lg:grid-cols-2">
         <div>
-          <h3 className="font-semibold text-sm mb-3 flex items-center gap-2"><UserList size={16} /> Prospectos por estado</h3>
+          <h3 className="font-semibold text-sm mb-3 flex items-center gap-2">Prospectos por estado</h3>
           {data.leads.total === 0 ? (
             <EmptyState icon={Users} title="Sin prospectos" description="No hay prospectos en el rango seleccionado." />
           ) : (
@@ -640,7 +628,7 @@ function PantallaDeReportes() {
         </div>
 
         <div>
-          <h3 className="font-semibold text-sm mb-3 flex items-center gap-2"><ChartBar size={16} /> Ingresos mensuales (12 meses)</h3>
+          <h3 className="font-semibold text-sm mb-3 flex items-center gap-2">Ingresos mensuales (12 meses)</h3>
           {(data.ingresos_mensual || []).length === 0 ? (
             <EmptyState icon={CurrencyEur} title="Sin ingresos" description="No hay ingresos registrados." />
           ) : (
@@ -660,7 +648,7 @@ function PantallaDeReportes() {
       {/* Por canal + por gestor */}
       <div className="grid grid-cols-1 gap-x-12 gap-y-8 lg:grid-cols-2">
         <div>
-          <h3 className="font-semibold text-sm mb-3 flex items-center gap-2"><Megaphone size={16} /> Prospectos por canal</h3>
+          <h3 className="font-semibold text-sm mb-3 flex items-center gap-2">Prospectos por canal</h3>
           {(data.leads_por_canal || []).length === 0 ? (
             <EmptyState icon={Megaphone} title="Sin datos" description="No hay prospectos clasificados por canal." />
           ) : (

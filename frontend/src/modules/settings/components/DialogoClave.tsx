@@ -133,7 +133,7 @@ export default function DialogoClave({ clave, onCerrar, onGuardada }: Props) {
                 {(['produccion', 'pruebas'] as const).map((e) => (
                   <button
                     key={e} type="button" onClick={() => !cambio && setEntorno(e)} disabled={cambio}
-                    className={`flex-1 h-8 rounded-md text-[13px] font-semibold transition-colors ${
+                    className={`flex-1 h-8 rounded-md text-sm font-semibold transition-colors ${
                       entorno === e ? 'bg-card text-foreground shadow-sm' : 'text-muted-foreground'
                     } ${cambio ? 'cursor-not-allowed' : ''}`}
                   >

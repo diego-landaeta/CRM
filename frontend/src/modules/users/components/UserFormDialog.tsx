@@ -565,7 +565,7 @@ export default function UserFormDialog({
               <button
                 type="button"
                 onClick={onClose}
-                className="h-9 px-4 rounded-md border border-border bg-card text-sm font-semibold hover:bg-muted transition-colors"
+                className="h-8 px-4 rounded-md border border-border bg-card text-sm font-semibold hover:bg-muted transition-colors"
               >
                 Cancelar
               </button>

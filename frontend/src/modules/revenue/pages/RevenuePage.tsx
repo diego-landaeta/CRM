@@ -163,14 +163,14 @@ export default function RevenuePage() {
           <div className="px-5 py-12 text-center">
             <p className="font-semibold text-sm">No se han podido cargar las conversiones</p>
             <p className="text-xs text-muted-foreground mt-1">No es que no haya: el servidor no ha respondido. Vuelve a intentarlo.</p>
-            <button type="button" onClick={() => setIntento((n) => n + 1)} className="mt-3 inline-flex items-center h-9 px-4 rounded-md border border-border bg-card text-sm font-semibold hover:bg-muted">Reintentar</button>
+            <button type="button" onClick={() => setIntento((n) => n + 1)} className="mt-3 inline-flex items-center h-8 px-4 rounded-md border border-border bg-card text-sm font-semibold hover:bg-muted">Reintentar</button>
           </div>
         ) : recent.length === 0 ? (
           <div className="px-5 py-12 text-center text-muted-foreground">No hay conversiones para este proyecto aun.</div>
         ) : (
           <>
             <div className="hidden md:block">
-              <table className="w-full text-[13px]">
+              <table className="w-full text-sm">
                 <thead className="border-y">
                   <tr>
                     <th className="px-4 py-2.5 first:pl-4 lg:first:pl-6 text-left text-xs text-muted-foreground">Lead</th>
@@ -187,7 +187,7 @@ export default function RevenuePage() {
                       <td className="px-4 py-3 first:pl-4 lg:first:pl-6 text-muted-foreground">{c.producto_contratado || '—'}</td>
                       <td className="px-4 py-3 first:pl-4 lg:first:pl-6 font-bold">{fmt(c.importe_total)} &euro;</td>
                       <td className="px-4 py-3 first:pl-4 lg:first:pl-6">
-                        <span className={`px-2.5 py-1 rounded-full text-[10px] font-medium ${TIPO_STYLES[c.tipo_pago] || 'bg-muted text-muted-foreground'}`}>
+                        <span className={`px-2.5 py-1 rounded-full text-[11px] font-medium ${TIPO_STYLES[c.tipo_pago] || 'bg-muted text-muted-foreground'}`}>
                           {c.tipo_pago === 'pago_completo' ? 'Completo' : c.tipo_pago === 'abono_parcial' ? 'Parcial' : c.tipo_pago || '—'}
                         </span>
                       </td>
@@ -201,15 +201,15 @@ export default function RevenuePage() {
               {recent.map((c) => (
                 <div key={c.id} className="p-4 space-y-2">
                   <div className="flex items-center justify-between">
-                    <span className="text-[13px] font-semibold">{c.lead_nombre || '—'}</span>
-                    <span className="text-[13px] font-bold">{fmt(c.importe_total)} &euro;</span>
+                    <span className="text-sm font-semibold">{c.lead_nombre || '—'}</span>
+                    <span className="text-sm font-bold">{fmt(c.importe_total)} &euro;</span>
                   </div>
-                  <p className="text-[13px] text-muted-foreground">{c.producto_contratado || '—'}</p>
+                  <p className="text-sm text-muted-foreground">{c.producto_contratado || '—'}</p>
                   <div className="flex items-center gap-2 flex-wrap">
-                    <span className={`px-2.5 py-1 rounded-full text-[10px] font-medium ${TIPO_STYLES[c.tipo_pago] || 'bg-muted text-muted-foreground'}`}>
+                    <span className={`px-2.5 py-1 rounded-full text-[11px] font-medium ${TIPO_STYLES[c.tipo_pago] || 'bg-muted text-muted-foreground'}`}>
                       {c.tipo_pago === 'pago_completo' ? 'Completo' : 'Parcial'}
                     </span>
-                    <span className="text-[12px] text-muted-foreground ml-auto">{fmtDate(c.fecha_conversion)}</span>
+                    <span className="text-xs text-muted-foreground ml-auto">{fmtDate(c.fecha_conversion)}</span>
                   </div>
                 </div>
               ))}

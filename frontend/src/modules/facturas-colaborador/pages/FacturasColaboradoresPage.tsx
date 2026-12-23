@@ -330,9 +330,9 @@ function DelMes({ empresas, empresa, quien, filtroQuien }: { empresas: EmpresaDe
               tono={r.total > 0 && r.recibidas === r.total ? 'bien' : 'neutro'} />
             {/* Cada moneda por su lado: «356,03 US$ y 600,00 €». */}
             <CifraFranja titulo="Importe recibido"
-              cifra={r.por_moneda ? r.por_moneda.map((s) => euros(s.importe_recibido, s.moneda)).join(' y ') : euros(r.importe_recibido)} />
+              cifra={r.por_moneda?.length ? r.por_moneda.map((s) => euros(s.importe_recibido, s.moneda)).join(' y ') : euros(r.importe_recibido || 0)} />
             <CifraFranja titulo="Acordado"
-              cifra={r.por_moneda ? r.por_moneda.map((s) => euros(s.importe_acordado, s.moneda)).join(' y ') : euros(r.importe_acordado)} />
+              cifra={r.por_moneda?.length ? r.por_moneda.map((s) => euros(s.importe_acordado, s.moneda)).join(' y ') : euros(r.importe_acordado || 0)} />
           </FranjaCifras>
         )}
         {!datos || datos.facturas.length === 0 ? (

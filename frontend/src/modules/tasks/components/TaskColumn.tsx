@@ -80,7 +80,7 @@ export function TaskColumn({
         <div className="flex h-7 items-center justify-between">
           <div className="flex items-center gap-2">
             <span className={`w-2 h-2 rounded-full ${dot}`} aria-hidden="true" />
-            <span className="text-[13px] font-semibold">{label}</span>
+            <span className="text-sm font-semibold">{label}</span>
             <span className="text-xs text-tenue tabular-nums">{tasks.length}</span>
           </div>
           <div className="flex items-center gap-1">
@@ -124,11 +124,11 @@ export function TaskColumn({
             se arrastra, para ver dónde se suelta; el `min-h` sigue dejando sitio. */}
         {tasks.length === 0 && (
           dropIndex !== null ? (
-            <div className="rounded-md border border-dashed border-primary/50 py-6 text-center text-[13px] text-muted-foreground">
+            <div className="rounded-md border border-dashed border-primary/50 py-6 text-center text-sm text-muted-foreground">
               Suelta aquí
             </div>
           ) : (
-            <p className="px-2 py-3 text-[13px] text-tenue">Sin tareas</p>
+            <p className="px-2 py-3 text-sm text-tenue">Sin tareas</p>
           )
         )}
       </div>

@@ -90,7 +90,7 @@ export default function ConnectWizard({ projectId, projectName, onConnected }: P
             value={adAccountId}
             onChange={(e) => setAdAccountId(e.target.value.trim())}
             placeholder="act_1234567890"
-            className="w-full h-10 px-3 rounded-md border border-border bg-card text-sm font-mono"
+            className="w-full h-9 px-3 rounded-md border border-border bg-card text-sm font-mono"
           />
         </div>
         <div>

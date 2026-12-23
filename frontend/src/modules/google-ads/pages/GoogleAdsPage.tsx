@@ -1,7 +1,7 @@
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
-  ArrowsClockwise, CaretDown, CaretRight, FileCsv, Info, PlugsConnected, Warning,
+  ArrowsClockwise, CaretDown, CaretRight, FileCsv, Info, Warning,
 } from '@phosphor-icons/react';
 import { LineChart, Line, XAxis, YAxis, Tooltip, ResponsiveContainer, CartesianGrid } from 'recharts';
 import { Pantalla } from '@/shared/components/ui/Seccion';
@@ -14,6 +14,7 @@ import { toast } from '@/shared/hooks/useToast';
 import {
   googleAdsApi, type Campana, type Campanas, type Dia, type EstadoCampus, type Grupo,
 } from '../api/googleAds.api';
+import EntreFechas from '@/shared/components/ui/EntreFechas';
 
 /**
  * Google Ads: campañas y gasto en el CRM (CRM#54).
@@ -195,7 +196,7 @@ export default function GoogleAdsPage() {
       <Pantalla>
         {selector}
         <section className="border-b border-border bg-card px-4 py-5 lg:px-6">
-          <h2 className="text-sm font-semibold flex items-center gap-2"><PlugsConnected size={16} /> {campus.nombre || 'Este campus'} no tiene Google Ads conectado</h2>
+          <h2 className="text-sm font-semibold flex items-center gap-2">{campus.nombre || 'Este campus'} no tiene Google Ads conectado</h2>
           <ol className="mt-3 space-y-1.5 text-sm text-muted-foreground list-decimal pl-5">
             <li>Autoriza con la cuenta de Google que gestiona los anuncios y consigue el <strong>refresh token</strong> (cliente OAuth de la app).</li>
             <li>Apunta el id de la cuenta de Google Ads del campus (<code className="text-xs">123-456-7890</code>, arriba a la derecha en Google Ads) y, si entras por una cuenta de administrador, el de esa también.</li>
@@ -227,14 +228,9 @@ export default function GoogleAdsPage() {
           )}
         </div>
         <div className="flex flex-wrap items-end gap-2">
-          <label className="text-xs text-muted-foreground">Desde
-            <input type="date" value={desde} max={hasta} onChange={(e) => setDesde(e.target.value)}
-              className="block h-8 rounded-md border border-border bg-card px-2 text-sm text-foreground" />
-          </label>
-          <label className="text-xs text-muted-foreground">Hasta
-            <input type="date" value={hasta} min={desde} onChange={(e) => setHasta(e.target.value)}
-              className="block h-8 rounded-md border border-border bg-card px-2 text-sm text-foreground" />
-          </label>
+          <EntreFechas desde={desde} hasta={hasta} acotar
+            onDesde={setDesde}
+            onHasta={setHasta} />
           {puedeEditar && (
             <button type="button" onClick={sincronizar} disabled={sincronizando}
               className="inline-flex items-center gap-1.5 h-8 px-2.5 rounded-[7px] text-xs font-medium text-muted-foreground hover:bg-muted hover:text-foreground disabled:opacity-50">
@@ -260,7 +256,7 @@ export default function GoogleAdsPage() {
 
           <section className="border-b border-border bg-card px-4 py-5 lg:px-6">
             <h2 className="text-sm font-semibold mb-1">Gasto por día</h2>
-            <p className="text-[11px] text-muted-foreground mb-2">Pasa el ratón por un día para ver clics e impresiones. Un hueco es un día sin dato de Google.</p>
+            <p className="text-xs text-muted-foreground mb-2">Pasa el ratón por un día para ver clics e impresiones. Un hueco es un día sin dato de Google.</p>
             {dias.length === 0 ? (
               <p className="text-sm text-muted-foreground py-6">Sin gasto en el periodo.</p>
             ) : (
@@ -283,7 +279,7 @@ export default function GoogleAdsPage() {
             <div className="flex flex-wrap items-start justify-between gap-2 mb-2 px-4 lg:px-6">
               <div>
                 <h2 className="text-sm font-semibold">Campañas</h2>
-                <p className="text-[11px] text-muted-foreground max-w-2xl">
+                <p className="text-xs text-muted-foreground max-w-2xl">
                   Ordenadas por gasto. Pulsa una para ver sus grupos de anuncios y anuncios. Los prospectos son los que
                   llegaron con la campaña en <code>utm_campaign</code> (su id o su nombre).
                 </p>
@@ -297,7 +293,7 @@ export default function GoogleAdsPage() {
               <p className="px-4 py-3 text-sm text-muted-foreground lg:px-6">No hay campañas con gasto ni activas en el periodo.</p>
             ) : (
               <div className="overflow-x-auto border-t border-border [&_td:first-child]:pl-4 [&_th:first-child]:pl-4 lg:[&_td:first-child]:pl-6 lg:[&_th:first-child]:pl-6 [&_td:last-child]:pr-4 [&_th:last-child]:pr-4 lg:[&_td:last-child]:pr-6 lg:[&_th:last-child]:pr-6">
-                <table className="w-full text-[11px] whitespace-nowrap">
+                <table className="w-full text-xs whitespace-nowrap">
                   <thead className="border-b border-border text-muted-foreground">
                     <tr>
                       <th className="px-3 py-2 text-left font-medium">Campaña</th>
@@ -324,7 +320,7 @@ export default function GoogleAdsPage() {
                                 {abiertaEsta ? <CaretDown size={12} /> : <CaretRight size={12} />}
                                 <span className="truncate font-medium" title={c.nombre}>{c.nombre}</span>
                               </button>
-                              <span className="ml-5 inline-flex gap-1.5 text-[10px] text-muted-foreground">
+                              <span className="ml-5 inline-flex gap-1.5 text-xs text-muted-foreground">
                                 {c.estado && <span className={`rounded-full px-1.5 ${ESTADO[c.estado]?.clase || ''}`}>{ESTADO[c.estado]?.texto || c.estado}</span>}
                                 {c.tipo && <span>{TIPO[c.tipo] || c.tipo}</span>}
                                 {c.presupuesto_diario != null && <span>{dinero(c.presupuesto_diario)}/día</span>}
@@ -395,7 +391,7 @@ export default function GoogleAdsPage() {
                 </table>
               </div>
             )}
-            <p className="flex items-start gap-1.5 px-4 py-3 text-[11px] text-muted-foreground lg:px-6">
+            <p className="flex items-start gap-1.5 px-4 py-3 text-xs text-muted-foreground lg:px-6">
               <Info size={12} className="mt-0.5 shrink-0" />
               Ventas y cobrado son los del CRM (con algún cobro, sin mensualidades), de los prospectos que entraron en el periodo; las «conversiones» de Google no cuentan.
             </p>

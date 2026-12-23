@@ -154,13 +154,13 @@ Lo que la use dejara de funcionar en cuanto se despliegue. ¿Seguir?`)) return;
             <button
               onClick={() => setVerRegistro(true)}
               aria-label="Registro"
-              className="inline-flex items-center gap-1.5 h-8 px-2.5 rounded-[7px] text-[13px] font-medium text-muted-foreground hover:bg-muted hover:text-foreground transition-colors focus:outline-none focus:ring-2 focus:ring-primary/40">
+              className="inline-flex items-center gap-1.5 h-8 px-2.5 rounded-[7px] text-sm font-medium text-muted-foreground hover:bg-muted hover:text-foreground transition-colors focus:outline-none focus:ring-2 focus:ring-primary/40">
               <ClockCounterClockwise size={14} /> <span className="hidden sm:inline">Registro</span>
             </button>
             {puedeGuardar && <button
               onClick={() => setEditando(null)}
               aria-label="Añadir clave"
-              className="inline-flex items-center gap-1.5 h-8 px-3 rounded-[7px] bg-primary text-primary-foreground text-[13px] font-medium hover:bg-primary/90 transition-colors focus:outline-none focus:ring-2 focus:ring-primary/40">
+              className="inline-flex items-center gap-1.5 h-8 px-3 rounded-[7px] bg-primary text-primary-foreground text-sm font-medium hover:bg-primary/90 transition-colors focus:outline-none focus:ring-2 focus:ring-primary/40">
               <Plus size={14} /> <span className="hidden sm:inline">Añadir clave</span>
             </button>}
           </>
@@ -197,13 +197,13 @@ Lo que la use dejara de funcionar en cuanto se despliegue. ¿Seguir?`)) return;
         </div>
       )}
 
-      <div className="flex items-center gap-2 flex-wrap border-b border-border bg-card px-4 py-2.5 lg:px-6">
+      <div className="fila-desliza flex items-center gap-2 flex-wrap border-b border-border bg-card px-4 py-2.5 lg:px-6">
         <div className="inline-flex gap-1">
           {(['produccion', 'pruebas', 'todos'] as const).map((e) => (
             <button
               key={e} onClick={() => setEntorno(e)}
               aria-pressed={entorno === e}
-              className={`h-8 px-3 rounded-[7px] text-[13px] font-medium transition-colors ${
+              className={`h-8 px-3 rounded-[7px] text-sm font-medium transition-colors ${
                 entorno === e ? 'bg-muted text-foreground' : 'text-muted-foreground hover:text-foreground hover:bg-muted/50'}`}
             >
               {e === 'produccion' ? 'Producción' : e === 'pruebas' ? 'Pruebas' : 'Los dos'}
@@ -265,7 +265,7 @@ Lo que la use dejara de funcionar en cuanto se despliegue. ¿Seguir?`)) return;
                       </span>
                     </td>
                     <td className="px-4 py-3">
-                      <code className="text-[13px] text-muted-foreground break-all">
+                      <code className="text-sm text-muted-foreground break-all">
                         {abierta ? visible.value : `••••${c.cola || '····'}`}
                       </code>
                       {abierta && (
@@ -277,7 +277,7 @@ Lo que la use dejara de funcionar en cuanto se despliegue. ¿Seguir?`)) return;
                       )}
                     </td>
                     <td className="px-4 py-3">
-                      <p className="text-[13px]">{c.puesta_por || '—'}</p>
+                      <p className="text-sm">{c.puesta_por || '—'}</p>
                       <p className="text-xs text-muted-foreground">{hace(c.updated_at)}</p>
                     </td>
                     <td className={`px-4 py-3 text-xs ${olvidada(c.last_used_at) ? 'text-warning font-medium' : 'text-muted-foreground'}`}>

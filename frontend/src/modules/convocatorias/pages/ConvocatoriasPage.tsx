@@ -32,7 +32,7 @@ import { buttonVariants } from '@/shared/components/ui/button';
 const fecha = (iso?: string | null) => formatFecha(iso) ?? '—';
 
 const campo = 'h-9 rounded-md border border-border bg-card px-3 text-sm focus:outline-none focus:ring-2 focus:ring-primary/40';
-const boton = 'inline-flex items-center gap-1.5 rounded-[7px] px-2.5 py-1.5 text-[13px] font-medium text-muted-foreground hover:bg-muted hover:text-foreground disabled:opacity-50 focus:outline-none focus:ring-2 focus:ring-primary/40';
+const boton = 'inline-flex items-center gap-1.5 rounded-[7px] px-2.5 py-1.5 text-sm font-medium text-muted-foreground hover:bg-muted hover:text-foreground disabled:opacity-50 focus:outline-none focus:ring-2 focus:ring-primary/40';
 
 export default function ConvocatoriasPage() {
   const { activeProject, user, activeIssuerId } = useAuth() as ReturnType<typeof useAuth> & { activeIssuerId?: number | null };
@@ -114,7 +114,7 @@ export default function ConvocatoriasPage() {
         subtitle="Las becas que se ofrecen, a quién se le ofrecieron y en qué acabaron."
         actions={<VerRecorrido id="convocatorias" listo={!cargando} />}
       />
-      <div className="flex flex-wrap items-center gap-2 border-b border-border bg-card px-4 py-2.5 lg:px-6">
+      <div className="fila-desliza flex flex-wrap items-center gap-2 border-b border-border bg-card px-4 py-2.5 lg:px-6">
           <label data-recorrido="convocatorias-filtro" className="flex items-center gap-2 text-sm">
             <span className="text-muted-foreground">Convocatoria</span>
             <select

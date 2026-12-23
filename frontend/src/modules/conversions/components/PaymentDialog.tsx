@@ -144,7 +144,7 @@ export default function PaymentDialog({ open, onClose, conversion, onPaid }: Pay
             <EmitirFacturaCobro conversionId={conversion.id} paymentId={cobrado} />
             <QueEsCadaUna />
             <div className="flex justify-end">
-              <button type="button" onClick={onClose} className="h-9 px-4 rounded-lg border border-border bg-card text-sm font-semibold hover:bg-muted">Cerrar</button>
+              <button type="button" onClick={onClose} className="h-8 px-4 rounded-lg border border-border bg-card text-sm font-semibold hover:bg-muted">Cerrar</button>
             </div>
           </div>
         </div>
@@ -231,8 +231,8 @@ export default function PaymentDialog({ open, onClose, conversion, onPaid }: Pay
             <DocumentoAlCobrar conversionId={conversion.id} importe={Number(form.importe)} fecha={form.fecha} />
 
             <div className="flex justify-end gap-2 pt-2">
-              <button type="button" onClick={onClose} className="h-9 px-4 rounded-lg border border-border bg-card text-sm font-semibold hover:bg-muted">Cancelar</button>
-              <button type="submit" disabled={saving} className="h-9 px-4 rounded-lg bg-primary text-primary-foreground text-sm font-semibold hover:bg-primary/90 disabled:opacity-50">
+              <button type="button" onClick={onClose} className="h-8 px-4 rounded-lg border border-border bg-card text-sm font-semibold hover:bg-muted">Cancelar</button>
+              <button type="submit" disabled={saving} className="h-8 px-4 rounded-lg bg-primary text-primary-foreground text-sm font-semibold hover:bg-primary/90 disabled:opacity-50">
                 {saving ? 'Guardando...' : 'Registrar abono'}
               </button>
             </div>

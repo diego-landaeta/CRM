@@ -27,7 +27,7 @@ export default function NotFoundPage() {
           <button
             type="button"
             onClick={() => navigate(-1)}
-            className="inline-flex items-center gap-1.5 h-9 px-3 rounded-md border border-border bg-card text-sm font-semibold hover:bg-muted transition-colors"
+            className="inline-flex items-center gap-1.5 h-8 px-3 rounded-md border border-border bg-card text-sm font-semibold hover:bg-muted transition-colors"
           >
             <ArrowLeft size={14} /> Volver atrás
           </button>
@@ -49,7 +49,7 @@ export default function NotFoundPage() {
                 <Link
                   key={l.to}
                   to={l.to}
-                  className="inline-flex items-center gap-2 h-9 px-3 rounded-md border border-border bg-card text-sm font-medium hover:bg-muted transition-colors text-foreground"
+                  className="inline-flex items-center gap-2 h-8 px-3 rounded-md border border-border bg-card text-sm font-medium hover:bg-muted transition-colors text-foreground"
                 >
                   <Icon size={14} weight="regular" className="text-muted-foreground" />
                   {l.label}

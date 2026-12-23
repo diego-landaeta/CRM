@@ -146,7 +146,7 @@ function SaasMonitor({ projectId }) {
                 <Icon size={16} weight="duotone" />
               </div>
               {delta && (
-                <span className={`text-[10px] font-bold flex items-center gap-0.5 ${delta.growing ? 'text-success' : 'text-destructive'}`}>
+                <span className={`text-xs font-bold flex items-center gap-0.5 ${delta.growing ? 'text-success' : 'text-destructive'}`}>
                   {delta.growing ? <ArrowUpIcon size={10} /> : <ArrowDownIcon size={10} />}
                   {Math.abs(delta.pct)}%
                 </span>
@@ -486,7 +486,7 @@ export default function DashboardPage({ vista = 'hoy' }) {
             <div className="bg-card p-5 rounded-lg border border-border">
               <div className="mb-4">
                 <h3 className="font-semibold">Prospectos por estado</h3>
-                <p className="text-[11px] text-muted-foreground mt-0.5">Distribución actual del pipeline</p>
+                <p className="text-xs text-muted-foreground mt-0.5">Distribución actual del pipeline</p>
               </div>
               {total === 0 ? (
                 <div className="h-[220px] flex items-center justify-center">
@@ -512,7 +512,7 @@ export default function DashboardPage({ vista = 'hoy' }) {
             <div className="bg-card p-5 rounded-lg border border-border">
               <div className="mb-4">
                 <h3 className="font-semibold">Prospectos por canal</h3>
-                <p className="text-[11px] text-muted-foreground mt-0.5">Orígenes de los prospectos recientes</p>
+                <p className="text-xs text-muted-foreground mt-0.5">Orígenes de los prospectos recientes</p>
               </div>
               {channelBarData.length === 0 ? (
                 <div className="h-[220px] flex items-center justify-center">
@@ -583,12 +583,12 @@ export default function DashboardPage({ vista = 'hoy' }) {
             <div className="p-4 flex items-center justify-between">
               <div>
                 <h3 className="font-semibold">Prospectos recientes</h3>
-                <p className="text-[11px] text-muted-foreground mt-0.5">Últimos 10 prospectos registrados</p>
+                <p className="text-xs text-muted-foreground mt-0.5">Últimos 10 prospectos registrados</p>
               </div>
               <button
                 onClick={() => navigate('/prospectos')}
                 aria-label="Ver todos los prospectos"
-                className="h-9 text-xs font-semibold text-muted-foreground hover:text-foreground border border-border bg-card px-3 rounded-lg hover:bg-muted transition-all duration-200 flex items-center gap-1.5 focus:outline-none focus:ring-2 focus:ring-primary/50 focus:ring-offset-2"
+                className="h-8 text-xs font-semibold text-muted-foreground hover:text-foreground border border-border bg-card px-3 rounded-lg hover:bg-muted transition-all duration-200 flex items-center gap-1.5 focus:outline-none focus:ring-2 focus:ring-primary/50 focus:ring-offset-2"
               >
                 <span className="hidden sm:inline">Ver todos</span> <ArrowRight size={12} weight="bold" />
               </button>
@@ -611,7 +611,7 @@ export default function DashboardPage({ vista = 'hoy' }) {
             ) : (
               <>
                 <div className="hidden md:block">
-                  <table className="w-full text-[13px]">
+                  <table className="w-full text-sm">
                     <thead className="bg-muted/50 border-y">
                       <tr>
                         <th className="px-5 py-2.5 text-left text-xs text-muted-foreground">Nombre</th>
@@ -646,12 +646,12 @@ export default function DashboardPage({ vista = 'hoy' }) {
                       className="p-4 space-y-2 cursor-pointer active:bg-muted/50 transition-colors"
                       onClick={() => setDrawerLeadId(lead.id)}
                     >
-                      <p className="text-[13px] font-semibold">{lead.nombre}</p>
-                      <p className="text-[13px] text-muted-foreground">{lead.email}</p>
+                      <p className="text-sm font-semibold">{lead.nombre}</p>
+                      <p className="text-sm text-muted-foreground">{lead.email}</p>
                       <div className="flex items-center gap-2 flex-wrap">
                         <StatusBadge status={lead.estado} />
                         <ChannelBadge channel={lead.origen} />
-                        <span className="text-[12px] text-muted-foreground">{lead.responsable_nombre || lead.gestor || 'Sin asignar'}</span>
+                        <span className="text-xs text-muted-foreground">{lead.responsable_nombre || lead.gestor || 'Sin asignar'}</span>
                       </div>
                     </div>
                   ))}

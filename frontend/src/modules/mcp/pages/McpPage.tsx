@@ -91,7 +91,7 @@ function Bloque({ titulo, texto }: { titulo: string; texto: string }) {
           className="inline-flex items-center gap-1 text-xs font-semibold text-primary hover:underline"
         ><Copy size={12} weight="bold" /> Copiar</button>
       </div>
-      <pre className="text-[12px] bg-muted rounded-md p-3 overflow-x-auto whitespace-pre-wrap break-all">{texto}</pre>
+      <pre className="text-xs bg-muted rounded-md p-3 overflow-x-auto whitespace-pre-wrap break-all">{texto}</pre>
     </div>
   );
 }
@@ -344,7 +344,7 @@ Su URL no se borra: si le devuelves el acceso, volverá a funcionar sin que teng
                   {estado.tokens.map((t) => (
                     <tr key={t.id} className={`border-b border-border last:border-0 ${t.vivo ? '' : 'opacity-50'}`}>
                       <td className="px-4 py-3 font-medium">{t.nombre}</td>
-                      <td className="px-4 py-3"><code className="text-[13px] text-muted-foreground">{t.prefijo}…</code></td>
+                      <td className="px-4 py-3"><code className="text-sm text-muted-foreground">{t.prefijo}…</code></td>
                       <td className="px-4 py-3 text-muted-foreground">{fecha(t.created_at)}</td>
                       <td className="px-4 py-3 text-muted-foreground">
                         {t.revoked_at ? (MOTIVO[t.revocado_motivo || ''] || 'Revocada') : !t.vivo ? 'Caducada' : t.expires_at ? fecha(t.expires_at) : 'Nunca'}
@@ -355,7 +355,7 @@ Su URL no se borra: si le devuelves el acceso, volverá a funcionar sin que teng
                         {fecha(t.last_used_at)}
                         {/* Desde dónde (#194): para notar un cliente o una IP que no son tuyos. */}
                         {t.last_used_at && (t.last_used_cliente || t.last_used_ip) && (
-                          <span className="block text-[11px]" title={t.last_used_cliente || ''}>
+                          <span className="block text-xs" title={t.last_used_cliente || ''}>
                             {[nombreDelCliente(t.last_used_cliente), t.last_used_ip].filter(Boolean).join(' · ')}
                           </span>
                         )}

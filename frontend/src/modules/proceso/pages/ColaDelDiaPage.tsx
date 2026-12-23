@@ -37,6 +37,7 @@ import StatusBadge, { STATUS_LABELS } from '@/shared/components/ui/StatusBadge';
 import { toast } from '@/shared/hooks/useToast';
 import { MagnifyingGlass, X } from '@phosphor-icons/react';
 import { tramosDeSalud, fraseDeSalud, totalDeLaCola } from '../lib/salud';
+import EntreFechas from '@/shared/components/ui/EntreFechas';
 
 /** «hace 3 días», «hoy», «mañana» — no una fecha que hay que restar mentalmente. */
 function cuando(fecha: string, retraso: number) {
@@ -332,7 +333,7 @@ export default function ColaDelDiaPage() {
                   <select
                     value={soloCampus ?? ''}
                     onChange={(e) => setSoloCampus(e.target.value ? Number(e.target.value) : null)}
-                    className="h-8 px-2.5 rounded-[7px] border border-border bg-card text-[13px] focus:outline-none focus:ring-2 focus:ring-primary/40 max-sm:max-w-[8.5rem]"
+                    className="h-8 px-2.5 rounded-[7px] border border-border bg-card text-sm focus:outline-none focus:ring-2 focus:ring-primary/40 max-sm:max-w-[8.5rem]"
                     aria-label="Filtrar por campus"
                   >
                     <option value="">Todos los campus</option>
@@ -343,7 +344,7 @@ export default function ColaDelDiaPage() {
                   <select
                     value={gestoraId ?? ''}
                     onChange={(e) => setGestoraId(e.target.value ? Number(e.target.value) : null)}
-                    className="h-8 px-2.5 rounded-[7px] border border-border bg-card text-[13px] focus:outline-none focus:ring-2 focus:ring-primary/40 max-sm:max-w-[8.5rem]"
+                    className="h-8 px-2.5 rounded-[7px] border border-border bg-card text-sm focus:outline-none focus:ring-2 focus:ring-primary/40 max-sm:max-w-[8.5rem]"
                     aria-label="Filtrar por gestora"
                   >
                     <option value="">Todo el equipo</option>
@@ -453,7 +454,7 @@ export default function ColaDelDiaPage() {
             onChange={(e) => setBusca(e.target.value)}
             placeholder="Buscar por nombre, correo, teléfono o ID de ficha…"
             aria-label="Buscar en la cola"
-            className="h-8 w-full rounded-md border border-border bg-card pl-8 pr-3 text-[13px]"
+            className="h-8 w-full rounded-md border border-border bg-card pl-8 pr-3 text-sm"
           />
         </div>
       )}>
@@ -462,7 +463,7 @@ export default function ColaDelDiaPage() {
           value={producto}
           onChange={(e) => setProducto(e.target.value)}
           aria-label="Filtrar por formación"
-          className="h-8 rounded-md border border-border bg-card px-2 text-[13px]"
+          className="h-8 rounded-md border border-border bg-card px-2 text-sm"
         >
           <option value="">Cualquier formación</option>
           {productos.map((p) => (
@@ -477,7 +478,7 @@ export default function ColaDelDiaPage() {
           value={estado}
           onChange={(e) => setEstado(e.target.value)}
           aria-label="Filtrar por estado"
-          className="h-8 rounded-md border border-border bg-card px-2 text-[13px]"
+          className="h-8 rounded-md border border-border bg-card px-2 text-sm"
         >
           <option value="">Cualquier estado</option>
           {ESTADOS_DE_LA_COLA.map((e) => (
@@ -488,26 +489,10 @@ export default function ColaDelDiaPage() {
         {/* LAS FECHAS del paso. El tramo de arriba es de brocha gorda
             —atrasados, hoy, esta semana—; esto sirve para pedir un día suelto o
             un trozo de mes. El «hasta» manda sobre el tramo. */}
-        <label className="inline-flex items-center gap-1.5 text-xs text-muted-foreground">
-          Del
-          <input
-            type="date"
-            value={desdeFecha}
-            onChange={(e) => setDesdeFecha(e.target.value)}
-            aria-label="Desde qué día"
-            className="h-8 rounded-md border border-border bg-card px-2 text-[13px]"
-          />
-        </label>
-        <label className="inline-flex items-center gap-1.5 text-xs text-muted-foreground">
-          al
-          <input
-            type="date"
-            value={hastaFecha}
-            onChange={(e) => setHastaFecha(e.target.value)}
-            aria-label="Hasta qué día"
-            className="h-8 rounded-md border border-border bg-card px-2 text-[13px]"
-          />
-        </label>
+        <EntreFechas desde={desdeFecha} hasta={hastaFecha}
+          onDesde={setDesdeFecha}
+          onHasta={setHastaFecha}
+          nombreDesde="Desde qué día" nombreHasta="Hasta qué día" />
 
         {hayFiltros && (
           <button
@@ -525,14 +510,14 @@ export default function ColaDelDiaPage() {
       {/* Con un filtro puesto, los contadores de arriba siguen contando el
           tramo entero: dicen una cosa y la lista otra, y callarlo es peor. */}
       {hayFiltros && !cargando && (
-        <p className="border-b border-border px-4 py-2 text-[11px] text-muted-foreground lg:px-6">
+        <p className="border-b border-border px-4 py-2 text-xs text-muted-foreground lg:px-6">
           Filtrando: <strong className="text-foreground">{total}</strong>{' '}
           {total === 1 ? 'persona' : 'personas'}. Los contadores de arriba cuentan el tramo entero.
         </p>
       )}
 
       {!cargando && grupos.length > 1 && (
-        <div data-recorrido="cola-por-paso" className="flex flex-wrap items-center gap-1.5 border-b border-border bg-card px-4 py-2.5 lg:px-6">
+        <div data-recorrido="cola-por-paso" className="fila-desliza flex flex-wrap items-center gap-1.5 border-b border-border bg-card px-4 py-2.5 lg:px-6">
           <span className="text-xs font-medium text-muted-foreground">
             Por paso
           </span>
@@ -649,7 +634,7 @@ export default function ColaDelDiaPage() {
                       {/* La fecha de verdad al lado del relativo, y en qué
                           estado está. Sin esto se filtra por «contactado» y la
                           lista no dice cuál es cuál. */}
-                      <span className="text-[11px] tabular-nums text-muted-foreground">
+                      <span className="text-xs tabular-nums text-muted-foreground">
                         {fechaCorta(p.fecha_prevista)}
                       </span>
                       <StatusBadge status={p.lead_estado} showIcon className="shrink-0" />
@@ -664,7 +649,7 @@ export default function ColaDelDiaPage() {
                           return (
                             <li key={canal} className="flex items-center gap-1">
                               {i > 0 && <CaretRight size={9} weight="bold" className="text-muted-foreground/50" />}
-                              <span className="inline-flex items-center gap-1 text-[11px] text-muted-foreground">
+                              <span className="inline-flex items-center gap-1 text-xs text-muted-foreground">
                                 {Icono && <Icono size={11} />} {nombreDeCanal(canal)}
                               </span>
                             </li>
@@ -679,7 +664,7 @@ export default function ColaDelDiaPage() {
                         de cada envío y nunca se arrastra el del mensaje
                         anterior. Aquí solo se recuerda. */}
                     {(p.producto || p.avisa_plazas) && (
-                      <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[11px]">
+                      <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs">
                         {p.producto && (
                           <span className="text-muted-foreground truncate max-w-[22rem]">{p.producto}</span>
                         )}
@@ -700,11 +685,11 @@ export default function ColaDelDiaPage() {
                     {/* La chuleta. Va aquí y no escondida detrás de un clic:
                         es lo que hace falta MIENTRAS se escribe el mensaje. */}
                     {p.paso_nota && (
-                      <p className="text-[11px] text-muted-foreground">{p.paso_nota}</p>
+                      <p className="text-xs text-muted-foreground">{p.paso_nota}</p>
                     )}
                   </div>
 
-                  <div className="shrink-0 text-right text-[11px] text-muted-foreground">
+                  <div className="shrink-0 text-right text-xs text-muted-foreground">
                     {/* DE QUIÉN ES. Diego, 24/09: «en la cola de los seguimientos
                         debe salir su nombre de la gestora claramente». Antes se
                         escondía salvo que fueras admin y estuvieras mirando a
@@ -731,7 +716,7 @@ export default function ColaDelDiaPage() {
         </div>
       )}
 
-      <p className="px-4 py-3 text-[11px] text-muted-foreground lg:px-6">
+      <p className="px-4 py-3 text-xs text-muted-foreground lg:px-6">
         Registrar un contacto con la persona <strong className="text-foreground">tacha el paso que toca</strong>,
         uno por día como mucho: apuntar varios el mismo día no adelanta los siguientes. Para mover una fecha o
         saltarse un paso, entra en su ficha.
@@ -750,7 +735,7 @@ export default function ColaDelDiaPage() {
               type="button"
               disabled={pagina <= 1 || cargando}
               onClick={() => setPagina((n) => Math.max(1, n - 1))}
-              className="rounded-[7px] px-2.5 py-1.5 text-[13px] font-medium text-muted-foreground hover:bg-muted hover:text-foreground disabled:opacity-40"
+              className="rounded-[7px] px-2.5 py-1.5 text-sm font-medium text-muted-foreground hover:bg-muted hover:text-foreground disabled:opacity-40"
             >
               Anterior
             </button>
@@ -758,7 +743,7 @@ export default function ColaDelDiaPage() {
               type="button"
               disabled={pagina >= totalPaginas || cargando}
               onClick={() => setPagina((n) => Math.min(totalPaginas, n + 1))}
-              className="rounded-[7px] px-2.5 py-1.5 text-[13px] font-medium text-muted-foreground hover:bg-muted hover:text-foreground disabled:opacity-40"
+              className="rounded-[7px] px-2.5 py-1.5 text-sm font-medium text-muted-foreground hover:bg-muted hover:text-foreground disabled:opacity-40"
             >
               Siguiente
             </button>

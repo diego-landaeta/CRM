@@ -1,5 +1,5 @@
 import { Link, useParams } from 'react-router-dom';
-import { ArrowLeft } from '@phosphor-icons/react';
+import { CaretLeft } from '@phosphor-icons/react';
 import TicketDetail from '../components/TicketDetail';
 import { Pantalla } from '@/shared/components/ui/Seccion';
 
@@ -14,8 +14,8 @@ export default function TicketPage() {
     // Rediseño #1441: de borde a borde, sin tarjeta; el volver en su franja.
     <Pantalla>
       <div className="border-b border-border px-4 py-2.5 lg:px-6">
-        <Link to="/soporte" className="inline-flex items-center gap-1 text-[12.5px] font-medium text-muted-foreground hover:text-foreground">
-          <ArrowLeft size={12} weight="bold" aria-hidden="true" /> Todos los tickets
+        <Link to="/soporte" className="inline-flex items-center gap-1.5 text-sm font-medium text-muted-foreground hover:text-foreground">
+          <CaretLeft size={16} aria-hidden="true" /> Todos los tickets
         </Link>
       </div>
       <div className="flex flex-col border-b border-border bg-card">

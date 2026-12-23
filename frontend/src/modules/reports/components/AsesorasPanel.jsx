@@ -26,7 +26,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import client from '@/shared/api/client';
 import { useProjectContext } from '@/contexts/ProjectContext';
-import { UsersThree, CaretDown, CaretRight } from '@phosphor-icons/react';
+import { CaretDown, CaretRight } from '@phosphor-icons/react';
 import DetalleMetricaDialog from '@/shared/components/DetalleMetricaDialog';
 import { ponerAmbito } from '@/shared/lib/ambitoInforme';
 import RankingGestoras from './RankingGestoras';
@@ -206,8 +206,8 @@ export default function AsesorasPanel({ from, to }) {
   return (
     <section className="rounded-xl border border-border bg-card p-4 sm:p-5">
       <div className="mb-4">
-        <h2 className="text-[15px] font-semibold flex items-center gap-2">
-          <UsersThree size={18} weight="regular" /> Asesoras, mes a mes
+        <h2 className="text-base font-semibold flex items-center gap-2">
+          Asesoras, mes a mes
         </h2>
         <p className="mt-0.5 text-secundario text-muted-foreground">
           Leads, ventas y dinero cobrado de cada asesora. Pulsa cualquier número para ver los registros que hay detrás.
@@ -219,7 +219,7 @@ export default function AsesorasPanel({ from, to }) {
                 key={k}
                 type="button"
                 onClick={() => { setAmbito(k); setAbierto(null); }}
-                className={`h-8 px-3 text-[13px] font-medium transition-colors ${
+                className={`h-8 px-3 text-sm font-medium transition-colors ${
                   ambito === k ? 'bg-muted text-foreground' : 'text-muted-foreground hover:bg-muted hover:text-foreground'
                 }`}
               >
@@ -233,7 +233,7 @@ export default function AsesorasPanel({ from, to }) {
                 key={k}
                 type="button"
                 onClick={() => { setBase(k); setAbierto(null); }}
-                className={`h-8 px-3 text-[13px] font-medium transition-colors ${
+                className={`h-8 px-3 text-sm font-medium transition-colors ${
                   base === k ? 'bg-muted text-foreground' : 'text-muted-foreground hover:bg-muted hover:text-foreground'
                 }`}
               >
@@ -289,16 +289,16 @@ export default function AsesorasPanel({ from, to }) {
               >
                 {open ? <CaretDown size={13} weight="bold" /> : <CaretRight size={13} weight="bold" />}
                 <span className="font-semibold text-sm capitalize flex-1">{nombreMes(m.mes)}</span>
-                <span className="hidden sm:inline text-[11px] text-muted-foreground">
+                <span className="hidden sm:inline text-xs text-muted-foreground">
                   <Num tipo="leads" mes={m.mes}>{m.leads.toLocaleString('es-ES')}</Num> leads
                 </span>
-                <span className="text-[11px] text-muted-foreground">
+                <span className="text-xs text-muted-foreground">
                   <Num tipo="ventas" mes={m.mes}>{m.ventas.toLocaleString('es-ES')}</Num> ventas
                 </span>
-                <span className="text-[11px] text-info">
+                <span className="text-xs text-info">
                   <Num tipo="cobros-cuotas" mes={m.mes}>{m.cuotas.toLocaleString('es-ES')}</Num> cuotas
                 </span>
-                <span className="text-[11px] text-muted-foreground tabular-nums">{pct(tasa)}</span>
+                <span className="text-xs text-muted-foreground tabular-nums">{pct(tasa)}</span>
                 {/* De dónde viene lo cobrado del mes: ventas del mes, ventas
                     anteriores y cuotas. */}
                 {m.cobrado > 0 && (
@@ -325,7 +325,7 @@ export default function AsesorasPanel({ from, to }) {
 
               {open && (
                 <div className="overflow-x-auto border-t border-border">
-                  <table className="w-full text-[13px] tabular-nums">
+                  <table className="w-full text-sm tabular-nums">
                     <thead className="text-muted-foreground border-b border-border">
                       <tr>
                         <Th left>Asesora</Th>
@@ -376,7 +376,7 @@ export default function AsesorasPanel({ from, to }) {
                             <td className="px-3 py-2 text-right text-warning-soft-foreground">
                               <Num tipo="cobros-anteriores" mes={m.mes} asesora={a}>{fmtMoney(a.cobrado_anteriores)}</Num>
                               {grandes.map((g) => (
-                                <span key={g.venta_id} className="block whitespace-nowrap text-[10px] text-muted-foreground">
+                                <span key={g.venta_id} className="block whitespace-nowrap text-xs text-muted-foreground">
                                   {fmtMoney(g.importe)} · venta #{g.venta_id} del {diaMes(g.fecha_venta)}
                                 </span>
                               ))}

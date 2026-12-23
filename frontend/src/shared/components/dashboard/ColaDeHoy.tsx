@@ -397,7 +397,7 @@ export default function ColaDeHoy({ projectId = null, projectIds = null, onAbrir
       <div className="min-w-0">
       {conCola && (<section aria-label="La cola de hoy">
       {mostradas.length === 0 ? (
-        <p className="border-b border-border/60 px-4 py-3.5 text-[13px] text-muted-foreground lg:px-6">
+        <p className="border-b border-border/60 px-4 py-3.5 text-sm text-muted-foreground lg:px-6">
           {filtro === 'todo' ? 'Nada en la cola para hoy.' : 'Nada de esto para hoy.'}
         </p>
       ) : (
@@ -427,7 +427,7 @@ export default function ColaDeHoy({ projectId = null, projectIds = null, onAbrir
                       {NOMBRE_TIPO[t.tipo]}
                     </Badge>
                   </div>
-                  <p className="text-[13px] text-muted-foreground lg:truncate">{t.detalle}</p>
+                  <p className="text-sm text-muted-foreground lg:truncate">{t.detalle}</p>
                   {/* En el móvil, las dos primeras llevan su acción debajo (34 px), con
                       «Posponer» y «Hecho»; el resto se abre tocando la fila. */}
                   {i < 2 && (
@@ -467,7 +467,7 @@ export default function ColaDeHoy({ projectId = null, projectIds = null, onAbrir
         </ul>
       )}
       {quedan > 0 && (
-        <p className="px-4 py-3.5 text-[13px] text-tenue lg:px-6">
+        <p className="px-4 py-3.5 text-sm text-tenue lg:px-6">
           {quedan} más · <Link to="/prospectos/cola" className="text-primary hover:underline">Ver todas</Link>
         </p>
       )}

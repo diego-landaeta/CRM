@@ -94,7 +94,7 @@ export default function PayrollPage() {
       />
       <div data-recorrido="nominas-pestanas" className="flex border-b border-border bg-card overflow-x-auto px-4 lg:px-6">
         {TABS.map(t => (
-          <button key={t.id} type="button" onClick={() => setTab(t.id)} className={`-mb-px h-11 px-3 text-[13px] font-medium border-b-2 whitespace-nowrap ${tab === t.id ? 'border-foreground text-foreground' : 'border-transparent text-muted-foreground hover:text-foreground'}`}>
+          <button key={t.id} type="button" onClick={() => setTab(t.id)} className={`-mb-px h-11 px-3 text-sm font-medium border-b-2 whitespace-nowrap ${tab === t.id ? 'border-foreground text-foreground' : 'border-transparent text-muted-foreground hover:text-foreground'}`}>
             {t.label}
           </button>
         ))}
@@ -236,8 +236,8 @@ function PlansTab({ project, ambito, deUnCampus }: TabProps) {
               <div key={p.id} className="px-4 py-3 flex items-start gap-3">
                 <div className="flex-1 min-w-0">
                   <p className="text-sm font-semibold truncate">{p.user_nombre}</p>
-                  <p className="text-[11px] text-muted-foreground truncate">{p.user_email}</p>
-                  <div className="flex flex-wrap gap-x-3 gap-y-0.5 mt-1.5 text-[11px]">
+                  <p className="text-xs text-muted-foreground truncate">{p.user_email}</p>
+                  <div className="flex flex-wrap gap-x-3 gap-y-0.5 mt-1.5 text-xs">
                     <span><span className="text-muted-foreground">Fijo:</span> <span className="tabular-nums font-semibold">{p.modo_fijo != null && p.modo_fijo !== '' ? Number(p.modo_fijo).toFixed(2) + ' €' : '—'}</span></span>
                     <span><span className="text-muted-foreground">€/h:</span> <span className="tabular-nums font-semibold">{p.modo_horas != null && p.modo_horas !== '' ? Number(p.modo_horas).toFixed(2) : '—'}</span></span>
                     <span><span className="text-muted-foreground">Comis:</span> <span className="font-semibold">{p.modo_comisiones ? '✓' : '—'}</span></span>
@@ -402,7 +402,7 @@ function PeriodsTab({ project, ambito, deUnCampus }: TabProps) {
                     <span className={`px-2 py-0.5 rounded-full text-[11px] font-medium ${p.estado === 'pagado' ? 'bg-success-soft text-success-soft-foreground' : p.estado === 'cerrado' ? 'bg-info-soft text-info-soft-foreground' : 'bg-warning-soft text-warning-soft-foreground'}`}>{p.estado}</span>
                     <span className="text-sm font-semibold truncate">{p.user_nombre}</span>
                   </div>
-                  <div className="grid grid-cols-2 gap-x-3 gap-y-0.5 text-[11px] mt-1">
+                  <div className="grid grid-cols-2 gap-x-3 gap-y-0.5 text-xs mt-1">
                     <span><span className="text-muted-foreground">Fijo:</span> <span className="tabular-nums font-semibold">{Number(p.fijo).toFixed(2)}</span></span>
                     <span><span className="text-muted-foreground">Horas:</span> <span className="tabular-nums font-semibold">{Number(p.monto_horas).toFixed(2)}</span></span>
                     <span><span className="text-muted-foreground">Comis:</span> <span className="tabular-nums font-semibold">{Number(p.monto_comisiones).toFixed(2)}</span></span>
@@ -509,10 +509,10 @@ function HoursTab({ project, ambito, deUnCampus }: TabProps) {
               <div key={h.id} className="px-4 py-3 flex items-start gap-3">
                 <div className="flex-1 min-w-0">
                   <div className="flex items-center gap-2 mb-1 flex-wrap">
-                    <span className="text-[11px] text-muted-foreground">{h.fecha}</span>
+                    <span className="text-xs text-muted-foreground">{h.fecha}</span>
                     <span className="text-sm font-semibold truncate">{h.user_nombre}</span>
                   </div>
-                  {h.notas && <p className="text-[11px] text-muted-foreground truncate">{h.notas}</p>}
+                  {h.notas && <p className="text-xs text-muted-foreground truncate">{h.notas}</p>}
                 </div>
                 <div className="flex flex-col items-end gap-1 flex-shrink-0">
                   <span className="text-sm font-semibold tabular-nums">{Number(h.horas).toFixed(2)} h</span>

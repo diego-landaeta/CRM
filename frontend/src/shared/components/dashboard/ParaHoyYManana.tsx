@@ -102,7 +102,7 @@ export default function ParaHoyYManana(
     // calla (gris tenue) y lo atrasado va en rojo. La ayuda va al pasar el ratón.
     <section data-recorrido="hoy-lo-que-toca" aria-label="Lo que toca" className="border-b border-border/60 bg-card">
     <div className="flex flex-wrap items-center gap-x-1 gap-y-1 px-4 py-2.5 lg:px-6">
-      <h2 className="mr-2 text-[13px] font-semibold">Lo que toca</h2>
+      <h2 className="mr-2 text-sm font-semibold">Lo que toca</h2>
       {TRAMOS.map(({ clave, rotulo, icono: Icono, urge, campo }) => {
         const n = Number(resumen[campo] ?? 0);
         const tarde = urge && n > 0;
@@ -114,7 +114,7 @@ export default function ParaHoyYManana(
             aria-label={`${rotulo}: ${n}. Abrir la cola en este tramo`}
             title="Del proceso comercial. Pulsa y la cola se abre con este tramo puesto."
             className={cn(
-              'inline-flex h-7 items-center gap-1.5 rounded-md px-2 text-[13px] transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
+              'inline-flex h-7 items-center gap-1.5 rounded-md px-2 text-sm transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
               tarde ? 'text-destructive' : n === 0 ? 'text-tenue' : 'text-secundario',
             )}
           >
@@ -138,9 +138,9 @@ export default function ParaHoyYManana(
                 className="grid w-full grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 px-4 py-2 text-left transition-colors hover:bg-muted/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring sm:grid-cols-[minmax(0,11rem)_minmax(0,1fr)_7rem_auto] lg:px-6"
               >
                 <span className="truncate text-sm font-medium">{p.lead_nombre || 'Sin nombre'}</span>
-                <span title={que || undefined} className="truncate text-[13px] text-muted-foreground max-sm:hidden">{que || '—'}</span>
-                <span className="truncate text-[13px] text-muted-foreground max-sm:hidden">{p.gestora || 'Sin gestora'}</span>
-                <span className={cn('whitespace-nowrap text-[13px] tabular-nums', tarde ? 'text-destructive' : 'text-muted-foreground')}>
+                <span title={que || undefined} className="truncate text-sm text-muted-foreground max-sm:hidden">{que || '—'}</span>
+                <span className="truncate text-sm text-muted-foreground max-sm:hidden">{p.gestora || 'Sin gestora'}</span>
+                <span className={cn('whitespace-nowrap text-sm tabular-nums', tarde ? 'text-destructive' : 'text-muted-foreground')}>
                   {tarde ? `${p.dias_de_retraso} ${Number(p.dias_de_retraso) === 1 ? 'día' : 'días'} tarde` : 'Hoy'}
                 </span>
               </button>

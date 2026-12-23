@@ -295,7 +295,31 @@ export default function CorreosPage() {
       <PageHeader
         title="Correos"
         subtitle="Lo que manda el CRM y lo que llega al buzón, con su texto"
-        actions={<VerRecorrido id="correos" listo={!cargando} />}
+        actions={(
+          <>
+            <VerRecorrido id="correos" listo={!cargando} />
+            <div data-recorrido="correos-buzon" className="flex items-center gap-2">
+            {puedeConectar && (
+              <Button variant="outline" size="sm" title="Buzones" className="h-8 max-sm:px-2" onClick={() => setGestionando(true)}>
+                <GearSix size={16} className="sm:mr-1.5" />
+                <span className="max-sm:sr-only">Buzones{buzones.length ? ` (${buzones.length})` : ''}</span>
+                {fallando > 0 && (
+                  <span className="ml-1.5 inline-flex items-center gap-0.5 text-destructive font-semibold"
+                    title={fallando === 1 ? 'Un buzón no se puede leer' : `${fallando} buzones no se pueden leer`}>
+                    <Warning size={12} weight="fill" /> {fallando === 1 ? '1 falla' : `${fallando} fallan`}
+                  </span>
+                )}
+              </Button>
+            )}
+            {puedeTraer && (
+              <Button variant="outline" size="sm" title="Traer del buzón" className="h-8 max-sm:px-2" onClick={traerDelBuzon} disabled={trayendo}>
+                <TrayArrowDown size={16} className="sm:mr-1.5" />
+                <span className="max-sm:sr-only">{trayendo ? 'Leyendo el buzón…' : 'Traer del buzón'}</span>
+              </Button>
+            )}
+            </div>
+          </>
+        )}
       />
 
       {/* Filtros */}
@@ -316,7 +340,7 @@ export default function CorreosPage() {
       </div>
 
       <FilaFiltros etiqueta="Filtros de correos">
-        <div data-recorrido="correos-buscar" className="flex items-center gap-2 h-8 px-2.5 rounded-md border border-border bg-card min-w-[15rem]">
+        <div data-recorrido="correos-buscar" className="flex items-center gap-2 h-8 px-2.5 rounded-md border border-border bg-card min-w-0 max-sm:w-full sm:flex-[1_1_12rem] sm:max-w-sm">
           <MagnifyingGlass size={13} className="text-muted-foreground shrink-0" />
           <input
             value={busca}
@@ -342,32 +366,14 @@ export default function CorreosPage() {
             value={buzon}
             onChange={(e) => setBuzon(e.target.value)}
             aria-label="Buzón"
-            className="h-8 px-2 rounded-md border border-border bg-card text-xs font-medium max-w-[14rem]"
+            className="h-8 px-2 rounded-[7px] border border-border bg-card text-sm max-w-[14rem]"
           >
             <option value="">Todos los buzones</option>
             {buzones.map((b) => <option key={b.id} value={b.id}>{b.nombre}</option>)}
           </select>
         )}
 
-        <div data-recorrido="correos-buzon" className="flex items-center gap-2 sm:ml-auto">
-          {puedeConectar && (
-            <Button variant="outline" size="sm" onClick={() => setGestionando(true)}>
-              <GearSix size={13} weight="bold" className="mr-1.5" />
-              Buzones{buzones.length ? ` (${buzones.length})` : ''}
-              {fallando > 0 && (
-                <span className="ml-1.5 inline-flex items-center gap-0.5 text-destructive font-semibold"
-                  title={fallando === 1 ? 'Un buzón no se puede leer' : `${fallando} buzones no se pueden leer`}>
-                  <Warning size={12} weight="fill" /> {fallando === 1 ? '1 falla' : `${fallando} fallan`}
-                </span>
-              )}
-            </Button>
-          )}
-          {puedeTraer && (
-            <Button variant="outline" size="sm" onClick={traerDelBuzon} disabled={trayendo}>
-              <TrayArrowDown size={13} weight="bold" className="mr-1.5" />
-              {trayendo ? 'Leyendo el buzón…' : 'Traer del buzón'}
-            </Button>
-          )}
+        <div className="flex items-center sm:ml-auto">
           <Button variant="ghost" size="sm" className="px-2" onClick={cargar} disabled={cargando} aria-label="Actualizar" title="Actualizar">
             <ArrowClockwise size={15} className={cargando ? 'animate-spin' : undefined} />
           </Button>
@@ -408,7 +414,7 @@ export default function CorreosPage() {
                     </span>
                     <span className="flex-none text-xs tabular-nums text-tenue">{cuando(c.cuando)}</span>
                   </span>
-                  <span className="block truncate text-[13px] text-muted-foreground">{c.asunto}</span>
+                  <span className="block truncate text-sm text-muted-foreground">{c.asunto}</span>
                   <span className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1">
                     <span className={`flex-none text-xs font-medium ${COLOR[c.estado] || ''}`}>{ROTULO[c.estado] || c.estado}</span>
                 {/* El buzón por el que entró, cuando hay varios (#1032). */}
@@ -458,7 +464,7 @@ export default function CorreosPage() {
             className="bg-card border border-border rounded-lg shadow-2xl w-full max-w-2xl max-h-[85vh] overflow-y-auto">
             <div className="flex items-start justify-between gap-3 p-4 border-b border-border">
               <div className="min-w-0">
-                <h2 className="text-[15px] font-semibold truncate">{abierto.asunto}</h2>
+                <h2 className="text-base font-semibold truncate">{abierto.asunto}</h2>
                 <p className="text-xs text-muted-foreground truncate">
                   {abierto.remitente ? `${conNombre(abierto.de_quien, abierto.remitente)} → ` : ''}
                   {conNombre(abierto.para_quien, abierto.destinatarios)}
@@ -489,7 +495,7 @@ export default function CorreosPage() {
               {abierto.etiquetas?.length ? (
                 <div className="flex flex-wrap gap-1">
                   {abierto.etiquetas.map((e) => (
-                    <span key={e} className="text-[10px] px-1.5 py-0.5 rounded bg-muted text-muted-foreground">
+                    <span key={e} className="text-[11px] px-1.5 py-0.5 rounded bg-muted text-muted-foreground">
                       {e}
                     </span>
                   ))}

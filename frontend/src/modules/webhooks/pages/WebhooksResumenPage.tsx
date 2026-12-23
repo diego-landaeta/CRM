@@ -246,7 +246,7 @@ function TarjetaTipo({ tipo, estado, alAbrir, conCampus }: {
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
           <h3 className="text-sm font-semibold leading-tight">{tipo.titulo}</h3>
-          <p className="mt-0.5 text-[12.5px] text-muted-foreground">{tipo.queHace}</p>
+          <p className="mt-0.5 text-xs text-muted-foreground">{tipo.queHace}</p>
         </div>
         <span className="inline-flex shrink-0 items-center gap-1 text-xs text-tenue">
           <Flecha size={12} weight="bold" aria-hidden />

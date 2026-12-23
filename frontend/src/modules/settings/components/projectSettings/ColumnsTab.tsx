@@ -123,7 +123,7 @@ export default function ColumnsTab({ project, onSaved }) {
               title={hay ? undefined : 'Necesita la migración 141'}
               className={`h-8 px-3 rounded-md text-xs font-medium border transition-colors ${
                 entidad === e.clave
-                  ? 'bg-primary text-primary-foreground border-primary'
+                  ? 'bg-muted text-foreground border-foreground/30 font-semibold'
                   : 'border-border hover:bg-muted'
               } ${hay ? '' : 'opacity-40 cursor-not-allowed'}`}>
               {e.label}

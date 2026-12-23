@@ -7,7 +7,7 @@
 import Persona from '@/shared/components/ui/Persona';
 import { lazy, Suspense, useEffect, useMemo, useState } from 'react';
 import {
-  CurrencyEur, CheckCircle, Gear, DownloadSimple, CalendarBlank, ArrowRight, WarningCircle,
+  CurrencyEur, CheckCircle, Gear, DownloadSimple, ArrowRight, WarningCircle,
 } from '@phosphor-icons/react';
 import { commissionsApi, type CommissionStats } from '../api/commissions.api';
 import { monthLabel, rangoDelMes, getCommissionExportColumns, type CommissionRow } from '../lib/period';
@@ -176,7 +176,7 @@ export default function CommissionsPage() {
               type="button"
               onClick={() => (filas.length ? setExportar(true) : toast({ title: 'No hay comisiones que exportar en este periodo' }))}
               title="Exportar (Excel, CSV o JSON)"
-              className="inline-flex items-center gap-1.5 h-8 px-2 sm:px-2.5 rounded-[7px] text-[13px] font-medium text-muted-foreground hover:bg-muted hover:text-foreground whitespace-nowrap"
+              className="inline-flex items-center gap-1.5 h-8 px-2 sm:px-2.5 rounded-[7px] text-sm font-medium text-muted-foreground hover:bg-muted hover:text-foreground whitespace-nowrap"
             >
               <DownloadSimple size={16} aria-hidden="true" /> <span className="max-sm:sr-only">Exportar</span>
             </button>
@@ -194,15 +194,14 @@ export default function CommissionsPage() {
       />
 
       {/* El periodo: un mes o todo el histórico. */}
-      <div data-recorrido="comisiones-periodo" className="flex items-center gap-2 flex-wrap border-b border-border bg-card px-4 py-2.5 lg:px-6">
-        <CalendarBlank size={16} className="text-muted-foreground flex-shrink-0" />
+      <div data-recorrido="comisiones-periodo" className="fila-desliza flex flex-wrap items-center gap-2 border-b border-border bg-card px-4 py-2.5 lg:px-6">
         {(['mes', 'todo'] as const).map((p) => (
           <button
             key={p}
             type="button"
             onClick={() => setPeriodo(p)}
             aria-pressed={periodo === p}
-            className={`h-7 px-2.5 rounded-[7px] text-xs font-medium transition-colors ${periodo === p ? 'bg-muted text-foreground' : 'text-muted-foreground hover:bg-muted/60 hover:text-foreground'}`}
+            className={`h-8 px-2.5 rounded-[7px] text-sm font-medium transition-colors ${periodo === p ? 'bg-muted text-foreground' : 'text-muted-foreground hover:bg-muted/60 hover:text-foreground'}`}
           >
             {p === 'mes' ? 'Un mes' : 'Todo el histórico'}
           </button>
@@ -217,15 +216,15 @@ export default function CommissionsPage() {
               className="w-36"
             />
             <input type="number" min="2020" max="2099" value={year} onChange={(e) => setYear(Number(e.target.value))} aria-label="Año" className={cn(inputClass, 'w-20')} />
-            <button type="button" onClick={() => { const d = new Date(); d.setMonth(d.getMonth() - 1); setMonth(d.getMonth() + 1); setYear(d.getFullYear()); }} className="inline-flex items-center min-h-8 px-1 text-xs text-muted-foreground hover:text-foreground underline">
+            <button type="button" onClick={() => { const d = new Date(); d.setMonth(d.getMonth() - 1); setMonth(d.getMonth() + 1); setYear(d.getFullYear()); }} className="inline-flex h-8 flex-none items-center whitespace-nowrap rounded-[7px] px-2.5 text-sm font-medium text-muted-foreground hover:bg-muted hover:text-foreground">
               Mes anterior
             </button>
-            <button type="button" onClick={() => { const d = new Date(); setMonth(d.getMonth() + 1); setYear(d.getFullYear()); }} className="inline-flex items-center min-h-8 px-1 text-xs text-muted-foreground hover:text-foreground underline">
+            <button type="button" onClick={() => { const d = new Date(); setMonth(d.getMonth() + 1); setYear(d.getFullYear()); }} className="inline-flex h-8 flex-none items-center whitespace-nowrap rounded-[7px] px-2.5 text-sm font-medium text-muted-foreground hover:bg-muted hover:text-foreground">
               Mes actual
             </button>
           </>
         )}
-        <span className="ml-auto text-[11px] text-muted-foreground">
+        <span className="ml-auto text-xs text-muted-foreground max-sm:hidden">
           {filas.length === 1 ? '1 comisión' : `${filas.length} comisiones`} en {nombrePeriodo}
         </span>
       </div>
@@ -244,7 +243,7 @@ export default function CommissionsPage() {
             <h3 className="text-sm font-semibold">Comisiones del periodo</h3>
             <p className="text-xs text-muted-foreground mt-0.5">De la venta más reciente a la más antigua.</p>
           </div>
-          <div data-recorrido="comisiones-estado" className="flex items-center gap-1.5 text-xs flex-wrap">
+          <div data-recorrido="comisiones-estado" className="fila-desliza flex flex-wrap items-center gap-1.5 text-sm">
             {PESTANAS.map(({ v, label }) => (
               <button
                 key={v || 'todas'}
@@ -344,12 +343,12 @@ export default function CommissionsPage() {
                       <td className="px-4 py-3 text-right tabular-nums font-semibold">{fmt(r.importe_comision || 0)}</td>
                       <td className="px-4 py-3">
                         {r.estado && <span className={`whitespace-nowrap px-2 py-0.5 rounded-full text-[11px] font-medium ${ESTADO_TONO[r.estado]}`}>{ESTADO_LABEL[r.estado]}</span>}
-                        {r.fecha_pago && <p className="text-[10px] text-muted-foreground mt-0.5 whitespace-nowrap">{formatDate(r.fecha_pago)}</p>}
+                        {r.fecha_pago && <p className="text-xs text-muted-foreground mt-0.5 whitespace-nowrap">{formatDate(r.fecha_pago)}</p>}
                       </td>
                       {puedePagar && (
                         <td className="px-4 py-3 text-right">
                           {sePuedePagar(r) && (
-                            <button type="button" onClick={() => setPagarUna(r)} className="inline-flex items-center gap-1 min-h-8 px-2 text-[11px] font-medium text-primary hover:underline whitespace-nowrap">
+                            <button type="button" onClick={() => setPagarUna(r)} className="inline-flex items-center gap-1 min-h-8 px-2 text-xs font-medium text-primary hover:underline whitespace-nowrap">
                               Pagar <ArrowRight size={10} />
                             </button>
                           )}
@@ -382,7 +381,7 @@ export default function CommissionsPage() {
                       {isAdmin && r.user_nombre && <span> · <span className="font-medium text-foreground">{r.user_nombre}</span></span>}
                     </div>
                     {puedePagar && sePuedePagar(r) && (
-                      <button type="button" onClick={() => setPagarUna(r)} className="inline-flex items-center min-h-8 px-2 text-[11px] font-medium text-primary hover:underline flex-shrink-0">Pagar</button>
+                      <button type="button" onClick={() => setPagarUna(r)} className="inline-flex items-center min-h-8 px-2 text-xs font-medium text-primary hover:underline flex-shrink-0">Pagar</button>
                     )}
                   </div>
                 </div>
@@ -399,7 +398,7 @@ export default function CommissionsPage() {
           </h3>
           <p className="text-xs text-muted-foreground mb-4">El porcentaje que cobra cada gestor, por producto o por todos. Sin regla, nada.</p>
           {isAdmin && can('commissions.reglas') ? (
-            <button type="button" onClick={() => setReglasAbiertas(true)} className="inline-flex items-center gap-1.5 h-8 px-2.5 rounded-[7px] text-[13px] font-medium text-primary hover:bg-muted">
+            <button type="button" onClick={() => setReglasAbiertas(true)} className="inline-flex items-center gap-1.5 h-8 px-2.5 rounded-[7px] text-sm font-medium text-primary hover:bg-muted">
               <Gear size={13} /> Configurar reglas
             </button>
           ) : (

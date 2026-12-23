@@ -97,7 +97,7 @@ export default function ProjectSettingsDialog({ project, onClose, onSaved, initi
                     onClick={() => setTab(t.id)}
                     className={`lg:w-full flex items-center gap-2 px-3 py-2 rounded-md text-sm transition-colors whitespace-nowrap ${
                       tab === t.id
-                        ? 'bg-primary text-primary-foreground font-semibold'
+                        ? 'bg-muted text-foreground font-semibold'
                         : 'text-muted-foreground hover:bg-muted hover:text-foreground'
                     }`}
                   >
@@ -113,7 +113,7 @@ export default function ProjectSettingsDialog({ project, onClose, onSaved, initi
               {!completo && fallo && (
                 <div role="alert" className="space-y-3">
                   <p className="text-sm">No se ha podido cargar la configuración de este campus. Comprueba la conexión y vuelve a intentarlo.</p>
-                  <button onClick={() => { setFallo(false); cargar(); }} className="h-9 px-4 rounded-md border bg-card text-sm font-medium hover:bg-muted">Reintentar</button>
+                  <button onClick={() => { setFallo(false); cargar(); }} className="h-8 px-4 rounded-md border bg-card text-sm font-medium hover:bg-muted">Reintentar</button>
                 </div>
               )}
               {completo && (

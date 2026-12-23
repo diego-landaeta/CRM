@@ -76,11 +76,11 @@ function EstadoLectura({ b, onCambiar }: { b: Buzon; onCambiar: () => void }) {
           <WarningCircle size={13} weight="fill" className="shrink-0 mt-px" />
           <span>Falla{desde ? ` desde el ${fechaCorta(desde)}` : ''} · {b.ultimo_error || 'No se pudo leer'}</span>
         </p>
-        <p className="text-[11px] text-muted-foreground">
+        <p className="text-xs text-muted-foreground">
           Última lectura buena: {b.ultima_lectura_ok_at ? haceCuanto(b.ultima_lectura_ok_at) : 'ninguna todavía'}
           {b.proximo_intento_at ? ` · próximo intento: ${horaOFecha(b.proximo_intento_at)}` : ''}
         </p>
-        <p className="text-[11px] text-muted-foreground">
+        <p className="text-xs text-muted-foreground">
           {b.tipo_fallo === 'clave' ? (
             <>
               Si cambió la contraseña en Hostinger,{' '}
@@ -99,13 +99,13 @@ function EstadoLectura({ b, onCambiar }: { b: Buzon; onCambiar: () => void }) {
   }
   if (b.ultimo_resultado === 'ok' && b.ultima_lectura_at) {
     return (
-      <span className="text-[11px] inline-flex items-center gap-1 text-success">
+      <span className="text-xs inline-flex items-center gap-1 text-success">
         <CheckCircle size={12} weight="fill" /> Leyendo · última lectura {haceCuanto(b.ultima_lectura_at)}
       </span>
     );
   }
   return (
-    <span className="text-[11px] text-muted-foreground">
+    <span className="text-xs text-muted-foreground">
       {b.ultima_lectura_at ? 'Datos cambiados: se comprueban en la próxima lectura' : 'Aún no se ha leído'}
     </span>
   );
@@ -258,7 +258,7 @@ export default function BuzonesDialog({ onCerrar, onCambio, senalado = null }: P
                           </span>
                         )}
                         {!falla(b) && <EstadoLectura b={b} onCambiar={() => setEditando(b)} />}
-                        <span className="text-[11px] text-muted-foreground">· {b.recibidos} recibidos</span>
+                        <span className="text-xs text-muted-foreground">· {b.recibidos} recibidos</span>
                       </div>
                     </div>
                     <div className="flex items-center gap-1 shrink-0">

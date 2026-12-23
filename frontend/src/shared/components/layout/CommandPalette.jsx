@@ -795,9 +795,9 @@ export default function CommandPalette() {
             aria-expanded="true"
             aria-controls="command-palette-results"
             aria-activedescendant={flatItems[selectedIdx] ? `command-palette-opcion-${selectedIdx}` : undefined}
-            className="h-full min-w-0 w-full bg-transparent text-[15px] outline-none placeholder:text-tenue"
+            className="h-full min-w-0 w-full bg-transparent text-base outline-none placeholder:text-tenue"
           />
-          {searching && <span className="hidden sm:inline text-[11px] text-tenue animate-pulse flex-shrink-0">buscando…</span>}
+          {searching && <span className="hidden sm:inline text-xs text-tenue animate-pulse flex-shrink-0">buscando…</span>}
           <kbd className="hidden sm:inline-flex flex-shrink-0 items-center rounded border border-border bg-card px-1 font-sans text-[11px] font-normal text-tenue">
             Esc
           </kbd>
@@ -845,7 +845,7 @@ export default function CommandPalette() {
                     >
                       {/* Una persona lleva sus iniciales en gris; lo demás, su icono. */}
                       {item.type === 'lead'
-                        ? <Iniciales nombre={item.label} tamano="xs" neutro className="h-[22px] w-[22px] text-[9px]" />
+                        ? <Iniciales nombre={item.label} tamano="xs" neutro className="h-[22px] w-[22px] text-xs" />
                         : <Icon size={16} weight="regular" className="flex-shrink-0 text-tenue" />}
                       {/* Rediseño #1441: una línea por resultado; el estado junto al nombre y el detalle, a la derecha. */}
                       <span className="min-w-0 truncate text-left">{item.label}</span>
@@ -856,7 +856,7 @@ export default function CommandPalette() {
                       )}
                       <span className="flex-1" />
                       {item.sublabel && (
-                        <span className="max-w-[45%] truncate text-[12.5px] text-tenue">{item.sublabel}</span>
+                        <span className="max-w-[45%] truncate text-xs text-tenue">{item.sublabel}</span>
                       )}
                     </button>
                   );

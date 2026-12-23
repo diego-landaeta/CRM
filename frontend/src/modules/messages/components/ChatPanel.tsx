@@ -32,8 +32,8 @@ export default function ChatPanel({ conversation, messages, loading, currentUser
             <ChatCircleText size={28} weight="thin" aria-hidden="true" />
           </div>
           <div>
-            <p className="text-[15px] font-semibold text-foreground/80">{MARCA} · Chat</p>
-            <p className="mt-1 text-[13px]">Selecciona una conversación o inicia una nueva</p>
+            <p className="text-base font-semibold text-foreground/80">{MARCA} · Chat</p>
+            <p className="mt-1 text-sm">Selecciona una conversación o inicia una nueva</p>
           </div>
         </div>
       </div>
@@ -60,7 +60,7 @@ export default function ChatPanel({ conversation, messages, loading, currentUser
         </div>
         <div className="flex-1 min-w-0">
           <p className="text-sm font-semibold truncate">{name}</p>
-          <p className="text-[12px] text-muted-foreground">
+          <p className="text-xs text-muted-foreground">
             {isOtherTyping ? (
             <span className="text-success font-medium">escribiendo...</span>
             ) : (
@@ -79,7 +79,7 @@ export default function ChatPanel({ conversation, messages, loading, currentUser
         )}
         {!loading && messages.length === 0 && (
           <div className="flex flex-col items-center justify-center py-16 text-muted-foreground">
-            <p className="text-[13px]">Sin mensajes. Saluda.</p>
+            <p className="text-sm">Sin mensajes. Saluda.</p>
           </div>
         )}
         {messages.map((m, i) => {
@@ -89,7 +89,7 @@ export default function ChatPanel({ conversation, messages, loading, currentUser
             <div key={m.id}>
               {showDate && (
                 <div className="flex justify-center my-4">
-                  <span className="rounded-[6px] bg-muted/60 px-2.5 py-0.5 text-[12px] font-medium text-muted-foreground">
+                  <span className="rounded-[6px] bg-muted/60 px-2.5 py-0.5 text-xs font-medium text-muted-foreground">
                     {new Date(m.created_at).toLocaleDateString('es-ES', { day: 'numeric', month: 'long', year: 'numeric' })}
                   </span>
                 </div>

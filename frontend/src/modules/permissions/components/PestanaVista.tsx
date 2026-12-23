@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Lock, FloppyDisk, ArrowCounterClockwise, House, EyeSlash, SquaresFour } from '@phosphor-icons/react';
+import { Lock, FloppyDisk, ArrowCounterClockwise } from '@phosphor-icons/react';
 import { RUTAS_ATERRIZAJE } from '@/shared/lib/rutasAterrizaje';
 import { toast } from '@/shared/hooks/useToast';
 import * as api from '../api/permissions.api';
@@ -109,7 +109,7 @@ export default function PestanaVista({ roleKey, esFijo, customId, defaults }: Pr
 
       <section className="space-y-2">
         <h3 className="text-xs font-medium text-muted-foreground flex items-center gap-1.5">
-          <House size={13} weight="bold" /> Donde entra
+          Donde entra
         </h3>
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
           {RUTAS_ATERRIZAJE.map((r) => {
@@ -125,7 +125,7 @@ export default function PestanaVista({ roleKey, esFijo, customId, defaults }: Pr
                 } ${esFijo && !elegida ? 'opacity-50' : ''}`}
               >
                 <span className="block text-sm font-semibold">{r.label}</span>
-                <span className="block text-[11px] text-muted-foreground">{r.pista}</span>
+                <span className="block text-xs text-muted-foreground">{r.pista}</span>
               </button>
             );
           })}
@@ -134,8 +134,8 @@ export default function PestanaVista({ roleKey, esFijo, customId, defaults }: Pr
 
       <section className="space-y-2">
         <h3 className="text-xs font-medium text-muted-foreground flex items-center gap-1.5">
-          <EyeSlash size={13} weight="bold" /> Que no ve en el menu
-          <span className="font-normal normal-case text-[11px]">
+          Que no ve en el menu
+          <span className="font-normal normal-case text-xs">
             ({escondidos.length} de {itemsMenu.length} escondidos)
           </span>
         </h3>
@@ -163,8 +163,8 @@ export default function PestanaVista({ roleKey, esFijo, customId, defaults }: Pr
 
       <section className="space-y-2">
         <h3 className="text-xs font-medium text-muted-foreground flex items-center gap-1.5">
-          <SquaresFour size={13} weight="bold" /> Bloques del dashboard
-          <span className="font-normal normal-case text-[11px]">({widgets.length} activos)</span>
+          Bloques del dashboard
+          <span className="font-normal normal-case text-xs">({widgets.length} activos)</span>
         </h3>
         <div className="flex flex-wrap gap-1.5">
           {itemsWidgets.map((w) => {
@@ -199,7 +199,7 @@ export default function PestanaVista({ roleKey, esFijo, customId, defaults }: Pr
           />
           <span>
             Menu estrecho al entrar
-            <span className="block text-[11px] text-muted-foreground">Solo los iconos, sin los nombres.</span>
+            <span className="block text-xs text-muted-foreground">Solo los iconos, sin los nombres.</span>
           </span>
         </label>
       </section>
@@ -218,7 +218,7 @@ export default function PestanaVista({ roleKey, esFijo, customId, defaults }: Pr
             <button
               type="button"
               onClick={() => setVista(original)}
-              className="inline-flex items-center gap-1.5 h-9 px-3 rounded-lg border border-border bg-card text-sm font-medium hover:bg-muted"
+              className="inline-flex items-center gap-1.5 h-8 px-3 rounded-lg border border-border bg-card text-sm font-medium hover:bg-muted"
             >
               <ArrowCounterClockwise size={14} /> Descartar
             </button>

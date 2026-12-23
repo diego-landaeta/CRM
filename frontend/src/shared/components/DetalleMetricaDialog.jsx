@@ -198,7 +198,7 @@ export default function DetalleMetricaDialog({ abierto, onClose, consulta, subti
             className="w-full h-9 pl-8 pr-2 rounded-md border border-border bg-background text-sm"
           />
         </div>
-        <span className="text-[11px] text-muted-foreground tabular-nums">
+        <span className="text-xs text-muted-foreground tabular-nums">
           {visibles.length} de {filas.length}
           {total != null && ` · ${fmtEur(total)}`}
         </span>
@@ -216,7 +216,7 @@ export default function DetalleMetricaDialog({ abierto, onClose, consulta, subti
             {filas.length ? 'Nada coincide con la búsqueda.' : 'No hay registros.'}
           </p>
         ) : (
-          <table className="w-full text-[11px]">
+          <table className="w-full text-xs">
             <thead className="bg-muted/50 text-muted-foreground sticky top-0">
               <tr>
                 {cols.map((c) => (
@@ -240,7 +240,7 @@ export default function DetalleMetricaDialog({ abierto, onClose, consulta, subti
                         {c.k === 'cliente' && f.compartida && (
                           <span
                             title={f.asesora ? `Compartida con ${f.asesora} · aquí se ve su parte` : 'Venta compartida'}
-                            className="ml-1.5 inline-block px-1.5 py-0.5 rounded text-[9px] font-bold align-middle bg-indigo-soft text-indigo-soft-foreground"
+                            className="ml-1.5 inline-block px-1.5 py-0.5 rounded text-[11px] font-bold align-middle bg-indigo-soft text-indigo-soft-foreground"
                           >
                             COMPARTIDO
                           </span>

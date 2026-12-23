@@ -48,7 +48,7 @@ export default function TablaCursos({ cursos, elegido, onElegir, orden, sentido,
   const cab = { orden, sentido, onOrden };
   return (
     <div className="relative overflow-x-auto">
-      <table className="w-full border-collapse text-[13.5px]" data-testid="tabla-cursos">
+      <table className="w-full border-collapse text-sm" data-testid="tabla-cursos">
         <thead>
           <tr>
             <Cabecera campo="nombre" etiqueta="Curso" {...cab} />
@@ -72,8 +72,8 @@ export default function TablaCursos({ cursos, elegido, onElegir, orden, sentido,
                   >
                     {c.nombre.trim()}
                   </button>
-                  {c.nombre_corto && <span className="mt-0.5 block text-[12px] text-tenue">{c.nombre_corto}</span>}
-                  {c.categoria && <span className="mt-0.5 block text-[12px] text-tenue md:hidden">{c.categoria}</span>}
+                  {c.nombre_corto && <span className="mt-0.5 block text-xs text-tenue">{c.nombre_corto}</span>}
+                  {c.categoria && <span className="mt-0.5 block text-xs text-tenue md:hidden">{c.categoria}</span>}
                 </td>
                 <td className="hidden px-4 py-3 lg:px-6 text-muted-foreground md:table-cell">{c.categoria ?? '—'}</td>
                 <td className="px-4 py-3 lg:px-6"><div className="flex items-center"><StatusDot tono={e.tono} title={e.ayuda}>{e.etiqueta}</StatusDot></div></td>

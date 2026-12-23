@@ -23,7 +23,7 @@ export default function ConversationList({ conversations, activeId, onSelect, on
   return (
     <div className="flex flex-col h-full">
       <div className="flex h-[52px] items-center justify-between border-b border-border/60 px-4">
-        <h2 className="text-[15px] font-semibold">Chats</h2>
+        <h2 className="text-base font-semibold">Chats</h2>
         <button
           onClick={onNewChat}
           title="Nueva conversación"
@@ -41,7 +41,7 @@ export default function ConversationList({ conversations, activeId, onSelect, on
             value={search}
             onChange={e => setSearch(e.target.value)}
             placeholder="Buscar o iniciar un chat"
-            className="h-8 w-full rounded-[7px] border border-border bg-card pl-8 pr-2.5 text-[13px] placeholder:text-muted-foreground focus:outline-none focus-visible:ring-2 focus-visible:ring-ring/40"
+            className="h-8 w-full rounded-[7px] border border-border bg-card pl-8 pr-2.5 text-sm placeholder:text-muted-foreground focus:outline-none focus-visible:ring-2 focus-visible:ring-ring/40"
           />
         </div>
       </div>
@@ -50,15 +50,15 @@ export default function ConversationList({ conversations, activeId, onSelect, on
         {loading && conversations.length === 0 && (
           <div className="flex flex-col items-center justify-center py-16 text-muted-foreground">
             <div className="w-6 h-6 border-2 border-muted-foreground/30 border-t-primary rounded-full animate-spin" />
-            <p className="mt-3 text-[13px]">Cargando chats...</p>
+            <p className="mt-3 text-sm">Cargando chats...</p>
           </div>
         )}
         {!loading && filtered.length === 0 && (
           <div className="flex flex-col items-center justify-center py-16 text-muted-foreground">
             <ChatCircleText size={32} weight="thin" aria-hidden="true" />
-            <p className="mt-2 text-[13px]">{search ? 'Sin resultados' : 'Sin conversaciones'}</p>
+            <p className="mt-2 text-sm">{search ? 'Sin resultados' : 'Sin conversaciones'}</p>
             {!search && (
-              <button onClick={onNewChat} className="mt-2 text-[13px] font-medium text-primary hover:underline">
+              <button onClick={onNewChat} className="mt-2 text-sm font-medium text-primary hover:underline">
                 Iniciar una conversación
               </button>
             )}

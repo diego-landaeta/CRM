@@ -232,11 +232,11 @@ export default function DocumentsConfigPage() {
             return (
               <article key={p.id} className="border-t border-border/60">
                 <div className="px-4 pb-1 pt-3 lg:px-6">
-                  <h4 className="text-[12.5px] font-medium text-muted-foreground">{p.nombre}</h4>
+                  <h4 className="text-xs font-medium text-muted-foreground">{p.nombre}</h4>
                 </div>
                 <div className="divide-y divide-border/60">
                   {rows.length === 0 && (
-                    <div className="px-4 py-3 text-[12.5px] text-muted-foreground lg:px-6">Cargando…</div>
+                    <div className="px-4 py-3 text-xs text-muted-foreground lg:px-6">Cargando…</div>
                   )}
                   {rows.map((r) => {
                     const meta = TYPES.find(t => t.key === r.type)!;
@@ -247,7 +247,7 @@ export default function DocumentsConfigPage() {
                           <Icon size={16} weight="duotone" />
                         </div>
                         <div className="min-w-0 flex-1">
-                          <div className="text-[12.5px] text-muted-foreground">{meta.label}</div>
+                          <div className="text-xs text-muted-foreground">{meta.label}</div>
                           <div className="text-sm font-semibold tabular-nums">
                             {r.loading
                               ? <span className="text-muted-foreground">—</span>
@@ -271,8 +271,8 @@ export default function DocumentsConfigPage() {
                       <EnvelopeSimple size={16} weight="duotone" />
                     </div>
                     <div className="min-w-0 flex-1">
-                      <div className="text-[12.5px] text-muted-foreground">Email automático</div>
-                      <div className="text-[12px] text-tenue">
+                      <div className="text-xs text-muted-foreground">Email automático</div>
+                      <div className="text-xs text-tenue">
                         {autoEmail[p.id]
                           ? 'Envía la factura/certificado al cliente al generarse.'
                           : 'Solo se genera el PDF; el envío será manual.'}
@@ -413,7 +413,7 @@ function EditCounterDialog({ row, value, onChange, saving, onCancel, onSave }: E
             type="button"
             onClick={onCancel}
             disabled={saving}
-            className="inline-flex items-center justify-center h-9 px-4 rounded-md border border-border bg-card text-sm font-medium hover:bg-muted transition-colors disabled:opacity-50"
+            className="inline-flex items-center justify-center h-8 px-4 rounded-md border border-border bg-card text-sm font-medium hover:bg-muted transition-colors disabled:opacity-50"
           >
             Cancelar
           </button>

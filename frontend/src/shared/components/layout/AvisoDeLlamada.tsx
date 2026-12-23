@@ -161,7 +161,7 @@ function Cartel() {
             >
               Ver la conversacion
             </button>
-            <span className="text-[11px] text-success-soft-foreground tabular-nums">
+            <span className="text-xs text-success-soft-foreground tabular-nums">
               sonando {llamada.segundos}s
             </span>
           </div>
@@ -172,7 +172,7 @@ function Cartel() {
             <button
               type="button"
               onClick={() => { Notification.requestPermission().catch(() => {}); }}
-              className="text-[11px] underline text-success-soft-foreground mt-2 block"
+              className="text-xs underline text-success-soft-foreground mt-2 block"
             >
               Avisarme aunque no tenga el CRM delante
             </button>

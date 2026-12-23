@@ -266,7 +266,7 @@ export default function ProductsPage() {
               onClick={handleSyncWc}
               disabled={syncStarting || syncStatus?.status === 'running'}
               aria-label={syncStatus?.status === 'running' ? 'Sincronizando…' : 'Sincronizar WC'}
-              className="flex items-center gap-1.5 h-8 px-2.5 rounded-[7px] text-[13px] font-medium text-muted-foreground whitespace-nowrap hover:bg-muted hover:text-foreground disabled:opacity-50"
+              className="flex items-center gap-1.5 h-8 px-2.5 rounded-[7px] text-sm font-medium text-muted-foreground whitespace-nowrap hover:bg-muted hover:text-foreground disabled:opacity-50"
               title="Sincronizar productos desde WooCommerce"
             >
               <ArrowsClockwise size={16} className={syncStatus?.status === 'running' ? 'animate-spin' : ''} />
@@ -280,7 +280,7 @@ export default function ProductsPage() {
               onClick={openCreate}
               // En el móvil es solo el «+»: así el lector de pantalla dice qué hace.
               aria-label="Nuevo producto"
-              className="flex items-center gap-2 h-8 px-3 rounded-md bg-primary text-primary-foreground text-[13px] font-medium whitespace-nowrap hover:bg-primary/90"
+              className="flex items-center gap-2 h-8 px-3 rounded-md bg-primary text-primary-foreground text-sm font-medium whitespace-nowrap hover:bg-primary/90"
             >
               <Plus size={16} /> <span className="hidden sm:inline">Nuevo producto</span>
             </button>
@@ -317,7 +317,7 @@ export default function ProductsPage() {
               {hasFilters && (
                 <button
                   onClick={() => { setSelectedCat(null); setCampusFiltro(null); setCatSearch(''); setProductSearch(''); setStatusFilter('active'); }}
-                  className="text-[11px] text-muted-foreground hover:text-foreground flex items-center gap-1"
+                  className="text-xs text-muted-foreground hover:text-foreground flex items-center gap-1"
                   title="Limpiar todos los filtros"
                 >
                   <X size={11} /> Limpiar
@@ -334,12 +334,12 @@ export default function ProductsPage() {
                     key={c.id ?? 'todos'}
                     role="listitem"
                     onClick={() => setCampusFiltro(c.id)}
-                    className={`flex items-center gap-1 py-1.5 px-3 rounded text-[13px] cursor-pointer ${
+                    className={`flex items-center gap-1 py-1.5 px-3 rounded text-sm cursor-pointer ${
                       campusFiltro === c.id ? 'bg-muted text-foreground font-medium' : 'hover:bg-muted/50'
                     }`}
                   >
                     <span className="flex-1 truncate">{c.nombre}</span>
-                    <span className="text-[11px] text-muted-foreground tabular-nums">{c.n}</span>
+                    <span className="text-xs text-muted-foreground tabular-nums">{c.n}</span>
                   </div>
                 ))}
               </div>
@@ -362,13 +362,13 @@ export default function ProductsPage() {
               <button
                 type="button"
                 aria-pressed={!selectedCat}
-                className={`flex w-full min-h-8 items-center gap-1 py-1.5 px-3 rounded text-left text-[13px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
+                className={`flex w-full min-h-8 items-center gap-1 py-1.5 px-3 rounded text-left text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
                   !selectedCat ? 'bg-muted text-foreground font-medium' : 'hover:bg-muted/50'
                 }`}
                 onClick={() => setSelectedCat(null)}
               >
                 <span className="flex-1">Todas</span>
-                <span className={`text-[11px] tabular-nums ${!selectedCat ? '' : 'text-muted-foreground'}`}>{products.length}</span>
+                <span className={`text-xs tabular-nums ${!selectedCat ? '' : 'text-muted-foreground'}`}>{products.length}</span>
               </button>
               <ArbolDeCategorias
                 nodos={tree}
@@ -396,7 +396,7 @@ export default function ProductsPage() {
             </>)}
 
             <div className="p-3 border-t space-y-2">
-              <div className="text-[11px] text-muted-foreground">Estado</div>
+              <div className="text-xs text-muted-foreground">Estado</div>
               <div className="flex gap-1">
                 {(['all', 'active', 'inactive'] as const).map((s) => (
                   <button
@@ -444,7 +444,7 @@ export default function ProductsPage() {
               type="button"
               onClick={() => setSidebarOpen((o) => !o)}
               aria-label={sidebarOpen ? 'Ocultar filtros' : 'Filtros'}
-              className="flex items-center gap-1.5 h-9 px-2.5 rounded-[7px] text-[13px] font-medium text-muted-foreground whitespace-nowrap hover:bg-muted hover:text-foreground"
+              className="flex items-center gap-1.5 h-9 px-2.5 rounded-[7px] text-sm font-medium text-muted-foreground whitespace-nowrap hover:bg-muted hover:text-foreground"
             >
               <Funnel size={16} weight={sidebarOpen ? 'fill' : 'regular'} />
               <span className="hidden sm:inline">{sidebarOpen ? 'Ocultar filtros' : 'Filtros'}</span>
@@ -501,7 +501,7 @@ export default function ProductsPage() {
               ) : can('products.create') && !general ? (
                 <button
                   onClick={openCreate}
-                  className="flex items-center gap-2 h-8 px-3 rounded-md border border-border text-[13px] font-medium hover:bg-muted"
+                  className="flex items-center gap-2 h-8 px-3 rounded-md border border-border text-sm font-medium hover:bg-muted"
                 >
                   <Plus size={16} /> Crear primer producto
                 </button>
@@ -599,21 +599,21 @@ export default function ProductsPage() {
                       )}
                     </div>
                     {general && product.proyecto_nombre && (
-                      <p className="text-[11px] text-muted-foreground truncate" aria-label={`Campus: ${product.proyecto_nombre}`}>
+                      <p className="text-xs text-muted-foreground truncate" aria-label={`Campus: ${product.proyecto_nombre}`}>
                         Campus · {product.proyecto_nombre}
                       </p>
                     )}
                     {product.sku && (
-                      <div className="text-[11px] text-muted-foreground inline-flex items-center gap-1">
+                      <div className="text-xs text-muted-foreground inline-flex items-center gap-1">
                         <Tag size={11} /> {product.sku}
                       </div>
                     )}
                     {(product.subcategoria_nombre || product.categoria_nombre) && (
-                      <div className="text-[11px] text-muted-foreground inline-flex items-center gap-1 truncate">
+                      <div className="text-xs text-muted-foreground inline-flex items-center gap-1 truncate">
                         <FolderSimple size={11} /> {product.subcategoria_nombre || product.categoria_nombre}
                       </div>
                     )}
-                    <div className={`text-[11px] inline-flex items-center gap-1 ${product.has_dossier ? 'text-primary font-medium' : 'text-muted-foreground'}`}>
+                    <div className={`text-xs inline-flex items-center gap-1 ${product.has_dossier ? 'text-primary font-medium' : 'text-muted-foreground'}`}>
                       <FileText size={11} />
                       {product.has_dossier ? `Dossier v${product.dossier_version}` : 'Sin dossier'}
                     </div>

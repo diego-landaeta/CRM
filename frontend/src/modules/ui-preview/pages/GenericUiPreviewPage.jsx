@@ -273,7 +273,7 @@ export default function GenericUiPreviewPage({ area }) {
             <button
               type="button"
               onClick={() => navigate('/prueba_ui')}
-              className="h-9 inline-flex items-center gap-2 rounded-md border border-border bg-card px-3 text-sm font-semibold hover:bg-muted transition-colors"
+              className="h-9 inline-flex items-center gap-2 rounded-md border border-border bg-card px-3 text-[14px] font-semibold hover:bg-muted transition-colors"
             >
               Laboratorio
             </button>
@@ -323,7 +323,7 @@ export default function GenericUiPreviewPage({ area }) {
           </div>
 
           <div className="overflow-x-auto">
-            <table className="w-full min-w-[920px] text-sm">
+            <table className="w-full min-w-[920px] text-[14px]">
               <thead className="bg-muted/40 text-xs text-muted-foreground">
                 <tr>
                   <th className="px-4 py-3 text-left font-semibold">Registro</th>
@@ -337,7 +337,7 @@ export default function GenericUiPreviewPage({ area }) {
               <tbody>
                 {filteredRows.length === 0 ? (
                   <tr>
-                    <td colSpan={6} className="px-4 py-12 text-center text-sm text-muted-foreground">
+                    <td colSpan={6} className="px-4 py-12 text-center text-[14px] text-muted-foreground">
                       No hay resultados con estos filtros.
                     </td>
                   </tr>
@@ -403,7 +403,7 @@ export default function GenericUiPreviewPage({ area }) {
               <CheckCircle size={18} weight="bold" className="text-emerald-600" />
               <h2 className="font-semibold">Mejoras propuestas</h2>
             </div>
-            <ul className="mt-3 space-y-2 text-sm text-muted-foreground">
+            <ul className="mt-3 space-y-2 text-[14px] text-muted-foreground">
               {config.improvements.map((item) => (
                 <li key={item} className="flex gap-2">
                   <span className="mt-2 h-1.5 w-1.5 shrink-0 rounded-full bg-primary" />
@@ -418,7 +418,7 @@ export default function GenericUiPreviewPage({ area }) {
               <WarningCircle size={18} weight="bold" className="text-amber-600" />
               <h2 className="font-semibold">Regla de testeo</h2>
             </div>
-            <p className="mt-3 text-sm text-muted-foreground">
+            <p className="mt-3 text-[14px] text-muted-foreground">
               Esta pantalla no reemplaza el modulo actual. Sirve para validar flujo, densidad,
               filtros y jerarquia visual antes de mover cambios a las vistas reales.
             </p>

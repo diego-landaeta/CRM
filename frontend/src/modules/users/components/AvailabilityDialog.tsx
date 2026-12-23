@@ -239,7 +239,7 @@ export default function AvailabilityDialog({ user, estadoInicial, onClose, onCha
                       type="button"
                       onClick={() => aplicarEstado(false, motivo.trim() || null)}
                       disabled={guardandoEstado}
-                      className="h-9 px-3 rounded-md bg-destructive text-destructive-foreground text-xs font-semibold hover:bg-destructive/90 disabled:opacity-50 whitespace-nowrap"
+                      className="h-8 px-3 rounded-md bg-destructive text-destructive-foreground text-xs font-semibold hover:bg-destructive/90 disabled:opacity-50 whitespace-nowrap"
                     >
                       {guardandoEstado ? '…' : 'Marcar ausente'}
                     </button>

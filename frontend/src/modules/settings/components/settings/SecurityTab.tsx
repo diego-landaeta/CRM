@@ -13,8 +13,8 @@ export default function SecurityTab() {
   return (
     <div className="space-y-5">
       <div>
-        <h2 className="text-[15px] font-semibold leading-tight">Seguridad</h2>
-        <p className="mt-0.5 text-[13px] text-muted-foreground">Configuración de seguridad del sistema</p>
+        <h2 className="text-base font-semibold leading-tight">Seguridad</h2>
+        <p className="mt-0.5 text-sm text-muted-foreground">Configuración de seguridad del sistema</p>
       </div>
       <div className="-mx-4 divide-y divide-border/60 border-y border-border lg:-mx-6">
         {ITEMS.map((s) => (

@@ -21,7 +21,7 @@ export default function MetaSettingsPanel({ projectId, account, onChanged, onDis
     <div className="-mx-4 lg:-mx-6">
       <div className="px-4 pb-3 lg:px-6">
         <h3 className="text-sm font-semibold">Configuración Meta Ads</h3>
-        <p className="text-[11px] text-muted-foreground mt-0.5">
+        <p className="text-xs text-muted-foreground mt-0.5">
           Gestiona el token, cambia de cuenta o desconecta. Todos los cambios se hacen aquí — el token nunca se edita en SSH ni en DB directamente.
         </p>
       </div>
@@ -122,7 +122,7 @@ function TokenSection({ account, onChanged }: { projectId: number; account: Meta
             {show ? <EyeSlash size={14} /> : <Eye size={14} />}
           </button>
         </div>
-        <p className="text-[11px] text-muted-foreground mt-1">
+        <p className="text-xs text-muted-foreground mt-1">
           Se valida contra Meta antes de guardarse. La cuenta de anuncios (<code className="bg-muted px-1 rounded">{account.ad_account_id}</code>) no cambia.
         </p>
       </div>
@@ -221,7 +221,7 @@ function AdvancedSection({ projectId, account, onDisconnect, onChanged }: { proj
         <div className="flex items-start justify-between gap-3">
           <div className="min-w-0">
             <p className="text-sm font-semibold">Cambiar a otra cuenta de anuncios</p>
-            <p className="text-[11px] text-muted-foreground mt-0.5">
+            <p className="text-xs text-muted-foreground mt-0.5">
               Útil si te equivocaste de cuenta o quieres asociar este proyecto a otra. <strong>Borra todos los datos actuales</strong> y vuelve a traer el histórico.
             </p>
           </div>
@@ -233,13 +233,13 @@ function AdvancedSection({ projectId, account, onDisconnect, onChanged }: { proj
         {reconnectOpen && (
           <div className="mt-3 pt-3 border-t border-border space-y-3">
             <div>
-              <label className="text-[11px] font-semibold text-muted-foreground mb-1 block">Nuevo Ad Account ID</label>
+              <label className="text-xs font-semibold text-muted-foreground mb-1 block">Nuevo Ad Account ID</label>
               <input value={newAdAccount} onChange={(e) => setNewAdAccount(e.target.value.trim())}
                 placeholder="act_1234567890"
                 className="w-full h-9 px-2 rounded-md border border-border bg-card text-xs font-mono" />
             </div>
             <div>
-              <label className="text-[11px] font-semibold text-muted-foreground mb-1 block">Token para la nueva cuenta</label>
+              <label className="text-xs font-semibold text-muted-foreground mb-1 block">Token para la nueva cuenta</label>
               <textarea value={newToken} onChange={(e) => setNewToken(e.target.value)} rows={2}
                 placeholder="EAAxxx…"
                 className="w-full px-2 py-1.5 rounded-md border border-border bg-card text-xs font-mono resize-none" />
@@ -258,7 +258,7 @@ function AdvancedSection({ projectId, account, onDisconnect, onChanged }: { proj
         <div className="flex items-start justify-between gap-3">
           <div className="min-w-0">
             <p className="text-sm font-semibold text-destructive-soft-foreground">Desconectar completamente</p>
-            <p className="text-[11px] text-muted-foreground mt-0.5">
+            <p className="text-xs text-muted-foreground mt-0.5">
               Borra credenciales, campañas, métricas diarias y asociaciones. La cuenta sigue activa en Meta — solo eliminamos el vínculo desde el CRM.
             </p>
           </div>

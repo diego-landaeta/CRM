@@ -124,7 +124,7 @@ export default function MiVista({ preferences, update }) {
           </div>
         )}
 
-        <p className="text-[11px] text-muted-foreground">
+        <p className="text-xs text-muted-foreground">
           {mios.length === 0
             ? 'No has escondido nada tú.'
             : `Escondes ${mios.length} además de lo que recorta tu rol.`}

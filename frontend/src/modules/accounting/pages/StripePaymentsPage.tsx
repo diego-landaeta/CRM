@@ -261,13 +261,13 @@ export default function StripePaymentsPage() {
             <VerRecorrido id="pagos-stripe" listo={!loading} />
             <button onClick={() => syncNow(false)} disabled={syncing || hayClave === false} data-recorrido="stripe-sincronizar" aria-label={syncing ? 'Sincronizando…' : 'Sincronizar'}
               title={hayClave === false ? 'Falta la clave de Stripe de este proyecto' : 'Trae los ultimos 30 dias'}
-              className="inline-flex h-8 items-center gap-1.5 rounded-md border border-border bg-card px-2 text-[13px] font-medium hover:bg-muted disabled:opacity-50 max-sm:border-transparent max-sm:bg-transparent max-sm:text-muted-foreground sm:px-3">
+              className="inline-flex h-8 items-center gap-1.5 rounded-md border border-border bg-card px-2 text-sm font-medium hover:bg-muted disabled:opacity-50 max-sm:border-transparent max-sm:bg-transparent max-sm:text-muted-foreground sm:px-3">
               <ArrowsClockwise size={14} className={syncing ? 'animate-spin' : ''} /> <span className="max-sm:hidden">{syncing ? 'Sincronizando…' : 'Sincronizar'}</span>
             </button>
             <div ref={menuImportarRef} className="relative">
               <button type="button" onClick={() => setMenuImportar((v) => !v)} disabled={syncing}
                 aria-haspopup="menu" aria-expanded={menuImportar}
-                className="inline-flex h-8 items-center gap-1.5 rounded-md bg-primary px-3 text-[13px] font-medium text-primary-foreground hover:bg-primary/90 disabled:opacity-50">
+                className="inline-flex h-8 items-center gap-1.5 rounded-md bg-primary px-3 text-sm font-medium text-primary-foreground hover:bg-primary/90 disabled:opacity-50">
                 Importar
                 <CaretDown size={12} weight="bold" className={menuImportar ? 'rotate-180 transition-transform' : 'transition-transform'} />
               </button>
@@ -279,7 +279,7 @@ export default function StripePaymentsPage() {
                     <ArrowCounterClockwise size={16} className="mt-0.5 shrink-0 text-muted-foreground" />
                     <span>
                       <span className="block text-sm font-semibold">Importar desde el alta</span>
-                      <span className="block text-[11px] text-muted-foreground">Trae todo desde el alta del proyecto. Puede tardar varios minutos.</span>
+                      <span className="block text-xs text-muted-foreground">Trae todo desde el alta del proyecto. Puede tardar varios minutos.</span>
                     </span>
                   </button>
                   {/* Solo cuando YA hay cobros: sirve para cuadrar con Stripe, y
@@ -306,7 +306,7 @@ export default function StripePaymentsPage() {
                       <ArrowCounterClockwise size={16} className="mt-0.5 shrink-0 text-warning" />
                       <span>
                         <span className="block text-sm font-semibold text-warning">Histórico absoluto</span>
-                        <span className="block text-[11px] text-muted-foreground">Incluye lo anterior a la fecha de alta. No lo hace facturable.</span>
+                        <span className="block text-xs text-muted-foreground">Incluye lo anterior a la fecha de alta. No lo hace facturable.</span>
                       </span>
                     </button>
                   )}
@@ -336,7 +336,7 @@ export default function StripePaymentsPage() {
       )}
 
       {stats?.sync?.last_error && (
-        <p className="border-b border-border bg-destructive-soft px-4 py-2 text-[13px] text-destructive-soft-foreground lg:px-6">
+        <p className="border-b border-border bg-destructive-soft px-4 py-2 text-sm text-destructive-soft-foreground lg:px-6">
           El último intento de sincronizar falló: {stats.sync.last_error}
         </p>
       )}
@@ -347,7 +347,6 @@ export default function StripePaymentsPage() {
       {(payments.length > 0 || hayFiltro) && (
       <div className="border-b border-border bg-card px-4 py-2.5 lg:px-6" data-recorrido="stripe-filtros">
         <BarraFiltros
-          enUnaFila
           busqueda={filters.search}
           onBusqueda={(v) => setFilters(f => ({ ...f, search: v }))}
           placeholder="Correo, nombre, id de Stripe o de ficha"
@@ -376,7 +375,7 @@ export default function StripePaymentsPage() {
             <WarningCircle size={28} className="mx-auto text-muted-foreground mb-1" weight="duotone" />
             <p className="font-semibold text-sm">No se han podido cargar los pagos</p>
             <p className="text-xs text-muted-foreground">No es que no haya: el servidor no ha respondido. Vuelve a intentarlo.</p>
-            <button type="button" onClick={() => load()} className="mt-3 inline-flex items-center h-9 px-4 rounded-md border border-border bg-card text-sm font-semibold hover:bg-muted">Reintentar</button>
+            <button type="button" onClick={() => load()} className="mt-3 inline-flex items-center h-8 px-4 rounded-md border border-border bg-card text-sm font-semibold hover:bg-muted">Reintentar</button>
           </div>
         ) : payments.length === 0 ? (
           <div className="p-12 text-center space-y-2">
@@ -393,7 +392,7 @@ export default function StripePaymentsPage() {
                 </p>
                 <a
                   href={`${(import.meta.env.BASE_URL || '/').replace(/\/$/, '')}${porSupabase ? '/finanzas/ventas' : '/finanzas/integraciones'}`}
-                  className="mt-3 inline-flex h-9 items-center gap-1.5 rounded-md bg-primary px-3 text-sm font-semibold text-primary-foreground hover:bg-primary/90"
+                  className="mt-3 inline-flex h-8 items-center gap-1.5 rounded-md bg-primary px-3 text-sm font-semibold text-primary-foreground hover:bg-primary/90"
                 >
                   {porSupabase ? 'Ver sus cobros en Ventas' : 'Ir a Integraciones'}
                 </a>
@@ -428,7 +427,7 @@ export default function StripePaymentsPage() {
                     {fmtDate(p.stripe_created_at)}
                     {esAnteriorAlCorte(p.stripe_created_at) && (
                       <span
-                        className="block text-[11.5px] text-muted-foreground max-sm:inline max-sm:text-xs"
+                        className="block text-xs text-muted-foreground max-sm:inline max-sm:text-xs"
                         title="Anterior a la fecha desde la que este proyecto factura. Ya se facturó fuera del CRM: asociarlo emitiría una factura repetida."
                       >
                         <span className="sm:hidden"> · </span>Antes del corte
@@ -446,7 +445,7 @@ export default function StripePaymentsPage() {
                   </Td>
                   <Td numero className="py-2 font-semibold max-sm:col-start-2 max-sm:row-start-1">
                     {fmt(p.amount)}
-                    {p.refunded && <div className="text-[11.5px] font-normal text-destructive">Reembolsado {p.refunded_amount ? fmt(p.refunded_amount) : ''}</div>}
+                    {p.refunded && <div className="text-xs font-normal text-destructive">Reembolsado {p.refunded_amount ? fmt(p.refunded_amount) : ''}</div>}
                   </Td>
                   <Td className="py-2 max-sm:col-start-2 max-sm:row-start-2 max-sm:text-right">
                     {p.disputed ? (
@@ -461,7 +460,7 @@ export default function StripePaymentsPage() {
                   </Td>
                   <Td className={`py-2 whitespace-normal ${p.conversion_id ? 'max-sm:col-span-3 max-sm:row-start-4' : 'max-sm:col-start-2 max-sm:row-start-3 max-sm:text-right'}`}>
                     {p.conversion_id ? (
-                      <div className="text-[12.5px] leading-tight">
+                      <div className="text-xs leading-tight">
                         <span className="inline-flex items-center gap-1 font-medium">
                           <LinkIcon size={11} weight="bold" /> {p.lead_nombre || `Conv #${p.conversion_id}`}
                           <span className="text-muted-foreground">({p.link_method?.startsWith('auto') ? 'auto' : 'manual'})</span>
@@ -473,7 +472,7 @@ export default function StripePaymentsPage() {
                           </div>
                         )}
                         {p.factura_codigo && (
-                          <div className="text-[11.5px] text-primary font-medium">Factura {p.factura_codigo}</div>
+                          <div className="text-xs text-primary font-medium">Factura {p.factura_codigo}</div>
                         )}
                       </div>
                     ) : (
@@ -495,7 +494,7 @@ export default function StripePaymentsPage() {
                   </Td>
                   <Td className="py-2 max-sm:col-start-3 max-sm:row-start-1 max-sm:justify-self-end">
                     <a href={`https://dashboard.stripe.com/payments/${p.stripe_id}`} target="_blank" rel="noopener noreferrer" aria-label={`Abrir en Stripe el cobro ${p.stripe_id}`} title="Abrir en Stripe"
-                      className="text-[12.5px] text-muted-foreground hover:text-primary inline-flex items-center gap-1">
+                      className="text-xs text-muted-foreground hover:text-primary inline-flex items-center gap-1">
                       <span className="max-sm:hidden">{p.stripe_id.slice(0, 12)}…</span> <ArrowSquareOut className="h-3 w-3 max-sm:h-4 max-sm:w-4" />
                     </a>
                   </Td>
@@ -625,7 +624,7 @@ function DisputeDialog({ payment, onClose, onUpdated }: { payment: Payment; onCl
 
           {/* Tu decisión */}
           <div className="border-t border-border pt-3">
-            <label className="text-[13px] font-medium text-muted-foreground">Tu decisión interna</label>
+            <label className="text-sm font-medium text-muted-foreground">Tu decisión interna</label>
             <div className="grid grid-cols-2 gap-2 mt-2">
               {MY_DECISION_OPTIONS.map(opt => (
                 <button key={opt.value} onClick={() => setDecision(opt.value)}
@@ -637,7 +636,7 @@ function DisputeDialog({ payment, onClose, onUpdated }: { payment: Payment; onCl
           </div>
 
           <div>
-            <label className="text-[13px] font-medium text-muted-foreground">Notas internas</label>
+            <label className="text-sm font-medium text-muted-foreground">Notas internas</label>
             <textarea value={notes} onChange={(e) => setNotes(e.target.value)} rows={3}
               placeholder="Por qué decidiste eso, evidencia que vas a usar, etc."
               className="w-full mt-1 px-3 py-2 rounded-md border border-border bg-background text-sm" />
@@ -647,14 +646,14 @@ function DisputeDialog({ payment, onClose, onUpdated }: { payment: Payment; onCl
         <div className="p-3 border-t border-border flex flex-wrap justify-between gap-2 bg-muted/20">
           {payment.dispute_id && (
             <a href={`https://dashboard.stripe.com/disputes/${payment.dispute_id}`} target="_blank" rel="noopener noreferrer"
-              className="inline-flex items-center gap-1.5 h-9 px-3 rounded-md border border-border bg-card text-sm font-semibold hover:bg-muted">
+              className="inline-flex items-center gap-1.5 h-8 px-3 rounded-md border border-border bg-card text-sm font-semibold hover:bg-muted">
               <ArrowSquareOut size={14} weight="bold" /> Responder en Stripe Dashboard
             </a>
           )}
           <div className="flex gap-2 ml-auto">
-            <button onClick={onClose} className="h-9 px-3 rounded-md border border-border bg-card text-sm hover:bg-muted">Cerrar</button>
+            <button onClick={onClose} className="h-8 px-3 rounded-md border border-border bg-card text-sm hover:bg-muted">Cerrar</button>
             <button onClick={save} disabled={saving}
-              className="h-9 px-3 rounded-md bg-primary text-primary-foreground text-sm font-semibold hover:bg-primary/90 disabled:opacity-50">
+              className="h-8 px-3 rounded-md bg-primary text-primary-foreground text-sm font-semibold hover:bg-primary/90 disabled:opacity-50">
               {saving ? 'Guardando…' : 'Guardar decisión'}
             </button>
           </div>
@@ -759,7 +758,7 @@ function LinkDialog({ payment, projectId, onClose, onLinked }: { payment: Paymen
           <div className="p-4 space-y-3">
             <input aria-label="Buscar cliente o prospecto por nombre, email o teléfono" value={search} onChange={(e) => setSearch(e.target.value)}
               placeholder="Buscar cliente o prospecto por nombre, email, teléfono o ID de ficha…"
-              className="w-full h-10 px-3 rounded-md border border-border bg-background text-sm" autoFocus />
+              className="w-full h-9 px-3 rounded-md border border-border bg-background text-sm" autoFocus />
             <div className="max-h-72 overflow-y-auto space-y-1">
               {results.length === 0 ? (
                 <p className="text-xs text-muted-foreground text-center py-4">{search ? 'Sin coincidencias' : 'Empezá a escribir…'}</p>
@@ -770,7 +769,7 @@ function LinkDialog({ payment, projectId, onClose, onLinked }: { payment: Paymen
                     <div className="text-sm font-medium truncate">{l.nombre}</div>
                     <div className="text-xs text-muted-foreground truncate">{l.email || 'sin email'}</div>
                   </div>
-                  <span className={`text-[10px] px-1.5 py-0.5 rounded font-semibold shrink-0 ml-2 ${l.status === 'convertido' ? 'bg-success/15 text-success' : 'bg-muted text-muted-foreground'}`}>
+                  <span className={`text-[11px] px-1.5 py-0.5 rounded font-semibold shrink-0 ml-2 ${l.status === 'convertido' ? 'bg-success/15 text-success' : 'bg-muted text-muted-foreground'}`}>
                     {l.status === 'convertido' ? 'CLIENTE' : 'PROSPECTO'}
                   </span>
                 </button>
@@ -781,7 +780,7 @@ function LinkDialog({ payment, projectId, onClose, onLinked }: { payment: Paymen
           <div className="p-4 space-y-2">
             <div className="flex items-center justify-between">
               <p className="text-sm font-medium truncate">{sel.nombre}</p>
-              <button onClick={() => { setSel(null); setVentas([]); }} className="text-[11px] text-primary shrink-0 ml-2">← Cambiar</button>
+              <button onClick={() => { setSel(null); setVentas([]); }} className="text-xs text-primary shrink-0 ml-2">← Cambiar</button>
             </div>
             {loadingVentas ? <p className="text-xs text-muted-foreground py-3">Cargando ventas…</p>
               : ventas.length === 0 ? (
@@ -800,18 +799,18 @@ function LinkDialog({ payment, projectId, onClose, onLinked }: { payment: Paymen
                       <button key={v.id} onClick={() => link(v.id)} disabled={linking !== null}
                         className="w-full text-left p-2 rounded-md border border-border hover:bg-muted/50 disabled:opacity-50">
                         <div className="text-sm font-medium truncate">{v.producto_contratado || 'Venta'}</div>
-                        <div className="text-[11px] text-muted-foreground">
+                        <div className="text-xs text-muted-foreground">
                           {fmt(num(v.importe_total))} · cobrado {fmt(num(v.importe_pagado))} ·{' '}
                           <span className={pend > 0.01 ? 'text-warning font-semibold' : 'text-success'}>
                             {pend > 0.01 ? `pendiente ${fmt(pend)}` : 'saldada'}
                           </span>
                           {v.fecha_conversion ? ` · ${String(v.fecha_conversion).slice(0, 10)}` : ''}
                         </div>
-                        <div className="text-[11px] text-primary mt-0.5">{linking === v.id ? 'Asociando…' : 'Asociar a esta venta'}</div>
+                        <div className="text-xs text-primary mt-0.5">{linking === v.id ? 'Asociando…' : 'Asociar a esta venta'}</div>
                       </button>
                     );
                   })}
-                  <p className="text-[10px] text-muted-foreground pt-1">
+                  <p className="text-xs text-muted-foreground pt-1">
                     Si ese cobro ya estaba registrado o ya tiene factura, se vincula sin volver a sumarlo.
                   </p>
                 </div>
@@ -820,7 +819,7 @@ function LinkDialog({ payment, projectId, onClose, onLinked }: { payment: Paymen
         )}
 
         <div className="p-3 border-t border-border flex justify-end">
-          <button onClick={onClose} className="h-9 px-3 rounded-md border border-border bg-card text-sm hover:bg-muted">Cerrar</button>
+          <button onClick={onClose} className="h-8 px-3 rounded-md border border-border bg-card text-sm hover:bg-muted">Cerrar</button>
         </div>
       </div>
     </div>

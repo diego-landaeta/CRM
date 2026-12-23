@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
-  ArrowClockwise, ArrowLeft, CaretLeft, CaretRight, CheckCircle, MagnifyingGlass,
+  ArrowClockwise, CaretLeft, CaretRight, CheckCircle, MagnifyingGlass,
 } from '@phosphor-icons/react';
 import { useAuth } from '@/contexts/AuthContext';
 import { useProjectContext } from '@/contexts/ProjectContext';
@@ -9,6 +9,7 @@ import usePermission from '@/shared/hooks/usePermission';
 import { ambitoComoObjeto } from '@/shared/lib/ambitoInforme';
 import PageHeader from '@/shared/components/ui/PageHeader';
 import Select from '@/shared/components/ui/Select';
+import { tonoElegido } from '@/shared/components/ui/Segmentado';
 import { Button } from '@/shared/components/ui/button';
 import { Pantalla } from '@/shared/components/ui/Seccion';
 import * as tasksApi from '../api/tasks.api';
@@ -160,19 +161,17 @@ export default function TasksHistoryPage() {
   const totalPaginas = paginacion?.totalPages ?? 1;
 
   // Rediseño #1441: el periodo como chips, sin dejar de ser pestañas; el buscador, como el de Cobros.
-  const segmento = (on: boolean) => `inline-flex h-7 items-center whitespace-nowrap rounded-[7px] border px-2.5 text-[13px] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/40 ${
-    on ? 'border-primary bg-info-soft text-primary' : 'border-border bg-card text-muted-foreground hover:text-foreground'}`;
+  const segmento = (on: boolean) => `inline-flex h-8 items-center whitespace-nowrap px-2.5 text-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring/40 [&+&]:border-l [&+&]:border-border ${tonoElegido(on)}`;
 
   return (
     <Pantalla>
       <PageHeader
         title="Historial de tareas"
         subtitle="Lo hecho: quién lo hizo, quién lo cerró y cuándo"
+        backTo="/tareas"
+        backLabel="Volver al tablero"
         actions={(
           <div className="flex flex-wrap items-center gap-1 sm:gap-2">
-            <Button variant="ghost" onClick={() => navigate('/tareas')} aria-label="Volver al tablero">
-              <ArrowLeft size={16} aria-hidden="true" /> <span className="hidden sm:inline">Volver al tablero</span>
-            </Button>
             <Button variant="ghost" size="icon" onClick={cargar} aria-label="Recargar">
               <ArrowClockwise size={16} />
             </Button>
@@ -181,11 +180,11 @@ export default function TasksHistoryPage() {
       />
 
       <div className="border-b border-border bg-card">
-        <div className="flex flex-wrap items-center gap-2 px-4 py-2.5 lg:px-6" role="group" aria-label="Filtros del historial">
+        <div className="fila-desliza flex flex-wrap items-center gap-2 px-4 py-2.5 lg:px-6" role="group" aria-label="Filtros del historial">
           <label className="relative min-w-[11rem] flex-1">
             <MagnifyingGlass size={16} aria-hidden="true" className="pointer-events-none absolute left-[9px] top-1/2 -translate-y-1/2 text-tenue" />
             <input value={busqueda} onChange={(e) => setBusqueda(e.target.value)} placeholder="Buscar en título o descripción…"
-              aria-label="Buscar" className="h-8 w-full rounded-[7px] border border-border bg-card pl-8 pr-2.5 text-[13px] placeholder:text-tenue focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/40" />
+              aria-label="Buscar" className="h-8 w-full rounded-[7px] border border-border bg-card pl-8 pr-2.5 text-sm placeholder:text-tenue focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/40" />
           </label>
           <Select<VerTablero> value={ver} onChange={setVer} options={[...OPCIONES_VER]} ariaLabel="Ver" size="sm" className="w-36" />
           <Select<number | ''>
@@ -211,7 +210,7 @@ export default function TasksHistoryPage() {
             />
           )}
           <div className="flex flex-wrap items-center gap-1.5">
-            <div role="tablist" aria-label="Periodo" className="inline-flex flex-wrap gap-1.5">
+            <div role="tablist" aria-label="Periodo" className="inline-flex overflow-hidden rounded-[7px] border border-border">
               {PERIODOS.map((p) => (
                 <button key={p.value} type="button" role="tab" aria-selected={tipoPeriodo === p.value}
                   onClick={() => { setTipoPeriodo(p.value); setReferencia(hoyEnOficina()); }}
@@ -222,11 +221,11 @@ export default function TasksHistoryPage() {
             </div>
             {tipoPeriodo !== 'todo' && (
               <>
-                <Button type="button" variant="ghost" size="icon" className="h-7 w-7" aria-label={`${PASO_DE[tipoPeriodo]} anterior`}
+                <Button type="button" variant="ghost" size="icon" className="h-8 w-8" aria-label={`${PASO_DE[tipoPeriodo]} anterior`}
                   onClick={() => setReferencia((r) => moverReferencia(tipoPeriodo, r, -1))}>
                   <CaretLeft size={14} />
                 </Button>
-                <Button type="button" variant="ghost" size="icon" className="h-7 w-7" aria-label={`${PASO_DE[tipoPeriodo]} siguiente`}
+                <Button type="button" variant="ghost" size="icon" className="h-8 w-8" aria-label={`${PASO_DE[tipoPeriodo]} siguiente`}
                   onClick={() => setReferencia((r) => moverReferencia(tipoPeriodo, r, 1))}>
                   <CaretRight size={14} />
                 </Button>
@@ -234,14 +233,14 @@ export default function TasksHistoryPage() {
             )}
           </div>
         </div>
-        <p className="border-t border-border/60 px-4 py-2 text-[12.5px] text-muted-foreground lg:px-6" aria-live="polite" data-testid="resumen-historial">
+        <p className="border-t border-border/60 px-4 py-2 text-xs text-muted-foreground lg:px-6" aria-live="polite" data-testid="resumen-historial">
           {cargando ? 'Cargando…' : `${etiquetaDePeriodo(tipoPeriodo, rango)} · ${total} ${total === 1 ? 'tarea hecha' : 'tareas hechas'}`}
         </p>
       </div>
 
       {!error && porPersona.length > 0 && (
         <section aria-label="Por integrante" className="border-b border-border bg-card">
-          <h2 className="px-4 pb-1 pt-3 text-[13px] font-semibold lg:px-6">Por integrante</h2>
+          <h2 className="px-4 pb-1 pt-3 text-sm font-semibold lg:px-6">Por integrante</h2>
           <div className="flex overflow-x-auto" data-testid="fichas-por-integrante">
             {fichas.map((f) => {
               const elegida = personaId === f.id;
@@ -257,7 +256,7 @@ export default function TasksHistoryPage() {
                     ? 'bg-info-soft'
                     : 'hover:bg-muted/40'}`}
                 >
-                  <span className={`block truncate text-[12.5px] ${elegida ? 'text-primary' : 'text-muted-foreground'}`}>{esYo ? 'Yo' : f.nombre}</span>
+                  <span className={`block truncate text-xs ${elegida ? 'text-primary' : 'text-muted-foreground'}`}>{esYo ? 'Yo' : f.nombre}</span>
                   <span className="block text-xl font-semibold tabular-nums leading-tight tracking-[-0.01em]">
                     {f.total} <span className="text-xs font-normal text-tenue">{f.total === 1 ? 'tarea' : 'tareas'}</span>
                   </span>
@@ -269,7 +268,7 @@ export default function TasksHistoryPage() {
       )}
 
       {error ? (
-        <div role="alert" className="flex flex-wrap items-center gap-x-3 gap-y-2 border-b border-border bg-destructive-soft px-4 py-3 text-[13px] text-destructive-soft-foreground lg:px-6">
+        <div role="alert" className="flex flex-wrap items-center gap-x-3 gap-y-2 border-b border-border bg-destructive-soft px-4 py-3 text-sm text-destructive-soft-foreground lg:px-6">
           <p className="font-semibold">No se pudo cargar el historial</p>
           <p>{error}</p>
           <Button size="sm" variant="outline" onClick={cargar}>
@@ -281,7 +280,7 @@ export default function TasksHistoryPage() {
       ) : filas.length === 0 ? (
         <div className="space-y-2 px-4 py-10 text-center lg:px-6">
           <p className="text-sm font-semibold">No hay tareas hechas con estos filtros</p>
-          <p className="text-[13px] text-muted-foreground">Cuando alguien pase una tarea a «Hecha», saldrá aquí.</p>
+          <p className="text-sm text-muted-foreground">Cuando alguien pase una tarea a «Hecha», saldrá aquí.</p>
         </div>
       ) : (
         // Una tarea por fila, de borde a borde.
@@ -303,7 +302,7 @@ export default function TasksHistoryPage() {
                     {f.area_name && <span>{f.area_name}</span>}
                   </div>
                 </div>
-                <dl className="grid grid-cols-3 gap-3 text-[12.5px] lg:w-[32rem] lg:flex-shrink-0">
+                <dl className="grid grid-cols-3 gap-3 text-xs lg:w-[32rem] lg:flex-shrink-0">
                   <div>
                     <dt className="text-tenue">La hizo</dt>
                     <dd>{f.assigned_to_name || 'Sin responsable'}</dd>
@@ -323,7 +322,7 @@ export default function TasksHistoryPage() {
             ))}
           </ul>
           {totalPaginas > 1 && (
-            <div className="flex items-center justify-between gap-2 border-b border-border px-4 py-2 text-[12.5px] text-muted-foreground lg:px-6">
+            <div className="flex items-center justify-between gap-2 border-b border-border px-4 py-2 text-xs text-muted-foreground lg:px-6">
               <span>Página {pagina} de {totalPaginas}</span>
               <div className="flex gap-1.5">
                 <Button type="button" variant="outline" size="sm" disabled={pagina <= 1} onClick={() => setPagina((p) => p - 1)}>

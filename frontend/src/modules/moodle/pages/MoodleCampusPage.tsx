@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
-import { ArrowLeft, ArrowsClockwise, GearSix, GraduationCap, MagnifyingGlass, PlugsConnected, WarningCircle, X } from '@phosphor-icons/react';
+import { CaretLeft, ArrowsClockwise, GearSix, GraduationCap, MagnifyingGlass, PlugsConnected, WarningCircle, X } from '@phosphor-icons/react';
 import PageHeader from '@/shared/components/ui/PageHeader';
 import { cn } from '@/shared/lib/utils';
 import EmptyState from '@/shared/components/ui/EmptyState';
@@ -53,9 +53,9 @@ function Volver() {
   return (
     <Link
       to="/conexion/moodle"
-      className="-ml-2.5 inline-flex h-8 items-center gap-1.5 rounded-[7px] px-2.5 text-[13px] font-medium text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus:outline-none focus:ring-2 focus:ring-primary/40"
+      className="-ml-2.5 inline-flex h-8 items-center gap-1.5 rounded-[7px] px-2.5 text-sm font-medium text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus:outline-none focus:ring-2 focus:ring-primary/40"
     >
-      <ArrowLeft size={15} /> Todos los campus
+      <CaretLeft size={16} /> Todos los campus
     </Link>
   );
 }
@@ -190,15 +190,15 @@ export function CursosDelCampus({ id, conVolver = true }: { id: number; conVolve
   const acciones = (clase: string) => (
     <>
       {deIntegraciones ? (
-        <Link to={enlaceIntegraciones(id)} className={cn('h-8 items-center gap-1.5 rounded-[7px] px-2.5 text-[13px] font-medium text-muted-foreground hover:bg-muted hover:text-foreground', clase)}>
+        <Link to={enlaceIntegraciones(id)} className={cn('h-8 items-center gap-1.5 rounded-[7px] px-2.5 text-sm font-medium text-muted-foreground hover:bg-muted hover:text-foreground', clase)}>
           <PlugsConnected size={15} /> Conexión
         </Link>
       ) : puedeConectar && (
-        <button type="button" onClick={() => setAjustes((a) => !a)} aria-expanded={ajustes} className={cn('h-8 items-center gap-1.5 rounded-[7px] px-2.5 text-[13px] font-medium text-muted-foreground hover:bg-muted hover:text-foreground', clase)}>
+        <button type="button" onClick={() => setAjustes((a) => !a)} aria-expanded={ajustes} className={cn('h-8 items-center gap-1.5 rounded-[7px] px-2.5 text-sm font-medium text-muted-foreground hover:bg-muted hover:text-foreground', clase)}>
           <GearSix size={15} /> Conexión
         </button>
       )}
-      <button type="button" onClick={actualizar} className={cn('h-8 items-center gap-1.5 rounded-[7px] px-2.5 text-[13px] font-medium text-muted-foreground hover:bg-muted hover:text-foreground', clase)}>
+      <button type="button" onClick={actualizar} className={cn('h-8 items-center gap-1.5 rounded-[7px] px-2.5 text-sm font-medium text-muted-foreground hover:bg-muted hover:text-foreground', clase)}>
         <ArrowsClockwise size={15} /> Actualizar
       </button>
     </>
@@ -292,7 +292,7 @@ export function CursosDelCampus({ id, conVolver = true }: { id: number; conVolve
             <Select<number | null> ariaLabel="Categoría" size="sm" value={categoria} onChange={(v) => cambiar({ cat: v, pagina: null })} options={opcionesCategoria} />
           )}
           {hayFiltros && (
-            <button type="button" onClick={limpiar} className="inline-flex h-8 items-center gap-1.5 rounded-[7px] px-2.5 text-[13px] font-medium text-muted-foreground hover:bg-muted hover:text-foreground">
+            <button type="button" onClick={limpiar} className="inline-flex h-8 items-center gap-1.5 rounded-[7px] px-2.5 text-sm font-medium text-muted-foreground hover:bg-muted hover:text-foreground">
               <X size={14} weight="bold" /> Limpiar
             </button>
           )}

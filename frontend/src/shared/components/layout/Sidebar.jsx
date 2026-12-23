@@ -1211,7 +1211,7 @@ export function EntradaProximamente({ label, icon: Icon, collapsed = false, comp
       aria-label={`${label} — Próximamente`}
       className={movil ? cn(FILA_MOVIL, 'text-muted-foreground/50 cursor-not-allowed select-none', compacta && 'pl-11') : cn(
         'relative flex items-center text-muted-foreground/50 cursor-not-allowed select-none',
-        compacta ? 'gap-2 px-3 py-1.5 rounded-lg text-[12px]' : 'rounded-md text-[13px]',
+        compacta ? 'gap-2 px-3 py-1.5 rounded-lg text-xs' : 'rounded-md text-sm',
         !compacta && (collapsed ? 'justify-center h-9' : 'gap-2.5 px-3 py-1.5'),
       )}
     >
@@ -1250,7 +1250,7 @@ function ExternalPanelItem({ panel, collapsed, onClick, movil = false }) {
         title={collapsed ? panel.label : undefined}
         aria-label={collapsed ? panel.label : panel.label}
         className={movil ? FILA_MOVIL : cn(
-          'relative flex items-center rounded-md text-[13px] transition-all text-muted-foreground hover:bg-secondary/60 hover:text-foreground',
+          'relative flex items-center rounded-md text-sm transition-all text-muted-foreground hover:bg-secondary/60 hover:text-foreground',
           collapsed ? 'justify-center h-9' : 'gap-2.5 px-2.5 h-8',
         )}
       >
@@ -1273,7 +1273,7 @@ function ExternalPanelItem({ panel, collapsed, onClick, movil = false }) {
       aria-label={collapsed ? panel.label : undefined}
       className={({ isActive }) => movil ? cn(FILA_MOVIL, isActive && 'bg-muted') :
         cn(
-          'relative flex items-center rounded-md text-[13px] transition-all',
+          'relative flex items-center rounded-md text-sm transition-all',
           collapsed ? 'justify-center h-9' : 'gap-2.5 px-2.5 h-8',
           isActive
             ? 'bg-primary/10 text-primary font-bold shadow-sm'
@@ -1373,7 +1373,7 @@ export function NavItem({ to, href, icon: Icon, label, detail, badge, cuentaDeAc
         <span className="relative">
           <Icon size={16} weight="regular" className={isActive && !movil ? 'text-foreground' : 'text-tenue'} />
           {collapsed && badge && (
-            <span className="absolute -top-1 -right-1.5 min-w-[14px] h-3.5 px-1 rounded-full bg-primary text-primary-foreground text-[8px] font-bold flex items-center justify-center">
+            <span className="absolute -top-1 -right-1.5 min-w-[14px] h-3.5 px-1 rounded-full bg-primary text-primary-foreground text-[10px] font-bold flex items-center justify-center">
               {badge > 9 ? '9+' : badge}
             </span>
           )}
@@ -1385,7 +1385,7 @@ export function NavItem({ to, href, icon: Icon, label, detail, badge, cuentaDeAc
                 de una pantalla no dice si es la que buscas —«Captacion» puede
                 ser cuatro cosas—, y la segunda linea lo resuelve sin abrir. */}
             {MOSTRAR_SUBTITULOS && detail && (
-              <span className="block truncate text-[11px] leading-tight opacity-70">{detail}</span>
+              <span className="block truncate text-xs leading-tight opacity-70">{detail}</span>
             )}
           </span>
         )}
@@ -1405,7 +1405,7 @@ export function NavItem({ to, href, icon: Icon, label, detail, badge, cuentaDeAc
       <span className="relative">
         <Icon size={16} weight="regular" className={isActive && !movil ? 'text-foreground' : 'text-tenue'} />
         {collapsed && badge && (
-          <span className="absolute -top-1 -right-1.5 min-w-[14px] h-3.5 px-1 rounded-full bg-primary text-primary-foreground text-[8px] font-bold flex items-center justify-center">
+          <span className="absolute -top-1 -right-1.5 min-w-[14px] h-3.5 px-1 rounded-full bg-primary text-primary-foreground text-[10px] font-bold flex items-center justify-center">
             {badge > 9 ? '9+' : badge}
           </span>
         )}
@@ -1417,7 +1417,7 @@ export function NavItem({ to, href, icon: Icon, label, detail, badge, cuentaDeAc
               de una pantalla no dice si es la que buscas —«Captacion» puede
               ser cuatro cosas—, y la segunda linea lo resuelve sin abrir. */}
           {MOSTRAR_SUBTITULOS && detail && (
-            <span className="block truncate text-[11px] leading-tight opacity-70">{detail}</span>
+            <span className="block truncate text-xs leading-tight opacity-70">{detail}</span>
           )}
         </span>
       )}
@@ -1873,7 +1873,7 @@ export default function Sidebar({ onNavigate, collapsed = false, onToggleCollaps
     if (movil) {
       return (
         <div key={section.label} className="border-b border-border py-2" data-recorrido={anclaDelBloque(section.label)}>
-          <p className="px-4 pb-0.5 pt-2 text-[12px] font-medium leading-[1.45] text-tenue">{sectionLabel}</p>
+          <p className="px-4 pb-0.5 pt-2 text-xs font-medium leading-[1.45] text-tenue">{sectionLabel}</p>
           {entradas.map(pintarEntrada)}
         </div>
       );
@@ -1948,7 +1948,7 @@ export default function Sidebar({ onNavigate, collapsed = false, onToggleCollaps
   const entradaAvisos = entradasMenu.find((e) => e.seccion.label === BLOQUE_FUERA_DEL_PC && e.item.label === 'Avisos');
   const deLaRueda = entradasMenu.filter((e) => e.seccion.label === BLOQUE_EN_LA_RUEDA && e !== entradaMiCuenta && !enLaBarra(e));
   const GRUPO_MAS = 'border-b border-border py-2';
-  const ROTULO_MAS = 'px-4 pb-0.5 pt-2 text-[12px] font-medium leading-[1.45] text-tenue';
+  const ROTULO_MAS = 'px-4 pb-0.5 pt-2 text-xs font-medium leading-[1.45] text-tenue';
   const gruposDelMas = () => {
     const delBloque = (b) => b.entradas.filter((e) => !enLaBarra(e) && e !== entradaMiCuenta);
     const hoy = bloquesAPintar.find((b) => b.section.label === BLOQUE_SIN_ROTULO);
@@ -2015,7 +2015,7 @@ export default function Sidebar({ onNavigate, collapsed = false, onToggleCollaps
             {fijosArriba.map((b, i) => pintarBloque(b, i, { sinRotulo: !movil }))}
             {movil ? (
               <div className="border-b border-border py-2">
-                <p className="px-4 pb-0.5 pt-2 text-[12px] font-medium leading-[1.45] text-tenue">Registros</p>
+                <p className="px-4 pb-0.5 pt-2 text-xs font-medium leading-[1.45] text-tenue">Registros</p>
                 {cajas}
               </div>
             ) : collapsed ? (
@@ -2051,7 +2051,7 @@ export default function Sidebar({ onNavigate, collapsed = false, onToggleCollaps
       {Array.isArray(activeProject?.external_panels) && activeProject.external_panels.length > 0 && (
         <div className={movil ? 'border-b border-border py-2' : cn(collapsed ? 'space-y-1' : 'space-y-0.5')}>
           {movil ? (
-            <p className="px-4 pb-0.5 pt-2 text-[12px] font-medium leading-[1.45] text-tenue">Externos</p>
+            <p className="px-4 pb-0.5 pt-2 text-xs font-medium leading-[1.45] text-tenue">Externos</p>
           ) : !collapsed ? (
             <p className="px-2 pb-1 pt-3.5 text-xs font-medium text-tenue">
               Externos
@@ -2086,7 +2086,7 @@ export default function Sidebar({ onNavigate, collapsed = false, onToggleCollaps
         className="fixed inset-x-0 top-0 bottom-[calc(4rem+env(safe-area-inset-bottom))] z-40 flex flex-col bg-card lg:hidden"
       >
         <div className="flex h-14 flex-none items-center gap-2.5 border-b border-border px-4">
-          <h2 className="text-[17px] font-semibold">Más</h2>
+          <h2 className="text-base font-semibold">Más</h2>
           <span className="flex-1" />
           <SelectorProyecto chip className="min-w-0 flex-shrink" />
         </div>
@@ -2098,7 +2098,7 @@ export default function Sidebar({ onNavigate, collapsed = false, onToggleCollaps
         <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
           {contenidoDelMenu}
           <div className="py-2" role="group" aria-labelledby="mas-cuenta">
-            <p id="mas-cuenta" className="px-4 pb-0.5 pt-2 text-[12px] font-medium leading-[1.45] text-tenue">Cuenta</p>
+            <p id="mas-cuenta" className="px-4 pb-0.5 pt-2 text-xs font-medium leading-[1.45] text-tenue">Cuenta</p>
             {/* Avisos (#1441): la entrada de la campana, con lo que hay sin leer. */}
             {entradaAvisos && pintarEntrada(entradaAvisos, { cuenta: cuentaAvisos })}
             {/* «Atajos» (CRM#1441, QA ronda 5): el rayo, que flotaba abajo a la derecha y
@@ -2163,7 +2163,7 @@ export default function Sidebar({ onNavigate, collapsed = false, onToggleCollaps
             )}
             </div>
             <div className={cn(FILA_MOVIL, 'text-muted-foreground active:bg-transparent')}>
-              <span className="flex h-6 w-6 flex-shrink-0 items-center justify-center overflow-hidden rounded-full bg-muted text-[10px] font-semibold text-muted-foreground">
+              <span className="flex h-6 w-6 flex-shrink-0 items-center justify-center overflow-hidden rounded-full bg-muted text-[11px] font-semibold text-muted-foreground">
                 {user?.avatar_url ? (
                   <img src={`${(import.meta.env.BASE_URL || '/crm/').replace(/\/$/, '')}/api/users/${user.id}/avatar`} alt="" width={24} height={24} loading="lazy" decoding="async" className="h-full w-full object-cover" />
                 ) : initials}
@@ -2245,7 +2245,7 @@ export default function Sidebar({ onNavigate, collapsed = false, onToggleCollaps
             type="button"
             data-recorrido="menu-buscar"
             onClick={() => window.dispatchEvent(new Event('crm:open-palette'))}
-            className="min-w-0 flex-1 h-8 px-[9px] rounded-md border border-border bg-lienzo text-tenue hover:text-foreground transition-colors group flex items-center gap-2 text-[13px]"
+            className="min-w-0 flex-1 h-8 px-[9px] rounded-md border border-border bg-lienzo text-tenue hover:text-foreground transition-colors group flex items-center gap-2 text-sm"
             aria-label="Abrir buscador (Cmd+K)"
           >
             <MagnifyingGlass size={16} weight="regular" className="flex-shrink-0" />
@@ -2313,7 +2313,7 @@ export default function Sidebar({ onNavigate, collapsed = false, onToggleCollaps
           </div>
           {!collapsed && (
             <div className="flex-1 min-w-0 text-left">
-              <p className="text-[13px] text-foreground truncate">{user?.nombre}</p>
+              <p className="text-sm text-foreground truncate">{user?.nombre}</p>
               <p className="text-xs text-tenue truncate">{rolLabel}</p>
             </div>
           )}
@@ -2449,7 +2449,7 @@ export default function Sidebar({ onNavigate, collapsed = false, onToggleCollaps
                 />
                 {/* La versión, la de Novedades: estaba junto al nombre del proyecto. */}
                 {ETIQUETA_VERSION && (
-                  <p className="px-3 pb-1 pt-1.5 text-[11px] tabular-nums text-tenue" title={`Versión ${VERSION_APP}`}>{MARCA} · {ETIQUETA_VERSION}</p>
+                  <p className="px-3 pb-1 pt-1.5 text-xs tabular-nums text-tenue" title={`Versión ${VERSION_APP}`}>{MARCA} · {ETIQUETA_VERSION}</p>
                 )}
               </div>
             ) : (
@@ -2461,7 +2461,7 @@ export default function Sidebar({ onNavigate, collapsed = false, onToggleCollaps
                 >
                   <CaretLeft size={16} /> Volver
                 </button>
-                <p className="px-4 pb-2 text-[11px] text-muted-foreground leading-relaxed">
+                <p className="px-4 pb-2 text-xs text-muted-foreground leading-relaxed">
                   Elige cuanto tiempo quedaran ocultas. Puedes restaurarlas desde aqui o desde el icono que aparecera en la esquina.
                 </p>
                 <button
@@ -2472,7 +2472,7 @@ export default function Sidebar({ onNavigate, collapsed = false, onToggleCollaps
                   <Clock size={16} weight="regular" className="flex-shrink-0 mt-0.5 text-muted-foreground" />
                   <div>
                     <p className="text-sm font-medium">Solo esta sesión</p>
-                    <p className="text-[11px] text-muted-foreground leading-relaxed">Volverán a aparecer al recargar la página.</p>
+                    <p className="text-xs text-muted-foreground leading-relaxed">Volverán a aparecer al recargar la página.</p>
                   </div>
                 </button>
                 <button
@@ -2483,7 +2483,7 @@ export default function Sidebar({ onNavigate, collapsed = false, onToggleCollaps
                   <EyeSlash size={16} weight="regular" className="flex-shrink-0 mt-0.5 text-muted-foreground" />
                   <div>
                     <p className="text-sm font-medium">Ocultar permanentemente</p>
-                    <p className="text-[11px] text-muted-foreground leading-relaxed">Hasta que las restaures manualmente.</p>
+                    <p className="text-xs text-muted-foreground leading-relaxed">Hasta que las restaures manualmente.</p>
                   </div>
                 </button>
               </div>
@@ -2528,7 +2528,7 @@ function UserMenuItem({ icon: Icon, label, onClick, tone = 'default' }) {
       role="menuitem"
       onClick={onClick}
       className={cn(
-        'w-full flex items-center gap-2.5 px-2.5 mx-1 rounded-md py-1.5 text-[13px] font-medium transition-colors whitespace-nowrap',
+        'w-full flex items-center gap-2.5 px-2.5 mx-1 rounded-md py-1.5 text-sm font-medium transition-colors whitespace-nowrap',
         toneClasses
       )}
       style={{ width: 'calc(100% - 8px)' }}

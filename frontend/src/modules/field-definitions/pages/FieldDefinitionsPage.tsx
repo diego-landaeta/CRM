@@ -192,13 +192,13 @@ export default function FieldDefinitionsPage() {
       />
 
       {!puedeEditar && (
-        <p className="border-b border-border px-4 py-2.5 text-[13px] text-muted-foreground lg:px-6">
+        <p className="border-b border-border px-4 py-2.5 text-sm text-muted-foreground lg:px-6">
           Los crea y los cambia quien administra el CRM. Aquí ves cuáles hay y cómo salen en los formularios.
         </p>
       )}
 
       {loading ? (
-        <p className="px-4 py-4 text-[13px] text-muted-foreground lg:px-6">Cargando campos…</p>
+        <p className="px-4 py-4 text-sm text-muted-foreground lg:px-6">Cargando campos…</p>
       ) : fields.length === 0 ? (
         <EmptyState
           icon={ListChecks}
@@ -230,7 +230,7 @@ export default function FieldDefinitionsPage() {
                   <Badge variant="secondary">{TYPES.find((t) => t.v === f.type)?.label || f.type}</Badge>
                   {f.required && <Badge variant="aviso">Requerido</Badge>}
                 </div>
-                <p className="truncate text-[12.5px] text-muted-foreground">
+                <p className="truncate text-xs text-muted-foreground">
                   <code title="Clave interna">{f.field_key}</code>
                   {f.type === 'select' && (f.options?.choices?.length ?? 0) > 0 && (
                     <> · {f.options?.choices?.length} opciones</>

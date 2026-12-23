@@ -352,7 +352,7 @@ export default function MatriculasPage() {
 
       {/* Como en Prospectos: arriba el buscador, «Limpiar» y «Actualizar»; el
           resto de filtros, en el desplegable «Filtros» con sus píldoras. */}
-      <div data-recorrido="admision-filtros" className="space-y-3 border-b border-border bg-card px-4 py-3 lg:px-6">
+      <div data-recorrido="admision-filtros" className="border-b border-border bg-card px-4 py-2.5 lg:px-6">
         <BarraFiltros
           busqueda={search}
           onBusqueda={setSearch}
@@ -361,8 +361,8 @@ export default function MatriculasPage() {
           onLimpiar={quitarFiltros}
           onActualizar={load}
           actualizando={loading}
+          extra={<MatriculasFiltros filtros={filtros} onCambio={setFiltros} cursos={cursos} campus={campusDelAmbito} />}
         />
-        <MatriculasFiltros filtros={filtros} onCambio={setFiltros} cursos={cursos} campus={campusDelAmbito} />
       </div>
 
       <div data-recorrido="admision-lista" className="border-b border-border bg-card overflow-hidden lg:[&_td:first-child]:pl-6 lg:[&_th:first-child]:pl-6">
@@ -373,7 +373,7 @@ export default function MatriculasPage() {
             <EmptyState icon={GraduationCap} title="Ninguna solicitud con estos filtros" description={undefined}
               action={(
                 <button type="button" onClick={quitarFiltros}
-                  className="h-8 px-3 rounded-md border border-border bg-card text-[13px] font-medium hover:bg-muted focus:outline-none focus:ring-2 focus:ring-primary/40">
+                  className="h-8 px-3 rounded-md border border-border bg-card text-sm font-medium hover:bg-muted focus:outline-none focus:ring-2 focus:ring-primary/40">
                   Quitar filtros
                 </button>
               )} />
@@ -423,7 +423,7 @@ export default function MatriculasPage() {
                       </td>
                       <td className="px-4 py-3 text-xs tabular-nums whitespace-nowrap">{enHoraDeMadrid(m.recibida_at)}</td>
                       <td className="px-4 py-3 text-center">
-                        <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold border ${ESTADO_COLOR[m.estado]}`}>{ESTADO_LABEL[m.estado]}</span>
+                        <span className={`px-2 py-0.5 rounded-full text-[11px] font-bold border ${ESTADO_COLOR[m.estado]}`}>{ESTADO_LABEL[m.estado]}</span>
                       </td>
                       <td className="px-4 py-3"><Documentos documentos={m.documentos} /></td>
                       <td className="px-4 py-3 text-xs"><Venta conversionId={m.conversion_id} /></td>
@@ -449,16 +449,16 @@ export default function MatriculasPage() {
                 <div key={m.id} className="p-3 flex items-start gap-3 hover:bg-muted/30">
                   <div className="flex-1 min-w-0 space-y-1">
                     <div className="flex items-center gap-2 flex-wrap">
-                      <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold border ${ESTADO_COLOR[m.estado]}`}>{ESTADO_LABEL[m.estado]}</span>
-                      <span className="text-[11px] text-muted-foreground tabular-nums">{enHoraDeMadrid(m.recibida_at)}</span>
+                      <span className={`px-2 py-0.5 rounded-full text-[11px] font-bold border ${ESTADO_COLOR[m.estado]}`}>{ESTADO_LABEL[m.estado]}</span>
+                      <span className="text-xs text-muted-foreground tabular-nums">{enHoraDeMadrid(m.recibida_at)}</span>
                     </div>
                     <p className="text-sm font-semibold truncate">{m.lead_nombre || '—'}</p>
-                    <p className="text-[11px] text-muted-foreground truncate">{m.lead_email}</p>
-                    <p className="text-[11px] text-muted-foreground truncate">
+                    <p className="text-xs text-muted-foreground truncate">{m.lead_email}</p>
+                    <p className="text-xs text-muted-foreground truncate">
                       {m.curso || 'Sin curso'}{m.campus_nombre ? ` · ${m.campus_nombre}` : ''}{m.empresa_nombre ? ` · ${m.empresa_nombre}` : ''}
                     </p>
-                    <p className="text-[11px] text-muted-foreground truncate">{m.gestora_nombre ? `Gestora: ${m.gestora_nombre}` : 'Sin gestora'}</p>
-                    <div className="flex items-center gap-3 text-[11px] pt-0.5">
+                    <p className="text-xs text-muted-foreground truncate">{m.gestora_nombre ? `Gestora: ${m.gestora_nombre}` : 'Sin gestora'}</p>
+                    <div className="flex items-center gap-3 text-xs pt-0.5">
                       <Documentos documentos={m.documentos} />
                       <Venta conversionId={m.conversion_id} />
                     </div>
@@ -480,7 +480,7 @@ export default function MatriculasPage() {
             {data.length < totalDeLaLista && (
               <div className="flex justify-center border-t border-border p-3">
                 <button type="button" onClick={() => load(true)} disabled={cargandoMas}
-                  className="h-8 px-3 rounded-md border border-border bg-card text-[13px] font-medium hover:bg-muted disabled:opacity-60 focus:outline-none focus:ring-2 focus:ring-primary/40">
+                  className="h-8 px-3 rounded-md border border-border bg-card text-sm font-medium hover:bg-muted disabled:opacity-60 focus:outline-none focus:ring-2 focus:ring-primary/40">
                   {cargandoMas ? 'Cargando…' : `Ver más (${data.length} de ${totalDeLaLista})`}
                 </button>
               </div>

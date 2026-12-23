@@ -46,7 +46,7 @@ export default function ArbolesDeLosCampus({ ambito }: { ambito: Record<string, 
           className={`${inputClass} max-sm:h-9 sm:max-w-sm`}
         />
       </div>
-      {!campus && <p className="px-4 py-4 text-[13px] text-muted-foreground lg:px-6">Cargando…</p>}
+      {!campus && <p className="px-4 py-4 text-sm text-muted-foreground lg:px-6">Cargando…</p>}
       {campus && !campus.length && <EmptyState icon={TreeStructure} title="No hay campus en esta vista." />}
       {campus?.map((c) => (
         <Seccion
@@ -56,7 +56,7 @@ export default function ArbolesDeLosCampus({ ambito }: { ambito: Record<string, 
           sinRelleno
           accion={(
             <>
-              <span className="text-[12.5px] text-muted-foreground">{cuenta(c.arbol)} categorías</span>
+              <span className="text-xs text-muted-foreground">{cuenta(c.arbol)} categorías</span>
               {switchProject && (
                 <button
                   type="button"
@@ -73,7 +73,7 @@ export default function ArbolesDeLosCampus({ ambito }: { ambito: Record<string, 
           <div className="px-2 pb-3 lg:px-4">
             {c.arbol.length
               ? <ArbolDeCategorias nodos={c.arbol} selectedId={null} onSelect={() => {}} search={search} />
-              : <p className="px-2 py-1 text-[13px] text-muted-foreground">Sin categorías.</p>}
+              : <p className="px-2 py-1 text-sm text-muted-foreground">Sin categorías.</p>}
           </div>
         </Seccion>
       ))}

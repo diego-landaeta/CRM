@@ -50,7 +50,7 @@ export default function InterruptorMcp({ estado, puedeApagar, onCambio }: {
         <p className="font-semibold text-sm">
           {estado.apagado ? 'El MCP está apagado: Claude no puede consultar el CRM' : 'Interruptor de emergencia · el MCP está encendido'}
         </p>
-        <p className="text-[12.5px] text-muted-foreground">
+        <p className="text-xs text-muted-foreground">
           {estado.porEnv
             ? 'Apagado desde el servidor (MCP_DISABLED en el .env): el botón de aquí no puede encenderlo. Hay que quitarlo del .env y reiniciar.'
             : estado.apagado
@@ -62,7 +62,7 @@ export default function InterruptorMcp({ estado, puedeApagar, onCambio }: {
           sin más y no se sabía por qué; ahora sale bloqueado y lo dice. */}
       {puedeApagar && estado.porEnv && (
         <button type="button" disabled title="Para encenderlo hay que quitar MCP_DISABLED del .env del servidor y reiniciar"
-          className="inline-flex items-center gap-1.5 border border-border bg-muted text-muted-foreground cursor-not-allowed justify-center h-8 px-3 rounded-[7px] text-[13px] font-medium">
+          className="inline-flex items-center gap-1.5 border border-border bg-muted text-muted-foreground cursor-not-allowed justify-center h-8 px-3 rounded-[7px] text-sm font-medium">
           <Power size={14} weight="bold" /> Apagado desde el servidor
         </button>
       )}
@@ -70,7 +70,7 @@ export default function InterruptorMcp({ estado, puedeApagar, onCambio }: {
         <button
           onClick={() => cambiar(!estado.apagado)}
           disabled={cambiando}
-          className={`inline-flex items-center h-8 px-2.5 rounded-[7px] text-[13px] font-medium disabled:opacity-50 ${estado.apagado
+          className={`inline-flex items-center h-8 px-2.5 rounded-[7px] text-sm font-medium disabled:opacity-50 ${estado.apagado
             ? 'text-success hover:bg-muted'
             : 'text-destructive hover:bg-destructive-soft'}`}
         >{estado.apagado ? 'Encender el MCP' : 'Apagar el MCP'}</button>

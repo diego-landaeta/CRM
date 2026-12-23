@@ -255,7 +255,7 @@ export default function ComisionesTutoresPage() {
 
       {/* El campus y el mes, en la pantalla y no en la cabecera (#1390): con
           ellos arriba no cabía el título. Es lo que señala el paso «El mes». */}
-      <div data-recorrido="comtutores-periodo" role="group" aria-label="Periodo" className="flex flex-wrap items-center gap-2 border-b border-border bg-card px-4 py-2.5 lg:px-6">
+      <div data-recorrido="comtutores-periodo" role="group" aria-label="Periodo" className="fila-desliza flex flex-wrap items-center gap-2 border-b border-border bg-card px-4 py-2.5 lg:px-6">
         {/* El campus, dentro de la empresa. Sin esto habia que cambiar el
             selector de arriba para mirar uno solo. */}
         {activeIssuer && !elegido && campus.length > 1 && (
@@ -263,16 +263,16 @@ export default function ComisionesTutoresPage() {
             value={soloCampus ?? ''}
             onChange={(e) => setSoloCampus(e.target.value ? Number(e.target.value) : null)}
             aria-label="Filtrar por campus"
-            className="h-8 px-2 rounded-[7px] border border-border bg-card text-[13px]">
+            className="h-8 px-2 rounded-[7px] border border-border bg-card text-sm">
             <option value="">Todos los campus</option>
             {campus.map((c) => <option key={c.id} value={c.id}>{c.nombre}</option>)}
           </select>
         )}
-        <label className="inline-flex items-center gap-2 text-[13px]">
+        <label className="inline-flex items-center gap-2 text-sm">
           <span className="text-muted-foreground max-sm:sr-only">Mes</span>
           <input type="month" value={periodo} onChange={(e) => setPeriodo(e.target.value)}
             aria-label="Mes"
-            className="h-8 px-2 rounded-[7px] border border-border bg-card text-[13px]" />
+            className="h-8 px-2 rounded-[7px] border border-border bg-card text-sm" />
         </label>
       </div>
 
@@ -283,7 +283,7 @@ export default function ComisionesTutoresPage() {
       </FranjaCifras>
 
       {ajustes && (
-        <p className="border-b border-border bg-card px-4 py-2.5 text-[13px] text-muted-foreground lg:px-6">
+        <p className="border-b border-border bg-card px-4 py-2.5 text-sm text-muted-foreground lg:px-6">
           Un porcentaje de lo cobrado, no de lo vendido, desde el{' '}
           <span className="tabular-nums" title="Y nunca antes de la fecha de inicio de cada tutor">{fechaLegible(String(ajustes.aplica_desde))}</span>.
         </p>
@@ -317,7 +317,7 @@ export default function ComisionesTutoresPage() {
         {!cargando && fallo ? (
           <EmptyState icon={WarningCircle} title="No se han podido cargar las comisiones de los tutores"
             description="No es que no haya: el servidor no ha respondido. Vuelve a intentarlo."
-            action={<button type="button" onClick={() => cargar()} className="inline-flex items-center h-9 px-4 rounded-md border border-border bg-card text-sm font-semibold hover:bg-muted">Reintentar</button>} />
+            action={<button type="button" onClick={() => cargar()} className="inline-flex items-center h-8 px-4 rounded-md border border-border bg-card text-sm font-semibold hover:bg-muted">Reintentar</button>} />
         ) : !cargando && resumen.length === 0 ? (
           <EmptyState icon={Coins} title={`Ninguna comisión en ${mesLegible(periodo)}`}
             description={`${ultimoConComisiones ? `La última es de ${mesLegible(ultimoConComisiones)}. ` : ''}Pulsa «Calcular» para crearlas a partir de los cobros. Si sigue vacío, revisa las formaciones y fechas de inicio de los tutores.`}

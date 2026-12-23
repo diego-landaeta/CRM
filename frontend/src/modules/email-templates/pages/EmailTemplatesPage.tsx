@@ -149,7 +149,7 @@ export default function EmailTemplatesPage() {
                       </span>
                     )}
                   </div>
-                  <p className="text-[12px] text-muted-foreground truncate">{t.subject}</p>
+                  <p className="text-xs text-muted-foreground truncate">{t.subject}</p>
                 </div>
                 {!t.active && <span className="shrink-0 text-[11px] font-medium px-1.5 py-px rounded-full bg-muted text-muted-foreground">Inactiva</span>}
               </div>
@@ -324,7 +324,7 @@ function TemplateEditorDialog({ template, variables, onClose, onSave }: {
         </div>
 
         <div className="flex justify-end gap-2 px-5 py-3 border-t border-border bg-muted/20">
-          <button onClick={onClose} disabled={saving} className="h-9 px-4 rounded-md border border-border bg-card text-sm hover:bg-muted">Cancelar</button>
+          <button onClick={onClose} disabled={saving} className="h-8 px-4 rounded-md border border-border bg-card text-sm hover:bg-muted">Cancelar</button>
           <button onClick={submit} disabled={saving} className={buttonVariants()}>
             <FloppyDisk size={14} weight="bold" /> {saving ? 'Guardando…' : 'Guardar'}
           </button>
@@ -343,7 +343,7 @@ function VariablePicker({ variables, onPick }: { variables: TemplateVariable[]; 
           type="button"
           onClick={() => onPick(v.token)}
           title={v.desc}
-          className="text-[10px] font-mono h-5 px-1.5 rounded bg-muted hover:bg-primary/10 hover:text-primary border border-border transition-colors"
+          className="text-[11px] font-mono h-5 px-1.5 rounded bg-muted hover:bg-primary/10 hover:text-primary border border-border transition-colors"
         >
           {v.token}
         </button>

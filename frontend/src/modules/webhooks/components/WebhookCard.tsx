@@ -55,7 +55,7 @@ export default function WebhookCard({ webhook, onToggleActive, onToggleListen, o
           )}
           {!webhook.active && <span className="inline-flex h-[20px] items-center rounded-[6px] bg-muted px-1.5 text-[11px] font-medium">INACTIVO</span>}
         </div>
-        <p className="mt-0.5 truncate text-[12.5px] text-muted-foreground">
+        <p className="mt-0.5 truncate text-xs text-muted-foreground">
           {/* Los que crearon algo; los rechazados están en el historial de su ficha. */}
           {mappedCount} campos mapeados · {webhook.submissions_count || 0} procesados · <code>{webhook.embed_id}</code>
         </p>
@@ -63,7 +63,7 @@ export default function WebhookCard({ webhook, onToggleActive, onToggleListen, o
 
       {puedeEditar && <button
         onClick={() => onToggleActive(webhook)}
-        className={`inline-flex h-7 items-center gap-1 rounded-[7px] px-2.5 text-[12.5px] font-medium ${
+        className={`inline-flex h-7 items-center gap-1 rounded-[7px] px-2.5 text-xs font-medium ${
           webhook.active
             ? 'bg-success-soft text-success-soft-foreground'
             : 'bg-muted text-muted-foreground'
@@ -76,7 +76,7 @@ export default function WebhookCard({ webhook, onToggleActive, onToggleListen, o
       {puedeEditar && webhook.active && (
         <button
           onClick={() => onToggleListen(webhook)}
-          className={`inline-flex h-7 items-center gap-1 rounded-[7px] px-2.5 text-[12.5px] font-medium ${
+          className={`inline-flex h-7 items-center gap-1 rounded-[7px] px-2.5 text-xs font-medium ${
             webhook.awaiting_sample ? 'bg-warning text-warning-foreground' : 'bg-muted'
           }`}
           title={webhook.awaiting_sample ? 'Apagar escucha' : 'Esperar payload de prueba'}

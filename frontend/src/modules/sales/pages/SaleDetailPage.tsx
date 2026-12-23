@@ -172,7 +172,7 @@ export default function SaleDetailPage() {
         icon={WarningCircle}
         title="No se ha podido cargar la venta"
         description="La venta sigue ahí: el servidor no ha respondido. Vuelve a intentarlo."
-        action={<button type="button" onClick={() => setRecarga((n) => n + 1)} className="inline-flex items-center h-9 px-4 rounded-md border border-border bg-card text-sm font-semibold hover:bg-muted">Reintentar</button>}
+        action={<button type="button" onClick={() => setRecarga((n) => n + 1)} className="inline-flex items-center h-8 px-4 rounded-md border border-border bg-card text-sm font-semibold hover:bg-muted">Reintentar</button>}
       />
     );
   }
@@ -288,7 +288,7 @@ export default function SaleDetailPage() {
       <div className="grid grid-cols-1 border-b border-border bg-card lg:grid-cols-[minmax(0,1fr)_minmax(0,2fr)]">
         {/* Primera columna: los datos y quien la vendio, uno debajo del otro, sin cajas (pasada 3). */}
         <div className={`${BLOQUES_PLANOS} [&>*:empty]:hidden [&>*:last-child]:border-b-0 border-b border-border lg:border-b-0 lg:border-r`}>
-        <div className="space-y-2 text-[13px]">
+        <div className="space-y-2 text-sm">
           <h3 className="mb-2.5 text-sm font-semibold">Datos de la venta</h3>
           {/* Con varias líneas, sus cursos en una lista con su cantidad, en vez
               del «1x A + 2x B» que se guardaba en el nombre (#223). */}
@@ -393,7 +393,7 @@ export default function SaleDetailPage() {
             </p>
           )}
           {cuotas.length === 0 ? (
-            <p className="pb-3 text-[13px] text-muted-foreground">Sin plan de cuotas: esta venta no está fraccionada.</p>
+            <p className="pb-3 text-sm text-muted-foreground">Sin plan de cuotas: esta venta no está fraccionada.</p>
           ) : (
             <ul className="divide-y divide-border/60">
               {cuotas.map((c, i) => {
@@ -404,7 +404,7 @@ export default function SaleDetailPage() {
                 const s = situacion(c);
                 const doc = documentos.get(c.id);
                 return (
-                  <li key={c.id} className="grid grid-cols-[28px_minmax(0,1fr)_auto] items-start gap-x-3 py-3 text-[13.5px] sm:grid-cols-[28px_minmax(0,1fr)_minmax(0,11.5rem)_6rem]">
+                  <li key={c.id} className="grid grid-cols-[28px_minmax(0,1fr)_auto] items-start gap-x-3 py-3 text-sm sm:grid-cols-[28px_minmax(0,1fr)_minmax(0,11.5rem)_6rem]">
                     <Circulo tono={cobrada ? 'bien' : vencida ? 'peligro' : 'neutro'}>
                       {cobrada ? <Check size={15} weight="bold" /> : vencida ? <Warning size={15} /> : <Clock size={15} />}
                     </Circulo>
@@ -427,7 +427,7 @@ export default function SaleDetailPage() {
                           )}
                         </span>
                       </div>
-                      <p className="mt-0.5 text-[12.5px] text-tenue">{cobrada || vencida ? 'Vencía' : 'Vence'} el {fecha(c.fecha_vencimiento)}</p>
+                      <p className="mt-0.5 text-xs text-tenue">{cobrada || vencida ? 'Vencía' : 'Vence'} el {fecha(c.fecha_vencimiento)}</p>
                       {incidencia && c.incidencia_nota && (
                         <p className="mt-1 text-xs text-muted-foreground">{c.incidencia_nota}</p>
                       )}
@@ -464,14 +464,14 @@ export default function SaleDetailPage() {
           ) : (
             <ul className="divide-y divide-border/60">
               {pagos.map((pg) => (
-                <li key={pg.id} className="grid grid-cols-[28px_minmax(0,1fr)_auto] items-start gap-x-3 py-3 text-[13.5px] sm:grid-cols-[28px_minmax(0,1fr)_minmax(0,11.5rem)_6rem]">
+                <li key={pg.id} className="grid grid-cols-[28px_minmax(0,1fr)_auto] items-start gap-x-3 py-3 text-sm sm:grid-cols-[28px_minmax(0,1fr)_minmax(0,11.5rem)_6rem]">
                   <Circulo><CreditCard size={15} /></Circulo>
                   <div className="min-w-0">
                     <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
                       <span className="font-medium">{pg.cuota_numero ? `Cuota ${pg.cuota_numero}` : 'Pago'}</span>
-                      <span className="text-[12.5px] text-muted-foreground">{pg.pagado_por_stripe ? 'Stripe' : metodoLegible(pg.metodo)}</span>
+                      <span className="text-xs text-muted-foreground">{pg.pagado_por_stripe ? 'Stripe' : metodoLegible(pg.metodo)}</span>
                     </div>
-                    <p className="mt-0.5 break-words text-[12.5px] text-tenue">{fecha(pg.fecha)}{pg.notas ? ` · ${pg.notas}` : ''}</p>
+                    <p className="mt-0.5 break-words text-xs text-tenue">{fecha(pg.fecha)}{pg.notas ? ` · ${pg.notas}` : ''}</p>
                   </div>
                   <div className="min-w-0 text-xs max-sm:col-start-2 max-sm:row-start-2 max-sm:mt-1 sm:pt-0.5">
                     {pg.factura_codigo

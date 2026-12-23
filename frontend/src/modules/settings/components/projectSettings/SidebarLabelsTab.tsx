@@ -171,7 +171,7 @@ export default function SidebarLabelsTab({ project, onSaved }: Props) {
               type="button"
               onClick={handleResetAll}
               disabled={saving}
-              className="h-9 px-3 rounded-md border border-border bg-card text-xs font-medium hover:bg-muted disabled:opacity-50"
+              className="h-8 px-3 rounded-md border border-border bg-card text-xs font-medium hover:bg-muted disabled:opacity-50"
             >
               Limpiar todo
             </button>
@@ -180,7 +180,7 @@ export default function SidebarLabelsTab({ project, onSaved }: Props) {
             type="button"
             onClick={handleSave}
             disabled={saving || !hasChanges}
-            className="h-9 px-4 rounded-md bg-primary text-primary-foreground text-sm font-semibold hover:bg-primary/90 disabled:opacity-50"
+            className="h-8 px-4 rounded-md bg-primary text-primary-foreground text-sm font-semibold hover:bg-primary/90 disabled:opacity-50"
           >
             {saving ? 'Guardando…' : 'Guardar'}
           </button>

@@ -113,7 +113,7 @@ export default function TicketDetail({ id, enPanel = false }: {
             <div className="w-44"><EstadoTicket ticket={ticket} onCambiado={(t) => (t ? setTicket(t) : cargar())} /></div>
           </div>
         )}
-        <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-[13px]">
+        <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-sm">
           <dt className="text-muted-foreground">Lo reporta</dt>
           <dd>{ticket.autor || '—'}{ticket.apuntadoPor && <span className="text-muted-foreground"> · lo apuntó {ticket.apuntadoPor}</span>}</dd>
           <dt className="text-muted-foreground">Campus</dt>

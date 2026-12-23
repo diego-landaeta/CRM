@@ -119,7 +119,7 @@ function ProximoVencimiento({ fecha }: { fecha?: string | null }) {
   const dias = diasHasta(fecha);
   if (dias !== null && dias < 0) {
     return (
-      <span className="inline-flex whitespace-nowrap rounded-full bg-destructive-soft px-2 py-0.5 text-[12px] text-destructive" title="Esta cuota ya ha vencido y no consta cobrada">
+      <span className="inline-flex whitespace-nowrap rounded-full bg-destructive-soft px-2 py-0.5 text-xs text-destructive" title="Esta cuota ya ha vencido y no consta cobrada">
         vencida · {texto}
       </span>
     );
@@ -187,7 +187,7 @@ function QuickActions({ client: c, onUpsell, onDelete }: QuickActionsProps) {
  * «Suspendido en Moodle» lo decía en masculino a todas). El motivo, en su ficha. */
 function SuspendidoEnMoodle() {
   return (
-    <span className="mt-0.5 inline-flex items-center gap-1 whitespace-nowrap rounded-full bg-destructive-soft px-1.5 py-0.5 text-[10px] font-semibold text-destructive-soft-foreground">
+    <span className="mt-0.5 inline-flex items-center gap-1 whitespace-nowrap rounded-full bg-destructive-soft px-1.5 py-0.5 text-[11px] font-semibold text-destructive-soft-foreground">
       <Prohibit size={10} weight="bold" aria-hidden /> Suspensión en Moodle
     </span>
   );
@@ -529,9 +529,8 @@ export default function ClientsPage() {
           esté puesto lo cantan el número del botón y las píldoras de al lado. */}
       {/* El buscador, los filtros y el CSV: un solo paso del recorrido (#941). */}
       {/* Pasada 1: buscador, filtros y CSV en una sola fila; si no cabe, baja. */}
-      <div data-recorrido="clientes-filtros" className="flex flex-wrap items-start gap-2 border-b border-border bg-card px-4 py-3 lg:px-6">
+      <div data-recorrido="clientes-filtros" className="border-b border-border bg-card px-4 py-2.5 lg:px-6">
       <BarraFiltros
-        className="min-w-64 flex-1"
         busqueda={search}
         onBusqueda={setSearch}
         placeholder="Buscar por nombre, email, teléfono o ID de ficha"
@@ -540,36 +539,37 @@ export default function ClientsPage() {
         onLimpiar={clearAllFilters}
         onActualizar={() => setReloadKey((k) => k + 1)}
         actualizando={loading}
-      />
-
-      <div className="flex flex-wrap items-center gap-2">
-        <ClientsFiltersBar
-          user={user}
-          search={search} setSearch={setSearch}
-          filterResp={filterResp} setFilterResp={setFilterResp}
-          filterProducto={filterProducto} setFilterProducto={setFilterProducto}
-          filterEstadoPago={filterEstadoPago} setFilterEstadoPago={setFilterEstadoPago}
-          filterCuotas={filterCuotas} setFilterCuotas={setFilterCuotas}
-          dateFrom={dateFrom} setDateFrom={setDateFrom}
-          dateTo={dateTo} setDateTo={setDateTo}
-          sortBy={sortBy} setSortBy={setSortBy}
-          gestores={gestores}
-          productos={productos}
-          totalBackend={totalBackend}
-          filteredCount={filtered.length}
-          filterMoodle={filterMoodle}
-          setFilterMoodle={conSuspensiones ? setFilterMoodle : undefined}
-        />
-        {filtered.length > 0 && can('clients.export') && (
-          <button
-            onClick={() => exportCSV(filtered, `clientes-${activeProject?.nombre || 'crm'}-${hoyEnMadrid()}.csv`, etiqueta.plural)}
-            title="Exportar CSV"
-            className="h-8 px-3 rounded-md border border-border bg-card hover:bg-muted text-muted-foreground hover:text-foreground flex items-center gap-1.5 text-xs font-medium"
-          >
-            <DownloadSimple size={14} weight="bold" /> <span className="hidden sm:inline">CSV</span>
-          </button>
+        extra={(
+          <>
+            <ClientsFiltersBar
+              user={user}
+              search={search} setSearch={setSearch}
+              filterResp={filterResp} setFilterResp={setFilterResp}
+              filterProducto={filterProducto} setFilterProducto={setFilterProducto}
+              filterEstadoPago={filterEstadoPago} setFilterEstadoPago={setFilterEstadoPago}
+              filterCuotas={filterCuotas} setFilterCuotas={setFilterCuotas}
+              dateFrom={dateFrom} setDateFrom={setDateFrom}
+              dateTo={dateTo} setDateTo={setDateTo}
+              sortBy={sortBy} setSortBy={setSortBy}
+              gestores={gestores}
+              productos={productos}
+              totalBackend={totalBackend}
+              filteredCount={filtered.length}
+              filterMoodle={filterMoodle}
+              setFilterMoodle={conSuspensiones ? setFilterMoodle : undefined}
+            />
+            {filtered.length > 0 && can('clients.export') && (
+              <button
+                onClick={() => exportCSV(filtered, `clientes-${activeProject?.nombre || 'crm'}-${hoyEnMadrid()}.csv`, etiqueta.plural)}
+                title="Exportar CSV"
+                className="h-8 px-3 rounded-md border border-border bg-card hover:bg-muted text-muted-foreground hover:text-foreground flex items-center gap-1.5 text-xs font-medium"
+              >
+                <DownloadSimple size={14} weight="bold" /> <span className="hidden sm:inline">CSV</span>
+              </button>
+            )}
+          </>
         )}
-      </div>
+      />
       </div>
 
       {/* La lista sin caja, de borde a borde; la primera columna, a 24 del borde como en Prospectos. */}
@@ -597,19 +597,19 @@ export default function ClientsPage() {
                   color salvo «vencida». El correo y el teléfono, al pasar el ratón por el nombre
                   (y en la ficha, el CSV y la búsqueda); las acciones aparecen en la fila al
                   pasar el ratón o al llegar con el teclado, en el sitio de «Último contacto». */}
-              <table className="w-full text-[14px]">
+              <table className="w-full text-sm">
                 <thead>
                   <tr className="border-b">
-                    <th className="text-left px-4 h-10 text-[13px] font-normal text-muted-foreground pl-6">Cliente</th>
-                    <th className="text-left px-4 h-10 text-[13px] font-normal text-muted-foreground">{etiqueta.plural}</th>
-                    <th className="text-left px-4 h-10 text-[13px] font-normal text-muted-foreground">Gestora</th>
+                    <th className="text-left px-4 h-10 text-sm font-normal text-muted-foreground pl-6">Cliente</th>
+                    <th className="text-left px-4 h-10 text-sm font-normal text-muted-foreground">{etiqueta.plural}</th>
+                    <th className="text-left px-4 h-10 text-sm font-normal text-muted-foreground">Gestora</th>
                     {/* Con varios campus a la vez, de cuál es cada cliente (QA de la #1406, como Prospectos). */}
-                    {isAllProjects && <th className="text-left px-4 h-10 text-[13px] font-normal text-muted-foreground">Campus</th>}
-                    <th className="hidden 2xl:table-cell text-left px-4 h-10 text-[13px] font-normal text-muted-foreground">Cuotas</th>
-                    <th className="text-right px-4 h-10 text-[13px] font-normal text-muted-foreground">Facturado</th>
-                    <th className="text-right px-4 h-10 text-[13px] font-normal text-muted-foreground">Pendiente</th>
-                    <th className="text-left px-4 h-10 text-[13px] font-normal text-muted-foreground">Próxima cuota</th>
-                    <th className="text-right px-4 h-10 text-[13px] font-normal text-muted-foreground pr-6">Último&nbsp;contacto</th>
+                    {isAllProjects && <th className="text-left px-4 h-10 text-sm font-normal text-muted-foreground">Campus</th>}
+                    <th className="hidden 2xl:table-cell text-left px-4 h-10 text-sm font-normal text-muted-foreground">Cuotas</th>
+                    <th className="text-right px-4 h-10 text-sm font-normal text-muted-foreground">Facturado</th>
+                    <th className="text-right px-4 h-10 text-sm font-normal text-muted-foreground">Pendiente</th>
+                    <th className="text-left px-4 h-10 text-sm font-normal text-muted-foreground">Próxima cuota</th>
+                    <th className="text-right px-4 h-10 text-sm font-normal text-muted-foreground pr-6">Último&nbsp;contacto</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -621,7 +621,7 @@ export default function ClientsPage() {
                     <tr key={c.id} className="group border-b last:border-0 hover:bg-muted/40 focus-within:bg-muted/40 cursor-pointer" onClick={() => abrirFicha(c.id)}>
                       <td className="pl-6 pr-4 h-10">
                         <div className="flex items-center gap-2.5 min-w-[11rem]" title={contacto || undefined}>
-                          <span aria-hidden className="grid size-6 shrink-0 place-items-center rounded-full bg-muted text-[10px] font-medium text-muted-foreground">
+                          <span aria-hidden className="grid size-6 shrink-0 place-items-center rounded-full bg-muted text-[11px] font-medium text-muted-foreground">
                             {iniciales(c.nombre)}
                           </span>
                           <span className="font-medium truncate max-w-[12rem] 2xl:max-w-[16rem]">{c.nombre}</span>

@@ -18,6 +18,7 @@ import {
 } from 'recharts';
 
 import { formatCurrencyShort } from '@/shared/lib/format';
+import EntreFechas from '@/shared/components/ui/EntreFechas';
 export const STATUS_STYLES_META: Record<MetaStatus, string> = {
   ACTIVE: 'bg-success-soft text-success-soft-foreground',
   PAUSED: 'bg-warning-soft text-warning-soft-foreground',
@@ -51,10 +52,10 @@ type CampaignsHook = ReturnType<typeof useCampaigns>;
 // ---------- Period Selector compartido ----------
 // Rediseño #1441: una barra de borde a borde con los periodos como Chip.
 export function PeriodSelector({ all }: { all: CampaignsHook }) {
-  const campo = 'h-8 rounded-[7px] border border-border bg-card px-2.5 text-[13px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/40';
+  const campo = 'h-8 rounded-[7px] border border-border bg-card px-2.5 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/40';
   return (
-    <div className="flex flex-wrap items-center gap-2 border-b border-border px-4 py-2.5 lg:px-6">
-      <span className="flex-shrink-0 text-[13px] text-muted-foreground">Periodo</span>
+    <div className="fila-desliza flex flex-wrap items-center gap-2 border-b border-border px-4 py-2.5 lg:px-6">
+      <span className="flex-shrink-0 text-sm text-muted-foreground">Periodo</span>
       {Object.entries(PRESET_PERIODS).map(([k, v]) => (
         <Chip
           key={k}
@@ -65,13 +66,9 @@ export function PeriodSelector({ all }: { all: CampaignsHook }) {
         </Chip>
       ))}
       <div className="flex flex-shrink-0 items-center gap-1.5 sm:ml-auto">
-        <input type="date" value={all.range.fechaDesde}
-          onChange={(e) => all.setCustomRange({ ...all.range, fechaDesde: e.target.value })}
-          className={campo} />
-        <span className="text-[13px] text-tenue">→</span>
-        <input type="date" value={all.range.fechaHasta}
-          onChange={(e) => all.setCustomRange({ ...all.range, fechaHasta: e.target.value })}
-          className={campo} />
+        <EntreFechas desde={all.range.fechaDesde} hasta={all.range.fechaHasta}
+          onDesde={(d) => all.setCustomRange({ ...all.range, fechaDesde: d })}
+          onHasta={(d) => all.setCustomRange({ ...all.range, fechaHasta: d })} />
       </div>
     </div>
   );
@@ -174,19 +171,19 @@ function PlatformRow({ icon: Icon, tono, label, data }: { icon: Icon; tono: stri
         <span className="text-sm font-semibold">{label}</span>
       </div>
       <div>
-        <div className="text-[12.5px] text-muted-foreground">Inversion</div>
+        <div className="text-xs text-muted-foreground">Inversion</div>
         <div className="text-sm font-semibold tabular-nums">{fmtMoney(data.spend)}</div>
       </div>
       <div>
-        <div className="text-[12.5px] text-muted-foreground">Clicks</div>
+        <div className="text-xs text-muted-foreground">Clicks</div>
         <div className="text-sm tabular-nums">{fmtNum(data.clicks)}</div>
       </div>
       <div>
-        <div className="text-[12.5px] text-muted-foreground">Prospectos CRM</div>
+        <div className="text-xs text-muted-foreground">Prospectos CRM</div>
         <div className="text-sm tabular-nums">{fmtNum(data.crmLeads)}</div>
       </div>
       <div>
-        <div className="text-[12.5px] text-muted-foreground">CPA real</div>
+        <div className="text-xs text-muted-foreground">CPA real</div>
         <div className={`text-sm font-semibold tabular-nums ${data.cpaReal > CPA_ALERT_THRESHOLD ? 'text-destructive' : ''}`}>{fmtCpa(data.cpaReal)}</div>
       </div>
     </div>
@@ -205,7 +202,7 @@ interface CampaignTableProps {
 
 export function CampaignTable({ campaigns, statusStyles, statusLabel, getSubLabel }: CampaignTableProps) {
   // Rediseño #1441: tabla de borde a borde en el PC y filas de borde a borde en el móvil.
-  const pastilla = 'inline-flex h-[22px] items-center rounded-[6px] px-2 text-[12px] font-medium';
+  const pastilla = 'inline-flex h-[22px] items-center rounded-[6px] px-2 text-xs font-medium';
   return (
     <>
       <div className="hidden md:block">
@@ -229,7 +226,7 @@ export function CampaignTable({ campaigns, statusStyles, statusLabel, getSubLabe
                 <Fila key={c.campaignId} className={cpaAlert ? 'bg-destructive-soft/40' : undefined}>
                   <Td className="h-auto py-2">
                     <div className="max-w-[280px] truncate font-medium">{c.campaignName}</div>
-                    <div className="text-[12px] text-muted-foreground">{getSubLabel(c)}</div>
+                    <div className="text-xs text-muted-foreground">{getSubLabel(c)}</div>
                   </Td>
                   <Td>
                     <span className={`${pastilla} ${statusStyles[c.status] || ''}`}>
@@ -260,7 +257,7 @@ export function CampaignTable({ campaigns, statusStyles, statusLabel, getSubLabe
               <div className="flex items-start justify-between gap-3">
                 <div className="min-w-0">
                   <div className="truncate text-sm font-medium">{c.campaignName}</div>
-                  <div className="text-[12px] text-muted-foreground">{getSubLabel(c)}</div>
+                  <div className="text-xs text-muted-foreground">{getSubLabel(c)}</div>
                 </div>
                 <span className={`${pastilla} flex-shrink-0 ${statusStyles[c.status]}`}>
                   {statusLabel[c.status] || c.status}
@@ -268,22 +265,22 @@ export function CampaignTable({ campaigns, statusStyles, statusLabel, getSubLabe
               </div>
               <div className="grid grid-cols-3 gap-2 text-sm">
                 <div>
-                  <div className="text-[12px] text-muted-foreground">Gasto</div>
+                  <div className="text-xs text-muted-foreground">Gasto</div>
                   <div className="tabular-nums">{fmtMoney(c.metrics.spend)}</div>
                 </div>
                 <div>
-                  <div className="text-[12px] text-muted-foreground">Prospectos CRM</div>
+                  <div className="text-xs text-muted-foreground">Prospectos CRM</div>
                   <div className="tabular-nums">{c.crmLeadCount}</div>
                 </div>
                 <div>
-                  <div className="text-[12px] text-muted-foreground">CPA real</div>
+                  <div className="text-xs text-muted-foreground">CPA real</div>
                   <div className={`tabular-nums font-semibold ${cpaAlert ? 'text-destructive' : ''}`}>
                     {cpaAlert && <WarningCircle size={11} weight="fill" className="inline mr-0.5" />}
                     {fmtCpa(c.costPerCrmConversion)}
                   </div>
                 </div>
               </div>
-              <div className="flex items-center gap-3 text-[12px] text-muted-foreground">
+              <div className="flex items-center gap-3 text-xs text-muted-foreground">
                 <span>{fmtNum(c.metrics.clicks)} clicks</span>
                 <span>·</span>
                 <span>CPC {fmtCpa(c.metrics.cpc)}</span>
@@ -303,7 +300,7 @@ export function ErrorState({ message }: { message: string }) {
     <div className="px-4 py-8 text-center text-sm lg:px-6">
       <WarningCircle size={28} className="text-destructive mx-auto mb-2" weight="regular" />
       <p className="text-destructive font-semibold mb-1">No se pudieron cargar las campanas</p>
-      <p className="text-[12.5px] text-muted-foreground">{message}</p>
+      <p className="text-xs text-muted-foreground">{message}</p>
     </div>
   );
 }
@@ -311,12 +308,12 @@ export function ErrorState({ message }: { message: string }) {
 // ---------- KeywordsTable (Google) ----------
 export function KeywordsTable({ keywords }: { keywords?: GoogleKeyword[] | null }) {
   if (!keywords?.length) return null;
-  const pastilla = 'inline-flex h-[22px] items-center rounded-[6px] px-2 text-[12px] font-medium';
+  const pastilla = 'inline-flex h-[22px] items-center rounded-[6px] px-2 text-xs font-medium';
   const calidad = (q: number) => (q >= 8 ? 'bg-success-soft text-success-soft-foreground'
     : q >= 5 ? 'bg-warning-soft text-warning-soft-foreground' : 'bg-destructive-soft text-destructive-soft-foreground');
   // Rediseño #1441: sección de borde a borde; tabla en el PC y filas en el móvil.
   return (
-    <Seccion titulo="Top keywords" sinRelleno accion={<span className="text-[12.5px] text-muted-foreground">{keywords.length} keywords</span>}>
+    <Seccion titulo="Top keywords" sinRelleno accion={<span className="text-xs text-muted-foreground">{keywords.length} keywords</span>}>
       <div className="hidden md:block">
         <Tabla>
           <thead>
@@ -350,7 +347,7 @@ export function KeywordsTable({ keywords }: { keywords?: GoogleKeyword[] | null 
               <div className="truncate text-sm font-medium">{k.keyword}</div>
               <span className={`${pastilla} flex-shrink-0 ${calidad(k.qualityScore)}`}>QS {k.qualityScore}/10</span>
             </div>
-            <div className="flex items-center gap-3 text-[12px] text-muted-foreground">
+            <div className="flex items-center gap-3 text-xs text-muted-foreground">
               <span>{k.matchType}</span>
               <span>·</span>
               <span>{fmtNum(k.clicks)} clicks</span>

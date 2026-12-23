@@ -68,8 +68,8 @@ export default function ApisTab() {
   return (
     <div className="space-y-5">
       <div>
-        <h2 className="text-[15px] font-semibold leading-tight">APIs globales</h2>
-        <p className="mt-0.5 text-[13px] text-muted-foreground">Credenciales compartidas por todos los proyectos (ej: Claude AI para reportes). Las APIs por proyecto se configuran en Proyectos &gt; Configurar &gt; APIs.</p>
+        <h2 className="text-base font-semibold leading-tight">APIs globales</h2>
+        <p className="mt-0.5 text-sm text-muted-foreground">Credenciales compartidas por todos los proyectos (ej: Claude AI para reportes). Las APIs por proyecto se configuran en Proyectos &gt; Configurar &gt; APIs.</p>
       </div>
 
       {loading ? (
