@@ -13,6 +13,25 @@ export const CRM = { nombre: 'MultiCRM', color: '#1f3a5f' };
 
 const LISTA = [
   {
+    "version": "3.1.16",
+    "fecha": "2026-12-23",
+    "titulo": "Versión 3.1.16",
+    "intro": "WhatsApp aguanta mejor cuando alguien vincula un número con mucho historial.",
+    "grupos": [
+      {
+        "titulo": "WhatsApp",
+        "items": [
+          {
+            "titulo": "Vincular un número ya no frena el WhatsApp del resto",
+            "texto": "Al vincular un número, el CRM pedía la foto del contacto por cada mensaje antiguo y el WhatsApp de todos podía quedarse unos minutos sin responder. Ahora la foto se pide una sola vez, con el primer mensaje nuevo.",
+            "roles": ["superadmin", "admin", "soporte", "gestor", "lider_equipo"],
+            "ruta": "/whatsapp/chat"
+          }
+        ]
+      }
+    ]
+  },
+  {
     "version": "3.1.15",
     "fecha": "2026-12-23",
     "titulo": "Versión 3.1.15",
