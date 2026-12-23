@@ -1,5 +1,4 @@
 import { useEffect, useState } from 'react';
-import { Trophy } from '@phosphor-icons/react';
 import client from '@/shared/api/client';
 import { nombreDelRango } from '@/shared/lib/rangosDeFecha';
 
@@ -109,8 +108,7 @@ export default function TopProductsCard({ projectId, issuerId = null, responsabl
     // `data-recorrido`: el paso «Programas más vendidos» del recorrido de Ventas (#941).
     <div data-recorrido="programas-mas-vendidos" className={`py-4 ${className}`}>
       <div className="flex items-center justify-between mb-3">
-        <h3 className="text-sm font-semibold flex items-center gap-2">
-          <Trophy size={16} className="text-muted-foreground" aria-hidden="true" />
+        <h3 className="text-sm font-semibold">
           {title}
         </h3>
         <span className="text-[11px] text-muted-foreground">{periodo}</span>
@@ -127,12 +125,7 @@ export default function TopProductsCard({ projectId, issuerId = null, responsabl
         <ul className="divide-y divide-border">
           {rows.map((r, i) => (
             <li key={`${r.product_id ?? 'np'}-${i}`} className="py-2 flex items-center gap-3">
-              <span className={`w-6 h-6 rounded-full flex items-center justify-center text-[11px] font-bold flex-shrink-0 ${
-                i === 0 ? 'bg-warning-soft text-warning-soft-foreground'
-                : i === 1 ? 'bg-muted text-muted-foreground'
-                : i === 2 ? 'bg-warning-soft text-warning-soft-foreground'
-                : 'bg-muted text-muted-foreground'
-              }`}>{i + 1}</span>
+              <span className="w-6 h-6 rounded-full flex items-center justify-center text-[11px] font-medium flex-shrink-0 bg-muted text-muted-foreground">{i + 1}</span>
               <div className="min-w-0 flex-1">
                 <p className="text-sm font-medium truncate" title={r.producto}>{r.producto}</p>
                 <p className="text-[11px] text-muted-foreground">

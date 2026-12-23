@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Target, PencilSimple, X, Check } from '@phosphor-icons/react';
+import { PencilSimple, X, Check } from '@phosphor-icons/react';
 import client from '@/shared/api/client';
 import { toast } from '@/shared/hooks/useToast';
 
@@ -105,8 +105,7 @@ export default function MyGoalCard({ projectId, issuerId = null, className = '',
     // `data-recorrido`: el paso «Mi meta del mes» del recorrido de Ventas (#941).
     <div data-recorrido="mi-meta" className={`py-4 ${className}`}>
       <div className="flex items-center justify-between mb-3">
-        <h3 className="text-sm font-semibold flex items-center gap-2">
-          <Target size={16} weight="duotone" className="text-success" />
+        <h3 className="text-sm font-semibold">
           Mi meta del mes
         </h3>
         <span className="text-[11px] text-muted-foreground">{periodo}</span>
