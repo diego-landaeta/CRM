@@ -1,11 +1,14 @@
+import { idDeFicha } from '../../shared/utils/idDeFicha.js';
 import { query, getClient } from '../../shared/config/db.js';
 import { PASO_CERRADO } from '../../shared/utils/pasoCerrado.js';
+import { pasoQueToca, tacharPaso } from '../../shared/utils/tacharPaso.js';
 import { EN_EL_PROCESO } from '../../shared/utils/enElProceso.js';
 import { recolocarPasos } from '../../shared/utils/recolocarPasos.js';
 import { logger } from '../../shared/utils/logger.js';
 import { gestoresDelReparto } from './reparto.js';
 import { comoIds, esRolDeGestora } from '../../shared/utils/roles.js';
 import { paisDeEntrada, sqlPaisDelLead, paisDelFormulario } from './pais.js';
+import { deducirFormacion, notaDeLaFormacion } from './formacion-deducida.js';
 import { telefonoParaGuardar } from '../../shared/utils/normalizePhone.js';
 import { SUSPENDIDO_EN_MOODLE, suspensionesListas } from './suspensiones-moodle.js';
 
@@ -59,7 +62,7 @@ const claveTelefono = (col) => {
  * número de parámetro libre. Devuelve la condición, sus parámetros y el
  * siguiente número libre; sin término, null.
  */
-export function condicionDeBusqueda(search, { col = '', idx }) {
+export function condicionDeBusqueda(search, { col = '', idx, conNif = false }) {
   // El termino se recorta SIEMPRE. Los nombres se pegan desde WhatsApp y vienen
   // con un espacio delante o detras; sin recortarlo el patron queda
   // "% Javier Alfonso%", que no casa con un nombre que empieza en "Javier", y la
@@ -74,6 +77,10 @@ export function condicionDeBusqueda(search, { col = '', idx }) {
     `${col}telefono ILIKE $${idx}`,
     `unaccent(COALESCE(${col}whatsapp_usuario, '')) ILIKE unaccent($${idx})`,
   ];
+  // Y el NIF, SOLO si se pide (`conNif`, 21/12/2026): con él se busca al
+  // cliente de una factura para asociarla a su venta. Por defecto no: el MCP
+  // usa esta misma búsqueda y nunca toca el NIF.
+  if (conNif) conds.push(`${col}identificacion_fiscal ILIKE $${idx}`);
   let siguiente = idx + 1;
   // Diego, 02/11: teléfonos con espacios. Solo si lo escrito es un teléfono
   // (cifras, espacios, +, guiones, paréntesis): «F-2026/123» o «Ana 3» no deben
@@ -84,6 +91,9 @@ export function condicionDeBusqueda(search, { col = '', idx }) {
     params.push(`%${soloDigitos}%`);
     siguiente += 1;
   }
+  // Por el número de la ficha (Diego, 22/12): exacto, «1234» o «#1234».
+  const ficha = idDeFicha(termino);
+  if (ficha) conds.push(`${col}id = ${ficha}`);
   return { sql: `(${conds.join(' OR ')})`, params, siguiente };
 }
 
@@ -530,7 +540,26 @@ export async function deleteProductAlias(aliasId, projectId) {
 // Si forcedResponsableId viene, valida que el user tenga acceso al proyecto
 // y está disponible; si todo OK, salta el round-robin y le asigna directo.
 // Si no viene, ejecuta round-robin tradicional.
-export async function createLeadWithRoundRobin({ projectId, nombre, email, telefono, whatsappUsuario = null, productoInteresId, notas, landingUrl, duplicadoDe, reincidente = false, esPropuesto = false, propuestoDe = null, utms, customFields, forcedResponsableId = null, skipRoundRobin = false, advanceRoundRobinAnyway = false, idempotencyKey = null, preferirGestoraDelDuplicado = false }) {
+export async function createLeadWithRoundRobin({ projectId, nombre, email, telefono, whatsappUsuario = null, productoInteresId, notas, landingUrl, duplicadoDe, reincidente = false, esPropuesto = false, propuestoDe = null, utms, customFields, forcedResponsableId = null, skipRoundRobin = false, advanceRoundRobinAnyway = false, idempotencyKey = null, preferirGestoraDelDuplicado = false, origenMeta = null, formacionDeducida = undefined }) {
+  // LA FORMACIÓN, SI NO VIENE (CRM#1625): se deduce del anuncio de Meta, de la
+  // ficha por la que entró o de su primer WhatsApp (`formacion-deducida.js`).
+  // Aquí, porque por aquí pasan todas las altas. Nunca pisa una que venga. Va
+  // ANTES de abrir la transacción (solo lee, y así no alarga el bloqueo de la
+  // rueda) y con la conexión normal: un fallo aquí no puede tumbar el alta.
+  // `_createLeadCore` la deduce antes (la necesita para saber si es reincidente)
+  // y la pasa ya hecha en `formacionDeducida` (null = se miró y no hay).
+  let deducida = formacionDeducida || null;
+  if (!productoInteresId && formacionDeducida === undefined) {
+    try {
+      deducida = await deducirFormacion(projectId, { origenMeta, landingUrl, utms, customFields, notas, telefono });
+    } catch (err) {
+      logger.warn({ err: err.message, projectId }, 'formación deducida: no se pudo mirar');
+    }
+  }
+  // La que venga manda: la deducida solo cuenta si es la que se va a guardar.
+  if (deducida && productoInteresId && Number(productoInteresId) !== Number(deducida.productId)) deducida = null;
+  if (!productoInteresId && deducida) productoInteresId = deducida.productId;
+
   const client = await getClient();
   try {
     await client.query('BEGIN');
@@ -678,7 +707,15 @@ export async function createLeadWithRoundRobin({ projectId, nombre, email, telef
     }
 
     await client.query('COMMIT');
-    return { ...lead, responsableId, assignmentSource };
+    // Y en su historial, de dónde salió la formación: quien la vea sabe que no la
+    // eligió nadie y puede cambiarla.
+    if (deducida) {
+      await query(
+        `INSERT INTO lead_interactions (lead_id, tipo, nota, created_by, fecha) VALUES ($1, 'nota', $2, NULL, NOW())`,
+        [lead.id, notaDeLaFormacion(deducida.regla, deducida.productId)]
+      ).catch((err) => logger.warn({ err: err.message, leadId: lead.id }, 'formación deducida: sin nota en el historial'));
+    }
+    return { ...lead, responsableId, assignmentSource, formacionDeducida: deducida };
   } catch (err) {
     await client.query('ROLLBACK');
     throw err;
@@ -911,7 +948,7 @@ export const FILTROS_RAPIDOS = {
   get 'sin-actividad'() { return SIN_ACTIVIDAD('l'); },
 };
 
-export async function findAll({ projectId, projectIds, status, seguimiento, pasoProceso, responsableId, unassigned, canal, paisEntrada = null, productId, search, page, limit, includeConverted, dateFrom, dateTo, sort, dir, duplicated, reincidente, conConversion, installmentStatus, estadoPago, qf, suspendidoMoodle }) {
+export async function findAll({ projectId, projectIds, status, seguimiento, pasoProceso, responsableId, unassigned, canal, paisEntrada = null, productId, search, page, limit, includeConverted, dateFrom, dateTo, sort, dir, duplicated, reincidente, conConversion, installmentStatus, estadoPago, qf, suspendidoMoodle, porNif = false }) {
   const conditions = [];
   const params = [];
   let paramIdx = 1;
@@ -1063,7 +1100,7 @@ export async function findAll({ projectId, projectIds, status, seguimiento, paso
     paramIdx++;
     params.push(productId);
   }
-  const busqueda = condicionDeBusqueda(search, { col: 'l.', idx: paramIdx });
+  const busqueda = condicionDeBusqueda(search, { col: 'l.', idx: paramIdx, conNif: porNif === true });
   if (busqueda) {
     conditions.push(busqueda.sql);
     params.push(...busqueda.params);
@@ -1208,7 +1245,7 @@ export async function findAll({ projectId, projectIds, status, seguimiento, paso
      LEFT JOIN products prod ON prod.id = l.producto_interes_id
      ${clientStatsJoin}
      ${where}
-     ORDER BY ${buildOrderBy(sort, dir)}
+     ORDER BY ${idDeFicha(search) ? `(l.id = ${idDeFicha(search)}) DESC, ` : ''}${buildOrderBy(sort, dir)}
      LIMIT $${paramIdx++} OFFSET $${paramIdx++}`,
     [...params, limit, offset]
   );
@@ -1420,13 +1457,21 @@ export async function updateStatus(leadId, statusNuevo, statusAnterior, changedB
   }
 }
 
-export async function createInteraction(leadId, tipo, nota, createdBy, fecha) {
+/**
+ * @param {{ tachar?: boolean }} [opciones] `tachar: false` si quien llama ya marca
+ *   él el paso (el botón de la cola).
+ */
+export async function createInteraction(leadId, tipo, nota, createdBy, fecha, { tachar = true } = {}) {
+  // Antes de apuntarlo: después, la regla ya contaría este contacto (tacharPaso.js).
+  const paso = tachar && tipo !== 'nota' ? await pasoQueToca(leadId) : null;
   const { rows } = await query(
     `INSERT INTO lead_interactions (lead_id, tipo, nota, created_by, fecha)
      VALUES ($1, $2, $3, $4, COALESCE($5::timestamptz, NOW()))
      RETURNING id, lead_id, tipo, nota, fecha, created_by`,
     [leadId, tipo, nota, createdBy, fecha || null]
   );
+  // El contacto tacha el paso que tocaba, uno por persona y día (Diego, 22/12).
+  if (paso) await tacharPaso(paso, rows[0]?.id);
   // Un contacto puede cerrar el paso que toca: los que quedan se cuentan desde
   // él, no desde la entrada (Diego, 10/10; ver recolocarPasos.js).
   if (tipo !== 'nota') await recolocarSinRomper(leadId);
