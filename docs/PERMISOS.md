@@ -1549,6 +1549,8 @@ alcance —qué campus, qué prospectos— no cambia quién entra y va al final.
 
 | Acción | Método y ruta | Qué la protegía | Quién podía | Permiso |
 |---|---|---|---|---|
+| entrar | `POST /api/whatsapp-app/app/entrar` | (no existía) | (ruta nueva) | `whatsapp.usar` |
+| salir | `POST /api/whatsapp-app/app/salir` | (no existía) | (ruta nueva) | `whatsapp.usar` |
 | yo | `GET /api/whatsapp-app/app/yo` | (no existía) | (ruta nueva) | `whatsapp.usar` |
 | latido | `POST /api/whatsapp-app/app/latido` | (no existía) | (ruta nueva) | `whatsapp.usar` |
 | lote | `POST /api/whatsapp-app/app/lote` | (no existía) | (ruta nueva) | `whatsapp.usar` |
