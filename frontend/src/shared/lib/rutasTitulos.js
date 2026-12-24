@@ -13,7 +13,7 @@ export const ROUTE_TITLES = {
   '/prospectos': 'Prospectos',
   '/whatsapp': 'Chat de WhatsApp',
   '/whatsapp/chat': 'Chat de WhatsApp',
-  '/whatsapp/conexion': 'Conexion de WhatsApp',
+  '/whatsapp/conexion': 'Conexión de WhatsApp',
   // Las tres de abajo son pantallas de WhatsApp que llegaron después del marco.
   // Sin su línea aquí, la cabecera busca hacia arriba y encuentra `/whatsapp`:
   // las tres se anunciarían como «Chat de WhatsApp», que es otra pantalla.
@@ -107,7 +107,7 @@ export const ROUTE_TITLES = {
   '/prueba_ui_finanzas': 'Prueba UI Finanzas',
   '/prueba_ui_productos': 'Prueba UI Productos',
   '/prueba_ui_reportes': 'Prueba UI Reportes',
-  '/prueba_ui_configuracion': 'Prueba UI Configuracion',
+  '/prueba_ui_configuracion': 'Prueba UI Configuración',
   '/testeo2': 'Prospectos',
   '/suite-dash': 'Maqueta SuiteDash',
 };

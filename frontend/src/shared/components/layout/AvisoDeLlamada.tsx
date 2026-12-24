@@ -159,7 +159,7 @@ function Cartel() {
               className="h-8 px-3 rounded-md bg-success hover:bg-success/90
                          text-white text-xs font-semibold"
             >
-              Ver la conversacion
+              Ver la conversación
             </button>
             <span className="text-xs text-success-soft-foreground tabular-nums">
               Sonando {llamada.segundos}s
