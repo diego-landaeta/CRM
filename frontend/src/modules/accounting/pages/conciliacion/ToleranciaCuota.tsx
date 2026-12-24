@@ -83,15 +83,15 @@ export default function ToleranciaCuota() {
   return (
     // Rediseño #1441: campo y botón de 32 px, como los de la barra donde vive.
     <form onSubmit={guardar} className="inline-flex items-center gap-1.5 text-sm" data-recorrido="tolerancia-cuota">
-      <label htmlFor={`${id}-t`} className="text-muted-foreground" title={ayuda}>Tolerancia de la cuota</label>
+      <label htmlFor={`${id}-t`} className="text-muted-foreground" title={ayuda}>Tolerancia<span className="sr-only"> de la cuota</span></label>
       <span className="relative">
         <input id={`${id}-t`} inputMode="decimal" value={texto} onChange={(e) => setTexto(e.target.value)}
           aria-invalid={valor === null || undefined} aria-describedby={`${id}-ayuda`}
-          className="h-8 w-20 rounded-[7px] border border-border bg-card pl-2 pr-6 text-right text-sm tabular-nums outline-none focus:border-primary focus:ring-2 focus:ring-ring/40" />
+          className="h-8 w-20 rounded-md border border-border bg-card pl-2 pr-6 text-right text-sm tabular-nums outline-none focus:border-primary focus:ring-2 focus:ring-ring/40" />
         <span className="absolute right-2 top-1/2 -translate-y-1/2 text-muted-foreground text-xs" aria-hidden="true">€</span>
       </span>
       {cambiado && (
-        <Button type="submit" disabled={guardando}>
+        <Button type="submit" variant="outline" disabled={guardando}>
           {guardando ? 'Guardando…' : 'Guardar'}
         </Button>
       )}
