@@ -260,7 +260,7 @@ export default function StripePaymentsPage() {
             {/* El recorrido de la pantalla (18/11). */}
             <VerRecorrido id="pagos-stripe" listo={!loading} />
             <button onClick={() => syncNow(false)} disabled={syncing || hayClave === false} data-recorrido="stripe-sincronizar" aria-label={syncing ? 'Sincronizando…' : 'Sincronizar'}
-              title={hayClave === false ? 'Falta la clave de Stripe de este proyecto' : 'Trae los ultimos 30 dias'}
+              title={hayClave === false ? 'Falta la clave de Stripe de este proyecto' : 'Trae los últimos 30 días'}
               className="inline-flex h-8 items-center gap-1.5 rounded-md border border-border bg-card px-2 text-sm font-medium hover:bg-muted disabled:opacity-50 max-sm:border-transparent max-sm:bg-transparent max-sm:text-muted-foreground sm:px-3">
               <ArrowsClockwise size={14} className={syncing ? 'animate-spin' : ''} /> <span className="max-sm:hidden">{syncing ? 'Sincronizando…' : 'Sincronizar'}</span>
             </button>

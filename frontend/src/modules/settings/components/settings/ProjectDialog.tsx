@@ -162,7 +162,7 @@ export default function ProjectDialog({ open, onClose, existing, onSaved }: { op
                 />
               </div>
               <div>
-                <label className="text-secundario font-medium text-muted-foreground mb-1 block">Alerta inactividad (dias)</label>
+                <label className="text-secundario font-medium text-muted-foreground mb-1 block">Alerta inactividad (días)</label>
                 <input type="number" min="1" max="365" value={form.dias_alerta_inactividad} onChange={e => setForm({ ...form, dias_alerta_inactividad: Number(e.target.value) })} className={inputClass} />
               </div>
             </div>
@@ -210,7 +210,7 @@ export default function ProjectDialog({ open, onClose, existing, onSaved }: { op
               </div>
               <div>
                 <label className="text-secundario font-bold text-muted-foreground mb-1 block">Singular</label>
-                <input value={form.producto_label} onChange={e => setForm({ ...form, producto_label: e.target.value })} className={inputClass} placeholder="Formacion" />
+                <input value={form.producto_label} onChange={e => setForm({ ...form, producto_label: e.target.value })} className={inputClass} placeholder="Formación" />
               </div>
               <div>
                 <label className="text-secundario font-bold text-muted-foreground mb-1 block">Plural</label>

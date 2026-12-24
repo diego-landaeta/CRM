@@ -100,7 +100,7 @@ export default function WebhookTab({ project }) {
         </div>
         <div className="p-3 rounded-lg bg-muted/40">
           <p className="font-bold mb-1">4. Notificación</p>
-          <p className="text-muted-foreground">Email automatico via Brevo al gestor asignado (no bloquea la respuesta)</p>
+          <p className="text-muted-foreground">Email automático via Brevo al gestor asignado (no bloquea la respuesta)</p>
         </div>
       </div>
       {confirmDialog}

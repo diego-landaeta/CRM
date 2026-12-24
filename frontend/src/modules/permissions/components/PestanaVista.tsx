@@ -76,11 +76,11 @@ export default function PestanaVista({ roleKey, esFijo, customId, defaults }: Pr
       const guardada = await api.setRoleView(customId, vista);
       setOriginal(guardada);
       setVista(guardada);
-      toast({ title: 'Vista guardada', description: 'Sus usuarios la veran la proxima vez que entren.' });
+      toast({ title: 'Vista guardada', description: 'Sus usuarios la verán la próxima vez que entren.' });
     } catch (e: any) {
       toast({
         title: 'No se pudo guardar',
-        description: e?.response?.data?.error || 'Intentalo de nuevo.',
+        description: e?.response?.data?.error || 'Inténtalo de nuevo.',
         variant: 'destructive',
       });
     } finally {
@@ -101,7 +101,7 @@ export default function PestanaVista({ roleKey, esFijo, customId, defaults }: Pr
         <div className="flex items-start gap-2.5 p-3 rounded-lg bg-muted/50 border border-border text-xs text-muted-foreground">
           <Lock size={14} className="flex-shrink-0 mt-0.5" />
           <p>
-            Los cuatro roles del sistema traen su vista de fabrica y no se editan desde aqui.
+            Los cuatro roles del sistema traen su vista de fábrica y no se editan desde aquí.
             Para una a medida, crea un rol propio.
           </p>
         </div>

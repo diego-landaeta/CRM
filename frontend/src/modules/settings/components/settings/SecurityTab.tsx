@@ -2,7 +2,7 @@ const ITEMS = [
   { label: 'Encriptacion de credenciales API', value: 'AES-256-GCM' },
   { label: 'Hash de contraseñas', value: 'bcrypt (cost factor 12)' },
   { label: 'JWT Access Token TTL', value: '15 minutos' },
-  { label: 'Refresh Token TTL', value: '30 dias (httpOnly cookie)' },
+  { label: 'Refresh Token TTL', value: '30 días (httpOnly cookie)' },
   { label: 'CORS', value: 'Por dominio de proyecto' },
   { label: 'PostgreSQL', value: 'Solo acceso local (no expuesto)' },
   { label: 'Certificado SSL', value: "Let's Encrypt (auto-renewal)" },

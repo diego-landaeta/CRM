@@ -145,7 +145,7 @@ function QuickActions({ client: c, onUpsell, onDelete }: QuickActionsProps) {
     if (!destino) {
       toast({
         title: 'No se ha podido abrir el chat',
-        description: 'Comprueba en WhatsApp / Conexion que tu numero sigue enlazado.',
+        description: 'Comprueba en WhatsApp / Conexión que tu número sigue enlazado.',
         variant: 'destructive',
       });
       return;

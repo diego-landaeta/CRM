@@ -169,7 +169,7 @@ function CredentialDialog({ open, onClose, service, projectId, existing, onSaved
       let parsedMeta = null;
       if (metadata.trim()) {
         try { parsedMeta = JSON.parse(metadata); }
-        catch { toast({ title: 'Metadata JSON invalido', variant: 'destructive' }); setSaving(false); return; }
+        catch { toast({ title: 'Metadata JSON no válido', variant: 'destructive' }); setSaving(false); return; }
       }
       await client.post('/credentials', {
         project_id: projectId,
