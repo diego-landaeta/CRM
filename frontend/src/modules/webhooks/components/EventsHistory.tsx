@@ -78,7 +78,7 @@ export default function EventsHistory({ webhookId }: { webhookId: number }) {
                       {new Date(e.created_at).toLocaleString('es-ES', { dateStyle: 'short', timeStyle: 'short' })}
                     </td>
                     <td className="px-3 py-2">
-                      <span className="font-mono text-[11px] uppercase">{e.source}</span>
+                      <span className="font-mono text-[11px]">{e.source}</span>
                     </td>
                     <td className="px-3 py-2">
                       <span className={`px-2 py-0.5 rounded-full text-[11px] font-medium ${STATUS_STYLES[e.status] || 'bg-muted text-muted-foreground'}`}>
