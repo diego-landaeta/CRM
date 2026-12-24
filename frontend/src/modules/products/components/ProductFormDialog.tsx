@@ -15,6 +15,7 @@ import CascadaDeCategorias from '@/modules/product-categories/components/Cascada
 import Field from '@/shared/components/ui/Field';
 import FilaCampos from '@/shared/components/ui/FilaCampos';
 import { inputClass } from '@/shared/lib/ui';
+import { decodificarEntidades } from '@/shared/lib/entidadesHtml';
 
 // Los campos que pueden fallar al validar, con el nombre que se ve en
 // pantalla: el aviso dice EN QUÉ campo está el problema (#106).
@@ -128,7 +129,8 @@ export default function ProductFormDialog({ open, onClose, product, onSubmit }) 
         modulos_texto: product.modulos_texto || '',
         metodologia_texto: product.metodologia_texto || '',
         faqs_texto: product.faqs_texto || '',
-        profesores_texto: product.profesores_texto || '',
+        // Con la letra, no con la entidad (#234): se edita y se guarda limpio.
+        profesores_texto: decodificarEntidades(product.profesores_texto || ''),
       } : {
         nombre: '', descripcion: '', precio: '', moneda: 'EUR', stripe_link: '', sku: '', duracion: '', url_info: '',
         horas: '', num_modulos: '', modalidad: '', fecha_inicio_texto: '',

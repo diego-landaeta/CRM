@@ -4,6 +4,7 @@ import DOMPurify from 'dompurify';
 import { useProject } from '@/shared/hooks/useProject';
 import { getProduct } from '../api/products.api';
 import { precioDe } from '../lib/precio';
+import { textoDeSeccion } from '@/shared/lib/entidadesHtml';
 import DossierPanel from '../components/DossierPanel';
 import { Button } from '@/shared/components/ui/button';
 import {
@@ -146,7 +147,7 @@ function ConvocatoriaCard({ product }: { product: Product }) {
 function SectionBlock({ label, content }: { label: string; content: string }) {
   const [expanded, setExpanded] = useState(content.length < 800);
   if (!content) return null;
-  const text = String(content);
+  const text = textoDeSeccion(String(content));
   const isLong = text.length > 600;
   const shown = expanded || !isLong ? text : text.slice(0, 600);
   return (
