@@ -2466,7 +2466,7 @@ export default function Sidebar({ onNavigate, collapsed = false, onToggleCollaps
                   <CaretLeft size={16} /> Volver
                 </button>
                 <p className="px-4 pb-2 text-xs text-muted-foreground leading-relaxed">
-                  Elige cuanto tiempo quedaran ocultas. Puedes restaurarlas desde aqui o desde el icono que aparecera en la esquina.
+                  Elige cuánto tiempo quedarán ocultas. Puedes recuperarlas desde aquí o desde el icono que aparecerá en la esquina.
                 </p>
                 <button
                   type="button"
