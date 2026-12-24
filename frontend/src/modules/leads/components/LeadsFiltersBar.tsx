@@ -214,10 +214,10 @@ export default function LeadsFiltersBar(props: Props) {
   const mios = String(user?.id ?? '');
   const soloMios = !veGestoras || (!!mios && filterResponsable === mios);
   const SOLO_PC = 'max-sm:hidden';
-  // Con dos filtros puestos no caben todos en un portátil: los que no se usan se recogen en
+  // Con un filtro puesto ya no cabe Seguimiento, y con dos no caben todos en un portátil: los que no se usan se recogen en
   // «Más filtros», que ya los tiene, y la fila sigue siendo una (QA ronda 5 de CRM#1441).
   const puestos = [veGestoras && filterResponsable, filterEstado, filterProducto, filterOrigen, filterSeguimiento].filter(Boolean).length;
-  const recogido = (puesto: boolean) => (puestos >= 2 && !puesto ? 'sm:max-2xl:hidden' : '');
+  const recogido = (puesto: boolean, desde = 2) => (puestos >= desde && !puesto ? 'sm:max-2xl:hidden' : '');
 
   return (
     // El orden y el buscador no bajan nunca de línea: si con varios filtros puestos no cabe
@@ -283,7 +283,7 @@ export default function LeadsFiltersBar(props: Props) {
         {filterOrigen ? `Canal: ${ORIGEN_LABELS[filterOrigen] || filterOrigen}` : 'Canal'}
       </Chip>
       <Chip
-        className={cn(SOLO_PC, recogido(!!filterSeguimiento))}
+        className={cn(SOLO_PC, recogido(!!filterSeguimiento, 1))}
         activo={!!filterSeguimiento}
         onClick={abrir}
         onQuitar={filterSeguimiento ? () => setFilterSeguimiento('') : undefined}
