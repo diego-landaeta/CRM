@@ -1023,9 +1023,9 @@ export default function LeadsPage() {
       <div data-recorrido="prospectos-lista">
         {/* Desktop table */}
         <div className="relative hidden md:block overflow-x-auto">
-          {/* Con la columna Gestor son ocho: por debajo de 1536 px, menos margen entre
-              ellas para que «Siguiente paso» y el «⋮» quepan a 1280 (QA ronda 8). */}
-          <Tabla envolver={false} className={veGestoras ? '[&_:is(th,td):not(:first-child)]:px-2.5 2xl:[&_:is(th,td):not(:first-child)]:px-3.5' : undefined}>
+          {/* Por debajo de 1536 px, menos margen entre columnas para que la fila entera,
+              con «Siguiente paso» y el «⋮», quepa a 1280 (QA ronda 8). */}
+          <Tabla envolver={false} className="[&_:is(th,td):not(:first-child)]:px-2.5 2xl:[&_:is(th,td):not(:first-child)]:px-3.5">
             <thead>
               <tr>
                 <Th className="w-11">
