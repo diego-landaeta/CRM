@@ -254,15 +254,13 @@ describe('/soporte', () => {
 });
 
 describe('el botón del rayo no tapa el de tickets', () => {
-  // Antes el rayo flotaba a la izquierda del de tickets (right-20) y había que
-  // separarlos. Desde la QA ronda 5 de #1441 el rayo va en el pie del menú lateral
-  // (y en el «Más» del móvil): la esquina queda solo para el de tickets.
-  it('el de tickets sigue en su esquina y el rayo ya no flota', () => {
+  it('el rayo empieza donde acaba el de tickets (right-5 + 48 px = 68 px)', () => {
     const leer = (p) => fs.readFileSync(path.resolve(__dirname, '..', p), 'utf8');
-    const rayo = leer('shared/components/layout/BotonAtajos.tsx');
+    const rayo = leer('shared/components/layout/ShortcutsFAB.tsx');
     const tickets = leer('modules/soporte/components/TicketsLauncher.tsx');
     expect(tickets).toMatch(/fixed bottom-5 right-5 z-50 w-12/);
-    expect(rayo).not.toMatch(/\bfixed\b[^"`]*\bright-\d+/);
-    expect(leer('shared/components/layout/AppLayout.jsx')).not.toMatch(/<ShortcutsFAB|<BotonAtajos/);
+    const right = Number(rayo.match(/fixed bottom-4 right-(\d+) z-\[57\]/)?.[1]);
+    // Tailwind: right-N = N × 4 px. El de tickets llega hasta 20 + 48 = 68 px del borde.
+    expect(right * 4).toBeGreaterThan(68);
   });
 });

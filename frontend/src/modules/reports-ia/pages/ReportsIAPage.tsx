@@ -3,8 +3,6 @@ import { Link } from 'react-router-dom';
 import { useProjectContext } from '@/contexts/ProjectContext';
 import PageHeader from '@/shared/components/ui/PageHeader';
 import EmptyState from '@/shared/components/ui/EmptyState';
-import { Pantalla } from '@/shared/components/ui/Seccion';
-import { Button } from '@/shared/components/ui/button';
 import { Sparkle, ChartBar } from '@phosphor-icons/react';
 import ReportsIAView from '../components/ReportsIAView';
 import { ambitoComoObjeto, TODOS_LOS_PROYECTOS } from '@/shared/lib/ambitoInforme';
@@ -32,10 +30,8 @@ export default function ReportsIAPage() {
     [general, activeIssuerId],
   );
 
-  // Rediseño #1441: de borde a borde. El informe va en una banda con su relleno,
-  // como en la pestaña IA de Reportes.
   return (
-    <Pantalla>
+    <div className="space-y-5 pb-8">
       <PageHeader
         title="Análisis IA"
         subtitle={
@@ -53,18 +49,17 @@ export default function ReportsIAPage() {
           title="Elige un campus"
           description="El informe se hace con los datos de un campus. Elígelo en la barra superior."
           action={
-            <Button asChild variant="outline">
-              <Link to="/informes">
-                <ChartBar size={14} weight="bold" aria-hidden="true" /> Ver reportes CRM
-              </Link>
-            </Button>
+            <Link
+              to="/informes"
+              className="inline-flex items-center gap-2 h-9 px-4 rounded-md border border-border bg-card text-sm font-medium hover:bg-muted transition-colors"
+            >
+              <ChartBar size={14} weight="bold" /> Ver reportes CRM
+            </Link>
           }
         />
       ) : (
-        <div className="border-b border-border px-4 py-4 empty:hidden lg:px-6">
-          <ReportsIAView project={general ? null : activeProject} ambito={ambito} />
-        </div>
+        <ReportsIAView project={general ? null : activeProject} ambito={ambito} />
       )}
-    </Pantalla>
+    </div>
   );
 }

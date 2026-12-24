@@ -10,7 +10,6 @@ import {
   CheckCircle, WarningCircle, ArrowClockwise,
   EnvelopeSimple, ChartBar, MagnifyingGlass, CreditCard, ShoppingBag,
 } from '@phosphor-icons/react';
-import { Pantalla } from '@/shared/components/ui/Seccion';
 
 type ServiceKey = 'brevo' | 'meta' | 'google_ads' | 'gsc' | 'stripe' | 'woocommerce';
 type Status = 'ok' | 'missing' | 'loading';
@@ -34,25 +33,25 @@ interface WooCredential {
 const INTEGRATIONS: ReadonlyArray<Integration> = [
   { service: 'brevo', name: 'Brevo', desc: 'Email transaccional y notificaciones', icon: EnvelopeSimple, color: 'text-info' },
   { service: 'meta', name: 'Meta Marketing', desc: 'Meta Ads API — campañas y estadísticas', icon: ChartBar, color: 'text-info' },
-  { service: 'google_ads', name: 'Google Ads', desc: 'Google Ads API — campañas y métricas', icon: ChartBar, color: 'text-warning-soft-foreground' },
+  { service: 'google_ads', name: 'Google Ads', desc: 'Google Ads API — campañas y métricas', icon: ChartBar, color: 'text-amber-500' },
     { service: 'gsc', name: 'Google Search Console', desc: 'Datos de tráfico orgánico y SEO', icon: MagnifyingGlass, color: 'text-success' },
   { service: 'stripe', name: 'Stripe', desc: 'Pagos, suscripciones y métricas SaaS', icon: CreditCard, color: 'text-primary' }, 
-   { service: 'woocommerce', name: 'WooCommerce', desc: 'Sincronización de productos e importación', icon: ShoppingBag, color: 'text-warning-soft-foreground' },
+   { service: 'woocommerce', name: 'WooCommerce', desc: 'Sincronización de productos e importación', icon: ShoppingBag, color: 'text-orange-500' },
 ];
 
 function StatusBadge({ status }: { status: Status }) {
   if (status === 'ok') return (
-       <span className="inline-flex h-[22px] items-center gap-1.5 rounded-[6px] bg-success-soft px-2 text-xs font-medium text-success-soft-foreground">
+       <span className="flex items-center gap-1.5 text-xs font-semibold text-success-soft-foreground bg-success-soft border border-success/30 px-2.5 py-1 rounded-full">
       <CheckCircle size={13} weight="fill" /> Configurado
     </span>
   );
   if (status === 'missing') return (
-    <span className="inline-flex h-[22px] items-center rounded-[6px] px-2 text-xs font-medium flex gap-1.5 text-warning-soft-foreground bg-warning-soft border border-warning/30">
+    <span className="flex items-center gap-1.5 text-xs font-semibold text-warning-soft-foreground bg-warning-soft border border-warning/30 px-2.5 py-1 rounded-full">
       <WarningCircle size={13} weight="fill" /> Sin credenciales
     </span>
   );
   return (
-    <span className="inline-flex h-[22px] items-center rounded-[6px] px-2 text-xs font-medium flex gap-1.5 text-muted-foreground bg-muted border border-border">
+    <span className="flex items-center gap-1.5 text-xs font-semibold text-muted-foreground bg-muted border border-border px-2.5 py-1 rounded-full">
       <WarningCircle size={13} /> Comprobando…
     </span>
   );
@@ -100,7 +99,7 @@ export default function StatusPage() {
   const configured = integraciones.filter(i => getStatus(i.service) === 'ok').length;
 
   return (
-    <Pantalla>
+    <div className="space-y-6 pb-8">
       <PageHeader
         title="Estado del sistema"
         subtitle={activeProject ? (integraciones.length ? `${activeProject.nombre} — ${configured}/${integraciones.length} integraciones configuradas` : activeProject.nombre) : 'Selecciona un proyecto'}
@@ -108,7 +107,7 @@ export default function StatusPage() {
           <button
             onClick={load}
             disabled={loading}
-            className="flex items-center gap-1.5 border border-border bg-card hover:bg-muted transition-colors text-muted-foreground disabled:opacity-50 justify-center h-8 px-3 rounded-[7px] text-sm font-medium"
+            className="flex items-center gap-1.5 h-9 px-3 rounded-lg border border-border bg-card hover:bg-muted text-sm font-medium transition-colors text-muted-foreground disabled:opacity-50"
           >
             <ArrowClockwise size={14} weight="bold" className={loading ? 'animate-spin' : ''} />
             Actualizar
@@ -122,14 +121,14 @@ export default function StatusPage() {
       {veEstado && <PiezasDelSistema />}
 
       {integraciones.length > 0 && <>
-      <h2 className="px-4 pb-1.5 pt-4 text-sm font-semibold lg:px-6">Credenciales guardadas</h2>
-      <div className="grid grid-cols-1 border-b border-border sm:grid-cols-2 lg:grid-cols-3 sm:[&>*]:border-r [&>*]:border-border/60">
+      <h2 className="font-bold pt-2">Credenciales guardadas</h2>
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 !mt-3">
         {integraciones.map(({ service, name, desc, icon: Icon, color }) => {
           const status = loading ? 'loading' : getStatus(service);
           return (
-            <div key={service} className="flex items-start gap-4 border-b border-border/60 px-4 py-4 lg:px-6">
-              <div className={`grid h-8 w-8 flex-shrink-0 place-items-center rounded-[7px] bg-muted ${color}`}>
-                <Icon size={16} />
+            <div key={service} className={`bg-card border rounded-xl p-5 flex items-start gap-4 transition-colors ${status === 'ok' ? 'border-success/30' : status === 'missing' ? 'border-warning/30' : 'border-border'}`}>
+              <div className={`w-10 h-10 rounded-lg bg-muted flex items-center justify-center flex-shrink-0 ${color}`}>
+                <Icon size={20} weight="duotone" />
               </div>
               <div className="min-w-0 flex-1 space-y-1.5">
                 <div className="flex items-center justify-between gap-2 flex-wrap">
@@ -149,11 +148,11 @@ export default function StatusPage() {
           salio. Antes habia que entrar a Postgres para saberlo. */}
       {veEstado && <CorreosEnviados />}
 
-      <p className="px-4 py-4 text-center text-xs text-muted-foreground lg:px-6">
+      <p className="text-xs text-muted-foreground text-center">
         Las credenciales se configuran en <strong>Configuración → APIs</strong> de cada proyecto.
         Este bloque solo dice si hay una credencial guardada — que esté puesta no significa que valga.
         Si funciona o no lo dice <strong>Cómo está ahora mismo</strong>, arriba.
       </p>
-    </Pantalla>
+    </div>
   );
 }

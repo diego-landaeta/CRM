@@ -1,5 +1,4 @@
 import { avatarColorFor, getInitials } from '@/shared/lib/ui';
-import { Tabla, Th, Td, Fila } from '@/shared/components/ui/Tabla';
 import type { AreaMetric, TeamMemberMetric } from '../types';
 import { boardColor } from '../lib/taskUi';
 
@@ -9,10 +8,6 @@ interface TeamTasksMetricsProps {
   onSelectUser: (userId: number) => void;
 }
 
-// Rediseño #1441: de borde a borde, sin recuadro; el aviso de carga o de vacío,
-// una línea con el mismo margen que la tabla.
-const AVISO = 'px-4 py-6 text-sm text-muted-foreground lg:px-6';
-
 /**
  * «Todo el equipo» (#210, fase 4): por persona, cuantas tiene abiertas, cuantas
  * vencidas y cuantas cerro esta semana y este mes. Pulsar una fila abre su
@@ -20,17 +15,17 @@ const AVISO = 'px-4 py-6 text-sm text-muted-foreground lg:px-6';
  */
 export function TeamTasksMetrics({ metrics, loading, onSelectUser }: TeamTasksMetricsProps) {
   if (loading) {
-    return <p className={AVISO}>Cargando el equipo…</p>;
+    return <div className="bg-card border border-border rounded-lg p-6 text-sm text-muted-foreground">Cargando el equipo…</div>;
   }
   if (metrics.length === 0) {
-    return <p className={AVISO}>Nadie del equipo tiene tablero todavía.</p>;
+    return <div className="bg-card border border-border rounded-lg p-6 text-sm text-muted-foreground">Nadie del equipo tiene tablero todavía.</div>;
   }
 
   return (
     <div className="bg-card border border-border rounded-lg overflow-x-auto shadow-sm">
       <table className="w-full text-sm">
         <thead>
-          <tr className="border-b border-border text-left text-xs text-muted-foreground bg-muted/40">
+          <tr className="border-b border-border text-left text-[11px] uppercase tracking-wide text-muted-foreground bg-muted/40">
             <th className="px-4 py-2.5 font-semibold">Persona</th>
             <th className="px-3 py-2.5 font-semibold text-right">Abiertas</th>
             <th className="px-3 py-2.5 font-semibold text-right">Vencidas</th>
@@ -56,7 +51,7 @@ export function TeamTasksMetrics({ metrics, loading, onSelectUser }: TeamTasksMe
             >
               <td className="px-4 py-2.5">
                 <div className="flex items-center gap-2.5 min-w-0">
-                  <span className={`w-7 h-7 rounded-full flex items-center justify-center text-[11px] font-semibold flex-shrink-0 ${avatarColorFor(m.user_id)} shadow-xs`}>
+                  <span className={`w-7 h-7 rounded-full flex items-center justify-center text-[10px] font-semibold flex-shrink-0 ${avatarColorFor(m.user_id)} shadow-xs`}>
                     {getInitials(m.user_name)}
                   </span>
                   <span className="font-medium truncate">{m.user_name}</span>
@@ -85,16 +80,16 @@ interface TeamAreaMetricsProps {
 /** «Todo el equipo» por área: abiertas, vencidas y cerradas de cada área. */
 export function TeamAreaMetrics({ metrics, loading, onSelectArea }: TeamAreaMetricsProps) {
   if (loading) {
-    return <p className={AVISO}>Cargando las áreas…</p>;
+    return <div className="bg-card border border-border rounded-lg p-6 text-sm text-muted-foreground">Cargando las áreas…</div>;
   }
   if (metrics.length === 0) {
-    return <p className={AVISO}>Todavía no hay tareas en ninguna área.</p>;
+    return <div className="bg-card border border-border rounded-lg p-6 text-sm text-muted-foreground">Todavía no hay tareas en ninguna área.</div>;
   }
   return (
     <div className="bg-card border border-border rounded-lg overflow-x-auto shadow-sm">
       <table className="w-full text-sm">
         <thead>
-          <tr className="border-b border-border text-left text-xs text-muted-foreground bg-muted/40">
+          <tr className="border-b border-border text-left text-[11px] uppercase tracking-wide text-muted-foreground bg-muted/40">
             <th className="px-4 py-2.5 font-semibold">Área</th>
             <th className="px-3 py-2.5 font-semibold text-right">Personas</th>
             <th className="px-3 py-2.5 font-semibold text-right">Abiertas</th>

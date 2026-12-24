@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { FilePdf, X, WhatsappLogo, EnvelopeSimple } from '@phosphor-icons/react';
+import { PaperPlaneTilt, FilePdf, X, WhatsappLogo, EnvelopeSimple } from '@phosphor-icons/react';
 import Portal from '@/shared/components/ui/portal';
 import Field from '@/shared/components/ui/Field';
 import usePermission from '@/shared/hooks/usePermission';
@@ -9,7 +9,6 @@ import { toast } from '@/shared/hooks/useToast';
 import { formatDateNumeric } from '@/shared/lib/format';
 import { invoicesApi } from '@/modules/invoices/api/invoices.api';
 import type { FacturaSola } from '../api/facturaAutomatica.api';
-import { buttonVariants } from '@/shared/components/ui/button';
 
 /*
   «POR ENVIAR» (Diego, 25/11; ISEIE con FACTURA_ENVIO_REVISION_ADMIN).
@@ -71,12 +70,12 @@ export default function PorEnviar({ facturas, rutaVenta, onEnviada }: Props) {
   }
 
   return (
-    <section className="border-b border-border bg-card" data-recorrido="fa-por-enviar">
-      <h2 className="flex items-center gap-2 px-4 pb-1.5 pt-4 text-sm font-semibold lg:px-6">
-        Por enviar
+    <section className="bg-card border border-border rounded-lg overflow-hidden" data-recorrido="fa-por-enviar">
+      <h2 className="px-4 py-2.5 border-b border-border font-semibold text-sm flex items-center gap-2">
+        <PaperPlaneTilt size={15} weight="bold" aria-hidden="true" /> Por enviar
         <span className="text-xs font-normal text-muted-foreground">· {facturas.length}</span>
       </h2>
-      <p className="px-4 text-xs text-muted-foreground lg:px-6">
+      <p className="px-4 pt-2 text-xs text-muted-foreground">
         Facturas que salieron solas con los datos de la gestora y esperan a administración: verifica y envía.
       </p>
       {facturas.length === 0 ? (
@@ -85,15 +84,15 @@ export default function PorEnviar({ facturas, rutaVenta, onEnviada }: Props) {
         <ul className="divide-y divide-border/60">
           {facturas.map((f) => (
             <li key={f.id} className="px-4 py-2.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm">
-              <span className="font-mono text-xs font-semibold">{f.codigo}</span>
-              <span className="text-xs text-muted-foreground">{formatDateNumeric(f.fecha)} · {f.campus}</span>
+              <span className="font-mono text-[12px] font-semibold">{f.codigo}</span>
+              <span className="text-[12px] text-muted-foreground">{formatDateNumeric(f.fecha)} · {f.campus}</span>
               {f.conversion_id
                 ? <Link to={rutaVenta(f.conversion_id)} className="hover:underline">{f.cliente_nombre || '—'}</Link>
                 : <span>{f.cliente_nombre || '—'}</span>}
               <span className="tabular-nums font-semibold">{euros(f.total)}</span>
               {puedeEnviar && (
                 <button type="button" onClick={() => abrir(f)}
-                  className={buttonVariants({ className: 'ml-auto' })}>
+                  className="ml-auto inline-flex items-center gap-1.5 h-8 px-3 rounded-md bg-primary text-primary-foreground text-xs font-semibold">
                   Verificar y enviar
                 </button>
               )}
@@ -135,11 +134,11 @@ export default function PorEnviar({ facturas, rutaVenta, onEnviada }: Props) {
                   <WhatsappLogo size={16} aria-hidden="true" /> Enviar por WhatsApp
                 </button>
                 <button type="button" disabled={enviando} onClick={enviar}
-                  className={buttonVariants()}>
+                  className="inline-flex items-center gap-1.5 h-9 px-3 rounded-md bg-primary text-primary-foreground text-sm font-semibold disabled:opacity-50">
                   <EnvelopeSimple size={16} aria-hidden="true" /> {enviando ? 'Enviando…' : 'Enviar por correo desde el CRM'}
                 </button>
               </div>
-              <p className="text-xs text-muted-foreground">
+              <p className="text-[11px] text-muted-foreground">
                 Por WhatsApp: se descarga el PDF para que se lo mandes y la factura queda marcada como «Enviada por WhatsApp».
               </p>
             </div>

@@ -57,7 +57,7 @@ export default function PayableDialog({ projectId, onClose, onSaved }: Props) {
   return (
     <Portal>
       <div className="fixed inset-0 !m-0 z-[70] flex items-center justify-center sm:p-4">
-        <div className="fixed inset-0 !m-0 bg-black/40" onClick={onClose} />
+        <div className="fixed inset-0 !m-0 bg-black/50 backdrop-blur-sm" onClick={onClose} />
         <form onSubmit={handleSubmit} className="relative bg-card rounded-lg border border-border w-full max-w-lg mx-3 sm:mx-0 p-6 space-y-3 max-h-[90vh] overflow-y-auto">
           <div className="flex items-center justify-between">
             <h2 className="text-lg font-semibold">Nueva factura por pagar</h2>
@@ -95,14 +95,14 @@ export default function PayableDialog({ projectId, onClose, onSaved }: Props) {
             <button
               type="button"
               onClick={onClose}
-              className="h-8 px-4 rounded-lg border border-border bg-card text-sm font-semibold hover:bg-muted focus:outline-none focus:ring-2 focus:ring-primary/40"
+              className="h-9 px-4 rounded-lg border border-border bg-card text-sm font-semibold hover:bg-muted focus:outline-none focus:ring-2 focus:ring-primary/40"
             >
               Cancelar
             </button>
             <button
               type="submit"
               disabled={saving}
-              className="h-8 px-4 rounded-lg bg-primary text-primary-foreground text-sm font-semibold hover:bg-primary/90 disabled:opacity-50 focus:outline-none focus:ring-2 focus:ring-primary/40"
+              className="h-9 px-4 rounded-lg bg-primary text-primary-foreground text-sm font-semibold hover:bg-primary/90 disabled:opacity-50 focus:outline-none focus:ring-2 focus:ring-primary/40"
             >
               {saving ? 'Guardando...' : 'Crear factura'}
             </button>

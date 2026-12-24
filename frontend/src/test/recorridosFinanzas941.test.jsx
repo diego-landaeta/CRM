@@ -237,7 +237,7 @@ describe('los recorridos del bloque Finanzas (#941)', () => {
     const codigo = fs.readFileSync(path.join(SRC, r.pantalla[0]), 'utf8');
     expect(codigo).toMatch(new RegExp(`<VerRecorrido id="${id}"`));
     // Margen de scroll: lo señalado no queda debajo de la barra fija de arriba.
-    expect(codigo).toMatch(/\[&_\[data-recorrido\]\]:scroll-mt-40|<Pantalla[\s>]/);
+    expect(codigo).toContain('[&_[data-recorrido]]:scroll-mt-40');
   });
 });
 
@@ -252,8 +252,7 @@ describe('pintadas de verdad, se recorren enteras sin saltarse ningún paso', ()
     ['conversiones', RevenuePage, {}, ['conversions.view'], 'Conversiones recientes', []],
     ['egresos', ExpensesPage, {}, ['expenses.view', 'expenses.create'], 'Licencia de software', []],
     ['finanzas-dashboard', AccountingDashboardPage, {}, ['accounting.view'], 'Ventas por vendedora', []],
-    // «Mi meta del mes» ya no está en Ventas (pasó a Análisis, #1441): se espera a la lista.
-    ['ingresos', IncomePage, { title: 'Ingresos' }, ['conversions.view'], 'Ingresos', []],
+    ['ingresos', IncomePage, { title: 'Ingresos' }, ['conversions.view'], 'Mi meta del mes', []],
     // Abre en la lista: el paso del calendario no tiene dónde ir y se salta.
     ['por-cobrar', ReceivablePage, {}, ['accounting.por_cobrar'], 'Ana Pérez', ['El calendario']],
     ['por-pagar', AccountsPayablePage, {}, ['accounts_payable.view', 'accounts_payable.create'], 'Proveedor de prueba', []],
@@ -370,8 +369,7 @@ describe('pintadas de verdad, se recorren enteras sin saltarse ningún paso', ()
     await screen.findAllByText(nombre, {}, { timeout: 5000 });
     expect(document.querySelectorAll('[data-recorrido="analisis-tabla"]')).toHaveLength(1);
     fireEvent.click(screen.getByRole('button', { name: 'Ver recorrido: Análisis de ventas' }));
-    // «Mi meta del mes» y «Programas más vendidos» también son del resumen (#1441).
-    const fuera = ['El resumen', 'Cobrado de más', 'Cobro fraccionado', 'Mi meta del mes', 'Programas más vendidos'];
+    const fuera = ['El resumen', 'Cobrado de más', 'Cobro fraccionado'];
     const titulos = RECORRIDOS_FINANZAS['analisis-ventas'].pasos.map((p) => p.titulo).filter((t) => !fuera.includes(t));
     expect(titulos).toContain('Por asesora o por cliente');
     expect(recorrer(titulos.length)).toEqual(titulos);
@@ -407,32 +405,5 @@ describe('pintadas de verdad, se recorren enteras sin saltarse ningún paso', ()
     await new Promise((r) => setTimeout(r, 1200));
     expect(screen.queryByRole('button', { name: /Ver recorrido/ })).toBeNull();
     await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Los egresos' })).toBeNull());
-  });
-});
-
-/* Pasada 1 del rediseño: en Por cobrar el ámbar no estaba para nada. */
-describe('Por cobrar: el importe no vencido no va en ámbar (pasada 1)', () => {
-  // Pasada 2: el importe va siempre en el color del texto, como la propuesta; lo
-  // vencido lo dice en rojo la pastilla «Vencida · fecha» de su fila.
-  it('lo no vencido, en el color del texto; lo vencido, en rojo; la cuota, en gris', async () => {
-    permisos.add('accounting.por_cobrar');
-    const datos = RESPUESTAS['/accounting/receivable'].data;
-    const base = datos.items[0];
-    api.get.mockImplementation(async (url) => (ruta(url) === '/accounting/receivable'
-      ? { success: true, data: { ...datos, items: [
-        { ...base, ref_id: 21, cliente: 'Cliente Al Dia', vencido: false },
-        { ...base, ref_id: 22, cliente: 'Cliente Vencido', vencido: true },
-      ] } }
-      : responder(url)));
-    pintar(ReceivablePage);
-    const fila = (nombre) => screen.getAllByText(nombre).map((el) => el.closest('tr')).find(Boolean);
-    await waitFor(() => expect(fila('Cliente Al Dia')).toBeTruthy(), { timeout: 5000 });
-    const importe = (tr) => tr.querySelector('td.text-right');
-    expect(importe(fila('Cliente Al Dia')).className).not.toMatch(/warning|orange/);
-    expect(importe(fila('Cliente Al Dia'))).toHaveClass('text-foreground');
-    expect(importe(fila('Cliente Vencido'))).toHaveClass('text-foreground');
-    expect(within(fila('Cliente Vencido')).getByText(/Vencida ·/)).toHaveClass('text-destructive');
-    expect(within(fila('Cliente Al Dia')).queryByText(/Vencida ·/)).toBeNull();
-    expect(within(fila('Cliente Al Dia')).getByText(/Cuota 2/)).toHaveClass('bg-muted');
   });
 });

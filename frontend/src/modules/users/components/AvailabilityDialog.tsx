@@ -11,7 +11,6 @@ import {
   type AvailabilityBlock, type AvailabilityUser,
 } from '../api/availability.api';
 import { formatFecha, hoyISO } from '../lib/usersUi';
-import { buttonVariants } from '@/shared/components/ui/button';
 
 interface Props {
   /** Solo se necesitan id y nombre; el estado se refresca desde el servidor. */
@@ -157,7 +156,7 @@ export default function AvailabilityDialog({ user, estadoInicial, onClose, onCha
     <>
       <Portal>
         <div className="fixed inset-0 !m-0 z-[70] flex items-center justify-center sm:p-4">
-          <div className="fixed inset-0 !m-0 bg-black/40" onClick={onClose} />
+          <div className="fixed inset-0 !m-0 bg-black/50 backdrop-blur-sm" onClick={onClose} />
           <div
             role="dialog"
             aria-modal="true"
@@ -239,7 +238,7 @@ export default function AvailabilityDialog({ user, estadoInicial, onClose, onCha
                       type="button"
                       onClick={() => aplicarEstado(false, motivo.trim() || null)}
                       disabled={guardandoEstado}
-                      className="h-8 px-3 rounded-md bg-destructive text-destructive-foreground text-xs font-semibold hover:bg-destructive/90 disabled:opacity-50 whitespace-nowrap"
+                      className="h-9 px-3 rounded-md bg-destructive text-destructive-foreground text-xs font-semibold hover:bg-destructive/90 disabled:opacity-50 whitespace-nowrap"
                     >
                       {guardandoEstado ? '…' : 'Marcar ausente'}
                     </button>
@@ -334,7 +333,7 @@ export default function AvailabilityDialog({ user, estadoInicial, onClose, onCha
                       type="button"
                       onClick={anadirBloque}
                       disabled={guardandoBloque || !nuevo.fecha_inicio || !nuevo.fecha_fin}
-                      className={buttonVariants({ className: 'w-full' })}
+                      className="h-9 w-full px-3 rounded-md bg-primary text-primary-foreground text-xs font-semibold inline-flex items-center justify-center gap-1.5 hover:bg-primary/90 disabled:opacity-50 whitespace-nowrap"
                     >
                       <Plus size={12} weight="bold" /> Añadir
                     </button>

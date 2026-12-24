@@ -1,8 +1,8 @@
 import { useEffect, useState } from 'react';
-import { PencilSimple, X, Check } from '@phosphor-icons/react';
+import { Users, PencilSimple, X, Check } from '@phosphor-icons/react';
 import client from '@/shared/api/client';
 import { toast } from '@/shared/hooks/useToast';
-import { formatDate, formatCurrency } from '@/shared/lib/format';
+import { formatDate } from '@/shared/lib/format';
 
 interface GestorRow {
   user_id: number;
@@ -41,7 +41,7 @@ interface Props {
 }
 
 function fmt(n: number) {
-  return formatCurrency(n || 0);
+  return new Intl.NumberFormat('es-ES', { style: 'currency', currency: 'EUR', minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(n || 0);
 }
 
 /**
@@ -121,16 +121,17 @@ export default function GestoresStatsTable({ projectId, issuerId = null, classNa
   }
 
   return (
-    <div className={`py-4 ${className}`}>
+    <div className={`bg-card border border-border rounded-lg p-4 ${className}`}>
       <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 mb-3">
-        <h3 className="text-sm font-semibold">
+        <h3 className="text-sm font-semibold flex items-center gap-2">
+          <Users size={16} weight="duotone" className="text-info" />
           {/* El titulo dice lo que de verdad se esta contando. Decia el mes
               siempre, y con el filtro en un dia eso era mentira. */}
           Equipo de ventas — {from && to
             ? (from === to ? formatDate(from) : `${formatDate(from)} a ${formatDate(to)}`)
             : periodo === 'all' ? 'histórico' : periodo}
         </h3>
-        <span className="text-xs text-muted-foreground whitespace-nowrap">{rows.length} {rows.length === 1 ? 'gestor' : 'gestores'}</span>
+        <span className="text-[11px] text-muted-foreground whitespace-nowrap">{rows.length} {rows.length === 1 ? 'gestor' : 'gestores'}</span>
       </div>
       {loading ? (
         <div className="space-y-2">
@@ -141,7 +142,7 @@ export default function GestoresStatsTable({ projectId, issuerId = null, classNa
       ) : (
         <div className="overflow-x-auto">
           <table className="tabla-cifras w-full text-sm">
-            <thead className="text-xs text-muted-foreground border-b border-border">
+            <thead className="text-[11px] text-muted-foreground border-b border-border">
               <tr>
                 <th className="text-left py-2 font-medium">Gestor</th>
                 <th className="text-right py-2 font-medium">Ventas / Meta</th>
@@ -162,8 +163,8 @@ export default function GestoresStatsTable({ projectId, issuerId = null, classNa
                 return (
                   <tr key={r.user_id} className="border-b last:border-0 border-border">
                     <td className="py-2.5 pr-2">
-                      <p className="font-medium text-sm truncate" title={r.email}>{r.nombre}</p>
-                      <p className="text-xs text-muted-foreground flex items-center gap-1.5">
+                      <p className="font-medium text-[13px] truncate" title={r.email}>{r.nombre}</p>
+                      <p className="text-[11px] text-muted-foreground flex items-center gap-1.5">
                         <span className="capitalize">{r.role}</span>
                         {r.recibe_leads === false && <span className="px-1.5 py-0.5 rounded bg-warning-soft text-warning-soft-foreground">No recibe leads</span>}
                       </p>
@@ -181,7 +182,7 @@ export default function GestoresStatsTable({ projectId, issuerId = null, classNa
                               siendo el total real de la empresa. */}
                           {!!r.compartidas && (
                             <span
-                              className="text-xs text-primary block"
+                              className="text-[11px] text-primary block"
                               title="Ventas atendidas a medias con otra gestora. Cada una suma su parte."
                             >
                               {r.compartidas === 1 ? '1 compartida' : `${r.compartidas} compartidas`}

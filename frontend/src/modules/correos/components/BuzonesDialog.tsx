@@ -14,7 +14,6 @@ import {
   correosApi, type Buzon, type BuzonForm, type OfertaCorreoEmpresa,
 } from '../api/correos.api';
 import PasoAPaso, { EnlaceFuera, Ruta } from '@/shared/components/ui/PasoAPaso';
-import { buttonVariants } from '@/shared/components/ui/button';
 
 /**
  * Los buzones de correo que lee la Bandeja (CRM#1032).
@@ -33,7 +32,7 @@ import { buttonVariants } from '@/shared/components/ui/button';
 
 const CAMPO = 'mt-1 w-full h-9 px-3 rounded-md border border-border bg-muted/30 text-sm '
   + 'focus:outline-none focus:ring-2 focus:ring-primary/40 disabled:opacity-60';
-const ROTULO = 'text-xs font-medium text-muted-foreground';
+const ROTULO = 'text-xs font-bold uppercase text-muted-foreground';
 
 interface Empresa { id: number; razon_social: string; alias?: string | null; project_id: number | null }
 
@@ -76,11 +75,11 @@ function EstadoLectura({ b, onCambiar }: { b: Buzon; onCambiar: () => void }) {
           <WarningCircle size={13} weight="fill" className="shrink-0 mt-px" />
           <span>Falla{desde ? ` desde el ${fechaCorta(desde)}` : ''} · {b.ultimo_error || 'No se pudo leer'}</span>
         </p>
-        <p className="text-xs text-muted-foreground">
+        <p className="text-[11px] text-muted-foreground">
           Última lectura buena: {b.ultima_lectura_ok_at ? haceCuanto(b.ultima_lectura_ok_at) : 'ninguna todavía'}
           {b.proximo_intento_at ? ` · próximo intento: ${horaOFecha(b.proximo_intento_at)}` : ''}
         </p>
-        <p className="text-xs text-muted-foreground">
+        <p className="text-[11px] text-muted-foreground">
           {b.tipo_fallo === 'clave' ? (
             <>
               Si cambió la contraseña en Hostinger,{' '}
@@ -99,13 +98,13 @@ function EstadoLectura({ b, onCambiar }: { b: Buzon; onCambiar: () => void }) {
   }
   if (b.ultimo_resultado === 'ok' && b.ultima_lectura_at) {
     return (
-      <span className="text-xs inline-flex items-center gap-1 text-success">
+      <span className="text-[11px] inline-flex items-center gap-1 text-success">
         <CheckCircle size={12} weight="fill" /> Leyendo · última lectura {haceCuanto(b.ultima_lectura_at)}
       </span>
     );
   }
   return (
-    <span className="text-xs text-muted-foreground">
+    <span className="text-[11px] text-muted-foreground">
       {b.ultima_lectura_at ? 'Datos cambiados: se comprueban en la próxima lectura' : 'Aún no se ha leído'}
     </span>
   );
@@ -199,7 +198,7 @@ export default function BuzonesDialog({ onCerrar, onCambio, senalado = null }: P
 
   return (
     <Portal>
-      <div className="fixed inset-0 !m-0 z-[60] flex items-center justify-center sm:p-4 bg-black/40"
+      <div className="fixed inset-0 !m-0 z-[60] flex items-center justify-center sm:p-4 bg-black/50 backdrop-blur-sm"
         onClick={() => !ocupado && onCerrar()}>
         <div ref={ref} role="dialog" aria-modal="true" aria-labelledby={tituloId}
           onClick={(e) => e.stopPropagation()}
@@ -258,7 +257,7 @@ export default function BuzonesDialog({ onCerrar, onCambio, senalado = null }: P
                           </span>
                         )}
                         {!falla(b) && <EstadoLectura b={b} onCambiar={() => setEditando(b)} />}
-                        <span className="text-xs text-muted-foreground">· {b.recibidos} recibidos</span>
+                        <span className="text-[11px] text-muted-foreground">· {b.recibidos} recibidos</span>
                       </div>
                     </div>
                     <div className="flex items-center gap-1 shrink-0">
@@ -281,7 +280,7 @@ export default function BuzonesDialog({ onCerrar, onCambio, senalado = null }: P
               </div>
               <footer className="p-4 border-t border-border flex justify-end">
                 <button type="button" onClick={() => setEditando('nuevo')}
-                  className={buttonVariants()}>
+                  className="h-9 px-4 rounded-lg bg-primary text-primary-foreground text-sm font-bold inline-flex items-center gap-1.5 hover:bg-primary/90">
                   <Plus size={14} weight="bold" /> Conectar un buzón
                 </button>
               </footer>
@@ -497,7 +496,7 @@ function FormBuzon({ buzon, onCancelar, onGuardado }: {
           Cancelar
         </button>
         <button type="submit" disabled={guardando}
-          className={buttonVariants()}>
+          className="h-9 px-4 rounded-lg bg-primary text-primary-foreground text-sm font-bold hover:bg-primary/90 disabled:opacity-50 transition-colors">
           {guardando ? 'Guardando…' : cambio ? 'Guardar' : 'Conectar'}
         </button>
       </footer>

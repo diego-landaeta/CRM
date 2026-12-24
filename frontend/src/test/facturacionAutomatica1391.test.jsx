@@ -66,9 +66,7 @@ describe('Facturación automática (#1391)', () => {
 
   it('el reparto de las facturas solas va en una línea bajo las tarjetas, no en la pastilla', async () => {
     await abrir(RESUMEN);
-    // Rediseño (#1441): la cifra va en la franja, sin caja; lo que se defiende es que el reparto
-    // no vaya pegado a la cifra. Su bloque es el padre de la etiqueta.
-    const tarjeta = screen.getByText('Facturas solas').parentElement;
+    const tarjeta = screen.getByText('Facturas solas').closest('div[class*="rounded"]');
     expect(tarjeta.textContent).not.toMatch(/PDF/);
     expect(screen.getByTestId('fa-reparto').textContent)
       .toBe('4 facturas emitidas solas: 3 con el PDF enviado al alumno · 1 la envía la gestora.');

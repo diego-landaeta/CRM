@@ -1,11 +1,9 @@
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
-  ArrowsClockwise, CaretDown, CaretRight, FileCsv, Info, Warning,
+  ArrowsClockwise, CaretDown, CaretRight, ChartLineUp, FileCsv, Info, PlugsConnected, Warning,
 } from '@phosphor-icons/react';
 import { LineChart, Line, XAxis, YAxis, Tooltip, ResponsiveContainer, CartesianGrid } from 'recharts';
-import { Pantalla } from '@/shared/components/ui/Seccion';
-import { FranjaCifras, CifraFranja } from '@/shared/components/ui/FranjaCifras';
 import { useCampusDeLaPantalla } from '@/shared/hooks/useCampusDeLaPantalla';
 import { useProjectContext } from '@/contexts/ProjectContext';
 import ElegirCampus from '@/shared/components/ui/ElegirCampus';
@@ -14,7 +12,6 @@ import { toast } from '@/shared/hooks/useToast';
 import {
   googleAdsApi, type Campana, type Campanas, type Dia, type EstadoCampus, type Grupo,
 } from '../api/googleAds.api';
-import EntreFechas from '@/shared/components/ui/EntreFechas';
 
 /**
  * Google Ads: campañas y gasto en el CRM (CRM#54).
@@ -45,8 +42,14 @@ const TIPO: Record<string, string> = {
   SHOPPING: 'Shopping', DEMAND_GEN: 'Demand Gen', DISCOVERY: 'Discovery', LOCAL: 'Local', SMART: 'Inteligente',
 };
 
-function Cifra({ titulo, valor, detalle }: { titulo: string; valor: string; detalle?: string }) {
-  return <CifraFranja titulo={titulo} cifra={valor} detalle={detalle} />;
+function Cifra({ titulo, valor, detalle, destacada = false }: { titulo: string; valor: string; detalle?: string; destacada?: boolean }) {
+  return (
+    <div className={`rounded-lg border bg-card px-4 py-3 min-w-0 ${destacada ? 'border-primary/50' : 'border-border'}`}>
+      <p className="text-xs text-muted-foreground">{titulo}</p>
+      <p className="text-2xl font-semibold tabular-nums tracking-tight">{valor}</p>
+      {detalle && <p className="text-[11px] text-muted-foreground mt-0.5">{detalle}</p>}
+    </div>
+  );
 }
 
 function TooltipDia({ active, payload, dinero }: { active?: boolean; payload?: Array<{ payload: Dia }>; dinero: (n: number | null) => string }) {
@@ -179,24 +182,19 @@ export default function GoogleAdsPage() {
     document.body.appendChild(a); a.click(); a.remove(); URL.revokeObjectURL(a.href);
   }
 
-  // Solo cuando hay que elegir: con un campus arriba quedaba una franja vacía.
-  const selector = !campus.fijo && campus.opciones?.length > 0 && (
-    <div className="border-b border-border bg-card px-4 py-2.5 lg:px-6">
-      <ElegirCampus campus={campus} que="su publicidad en Google" />
-    </div>
-  );
+  const selector = <ElegirCampus campus={campus} que="su publicidad en Google" />;
 
   if (!projectId) {
-    return <Pantalla>{selector}<p className="px-4 py-5 text-sm text-muted-foreground lg:px-6">Elige un campus para ver su Google Ads.</p></Pantalla>;
+    return <div className="space-y-3">{selector}<p className="text-sm text-muted-foreground">Elige un campus para ver su Google Ads.</p></div>;
   }
-  if (estados === null) return <Pantalla>{selector}<div className="mx-4 my-5 h-40 rounded-lg bg-muted/40 animate-pulse lg:mx-6" /></Pantalla>;
+  if (estados === null) return <div className="space-y-3">{selector}<div className="h-40 rounded-lg bg-muted/40 animate-pulse" /></div>;
 
   if (!conectado) {
     return (
-      <Pantalla>
+      <div className="space-y-3">
         {selector}
-        <section className="border-b border-border bg-card px-4 py-5 lg:px-6">
-          <h2 className="text-sm font-semibold flex items-center gap-2">{campus.nombre || 'Este campus'} no tiene Google Ads conectado</h2>
+        <section className="rounded-lg border border-border bg-card p-5 max-w-2xl">
+          <h2 className="text-base font-semibold flex items-center gap-2"><PlugsConnected size={18} /> {campus.nombre || 'Este campus'} no tiene Google Ads conectado</h2>
           <ol className="mt-3 space-y-1.5 text-sm text-muted-foreground list-decimal pl-5">
             <li>Autoriza con la cuenta de Google que gestiona los anuncios y consigue el <strong>refresh token</strong> (cliente OAuth de la app).</li>
             <li>Apunta el id de la cuenta de Google Ads del campus (<code className="text-xs">123-456-7890</code>, arriba a la derecha en Google Ads) y, si entras por una cuenta de administrador, el de esa también.</li>
@@ -205,17 +203,17 @@ export default function GoogleAdsPage() {
             <li>Pulsa «Probar»: tiene que decir el nombre de la cuenta. El developer token lo pone quien administra el servidor.</li>
           </ol>
         </section>
-      </Pantalla>
+      </div>
     );
   }
 
   const t = datos?.total;
 
   return (
-    <Pantalla>
+    <div className="space-y-5 pb-8">
       {selector}
 
-      <div className="flex flex-wrap items-end justify-between gap-3 border-b border-border bg-card px-4 py-3 lg:px-6">
+      <div className="flex flex-wrap items-end justify-between gap-3">
         <div className="min-w-0">
           <p className="text-xs text-muted-foreground">
             Cuenta {estado?.cuenta || estado?.customer_id || '—'} · Última sincronización: {cuando(estado?.last_synced_at || null)}
@@ -228,13 +226,18 @@ export default function GoogleAdsPage() {
           )}
         </div>
         <div className="flex flex-wrap items-end gap-2">
-          <EntreFechas desde={desde} hasta={hasta} acotar
-            onDesde={setDesde}
-            onHasta={setHasta} />
+          <label className="text-xs text-muted-foreground">Desde
+            <input type="date" value={desde} max={hasta} onChange={(e) => setDesde(e.target.value)}
+              className="block h-8 rounded-md border border-border bg-card px-2 text-sm text-foreground" />
+          </label>
+          <label className="text-xs text-muted-foreground">Hasta
+            <input type="date" value={hasta} min={desde} onChange={(e) => setHasta(e.target.value)}
+              className="block h-8 rounded-md border border-border bg-card px-2 text-sm text-foreground" />
+          </label>
           {puedeEditar && (
             <button type="button" onClick={sincronizar} disabled={sincronizando}
-              className="inline-flex items-center gap-1.5 h-8 px-2.5 rounded-[7px] text-xs font-medium text-muted-foreground hover:bg-muted hover:text-foreground disabled:opacity-50">
-              <ArrowsClockwise size={14} className={sincronizando ? 'animate-spin' : ''} />
+              className="inline-flex items-center gap-1.5 h-8 px-3 rounded-md border border-border text-xs font-semibold hover:bg-muted disabled:opacity-50">
+              <ArrowsClockwise size={14} weight="bold" className={sincronizando ? 'animate-spin' : ''} />
               {sincronizando ? 'Sincronizando…' : 'Sincronizar ahora'}
             </button>
           )}
@@ -242,21 +245,22 @@ export default function GoogleAdsPage() {
       </div>
 
       {error ? (
-        <p className="border-b border-border bg-destructive-soft px-4 py-2.5 text-sm text-destructive-soft-foreground lg:px-6">{error}</p>
+        <p className="text-sm text-destructive">{error}</p>
       ) : cargando && !datos ? (
-        <div className="mx-4 my-5 h-64 rounded-lg bg-muted/40 animate-pulse lg:mx-6" />
+        <div className="h-64 rounded-lg bg-muted/40 animate-pulse" />
       ) : datos && t ? (
         <>
-          <FranjaCifras etiqueta="Resumen de Google Ads">
+          <div className="grid grid-cols-2 lg:grid-cols-5 gap-2">
             <Cifra titulo="Gasto" valor={dinero(t.coste)} detalle={`${num(t.clics)} clics · CPC ${dinero(t.cpc)}`} />
             <Cifra titulo="Prospectos" valor={num(t.leads)} detalle={`Coste por prospecto ${dinero(t.coste_por_lead)}`} />
-            <Cifra titulo="Coste por venta" valor={dinero(t.coste_por_venta)} detalle={`${num(t.ventas)} ventas del CRM (con algún cobro)`} />
+            <Cifra titulo="Ventas" valor={num(t.ventas)} detalle="De esos prospectos, con algún cobro" />
+            <Cifra titulo="Coste por venta" valor={dinero(t.coste_por_venta)} detalle="Gasto entre ventas del CRM" destacada />
             <Cifra titulo="Cobrado" valor={dinero(t.cobrado)} detalle={`Retorno ${dinero(t.retorno)}`} />
-          </FranjaCifras>
+          </div>
 
-          <section className="border-b border-border bg-card px-4 py-5 lg:px-6">
-            <h2 className="text-sm font-semibold mb-1">Gasto por día</h2>
-            <p className="text-xs text-muted-foreground mb-2">Pasa el ratón por un día para ver clics e impresiones. Un hueco es un día sin dato de Google.</p>
+          <section className="rounded-lg border border-border bg-card p-4">
+            <h2 className="text-sm font-semibold flex items-center gap-2 mb-1"><ChartLineUp size={16} /> Gasto por día</h2>
+            <p className="text-[11px] text-muted-foreground mb-2">Pasa el ratón por un día para ver clics e impresiones. Un hueco es un día sin dato de Google.</p>
             {dias.length === 0 ? (
               <p className="text-sm text-muted-foreground py-6">Sin gasto en el periodo.</p>
             ) : (
@@ -275,36 +279,36 @@ export default function GoogleAdsPage() {
             )}
           </section>
 
-          <section className="min-w-0 border-b border-border bg-card pt-5">
-            <div className="flex flex-wrap items-start justify-between gap-2 mb-2 px-4 lg:px-6">
+          <section className="rounded-lg border border-border bg-card p-4 min-w-0">
+            <div className="flex flex-wrap items-start justify-between gap-2 mb-2">
               <div>
                 <h2 className="text-sm font-semibold">Campañas</h2>
-                <p className="text-xs text-muted-foreground max-w-2xl">
+                <p className="text-[11px] text-muted-foreground max-w-2xl">
                   Ordenadas por gasto. Pulsa una para ver sus grupos de anuncios y anuncios. Los prospectos son los que
                   llegaron con la campaña en <code>utm_campaign</code> (su id o su nombre).
                 </p>
               </div>
               <button type="button" onClick={descargar} disabled={!datos.campanas.length}
-                className="inline-flex items-center gap-1.5 h-8 px-2.5 rounded-[7px] text-xs font-medium text-muted-foreground hover:bg-muted hover:text-foreground disabled:opacity-40">
-                <FileCsv size={14} /> CSV
+                className="inline-flex items-center gap-1.5 h-8 px-3 rounded-md border border-border text-xs font-semibold hover:bg-muted disabled:opacity-40">
+                <FileCsv size={14} weight="bold" /> CSV
               </button>
             </div>
             {datos.campanas.length === 0 ? (
-              <p className="px-4 py-3 text-sm text-muted-foreground lg:px-6">No hay campañas con gasto ni activas en el periodo.</p>
+              <p className="text-sm text-muted-foreground py-3">No hay campañas con gasto ni activas en el periodo.</p>
             ) : (
-              <div className="overflow-x-auto border-t border-border [&_td:first-child]:pl-4 [&_th:first-child]:pl-4 lg:[&_td:first-child]:pl-6 lg:[&_th:first-child]:pl-6 [&_td:last-child]:pr-4 [&_th:last-child]:pr-4 lg:[&_td:last-child]:pr-6 lg:[&_th:last-child]:pr-6">
-                <table className="w-full text-xs whitespace-nowrap">
-                  <thead className="border-b border-border text-muted-foreground">
+              <div className="overflow-x-auto">
+                <table className="w-full text-[11px] whitespace-nowrap">
+                  <thead className="bg-muted/50 text-muted-foreground">
                     <tr>
-                      <th className="px-3 py-2 text-left font-medium">Campaña</th>
-                      <th className="px-3 py-2 text-right font-medium">Gasto</th>
-                      <th className="px-3 py-2 text-right font-medium">Clics</th>
-                      <th className="px-3 py-2 text-right font-medium">CPC</th>
-                      <th className="px-3 py-2 text-right font-medium">Prospectos</th>
-                      <th className="px-3 py-2 text-right font-medium">Ventas</th>
-                      <th className="px-3 py-2 text-right font-medium">Coste por venta</th>
-                      <th className="px-3 py-2 text-right font-medium">Cobrado</th>
-                      {puedeEditar && <th className="px-3 py-2 text-left font-medium">Campus</th>}
+                      <th className="px-3 py-2 text-left font-bold">Campaña</th>
+                      <th className="px-3 py-2 text-right font-bold">Gasto</th>
+                      <th className="px-3 py-2 text-right font-bold">Clics</th>
+                      <th className="px-3 py-2 text-right font-bold">CPC</th>
+                      <th className="px-3 py-2 text-right font-bold">Prospectos</th>
+                      <th className="px-3 py-2 text-right font-bold">Ventas</th>
+                      <th className="px-3 py-2 text-right font-bold">Coste por venta</th>
+                      <th className="px-3 py-2 text-right font-bold">Cobrado</th>
+                      {puedeEditar && <th className="px-3 py-2 text-left font-bold">Campus</th>}
                     </tr>
                   </thead>
                   <tbody>
@@ -320,8 +324,8 @@ export default function GoogleAdsPage() {
                                 {abiertaEsta ? <CaretDown size={12} /> : <CaretRight size={12} />}
                                 <span className="truncate font-medium" title={c.nombre}>{c.nombre}</span>
                               </button>
-                              <span className="ml-5 inline-flex gap-1.5 text-xs text-muted-foreground">
-                                {c.estado && <span className={`rounded-full px-1.5 ${ESTADO[c.estado]?.clase || ''}`}>{ESTADO[c.estado]?.texto || c.estado}</span>}
+                              <span className="ml-5 inline-flex gap-1.5 text-[10px] text-muted-foreground">
+                                {c.estado && <span className={`rounded px-1 ${ESTADO[c.estado]?.clase || ''}`}>{ESTADO[c.estado]?.texto || c.estado}</span>}
                                 {c.tipo && <span>{TIPO[c.tipo] || c.tipo}</span>}
                                 {c.presupuesto_diario != null && <span>{dinero(c.presupuesto_diario)}/día</span>}
                               </span>
@@ -331,7 +335,7 @@ export default function GoogleAdsPage() {
                             <td className="px-3 py-1.5 text-right tabular-nums">{dinero(c.cpc)}</td>
                             <td className="px-3 py-1.5 text-right tabular-nums">{num(c.leads)}</td>
                             <td className="px-3 py-1.5 text-right tabular-nums">{num(c.ventas)}</td>
-                            <td className="px-3 py-1.5 text-right tabular-nums font-medium">{dinero(c.coste_por_venta)}</td>
+                            <td className="px-3 py-1.5 text-right tabular-nums font-semibold">{dinero(c.coste_por_venta)}</td>
                             <td className="px-3 py-1.5 text-right tabular-nums">{dinero(c.cobrado)}</td>
                             {puedeEditar && (
                               <td className="px-3 py-1.5">
@@ -391,13 +395,13 @@ export default function GoogleAdsPage() {
                 </table>
               </div>
             )}
-            <p className="flex items-start gap-1.5 px-4 py-3 text-xs text-muted-foreground lg:px-6">
+            <p className="mt-2 flex items-start gap-1.5 text-[11px] text-muted-foreground">
               <Info size={12} className="mt-0.5 shrink-0" />
               Ventas y cobrado son los del CRM (con algún cobro, sin mensualidades), de los prospectos que entraron en el periodo; las «conversiones» de Google no cuentan.
             </p>
           </section>
         </>
       ) : null}
-    </Pantalla>
+    </div>
   );
 }
