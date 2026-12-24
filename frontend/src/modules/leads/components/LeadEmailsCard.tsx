@@ -111,7 +111,7 @@ export default function LeadEmailsCard({ leadId, hasEmail, onCompose, refreshKey
                       </time>
                     </div>
                     {e.user_nombre && (
-                      <p className="text-xs text-muted-foreground mt-0.5">por {e.user_nombre}</p>
+                      <p className="text-xs text-muted-foreground mt-0.5">Por {e.user_nombre}</p>
                     )}
                   </div>
                 </button>
