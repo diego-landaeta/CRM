@@ -26,6 +26,7 @@ import ArbolDeCategorias from '@/modules/product-categories/components/ArbolDeCa
 import { precioDe } from '../lib/precio';
 import { etiquetaCatalogo, pasaFiltroCatalogo, CATALOGO_GENERAL } from '@/shared/lib/catalogoPorPais';
 import { nombreDelPais } from '@/shared/lib/paises';
+import { conMayuscula } from '@/shared/lib/fechas';
 
 const ConfirmDialog = lazy(() => import('@/shared/components/ui/ConfirmDialog'));
 
@@ -620,7 +621,7 @@ export default function ProductsPage() {
                     <div className="flex items-center justify-between text-xs mt-auto pt-2 border-t border-border">
                       <span className="font-semibold text-foreground tabular-nums text-sm">{precioDe(product)}</span>
                       {product.modalidad && (
-                        <span className="text-xs text-muted-foreground">{product.modalidad}</span>
+                        <span className="text-xs text-muted-foreground">{conMayuscula(product.modalidad)}</span>
                       )}
                     </div>
                   </Link>

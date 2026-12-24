@@ -333,7 +333,7 @@ export default function CommissionsPage() {
                       )}
                       <td className="px-4 py-3 text-muted-foreground whitespace-nowrap">{r.fecha_compra ? formatDate(r.fecha_compra) : '—'}</td>
                       <td className="px-4 py-3 min-w-0">
-                        <Persona nombre={isAdmin ? r.user_nombre : r.lead_nombre} debajo={isAdmin ? r.lead_nombre : undefined} />
+                        <Persona anchoClassName="max-w-52 2xl:max-w-80" nombre={isAdmin ? r.user_nombre : r.lead_nombre} debajo={isAdmin ? r.lead_nombre : undefined} />
                       </td>
                       <td className="px-4 py-3 text-xs text-muted-foreground max-w-[220px] truncate" title={r.product_nombre || r.producto_contratado || ''}>
                         {r.product_nombre || r.producto_contratado || '—'}

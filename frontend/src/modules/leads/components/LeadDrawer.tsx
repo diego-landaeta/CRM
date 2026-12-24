@@ -20,6 +20,7 @@ import { toast } from '@/shared/hooks/useToast';
 import { detectCountryFromPhone } from '../lib/phoneCountry';
 import { getInitials } from '../lib/leadFormat';
 import { CHANNEL_LABELS } from '@/shared/components/ui/ChannelBadge';
+import { conMayuscula } from '@/shared/lib/fechas';
 const ChangeProductDialog = lazy(() => import('./ChangeProductDialog'));
 
 const EnrollSequenceModal = lazy(() => import('./EnrollSequenceModal'));
@@ -697,7 +698,7 @@ function EmailsTab({ leadId, onEnroll }) {
                 <p className="text-sm font-semibold truncate">{r.sequence_nombre}</p>
                 <p className="text-xs text-muted-foreground">Paso {Math.min(r.current_step + 1, totalSteps)} de {totalSteps || '?'}</p>
               </div>
-              <span className={`text-[11px] font-bold px-2 py-0.5 rounded-full ${statusColor}`}>{r.status}</span>
+              <span className={`text-[11px] font-bold px-2 py-0.5 rounded-full ${statusColor}`}>{conMayuscula(r.status)}</span>
             </div>
             {r.next_send_at && r.status === 'active' && (
               <p className="text-xs text-muted-foreground flex items-center gap-1">
