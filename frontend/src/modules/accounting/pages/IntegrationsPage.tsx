@@ -15,6 +15,8 @@ import RolesDeTutoraMoodle from '../components/RolesDeTutoraMoodle';
 import MonitaskCard from '@/modules/monitask/components/MonitaskCard';
 import GoogleCredencialCard from '../components/GoogleCredencialCard';
 import GoogleAdsCard from '../components/GoogleAdsCard';
+import CertifexCard from '../components/CertifexCard';
+import DiplomasDelCampusCard from '../components/DiplomasDelCampusCard';
 import ZadarmaCard from '@/modules/zadarma/components/ZadarmaCard';
 import RitmoDeLlamadasMoodle from '../components/RitmoDeLlamadasMoodle';
 import { toast } from '@/shared/hooks/useToast';
@@ -233,6 +235,10 @@ export default function IntegrationsPage() {
       <div id="integracion-monitask" className={anillo('monitask')}>
         <MonitaskCard />
       </div>
+      {/* Certifex (CRM#1206): también de todo el CRM. Sale a quien tiene integrations.certifex. */}
+      <div id="integracion-certifex" className={anillo('certifex')}>
+        <CertifexCard />
+      </div>
       {/* El ritmo de las llamadas a los Moodle (CRM#1244): de todo el CRM. Con «Todos» o una
           empresa arriba sale aquí; con un campus elegido, debajo de su tarjeta Moodle. */}
       {vistaGeneral && <div id="integracion-moodle-ritmo"><RitmoDeLlamadasMoodle /></div>}
@@ -274,6 +280,8 @@ export default function IntegrationsPage() {
           {/* Google Ads del campus (PR #1145): ID de cliente, MCC y «Conectar con Google»;
               debajo, la app de Google del CRM (#1273), a quien tiene `google_ads.app`. */}
           <div id="integracion-google-ads" className={anillo('google-ads')}><GoogleAdsCard key={`gads-${pid}`} projectId={pid} /></div>
+          {/* La confirmación de datos del diploma de este campus (CRM#1206), sin .env. */}
+          <div id="integracion-diplomas" className={anillo('diplomas')}><DiplomasDelCampusCard key={`dip-${pid}`} projectId={pid} /></div>
           {/* La centralita (#137): llamar desde el CRM y el registro de llamadas. */}
         </div>
       )}
@@ -1437,13 +1445,18 @@ function PluginDelCrm({ projectId, alConectar }: { projectId: number; alConectar
   const [estado, setEstado] = useState<EstadoPlugin | null>(null);
   const [codigo, setCodigo] = useState<{ codigo: string; expira_at: string } | null>(null);
   const [trabajando, setTrabajando] = useState(false);
+  // La ruta pide `consultas.gestionar`: sin él (una project manager que solo ve
+  // Integraciones) no se pregunta, en vez de recibir un 403 en cada visita.
+  const { can } = usePermission();
+  const gestiona = can('consultas.gestionar');
 
   const cargar = useCallback(async () => {
+    if (!gestiona) return;
     try {
       const res = await client.get<EstadoPlugin>(`/consultas/campus/${projectId}/plugin`);
       if (res.success) setEstado(res.data);
     } catch {/* sin permiso: no se enseña */}
-  }, [projectId]);
+  }, [projectId, gestiona]);
   useEffect(() => { setCodigo(null); cargar(); }, [cargar]);
 
   // Mientras hay un código a la vista, se mira cada 5 s si el campus ya se ha conectado.
