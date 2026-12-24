@@ -66,7 +66,7 @@ export default function MultiProjectPicker({
         aria-expanded={open}
       >
         <span className="truncate text-foreground">{label}</span>
-        <CaretDown size={11} className="flex-shrink-0 text-muted-foreground" />
+        <CaretDown size={16} aria-hidden="true" className="flex-shrink-0 text-tenue" />
       </button>
       {open && (
         <div className="absolute top-full left-0 mt-1 bg-card border border-border rounded-md shadow-popover z-40 w-72 max-w-[calc(100vw-1.5rem)] max-h-96 flex flex-col">
