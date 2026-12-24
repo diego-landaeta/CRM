@@ -208,7 +208,7 @@ export default function CifrasDeHoy({ stats, today, enPanel = false }: CifrasDeH
         <CifraFranja
           titulo="Ventas nuevas"
           cifra={numero(mes.ventas)}
-          detalle={`${euros(mes.vendido)} vendidos · este mes`}
+          detalle={`${euros(mes.vendido)} este mes`}
           ayuda="Ventas cerradas este mes, por su fecha de venta."
         />
       )}
