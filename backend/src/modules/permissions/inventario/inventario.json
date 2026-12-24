@@ -4795,6 +4795,94 @@
   "puertas": []
  },
  {
+  "id": "GET /api/correos-automaticos/",
+  "tipo": "ruta",
+  "modulo": "correos-automaticos",
+  "metodo": "GET",
+  "ruta": "/api/correos-automaticos/",
+  "relativa": "GET /",
+  "controlador": "listar",
+  "publica": false,
+  "guardias": [
+   {
+    "tipo": "token"
+   },
+   {
+    "tipo": "puede",
+    "claves": [
+     "correos_automaticos.view"
+    ]
+   }
+  ],
+  "puertas": []
+ },
+ {
+  "id": "GET /api/correos-automaticos/:correoId",
+  "tipo": "ruta",
+  "modulo": "correos-automaticos",
+  "metodo": "GET",
+  "ruta": "/api/correos-automaticos/:correoId",
+  "relativa": "GET /:correoId",
+  "controlador": "uno",
+  "publica": false,
+  "guardias": [
+   {
+    "tipo": "token"
+   },
+   {
+    "tipo": "puede",
+    "claves": [
+     "correos_automaticos.view"
+    ]
+   }
+  ],
+  "puertas": []
+ },
+ {
+  "id": "PUT /api/correos-automaticos/:correoId",
+  "tipo": "ruta",
+  "modulo": "correos-automaticos",
+  "metodo": "PUT",
+  "ruta": "/api/correos-automaticos/:correoId",
+  "relativa": "PUT /:correoId",
+  "controlador": "guardar",
+  "publica": false,
+  "guardias": [
+   {
+    "tipo": "token"
+   },
+   {
+    "tipo": "puede",
+    "claves": [
+     "correos_automaticos.configurar"
+    ]
+   }
+  ],
+  "puertas": []
+ },
+ {
+  "id": "POST /api/correos-automaticos/:correoId/probar",
+  "tipo": "ruta",
+  "modulo": "correos-automaticos",
+  "metodo": "POST",
+  "ruta": "/api/correos-automaticos/:correoId/probar",
+  "relativa": "POST /:correoId/probar",
+  "controlador": "probar",
+  "publica": false,
+  "guardias": [
+   {
+    "tipo": "token"
+   },
+   {
+    "tipo": "puede",
+    "claves": [
+     "correos_automaticos.configurar"
+    ]
+   }
+  ],
+  "puertas": []
+ },
+ {
   "id": "GET /api/credentials/",
   "tipo": "ruta",
   "modulo": "credentials",

@@ -4,6 +4,7 @@ import { conMoneda } from './moneda.js';
 import {
   correo, parrafo, boton, nota, esc, enlace,
 } from '../../shared/services/email-plantilla.service.js';
+import { leerConfiguracion } from '../correos-automaticos/correos.configuracion.service.js';
 
 /*
   Facturas de colaboradores (#202) · los correos.
@@ -17,14 +18,16 @@ import {
   El aviso de pago, de su «Añadido 01/10 (tarde)» (segunda PR).
 */
 
-export const correosActivos = () => {
-  const v = String(process.env.FACTURAS_COLABORADOR_CORREOS_ACTIVOS || '').toLowerCase();
+export const correosActivos = async () => {
+  // #1203: el interruptor se pone en Configuración › Correos automáticos; el
+  // `.env` (FACTURAS_COLABORADOR_CORREOS_ACTIVOS) queda de reserva.
+  const v = String(await leerConfiguracion('FACTURAS_COLABORADOR_CORREOS_ACTIVOS', '')).toLowerCase();
   return v === 'true' || v === '1';
 };
 
 /** Todos los correos de facturas de colaboradores salen por aquí. */
 export async function despachar({ to, subject, htmlContent, textContent, fromName, attachment, tags, clave, projectId = null }) {
-  if (!correosActivos()) {
+  if (!(await correosActivos())) {
     logger.info({ to: to[0]?.email, subject, clave },
       'Correo de facturas de colaboradores registrado sin enviar (FACTURAS_COLABORADOR_CORREOS_ACTIVOS apagado)');
     return { sent: false, simulated: true };
