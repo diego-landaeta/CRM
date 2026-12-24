@@ -221,7 +221,7 @@ export default function ProximoGestor({
               <span className="text-sm font-bold truncate">{estado.next_gestor.nombre}</span>
             </span>
           ) : (
-            <span className="text-sm text-muted-foreground">nadie</span>
+            <span className="text-sm text-muted-foreground">Nadie</span>
           )}
         </div>
 

@@ -161,7 +161,7 @@ export default function ConvocatoriasPage() {
                   <span className="rounded-full bg-muted px-1.5 py-px text-[11px] text-muted-foreground">{p.proyecto_nombre}</span>
                 )}
                 <span className="text-secundario text-muted-foreground">
-                  prometido para el {fecha(p.fecha_resultado)}
+                  Prometido para el {fecha(p.fecha_resultado)}
                 </span>
                 {/* Hoy todavía se está a tiempo; ayer ya se rompió lo
                     prometido. Pintar los dos del mismo color hace que el que
@@ -172,7 +172,7 @@ export default function ConvocatoriasPage() {
                     : 'bg-destructive-soft text-destructive-soft-foreground'
                 }`}>
                   {p.dias_de_retraso === 0
-                    ? 'le toca hoy'
+                    ? 'Le toca hoy'
                     : `${p.dias_de_retraso} ${p.dias_de_retraso === 1 ? 'día' : 'días'} de retraso`}
                 </span>
                 {p.gestora && <span className="text-secundario text-muted-foreground">{p.gestora}</span>}
@@ -212,12 +212,12 @@ export default function ConvocatoriasPage() {
               <CifraFranja
                 titulo="De los que la pidieron, compraron"
                 cifra={`${embudo!.pct_compraron_de_los_que_llenaron} %`}
-                detalle="la cifra que dice si la beca cierra ventas"
+                detalle="La cifra que dice si la beca cierra ventas"
               />
               <CifraFranja
                 titulo="Descuento medio"
                 cifra={embudo!.descuento_medio == null ? '—' : `${embudo!.descuento_medio} %`}
-                detalle={embudo!.descuento_maximo == null ? undefined : `el mayor, ${embudo!.descuento_maximo} %`}
+                detalle={embudo!.descuento_maximo == null ? undefined : `El mayor, ${embudo!.descuento_maximo} %`}
               />
               <CifraFranja titulo="No la llenaron" cifra={String(embudo!.no_llenaron)} />
               {/* «Sin preguntar» no es un cero disfrazado: es trabajo que
@@ -226,7 +226,7 @@ export default function ConvocatoriasPage() {
               <CifraFranja
                 titulo="Sin preguntar todavía"
                 cifra={String(embudo!.sin_saber)}
-                detalle="ni sí ni no: falta preguntárselo"
+                detalle="Ni sí ni no: falta preguntárselo"
               />
             </FranjaCifras>
           </>
@@ -306,14 +306,14 @@ export default function ConvocatoriasPage() {
                   </span>
                 )}
                 {!c.activa && (
-                  <span className="rounded-full bg-muted px-1.5 py-px text-[11px] text-muted-foreground">cerrada</span>
+                  <span className="rounded-full bg-muted px-1.5 py-px text-[11px] text-muted-foreground">Cerrada</span>
                 )}
                 <span className="text-secundario text-muted-foreground">
-                  topes {c.tope_nueva} % · {c.tope_habilitada} %
+                  Topes {c.tope_nueva} % · {c.tope_habilitada} %
                 </span>
                 {c.ofrecimientos != null && (
                   <span className="text-secundario text-muted-foreground tabular-nums">
-                    ofrecida {c.ofrecimientos} {c.ofrecimientos === 1 ? 'vez' : 'veces'}
+                    Ofrecida {c.ofrecimientos} {c.ofrecimientos === 1 ? 'vez' : 'veces'}
                   </span>
                 )}
                 {esAdmin && (
