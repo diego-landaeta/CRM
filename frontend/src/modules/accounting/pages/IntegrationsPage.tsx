@@ -12,6 +12,7 @@ import EstadoDeLaSincronizacion from '../components/EstadoDeLaSincronizacion';
 import SupabaseCard from '../components/SupabaseCard';
 import CategoriasFormacionesMoodle from '../components/CategoriasFormacionesMoodle';
 import RolesDeTutoraMoodle from '../components/RolesDeTutoraMoodle';
+import AjustesDelCampusMoodle from '../components/AjustesDelCampusMoodle';
 import MonitaskCard from '@/modules/monitask/components/MonitaskCard';
 import GoogleCredencialCard from '../components/GoogleCredencialCard';
 import GoogleAdsCard from '../components/GoogleAdsCard';
@@ -1377,6 +1378,8 @@ function MoodleCard({ projectId }: { projectId: number }) {
         {data?.has_secret && <CategoriasFormacionesMoodle projectId={projectId} />}
         {/* CRM#1393: qué roles del curso cuentan como tutora en este campus (manda sobre el .env). */}
         {data?.has_secret && <RolesDeTutoraMoodle projectId={projectId} />}
+        {/* CRM#1207 (gemela de CRM-ISEIE#840): matrícula automática, plazos y avisos de este campus, en vez del .env. Sin token también: la matrícula sin plugin queda «lista» para hacerla a mano. */}
+        <AjustesDelCampusMoodle projectId={projectId} />
 
         <TestStatus data={data} aviso={faltas.length > 0} />
         {funcionesProbadas?.grupos && (

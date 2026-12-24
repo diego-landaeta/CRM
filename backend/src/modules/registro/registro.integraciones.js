@@ -78,6 +78,28 @@ function rolesDeTutora(r) {
   return base;
 }
 
+/** Un valor de un ajuste de Moodle, para leerlo: «sí», «no», «48», «curso 30 · diplomado 45 · master 60», «de serie». */
+function valorDeAjuste(v) {
+  if (v === null || v === undefined) return 'de serie';
+  if (v === true) return 'sí';
+  if (v === false) return 'no';
+  if (typeof v === 'object') return Object.entries(v).map(([k, n]) => `${k} ${n}`).join(' · ');
+  return String(v);
+}
+
+/**
+ * El cambio de los ajustes de Moodle de un campus (Integraciones › Moodle › «Ajustes del
+ * campus», CRM#1207): «Cambió los ajustes de Moodle de ISEIE: Plazo para responder una
+ * consulta 24 → 48; Matrícula automática de serie → sí».
+ */
+export function contarAjustesMoodle(details, { campus = null } = {}) {
+  const d = details || {};
+  const nombre = campus || d.campus || (d.project_id != null ? `campus ${d.project_id}` : 'un campus');
+  const lista = (Array.isArray(d.cambios) ? d.cambios : [])
+    .map((c) => `${c.titulo || c.clave} ${valorDeAjuste(c.antes)} → ${valorDeAjuste(c.despues)}`);
+  return lista.length ? `Cambió los ajustes de Moodle de ${nombre}: ${lista.join('; ')}` : `Guardó los ajustes de Moodle de ${nombre} sin cambios`;
+}
+
 /** «la app de Meta» y sus ajustes hablan distinto que una credencial de campus. */
 const APP_META = {
   'credencial.ver': 'Vio la app de Meta',
@@ -164,6 +186,8 @@ export function contarIntegracion(action, details, { campus = null } = {}) {
       : `Dejó en su valor de serie los roles que cuentan como tutora en Moodle${deCampus(campus)}: ${despues}`;
     return antes ? `${que} (antes: ${antes})` : que;
   }
+
+  if (action === 'integracion.moodle.ajustes') return contarAjustesMoodle(d, { campus });
 
   if (action === 'integracion.google.umbrales_aviso') {
     const cambios = cambiosDeUmbrales(d.antes, d.despues);
