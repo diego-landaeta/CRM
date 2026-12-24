@@ -16,6 +16,7 @@ import conversionsModule from './modules/conversions/index.js';
 import salesModule from './modules/sales/index.js';
 import whatsappModule from './modules/whatsapp/index.js';
 import whatsappAppModule from './modules/whatsapp-app/index.js';
+import whatsappCloudModule from './modules/whatsapp-cloud/index.js';
 import zadarmaModule from './modules/zadarma/index.js';
 import tutoresModule from './modules/tutores/index.js';
 import consultasModule from './modules/consultas/index.js';
@@ -242,6 +243,11 @@ app.use('/api/paypal-webhook', express.raw({ type: 'application/json', limit: '1
 // quepa lo diga la app («demasiado grande») y no un 413 de Nginx.
 app.use('/api/whatsapp-app/app/adjunto', express.raw({ type: () => true, limit: '19mb' }));
 
+// El webhook de la API oficial de WhatsApp (Cloud API de Meta): en bruto, porque
+// la firma X-Hub-Signature-256 se calcula sobre los bytes tal cual. Solo el POST;
+// el GET de verificación no lleva cuerpo.
+app.use('/api/whatsapp-cloud/webhook', express.raw({ type: () => true, limit: '25mb' }));
+
 app.use(express.json({ limit: '5mb' }));
 app.use(express.urlencoded({ extended: true, limit: '5mb' }));  // Elementor envía form-encoded
 app.use(cookieParser());
@@ -359,6 +365,9 @@ const ALL_MODULES = [
   { name: 'whatsapp', mod: whatsappModule },
   // La app de escritorio de WhatsApp de los comerciales (CRM#1572): su clave y los chats que manda.
   { name: 'whatsapp-app', mod: whatsappAppModule },
+  // La API oficial de WhatsApp (Cloud API de Meta): el webhook que trae los chats
+  // del número de empresa, sin descifrar el WhatsApp de nadie.
+  { name: 'whatsapp-cloud', mod: whatsappCloudModule },
   // Zadarma (#137): llamar por la centralita, el registro de cada llamada y su
   // reporte. Migración 384. Apagado en cada campus sin credenciales.
   { name: 'zadarma', mod: zadarmaModule },
