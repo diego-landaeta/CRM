@@ -132,14 +132,14 @@ function CredentialCard({ service, projectName, credential, onConfigure, onTest,
             credential.last_test_result === 'ok'
               ? 'bg-success-soft text-success-soft-foreground'
               : 'bg-warning-soft text-warning-soft-foreground'
-          }`}>{credential.last_test_result || 'sin probar'}</span>
+          }`}>{credential.last_test_result || 'Sin probar'}</span>
           <button onClick={onTest} className={buttonVariants({ variant: 'ghost', size: 'sm' })}>Test</button>
           <button onClick={onConfigure} className={buttonVariants({ variant: 'outline', size: 'sm' })}>Editar</button>
           <button onClick={onDelete} aria-label="Eliminar credencial" className="p-2 rounded-lg hover:bg-destructive-soft text-destructive focus:outline-none focus:ring-2 focus:ring-destructive/40"><X size={14} /></button>
         </>
       ) : (
         <>
-          <span className="rounded-full px-2 py-0.5 text-xs font-medium bg-warning-soft text-warning-soft-foreground">sin configurar</span>
+          <span className="rounded-full px-2 py-0.5 text-xs font-medium bg-warning-soft text-warning-soft-foreground">Sin configurar</span>
           <button onClick={onConfigure} className={buttonVariants({ variant: 'outline', size: 'sm' })}>Configurar</button>
         </>
       )}
