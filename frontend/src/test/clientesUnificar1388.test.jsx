@@ -129,8 +129,8 @@ describe('Clientes · columnas (#1388)', () => {
     const tabla = screen.getByRole('table');
     const filaAna = within(tabla).getByText('Ana Ruiz').closest('tr');
     const filaBea = within(tabla).getByText('Bea Gil').closest('tr');
-    expect(within(filaAna).getByText(/vencida/)).toHaveClass('text-destructive');
-    expect(within(filaBea).queryByText(/vencida/)).toBeNull();
+    expect(within(filaAna).getByText(/Vencida/)).toHaveClass('text-destructive');
+    expect(within(filaBea).queryByText(/vencida/i)).toBeNull();
   });
 });
 
