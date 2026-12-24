@@ -2,6 +2,7 @@
 // Sin jest-dom: la misma prueba en los dos CRM (en ISEIE no está instalado).
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { render, screen, fireEvent, waitFor, cleanup } from '@testing-library/react';
+import { ConfirmProvider } from '@/shared/components/ui/useConfirm';
 
 /*
   CRM#1451 (gemela CRM-ISEIE#1062, Diego 07/12/2026) · el número lo da el CRM y el Excel lo copia.
@@ -18,7 +19,7 @@ vi.mock('@/shared/hooks/usePermission', () => ({
 }));
 vi.mock('@/shared/lib/linksPago', () => ({ useLinksPagoEncendidos: () => false, linksPagoEncendidos: () => false }));
 vi.mock('@/shared/components/ui/portal', () => ({ default: ({ children }) => children }));
-vi.mock('@/shared/hooks/useDialogA11y', () => ({ useEscapeKey: () => {} }));
+vi.mock('@/shared/hooks/useDialogA11y', () => ({ useEscapeKey: () => {}, useModalAccesible: () => {} }));
 vi.mock('@/modules/products/hooks/useProducts', () => ({ useProducts: () => ({ products: [] }) }));
 
 const toastMock = vi.fn();
@@ -68,7 +69,7 @@ afterEach(cleanup);
 
 describe('#1451 · el aviso del número', () => {
   it('dice que el número lo da el CRM y no manda mirar antes el Excel', async () => {
-    render(<EmitirFacturaCobro conversionId={42} />);
+    render(<ConfirmProvider><EmitirFacturaCobro conversionId={42} /></ConfirmProvider>);
     await screen.findByRole('button', { name: /Emitir ya la factura de este cobro/i });
     const aviso = screen.getByText((t) => t.includes('El número lo da el CRM'));
     expect(aviso.textContent).toContain(NUMERO_LO_DA_EL_CRM);

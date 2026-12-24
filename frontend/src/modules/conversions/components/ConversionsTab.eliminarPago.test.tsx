@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { render, screen, fireEvent, waitFor, cleanup } from '@testing-library/react';
+import { ConfirmProvider } from '@/shared/components/ui/useConfirm';
 
 /*
   CRM#1228 + CRM#1230 (gemelas CRM-ISEIE#856 + #858) · «Eliminar pago» dice lo
@@ -73,7 +74,7 @@ const { default: ConversionsTab } = await import('./ConversionsTab');
 // Las papeleras salen en el orden de los pagos: 501 (vigente) y 502 (anulada).
 const papeleras = () => screen.findAllByRole('button', { name: 'Eliminar pago', hidden: true }, { timeout: 5000 });
 const confirmar = async () => fireEvent.click(await screen.findByRole('button', { name: 'Confirmar' }));
-const abrir = () => render(<ConversionsTab lead={{ id: 9 }} projectId={2} canManage />);
+const abrir = () => render(<ConfirmProvider><ConversionsTab lead={{ id: 9 }} projectId={2} canManage /></ConfirmProvider>);
 
 afterEach(() => { cleanup(); });
 beforeEach(() => {

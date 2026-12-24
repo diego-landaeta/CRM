@@ -2,6 +2,7 @@
 import '@testing-library/jest-dom/vitest';
 import { describe, it, expect, vi, afterEach } from 'vitest';
 import { render, screen, fireEvent, cleanup } from '@testing-library/react';
+import { ConfirmProvider } from '@/shared/components/ui/useConfirm';
 
 /*
   CRM#1455 / CRM-ISEIE#1066 (Diego, 07/12/2026): «Dar de baja» en la ficha del
@@ -41,10 +42,12 @@ const venta = (extra = {}) => ({
 
 afterEach(() => cleanup());
 
+const abrir = () => render(<ConfirmProvider><ConversionsTab lead={{ id: 5 }} projectId={2} canManage /></ConfirmProvider>);
+
 describe('ConversionsTab · dar de baja desde la ficha (CRM#1455)', () => {
   it('cada compra tiene «Dar de baja» y abre la tarjeta de su venta', async () => {
     ventas = [venta()];
-    render(<ConversionsTab lead={{ id: 5 }} projectId={2} canManage />);
+    abrir();
     fireEvent.click(await screen.findByRole('button', { name: /Dar de baja/ }));
     expect(screen.getByRole('dialog', { name: /Baja del alumno: Curso de prueba/ })).toBeInTheDocument();
     expect(screen.getByTestId('tarjeta-baja')).toHaveTextContent('baja de la venta 77');
@@ -54,7 +57,7 @@ describe('ConversionsTab · dar de baja desde la ficha (CRM#1455)', () => {
 
   it('Escape cierra el diálogo', async () => {
     ventas = [venta()];
-    render(<ConversionsTab lead={{ id: 5 }} projectId={2} canManage />);
+    abrir();
     fireEvent.click(await screen.findByRole('button', { name: /Dar de baja/ }));
     fireEvent.keyDown(window, { key: 'Escape' });
     expect(screen.queryByTestId('tarjeta-baja')).not.toBeInTheDocument();
@@ -62,14 +65,14 @@ describe('ConversionsTab · dar de baja desde la ficha (CRM#1455)', () => {
 
   it('una compra con baja lo enseña y el botón dice «Baja»', async () => {
     ventas = [venta({ baja_fecha: '2026-11-01' })];
-    render(<ConversionsTab lead={{ id: 5 }} projectId={2} canManage />);
+    abrir();
     expect(await screen.findByText('De baja')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /^Baja$/ })).toBeInTheDocument();
   });
 
   it('una baja con fecha futura sale como «Baja programada»', async () => {
     ventas = [venta({ baja_fecha: '2099-01-01' })];
-    render(<ConversionsTab lead={{ id: 5 }} projectId={2} canManage />);
+    abrir();
     expect(await screen.findByText('Baja programada')).toBeInTheDocument();
   });
 });

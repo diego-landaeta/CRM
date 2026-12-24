@@ -1,6 +1,7 @@
 import { describe, it, expect, vi, afterEach } from 'vitest';
 import { render, screen, act, cleanup } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
+import { ConfirmProvider } from '@/shared/components/ui/useConfirm';
 
 /*
   Tanda 7 de unificar pantallas (#1391) · Configuración de facturación y
@@ -36,7 +37,7 @@ const { invoicesApi } = await import('@/modules/invoices/api/invoices.api');
 const BASE = '/finanzas';
 const can = (claves) => (c) => claves.includes(c);
 const abrir = async () => {
-  const r = render(<MemoryRouter initialEntries={[`${BASE}/facturas/configuracion`]}><Configuracion /></MemoryRouter>);
+  const r = render(<ConfirmProvider><MemoryRouter initialEntries={[`${BASE}/facturas/configuracion`]}><Configuracion /></MemoryRouter></ConfirmProvider>);
   await act(async () => { await new Promise((ok) => setTimeout(ok, 0)); });
   return r;
 };
