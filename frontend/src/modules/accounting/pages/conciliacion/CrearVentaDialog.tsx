@@ -101,7 +101,7 @@ export default function CrearVentaDialog({ cargo, onClose, onHecho }: Props) {
   return (
     <Portal>
       <div className="fixed inset-0 !m-0 z-[80] flex items-end sm:items-center justify-center sm:p-4">
-        <div className="fixed inset-0 !m-0 bg-black/60 backdrop-blur-sm" onClick={() => !enviando && onClose()} />
+        <div className="fixed inset-0 !m-0 bg-black/40" onClick={() => !enviando && onClose()} />
         <div ref={ref} role="dialog" aria-modal="true" aria-labelledby={tituloId}
           className="relative bg-card sm:rounded-lg border border-border w-full max-w-lg max-h-[92vh] flex flex-col">
           <div className="px-5 pt-5 pb-3 flex items-start gap-3">
@@ -169,11 +169,11 @@ export default function CrearVentaDialog({ cargo, onClose, onHecho }: Props) {
 
           <div className="flex justify-end gap-2 p-4 border-t border-border bg-muted/20">
             <button type="button" onClick={onClose} disabled={enviando}
-              className="inline-flex items-center h-9 px-4 rounded-md border border-border bg-card text-sm font-medium hover:bg-muted disabled:opacity-50">
+              className="inline-flex items-center h-8 px-4 rounded-md border border-border bg-card text-sm font-medium hover:bg-muted disabled:opacity-50">
               Cancelar
             </button>
             <button type="button" onClick={() => crear()} disabled={!listo || enviando}
-              className="inline-flex items-center h-9 px-4 rounded-md bg-primary text-primary-foreground text-sm font-semibold hover:bg-primary/90 disabled:opacity-50">
+              className="inline-flex items-center h-8 px-4 rounded-md bg-primary text-primary-foreground text-sm font-semibold hover:bg-primary/90 disabled:opacity-50">
               {enviando ? 'Creando…' : 'Crear la venta'}
             </button>
           </div>
