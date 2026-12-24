@@ -432,7 +432,7 @@ export default function CorreosPage() {
                 )}
                 {!c.tiene_cuerpo && (
                   <span className="text-xs text-muted-foreground italic shrink-0" title="Anterior a que se guardara el texto">
-                    sin texto
+                    Sin texto
                   </span>
                 )}
                   </span>

@@ -138,10 +138,10 @@ export default function SoportePage() {
       )}
       {administra && tiempos && (
         <FranjaCifras etiqueta="Cómo va soporte" recorrido="soporte-tiempos">
-          <Cifra titulo="Abiertos" valor={String(tiempos.abiertos)} nota={`de ${tiempos.total} en total`} />
-          <Cifra titulo="Sin responder" valor={String(tiempos.sinResponder)} nota="abiertos que nadie ha contestado" />
-          <Cifra titulo="Primera respuesta" valor={duracionCorta(tiempos.medianaRespuestaSeg)} nota="lo normal (mediana)" />
-          <Cifra titulo="Cierre" valor={duracionCorta(tiempos.medianaCierreSeg)} nota="lo normal (mediana)" />
+          <Cifra titulo="Abiertos" valor={String(tiempos.abiertos)} nota={`De ${tiempos.total} en total`} />
+          <Cifra titulo="Sin responder" valor={String(tiempos.sinResponder)} nota="Abiertos que nadie ha contestado" />
+          <Cifra titulo="Primera respuesta" valor={duracionCorta(tiempos.medianaRespuestaSeg)} nota="Lo normal (mediana)" />
+          <Cifra titulo="Cierre" valor={duracionCorta(tiempos.medianaCierreSeg)} nota="Lo normal (mediana)" />
         </FranjaCifras>
       )}
 

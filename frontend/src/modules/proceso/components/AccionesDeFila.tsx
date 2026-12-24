@@ -118,7 +118,7 @@ export default function AccionesDeFila({
   if (copiado) {
     return (
       <span className="inline-flex shrink-0 items-center gap-1 text-xs font-medium text-success">
-        <Check size={13} weight="bold" /> copiado
+        <Check size={13} weight="bold" /> Copiado
       </span>
     );
   }

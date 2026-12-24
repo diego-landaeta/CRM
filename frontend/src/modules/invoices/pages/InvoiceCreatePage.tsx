@@ -716,7 +716,7 @@ export default function InvoiceCreatePage() {
                       id="factura-numero"
                       value={numeroManual}
                       onChange={(e) => setNumeroManual(e.target.value.replace(/[^0-9]/g, ''))}
-                      placeholder={propio ? String(propio.numero) : (sugerido ? String(sugerido.siguiente) : 'automático')}
+                      placeholder={propio ? String(propio.numero) : (sugerido ? String(sugerido.siguiente) : 'Automático')}
                       inputMode="numeric"
                       className={`${inputClass} tabular-nums`}
                     />
@@ -724,7 +724,7 @@ export default function InvoiceCreatePage() {
                   {cambiado && (
                     <button type="button" onClick={() => setNumeroManual('')}
                       className="h-8 px-2.5 rounded-[7px] text-xs font-medium text-primary hover:underline">
-                      {propio ? 'dejar el suyo' : 'usar el siguiente'}
+                      {propio ? 'Dejar el suyo' : 'Usar el siguiente'}
                     </button>
                   )}
                 </div>
@@ -962,7 +962,7 @@ export default function InvoiceCreatePage() {
               {regimenSel && (
                 <div className="flex justify-end">
                   {regimenAuto
-                    ? <span className="text-[11px] font-medium px-1.5 py-px rounded-full bg-primary/10 text-primary" title="Resuelto por el motor fiscal según país, CP y tipo de cliente">automático</span>
+                    ? <span className="text-[11px] font-medium px-1.5 py-px rounded-full bg-primary/10 text-primary" title="Resuelto por el motor fiscal según país, CP y tipo de cliente">Automático</span>
                     : <button type="button" onClick={() => setRegimenAuto(true)} className="text-secundario font-semibold text-primary hover:underline">↺ automático</button>}
                 </div>
               )}

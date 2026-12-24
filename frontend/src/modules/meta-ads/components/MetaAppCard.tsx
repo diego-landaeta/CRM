@@ -361,7 +361,7 @@ export default function MetaAppCard() {
             <div className="relative">
               <input id="meta-app-secreto" type={verSecreto ? 'text' : 'password'} value={secreto} autoComplete="off" spellCheck={false}
                 onChange={(e) => setSecreto(e.target.value.trim())}
-                placeholder={app.guardada ? `guardada (…${app.secreto_cola || '····'}): escribe solo para cambiarla` : '32 caracteres'}
+                placeholder={app.guardada ? `Guardada (…${app.secreto_cola || '····'}): escribe solo para cambiarla` : '32 caracteres'}
                 aria-invalid={!!errorSecreto}
                 className="w-full h-9 px-3 pr-9 rounded-md border border-border bg-card text-sm font-mono" />
               <button type="button" onClick={() => setVerSecreto(!verSecreto)} aria-label={verSecreto ? 'Ocultar el secreto' : 'Ver lo que escribo'}

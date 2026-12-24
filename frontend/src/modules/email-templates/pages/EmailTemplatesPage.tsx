@@ -300,7 +300,7 @@ function TemplateEditorDialog({ template, variables, onClose, onSave }: {
             </p>
           )}
           <Field label="Nombre interno" required htmlFor="plantilla-nombre">
-            <input data-autofocus autoComplete="off" id="plantilla-nombre" value={name} onChange={e => setName(e.target.value)} className={inputClass} placeholder="ej: Bienvenida tras conversión" maxLength={120} />
+            <input data-autofocus autoComplete="off" id="plantilla-nombre" value={name} onChange={e => setName(e.target.value)} className={inputClass} placeholder="Ej: Bienvenida tras conversión" maxLength={120} />
           </Field>
           <Field label="Asunto" required htmlFor="plantilla-asunto">
             <input autoComplete="off" id="plantilla-asunto" value={subject} onChange={e => setSubject(e.target.value)} className={inputClass} placeholder="Hola {{lead.nombre}}, ..." maxLength={500} />

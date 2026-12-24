@@ -285,7 +285,7 @@ export default function ShortcutsConfigPage() {
                               );
                             })}
                             {showAll && (
-                              <span className="ml-1 text-xs text-success">todos</span>
+                              <span className="ml-1 text-xs text-success">Todos</span>
                             )}
                           </div>
                         )}

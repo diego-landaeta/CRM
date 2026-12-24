@@ -162,7 +162,7 @@ function Cartel() {
               Ver la conversacion
             </button>
             <span className="text-xs text-success-soft-foreground tabular-nums">
-              sonando {llamada.segundos}s
+              Sonando {llamada.segundos}s
             </span>
           </div>
 

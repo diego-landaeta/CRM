@@ -820,7 +820,7 @@ export default function WooCommercePage() {
                         <div className="text-muted-foreground truncate font-mono text-[11px] pt-2" title={String(previewVal ?? '')}>
                           {previewVal !== undefined && previewVal !== null
                             ? `→ ${String(previewVal).slice(0, 60)}${isMulti ? ` (concat ${sourcesArr.length})` : ''}`
-                            : <span className="italic">sin valor</span>}
+                            : <span className="italic">Sin valor</span>}
                         </div>
                       </div>
                     );

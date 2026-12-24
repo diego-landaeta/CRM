@@ -62,7 +62,7 @@ export default function ProjectsTab() {
                     {/* Tipo y estado en texto, sin dos píldoras de color por tarjeta:
                         solo «inactivo» se tiñe, que es lo que pide mirarlo. */}
                     <span className="text-secundario text-muted-foreground">
-                      {p.type} · <span className={p.active ? '' : 'font-medium text-destructive'}>{p.active ? 'activo' : 'inactivo'}</span>
+                      {p.type} · <span className={p.active ? '' : 'font-medium text-destructive'}>{p.active ? 'Activo' : 'Inactivo'}</span>
                     </span>
                   </div>
                   <p className="truncate text-xs text-tenue">

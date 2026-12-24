@@ -172,10 +172,10 @@ export default function ProyectosIAConectados() {
                           {COMO_SE_LLAMA[nombre]}{' '}
                           <code className="px-1 rounded bg-muted">{e?.secret_preview || '—'}</code>{' '}
                           {e?.last_test_status === 'success'
-                            ? <span className="text-success">probado</span>
+                            ? <span className="text-success">Probado</span>
                             : e?.last_test_status === 'error'
-                              ? <span className="text-destructive">la última prueba falló</span>
-                              : <span className="text-warning">sin probar</span>}
+                              ? <span className="text-destructive">La última prueba falló</span>
+                              : <span className="text-warning">Sin probar</span>}
                         </span>
                       ))}
                 </p>

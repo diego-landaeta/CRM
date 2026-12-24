@@ -445,7 +445,7 @@ function PantallaDeReportes() {
             porcentajes distintos de lo mismo (#39). Queda el recuento. */}
         <CifraFranja titulo="Marcados convertidos" cifra={data.leads.convertido} />
         <CifraFranja titulo="Ventas cobradas" cifra={fmt(data.conversions.cobrado)}
-          detalle="de las ventas cerradas en el periodo" />
+          detalle="De las ventas cerradas en el periodo" />
         <CifraFranja titulo="Por cobrar" cifra={fmt(data.conversions.por_cobrar)} />
       </FranjaCifras>
 
