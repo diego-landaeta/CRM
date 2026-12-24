@@ -1,5 +1,6 @@
 import { idDeFicha } from '../../shared/utils/idDeFicha.js';
 import { query, getClient } from '../../shared/config/db.js';
+import { AppError } from '../../shared/utils/AppError.js';
 import { PASO_CERRADO } from '../../shared/utils/pasoCerrado.js';
 import { pasoQueToca, tacharPaso } from '../../shared/utils/tacharPaso.js';
 import { EN_EL_PROCESO } from '../../shared/utils/enElProceso.js';
@@ -9,6 +10,7 @@ import { gestoresDelReparto } from './reparto.js';
 import { comoIds, esRolDeGestora } from '../../shared/utils/roles.js';
 import { paisDeEntrada, sqlPaisDelLead, paisDelFormulario } from './pais.js';
 import { deducirFormacion, notaDeLaFormacion } from './formacion-deducida.js';
+import { NORMALIZADO, MISMO_NOMBRE } from '../conversions/venta-repetida.js';
 import { telefonoParaGuardar } from '../../shared/utils/normalizePhone.js';
 import { SUSPENDIDO_EN_MOODLE, suspensionesListas } from './suspensiones-moodle.js';
 
@@ -1494,6 +1496,72 @@ export async function findInteractionById(interactionId) {
     [interactionId]
   );
   return rows[0] || null;
+}
+
+// #1430 - Venta: ficha parecida que ya tiene venta o cobro (gemela de CRM-ISEIE#1021).
+// Mismo campus y mismo primer nombre + mismo curso, o mismo correo, o mismo
+// teléfono (normalizado con claveTelefono, igual que findDuplicateByEmailOrPhone).
+// No importa cuándo se creó la otra ficha: lo que avisa es que YA tiene una
+// venta (conversions) o un cobro de Stripe colgando, como en el caso de ICTESS
+// (venta en una ficha, cobro de Stripe en la otra).
+export async function findFichasParecidasConVentaOCobro({ projectId, leadId, nombre, email, telefono, productoInteresId }) {
+  const cleanNombre = (nombre && String(nombre).trim()) || null;
+  const cleanEmail = (email && String(email).trim().toLowerCase()) || null;
+  const cleanTel = (telefono && String(telefono).trim()) || null;
+  if (!cleanNombre && !cleanEmail && !cleanTel) return [];
+
+  const claveEntrante = claveTelefono('$5::text');
+  const claveFicha = claveTelefono('l.telefono');
+  // Misma regla que «venta repetida» (CRM#898): nombre completo normalizado,
+  // o uno que empieza por el otro palabra a palabra. Sin duplicarla.
+  const porNombreCurso = `($4::int IS NOT NULL AND $6::text IS NOT NULL
+       AND l.producto_interes_id = $4::int
+       AND ${MISMO_NOMBRE(NORMALIZADO('l.nombre'), NORMALIZADO('$6::text'))})`;
+  const porCorreo = `($3::text IS NOT NULL AND lower(l.email) = $3)`;
+  const porTelefono = `($5::text IS NOT NULL AND ${claveFicha} IS NOT NULL AND ${claveFicha} = ${claveEntrante})`;
+
+  const { rows } = await query(
+    `SELECT l.id, l.nombre, l.email, l.telefono, l.responsable_id,
+            EXISTS (SELECT 1 FROM conversions c WHERE c.lead_id = l.id) AS tiene_venta,
+            EXISTS (SELECT 1 FROM stripe_payments sp WHERE sp.lead_id = l.id AND sp.status = 'succeeded') AS tiene_cobro,
+            CASE
+              WHEN ${porCorreo} THEN 'correo'
+              WHEN ${porTelefono} THEN 'telefono'
+              ELSE 'nombre_curso'
+            END AS motivo
+       FROM leads l
+      WHERE l.project_id = $1
+        AND ($2::int IS NULL OR l.id <> $2::int)
+        AND l.deleted_at IS NULL
+        AND (${porNombreCurso} OR ${porCorreo} OR ${porTelefono})`,
+    [projectId, leadId || null, cleanEmail, productoInteresId || null, cleanTel, cleanNombre]
+  );
+
+  return rows
+    .map((r) => ({
+      id: r.id,
+      nombre: r.nombre,
+      email: r.email,
+      telefono: r.telefono,
+      // Para que sales.service.js pueda ocultar el contacto si la ficha es
+      // de otra gestora fuera del alcance de quien vende (#1430/#1021).
+      responsable_id: r.responsable_id,
+      tiene_venta: r.tiene_venta,
+      tiene_cobro: r.tiene_cobro,
+      motivo: r.motivo,
+    }))
+    .filter((r) => r.tiene_venta || r.tiene_cobro);
+}
+
+/**
+ * El 409 que devuelve el alta de una venta cuando hay otra ficha parecida
+ * que ya tiene venta o cobro, y no se forzó (#1430/#1021, mismo patrón que
+ * «venta repetida», CRM#898/venta-repetida.js).
+ */
+export function errorFichaParecida(fichas) {
+  return new AppError(
+    'Hay otra ficha parecida que ya tiene una venta o un cobro. Revisa si es la misma persona antes de seguir, o crea la venta igualmente.',
+    409, 'FICHA_PARECIDA_CON_VENTA', { fichas });
 }
 
 export async function updateInteraction(interactionId, fields) {

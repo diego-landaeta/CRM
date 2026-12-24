@@ -9,12 +9,13 @@ import { logger } from '../../shared/utils/logger.js';
 import { query, getClient } from '../../shared/config/db.js';
 import { comoLista, SIN_PRUEBAS } from '../../shared/utils/ambito.js';
 // `responsableId` puede ser una gestora o varias: las de un equipo comercial (09/11/2026).
-import { comoIds, esRolDeGestora } from '../../shared/utils/roles.js';
+import { comoIds, esRolDeGestora, alcanceComercial, enElAlcance } from '../../shared/utils/roles.js';
 // El país de entrada del prospecto de cada venta (#221).
 import { sqlPaisDeLaVenta, sqlPaisDelLead } from '../leads/pais.js';
 // Lo facturado tiene UNA definición y vive en los informes (#224).
 import { IMPORTE_FACTURADO, FACTURA_QUE_CUENTA } from '../reports/report.model.js';
 import { buscarVentaRepetida, errorVentaYaExiste } from '../conversions/venta-repetida.js';
+import { findFichasParecidasConVentaOCobro, errorFichaParecida } from '../leads/lead.model.js';
 
 /**
  * Registra una venta — flujo orquestado:
@@ -54,9 +55,38 @@ export async function createSale(data, requestUser, { comprobarRepetida: mirarRe
     if (repetida && !forzar) throw errorVentaYaExiste(repetida);
   };
 
+  // FICHA PARECIDA CON VENTA O COBRO (#1430/#1021). Se mira ANTES de crear
+  // nada, igual que «venta repetida»: con `forzar_ficha_parecida` se crea
+  // igualmente. Sin nadie delante (Stripe, `mirarRepetida` apagado) no se
+  // pregunta: no hay quien conteste.
+  const forzarFichaParecida = Boolean(data.forzar_ficha_parecida);
+  let fichasParecidas = [];
+  const comprobarFichaParecida = async ({ leadId: fpLeadId = null, nombre, email, telefono }) => {
+    if (!mirarRepetida) return;
+    const encontradas = await findFichasParecidasConVentaOCobro({
+      projectId: data.project_id,
+      leadId: fpLeadId,
+      nombre,
+      email,
+      telefono,
+      productoInteresId: data.producto_interes_id,
+    });
+    if (!encontradas.length) return;
+    // Correo y teléfono de una ficha que quien vende no puede abrir no se
+    // enseñan: solo el nombre y que es de otra gestora (misma regla que
+    // decide si puede abrir un prospecto, puede-eliminar.js).
+    const alcance = await alcanceComercial(requestUser);
+    fichasParecidas = encontradas.map(({ responsable_id, ...f }) => (
+      enElAlcance(alcance, responsable_id)
+        ? f
+        : { ...f, email: null, telefono: null, de_otra_gestora: true }
+    ));
+    if (!forzarFichaParecida) throw errorFichaParecida(fichasParecidas);
+  };
+
   if (data.lead_id) {
     // Modo "cliente existente": usar el lead seleccionado tal cual.
-    const existing = await query(`SELECT id, nombre, project_id FROM leads WHERE id = $1 AND deleted_at IS NULL`, [data.lead_id]);
+    const existing = await query(`SELECT id, nombre, email, telefono, project_id FROM leads WHERE id = $1 AND deleted_at IS NULL`, [data.lead_id]);
     if (!existing.rows[0]) throw new AppError('Cliente no encontrado', 404, 'LEAD_NOT_FOUND');
     if (existing.rows[0].project_id !== data.project_id) {
       throw new AppError('El cliente no pertenece al proyecto seleccionado', 400, 'WRONG_PROJECT');
@@ -73,11 +103,13 @@ export async function createSale(data, requestUser, { comprobarRepetida: mirarRe
     // cualquiera. Si falla (la gestora que registra está desactivada, caso
     // que no debería darse), que suba: mejor un 400 claro que una venta a medias.
     await comprobarRepetida({ leadId });
+    await comprobarFichaParecida({ leadId, nombre: existing.rows[0].nombre, email: existing.rows[0].email, telefono: existing.rows[0].telefono });
     if (data.tomar_prospecto && requestUser?.userId) {
       await leadService.reassign(leadId, requestUser.userId, requestUser.userId);
     }
   } else {
     await comprobarRepetida({ email: data.email || null, nombre: data.nombre || null });
+    await comprobarFichaParecida({ nombre: data.nombre || null, email: data.email || null, telefono: data.telefono || null });
     // Modo "cliente nuevo": crear lead manual con canal=directo.
     // createManualLead detecta duplicados: si existe lead con mismo email/tel, lo reusa.
     // Si quien registra es admin/superadmin → dejamos round-robin (no se auto-asignan ventas).
@@ -280,6 +312,7 @@ export async function createSale(data, requestUser, { comprobarRepetida: mirarRe
     importe_total: data.importe_total,
     importe_pagado: importePagado,
     installments_created: installmentsCreated,
+    fichas_parecidas: fichasParecidas,
   };
 }
 
