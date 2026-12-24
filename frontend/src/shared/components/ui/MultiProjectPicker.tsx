@@ -112,7 +112,7 @@ export default function MultiProjectPicker({
                     {checked && <Check size={10} />}
                   </span>
                   <span className="truncate flex-1">{p.nombre}</span>
-                  {isActive && <span className="text-[11px] px-1.5 py-0.5 rounded bg-muted text-muted-foreground">activo</span>}
+                  {isActive && <span className="text-[11px] px-1.5 py-0.5 rounded bg-muted text-muted-foreground">Activo</span>}
                 </button>
               );
             })}

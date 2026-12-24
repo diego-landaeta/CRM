@@ -120,7 +120,7 @@ function ProximoVencimiento({ fecha }: { fecha?: string | null }) {
   if (dias !== null && dias < 0) {
     return (
       <span className="inline-flex whitespace-nowrap rounded-full bg-destructive-soft px-2 py-0.5 text-xs text-destructive" title="Esta cuota ya ha vencido y no consta cobrada">
-        vencida · {texto}
+        Vencida · {texto}
       </span>
     );
   }

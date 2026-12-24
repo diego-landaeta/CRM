@@ -44,22 +44,22 @@ export default function CifrasClientes({
       <CifraFranja
         titulo="Clientes"
         cifra={totalClientes}
-        detalle="con los filtros puestos"
+        detalle="Con los filtros puestos"
       />
       <CifraFranja
         titulo="Facturado"
         cifra={euros(facturado)}
-        detalle="lo vendido a estos clientes"
+        detalle="Lo vendido a estos clientes"
       />
       <CifraFranja
         titulo="Cobrado"
         cifra={<span className="text-success">{euros(cobrado)}</span>}
-        detalle={facturado > 0 ? `${pctCobrado}% de lo facturado` : 'todavía nada'}
+        detalle={facturado > 0 ? `${pctCobrado}% de lo facturado` : 'Todavía nada'}
       />
       <CifraFranja
         titulo="Pendiente"
         cifra={<span className={pendiente > 0 ? 'text-warning' : undefined}>{euros(pendiente)}</span>}
-        detalle={pendiente > 0 ? `${100 - pctCobrado}% sin cobrar` : 'todo al día'}
+        detalle={pendiente > 0 ? `${100 - pctCobrado}% sin cobrar` : 'Todo al día'}
 
       />
     </FranjaCifras>

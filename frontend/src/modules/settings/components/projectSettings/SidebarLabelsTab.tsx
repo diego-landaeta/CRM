@@ -114,7 +114,7 @@ export default function SidebarLabelsTab({ project, onSaved }: Props) {
                     aria-label={`Restaurar etiqueta de ${section}`}
                     className="text-secundario text-muted-foreground hover:text-foreground inline-flex items-center gap-1"
                   >
-                    <ArrowCounterClockwise size={11} weight="bold" /> reset
+                    <ArrowCounterClockwise size={11} weight="bold" /> Reset
                   </button>
                 )}
               </div>
@@ -147,7 +147,7 @@ export default function SidebarLabelsTab({ project, onSaved }: Props) {
                           aria-label={`Restaurar etiqueta de ${label}`}
                           className="text-secundario text-muted-foreground hover:text-foreground inline-flex items-center gap-1 flex-shrink-0 self-start sm:self-auto"
                         >
-                          <ArrowCounterClockwise size={11} weight="bold" /> reset
+                          <ArrowCounterClockwise size={11} weight="bold" /> Reset
                         </button>
                       )}
                     </div>

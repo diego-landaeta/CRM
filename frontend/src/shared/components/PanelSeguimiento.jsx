@@ -135,7 +135,7 @@ export default function PanelSeguimiento({ projectId, issuerId, from, to , onDat
           icon={Clock}
           titulo="Hasta el 1er contacto"
           valor={primerContacto || '—'}
-          pie={primerContacto ? 'sin contar notas internas' : 'nadie contactado todavía'}
+          pie={primerContacto ? 'Sin contar notas internas' : 'Nadie contactado todavía'}
         />
         <Dato
           icon={Handshake}
@@ -147,7 +147,7 @@ export default function PanelSeguimiento({ projectId, issuerId, from, to , onDat
           icon={Clock}
           titulo="Hasta la venta"
           valor={hastaVenta || '—'}
-          pie={hastaVenta ? 'desde que entró la persona' : 'sin ventas de esta entrada'}
+          pie={hastaVenta ? 'Desde que entró la persona' : 'Sin ventas de esta entrada'}
         />
       </div>
 
