@@ -1,6 +1,8 @@
 import { Check, Download, WarningCircle, CloudArrowUp, CircleNotch } from '@phosphor-icons/react';
 import { MIN_AUDIENCE_SIZE } from '../hooks/useAudienceWizard';
 import type { AudienceLeadSample } from '../api/audiences.api';
+import { conMayuscula } from '@/shared/lib/fechas';
+import { STATUS_LABELS } from '@/shared/components/ui/StatusBadge';
 
 const fmtNum = (n: number | string | null | undefined) => new Intl.NumberFormat('es-ES').format(Number(n || 0));
 
@@ -125,8 +127,8 @@ export function SampleTable({ sample, totalCount }: { sample: AudienceLeadSample
                 <td className="px-4 py-2.5 font-medium">{l.nombre}</td>
                 <td className="px-4 py-2.5 text-muted-foreground">{l.email}</td>
                 <td className="px-4 py-2.5 text-muted-foreground tabular-nums">{l.telefono}</td>
-                <td className="px-4 py-2.5"><span className="px-2 py-0.5 rounded text-[11px] font-medium bg-muted">{l.estado}</span></td>
-                <td className="px-4 py-2.5 text-muted-foreground">{l.canal}</td>
+                <td className="px-4 py-2.5"><span className="px-2 py-0.5 rounded text-[11px] font-medium bg-muted">{(STATUS_LABELS as Record<string, string>)[l.estado] || conMayuscula(l.estado)}</span></td>
+                <td className="px-4 py-2.5 text-muted-foreground">{conMayuscula(l.canal)}</td>
               </tr>
             ))}
           </tbody>
@@ -138,8 +140,8 @@ export function SampleTable({ sample, totalCount }: { sample: AudienceLeadSample
             <div className="font-semibold">{l.nombre}</div>
             <div className="text-xs text-muted-foreground">{l.email}</div>
             <div className="flex items-center gap-2 text-xs">
-              <span className="px-2 py-0.5 rounded text-[11px] font-medium bg-muted">{l.estado}</span>
-              <span className="text-muted-foreground">{l.canal}</span>
+              <span className="px-2 py-0.5 rounded text-[11px] font-medium bg-muted">{(STATUS_LABELS as Record<string, string>)[l.estado] || conMayuscula(l.estado)}</span>
+              <span className="text-muted-foreground">{conMayuscula(l.canal)}</span>
             </div>
           </div>
         ))}

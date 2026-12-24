@@ -1,5 +1,6 @@
 import { Check, X, FacebookLogo, CircleNotch, ClockCounterClockwise } from '@phosphor-icons/react';
 import type { MetaUpload, MetaUploadHistoryItem } from '../api/audiences.api';
+import { conMayuscula } from '@/shared/lib/fechas';
 
 const fmtNum = (n: number | string | null | undefined) => new Intl.NumberFormat('es-ES').format(Number(n || 0));
 
@@ -117,7 +118,7 @@ export function MetaHistorySection({ history, loading }: { history: MetaUploadHi
                     h.status === 'completed' ? 'bg-success-soft text-success-soft-foreground' :
                     h.status === 'error' ? 'bg-destructive-soft text-destructive-soft-foreground' :
                     'bg-info-soft text-info-soft-foreground'
-                  }`}>{h.status}</span>
+                  }`}>{conMayuscula(h.status)}</span>
                 </td>
               </tr>
             ))}
@@ -136,7 +137,7 @@ export function MetaHistorySection({ history, loading }: { history: MetaUploadHi
                 h.status === 'completed' ? 'bg-success-soft text-success-soft-foreground' :
                 h.status === 'error' ? 'bg-destructive-soft text-destructive-soft-foreground' :
                 'bg-info-soft text-info-soft-foreground'
-              }`}>{h.status}</span>
+              }`}>{conMayuscula(h.status)}</span>
             </div>
             <div className="flex items-center gap-3 text-xs">
               <span className="text-muted-foreground">{new Date(h.uploadedAt).toLocaleDateString('es-ES', { day: '2-digit', month: 'short' })}</span>
