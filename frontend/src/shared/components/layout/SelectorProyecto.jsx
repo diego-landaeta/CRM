@@ -231,7 +231,7 @@ export default function SelectorProyecto({ compacto = false, chip = false, later
                   <ProjectAvatar project={{ isAll: true }} size="sm" />
                   <span className="flex-1 truncate">Todos los proyectos</span>
                   <span className="rounded bg-info-soft px-1.5 py-0.5 text-secundario font-bold text-info-soft-foreground">
-                    vista global
+                    Vista global
                   </span>
                 </button>
               </li>
