@@ -16,6 +16,7 @@ import FechaInicioEditable from '@/modules/conversions/components/FechaInicioEdi
 import usePermission from '@/shared/hooks/usePermission';
 import EnlazarStripeCard from '../components/EnlazarStripeCard';
 import BajaAlumnoCard from '../components/BajaAlumnoCard';
+import MoverCampusCard from '@/modules/matriculas/components/MoverCampusCard';
 import AdicionalesVentaCard from '../components/AdicionalesVentaCard';
 import ApostillasBloque from '@/modules/apostillas/components/ApostillasBloque';
 import VerRecorrido from '@/shared/components/ui/VerRecorrido';
@@ -302,6 +303,8 @@ export default function SaleDetailPage() {
         <FacturaAutomaticaVentaCard conversionId={venta.id} />
         {/* La baja o el desistimiento del alumno (25/11): no toca facturas, cobros ni Moodle. */}
         <BajaAlumnoCard conversionId={venta.id} />
+        {/* Mover a otro campus (CRM#1213): hoy lo hacía soporte por SSH. */}
+        <MoverCampusCard conversionId={venta.id} onCambio={() => setRecarga((n) => n + 1)} />
         {/* Los adicionales de la venta (CRM#1298): la apostilla, desglosada, con su
             importe; añadirla, quitarla o cobrarla aparte. Al cambiar, se relee la venta. */}
         <AdicionalesVentaCard conversionId={venta.id} onCambio={() => setRecarga((n) => n + 1)} />
