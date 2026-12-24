@@ -2,6 +2,7 @@ import { logger } from '../shared/utils/logger.js';
 import { vigilar } from './latido.js';
 import { leerConfig } from '../modules/informe-mensual/informe-mensual.config.js';
 import { enviarMes, mesAnterior } from '../modules/informe-mensual/informe-mensual.service.js';
+import { envEfectivo } from '../modules/correos-automaticos/correos.configuracion.service.js';
 
 /**
  * El informe del mes y las facturas, a la gestoría (#772).
@@ -13,6 +14,10 @@ import { enviarMes, mesAnterior } from '../modules/informe-mensual/informe-mensu
  *
  * Con INFORME_MENSUAL_ACTIVO apagado no se hace nada (lo de serie). El informe y
  * el ZIP se bajan igual desde Reportes.
+ *
+ * DESDE LA PANTALLA (#1203): el interruptor, los destinatarios, el día y la hora
+ * se ponen en Configuración › Correos automáticos. El `.env` (INFORME_MENSUAL_*)
+ * queda de reserva — ver correos.configuracion.service.js › envEfectivo.
  */
 
 const TICK_MS = 30 * 60 * 1000;
@@ -33,14 +38,17 @@ export function toca(reloj, cfg) {
   return reloj.dia > cfg.dia && reloj.dia <= cfg.dia + DIAS_DE_MARGEN;
 }
 
-export async function runInformeMensual({ ahora = new Date(), cfg = leerConfig(), ...deps } = {}) {
-  if (!cfg.activo) return { omitido: 'apagado' };
-  const reloj = relojEn(ahora, cfg.zona);
-  if (!toca(reloj, cfg)) return { omitido: 'no toca hoy' };
-  return enviarMes({ periodo: mesAnterior(reloj.anio, reloj.mes), cfg, ...deps });
+export async function runInformeMensual({ ahora = new Date(), cfg, ...deps } = {}) {
+  const config = cfg ?? leerConfig(await envEfectivo('INFORME_MENSUAL_'));
+  if (!config.activo) return { omitido: 'apagado' };
+  const reloj = relojEn(ahora, config.zona);
+  if (!toca(reloj, config)) return { omitido: 'no toca hoy' };
+  return enviarMes({ periodo: mesAnterior(reloj.anio, reloj.mes), cfg: config, ...deps });
 }
 
 export function startInformeMensualScheduler() {
+  // Arranca siempre: si está apagado (en la pantalla o, sin nada ahí, en el
+  // servidor), cada vuelta vuelve sin hacer nada. Así se enciende sin reiniciar.
   vigilar('informe_mensual', 'Informe mensual y facturas a la gestoría', () => runInformeMensual(), TICK_MS);
-  logger.info({ activo: leerConfig().activo }, 'Informe mensual a la gestoría: tarea iniciada');
+  logger.info('Informe mensual a la gestoría: tarea iniciada');
 }

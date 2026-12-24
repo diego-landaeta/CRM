@@ -75,3 +75,41 @@ export async function guardarConfiguracion({
   }
 }
 
+/**
+ * «Quitar» de la pantalla: vuelve a mandar el `.env` (o nada, si tampoco hay
+ * nada ahí). Si no había nada guardado, no hace nada ni deja rastro.
+ */
+export async function borrarConfiguracion(clave, usuarioId) {
+  const db = await getClient();
+
+  try {
+    await db.query('BEGIN');
+
+    const anterior = await db.query(
+      `SELECT valor
+       FROM correos_configuracion
+       WHERE clave = $1
+       FOR UPDATE`,
+      [clave],
+    );
+
+    if (anterior.rows[0]) {
+      await db.query(`DELETE FROM correos_configuracion WHERE clave = $1`, [clave]);
+
+      await db.query(
+        `INSERT INTO correos_configuracion_auditoria (
+           clave, valor_anterior, valor_nuevo, usuario_id
+         )
+         VALUES ($1, $2, NULL, $3)`,
+        [clave, anterior.rows[0].valor, usuarioId],
+      );
+    }
+
+    await db.query('COMMIT');
+  } catch (error) {
+    await db.query('ROLLBACK').catch(() => {});
+    throw error;
+  } finally {
+    db.release();
+  }
+}

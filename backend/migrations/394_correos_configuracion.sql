@@ -1,11 +1,11 @@
 
 BEGIN;
 
--- Configuración de correos automáticos administrada desde el CRM.
+-- Configuración de correos automáticos administrada desde el CRM (#1203).
 CREATE TABLE IF NOT EXISTS correos_configuracion (
   clave TEXT PRIMARY KEY,
   valor TEXT NOT NULL,
-  actualizado_por TEXT,
+  actualizado_por INTEGER REFERENCES users(id) ON DELETE SET NULL,
   actualizado_en TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
@@ -15,7 +15,7 @@ CREATE TABLE IF NOT EXISTS correos_configuracion_auditoria (
   clave TEXT NOT NULL,
   valor_anterior TEXT,
   valor_nuevo TEXT,
-  usuario_id TEXT,
+  usuario_id INTEGER REFERENCES users(id) ON DELETE SET NULL,
   creado_en TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 

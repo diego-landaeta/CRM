@@ -761,6 +761,15 @@ export const SECCIONES = [
         ],
       },
       {
+        // #1203: lo que antes solo se ponía en el .env de cada correo automático
+        // de administración (INFORME_MENSUAL_*, FACTURAS_COLABORADOR_*). No
+        // incluye la copia diaria: bloqueada por Diego, la base no sale por correo.
+        clave: 'correos_automaticos', nombre: 'Correos automáticos de administración', acciones: [
+          a('view', 'Ver los correos automáticos', 'Informe mensual y facturas de colaboradores: quién los recibe, cuándo y el último envío.', ADMIN),
+          a('configurar', 'Configurar los correos automáticos', 'Encender o apagar cada uno, cambiar destinatarios y mandar una prueba.', ADMIN, { requiere: ['correos_automaticos.view'] }),
+        ],
+      },
+      {
         clave: 'status', nombre: 'Estado del sistema', acciones: [
           a('view', 'Ver el estado', 'Errores, piezas y correos del sistema.', yPM(ADMIN_SOPORTE)),
           a('edit', 'Apuntar incidencias', 'Abrir y cerrar incidencias y cambiar el estado de cada pieza.', ADMIN_SOPORTE),

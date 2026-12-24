@@ -83,6 +83,7 @@ import { githubTableroActivo } from './modules/tasks/tasks.github.js';
 import actividadModule from './modules/actividad/index.js';
 import cursosPendientesModule from './modules/cursos-pendientes/index.js';
 import correosModule from './modules/correos/index.js';
+import correosAutomaticosModule from './modules/correos-automaticos/index.js';
 import certifexModule from './modules/certifex/index.js';
 import diplomaConfirmacionModule from './modules/diploma-confirmacion/index.js';
 import soporteModule from './modules/soporte/index.js';
@@ -427,6 +428,9 @@ const ALL_MODULES = [
   // Cursos pendientes para las tutoras, por campus (#336).
   { name: 'cursos-pendientes', mod: cursosPendientesModule },
   { name: 'correos', mod: correosModule },
+  // Correos automáticos de administración, desde la pantalla (#1203): informe
+  // mensual y facturas de colaboradores.
+  { name: 'correos-automaticos', mod: correosAutomaticosModule },
   // Conexion de Claude por MCP: solo consulta, con token personal.
   { name: 'mcp', mod: mcpModule },
   // A quién llegan los avisos del sistema y la lista blanca de pruebas, desde

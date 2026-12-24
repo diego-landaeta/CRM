@@ -920,7 +920,7 @@ export async function prepararYMandar(periodo) {
   // correos encendidos, para no llenar el registro de intentos en cada vuelta. Misma
   // clave que el envío del mes: Brevo no lo repite si ya salió.
   let pendientes = 0;
-  if (correosActivos()) {
+  if (await correosActivos()) {
     const nuevos = new Set(preparados.map((p) => p.facturaId));
     for (const { id, token_semilla: semilla, token_hash: hash } of await model.sinEnviar(periodo)) {
       if (nuevos.has(id) || !semilla) continue;

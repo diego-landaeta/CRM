@@ -1,6 +1,6 @@
 import {
   Users, Folder, Key, Envelope, ShieldCheck, PlugsConnected, Globe, ListChecks,
-  ChatCircleText, Lightning, Tree, Receipt, EnvelopeOpen, CalendarBlank, Megaphone, type Icon,
+  ChatCircleText, Lightning, Tree, Receipt, EnvelopeOpen, CalendarBlank, Megaphone, PaperPlaneTilt, type Icon,
 } from '@phosphor-icons/react';
 export interface SettingsTab {
   id: string;
@@ -27,6 +27,7 @@ export const TABS: SettingsTab[] = [
  { id: 'apis',         label: 'APIs globales',       icon: Key },
   { id: 'security',     label: 'Seguridad',           icon: ShieldCheck },
   { id: 'avisos',       label: 'Avisos del sistema',  icon: Megaphone },
+  { id: 'correos-automaticos', label: 'Correos automáticos', icon: PaperPlaneTilt },
 ];
 
 export const ROLE_STYLES: Record<string, string> = {

@@ -72,7 +72,7 @@ vi.mock('../src/shared/config/db.js', () => ({
   }),
 }));
 
-const { leerConfiguracion, listarConfiguraciones, actualizarConfiguracion } = await import('../src/modules/correos/correos.configuracion.service.js');
+const { leerConfiguracion, listarConfiguraciones, actualizarConfiguracion } = await import('../src/modules/correos-automaticos/correos.configuracion.service.js');
 const { getClient } = await import('../src/shared/config/db.js');
 
 beforeEach(() => {

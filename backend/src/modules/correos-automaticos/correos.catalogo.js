@@ -1,49 +1,42 @@
 
 /**
- * Catálogo de correos automáticos administrables desde el CRM.
+ * Catálogo de correos automáticos administrables desde el CRM (#1203).
  *
  * Las claves técnicas y los secretos nunca se exponen en este catálogo.
+ * `etiquetaEnvio` es la misma etiqueta que ese correo ya manda a Brevo
+ * (`tags`): sirve para buscar su último envío en `email_envios`, sin tabla
+ * nueva.
+ *
+ * `copia_diaria` NO está aquí: Diego decidió que la base no sale por correo
+ * configurable desde esta pantalla (bloqueada, 03/12/2026). Si algún día se
+ * revisa esa decisión, es CRM#745 / CRM-ISEIE#440, no esta tarea.
  */
 
 export const CORREOS_CATALOGO = [
   {
     id: 'informe_mensual',
     nombre: 'Informe mensual',
-    descripcion: 'Envía el informe mensual de actividad.',
-    permiso: 'general',
+    descripcion: 'El informe mensual de actividad a la gestoría.',
     configuraciones: {
       activo: 'INFORME_MENSUAL_ACTIVO',
       destinatarios: 'INFORME_MENSUAL_PARA',
       destinatariosCedia: 'INFORME_MENSUAL_PARA_CEDIA',
+      empresas: 'INFORME_MENSUAL_EMPRESAS',
       dia: 'INFORME_MENSUAL_DIA',
       hora: 'INFORME_MENSUAL_HORA',
-      empresas: 'INFORME_MENSUAL_EMPRESAS',
     },
-    campos: ['activo', 'destinatarios', 'destinatariosCedia', 'dia', 'hora', 'empresas'],
+    campos: ['activo', 'destinatarios', 'destinatariosCedia', 'empresas', 'dia', 'hora'],
+    etiquetaEnvio: 'informe-mensual',
   },
   {
     id: 'facturas_colaborador',
     nombre: 'Facturas de colaboradores',
-    descripcion: 'Controla los avisos automáticos de facturas.',
-    permiso: 'general',
+    descripcion: 'Avisos automáticos de facturas de colaboradores: enlace del mes, recordatorios y acuses de pago.',
     configuraciones: {
       activo: 'FACTURAS_COLABORADOR_CORREOS_ACTIVOS',
-      llegadasDesactivadas: 'FACTURAS_COLABORADOR_LLEGADAS_DISABLED',
-      porPagarDesactivadas: 'FACTURAS_COLABORADOR_POR_PAGAR_DISABLED',
     },
-    campos: ['activo', 'llegadasDesactivadas', 'porPagarDesactivadas'],
-  },
-  {
-    id: 'copia_diaria',
-    nombre: 'Copia de seguridad diaria',
-    descripcion: 'Envía la copia de seguridad diaria a los destinatarios configurados.',
-    permiso: 'superadmin',
-    configuraciones: {
-      activo: 'COPIA_DIARIA_ACTIVA',
-      destinatarios: 'COPIA_DIARIA_PARA',
-      hora: 'COPIA_DIARIA_HORA',
-    },
-    campos: ['activo', 'destinatarios', 'hora'],
+    campos: ['activo'],
+    etiquetaEnvio: 'facturas-colaborador',
   },
 ];
 
@@ -59,3 +52,4 @@ export function buscarCorreo(id) {
 export function clavesPermitidas() {
   return new Set(CORREOS_CATALOGO.flatMap((correo) => Object.values(correo.configuraciones)));
 }
+
