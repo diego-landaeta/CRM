@@ -40,9 +40,9 @@ export const idDeClienteValido = (v: string) => /^[0-9]+-[a-z0-9]+\.apps\.google
 
 function DeDonde({ o }: { o: Origen }) {
   const base = 'text-[11px] px-1.5 py-0.5 rounded-full font-medium whitespace-nowrap';
-  if (o === 'pantalla') return <span className={`${base} bg-primary/10 text-primary`}>del CRM</span>;
-  if (o === 'servidor') return <span className={`${base} bg-muted text-muted-foreground`}>del servidor</span>;
-  return <span className={`${base} bg-destructive-soft text-destructive-soft-foreground`}>falta</span>;
+  if (o === 'pantalla') return <span className={`${base} bg-primary/10 text-primary`}>Del CRM</span>;
+  if (o === 'servidor') return <span className={`${base} bg-muted text-muted-foreground`}>Del servidor</span>;
+  return <span className={`${base} bg-destructive-soft text-destructive-soft-foreground`}>Falta</span>;
 }
 
 function Enlace({ href, children }: { href: string; children: React.ReactNode }) {
