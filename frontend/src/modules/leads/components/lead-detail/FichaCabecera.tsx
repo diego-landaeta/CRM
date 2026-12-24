@@ -77,11 +77,11 @@ export default function FichaCabecera({
   // El campus y la web por la que entró, no el país: ese ya lo dice el teléfono (Diego, 15/12/2026, #1564).
   const campus = lead.proyecto_nombre || null;
   const entrada = hostDeEntrada(lead.landing_url, lead.utms?.landing_url);
-  const responsable = lead.responsable_nombre ? `asignado a ${lead.responsable_nombre}` : 'sin asignar';
+  const responsable = lead.responsable_nombre ? `Asignado a ${lead.responsable_nombre}` : 'Sin asignar';
   // En gris y con «Ya no trabaja aquí» al pasar el ratón si ya no está (#1502).
   const responsableVisible = lead.responsable_nombre ? (
-    <>asignado a <NombreGestora id={lead.responsable_id} nombre={lead.responsable_nombre} /></>
-  ) : 'sin asignar';
+    <>Asignado a <NombreGestora id={lead.responsable_id} nombre={lead.responsable_nombre} /></>
+  ) : 'Sin asignar';
 
   const volver = (
     <button
