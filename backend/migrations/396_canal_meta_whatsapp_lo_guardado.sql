@@ -1,4 +1,4 @@
--- Migración 394: pasa a «Meta · WhatsApp» lo ya guardado (necesita la 393).
+-- Migración 396: pasa a «Meta · WhatsApp» lo ya guardado (necesita la 395).
 -- Se puede repetir sin efecto. Volver atrás:
 --   UPDATE lead_utms SET canal_detectado = 'whatsapp' WHERE canal_detectado = 'meta_whatsapp';
 
