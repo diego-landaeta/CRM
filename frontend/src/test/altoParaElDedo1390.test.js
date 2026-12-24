@@ -30,17 +30,15 @@ describe('alto para el dedo (#1413)', () => {
   });
   it('Ingresos: los enlaces a «Análisis de ventas» y «Ventas sin formación»', () => {
     const src = leer('modules/accounting/pages/IncomePage.tsx');
-    const enlaces = [...src.matchAll(/<Link role="menuitem" to="\/finanzas\/ventas-(?:analisis|sin-formacion)" className=\{(OPCION)\}/g)];
+    const enlaces = [...src.matchAll(/<Link to="\/finanzas\/ventas-(?:analisis|sin-formacion)" className="([^"]+)"/g)];
     expect(enlaces).toHaveLength(2);
-    // Van en el «⋮», con el alto de cualquier opción del menú (32 px).
-    expect(leer('shared/components/ui/MenuAcciones.tsx')).toMatch(/OPCION = 'flex h-8 /);
+    for (const e of enlaces) expect(e[1].split(/\s+/)).toContain('min-h-8');
   });
   it('Ficha de venta: «Volver»', () => {
-    // La flecha de volver es la de la cabecera común de las fichas (PageHeader): 32 px.
-    expect(leer('modules/sales/pages/SaleDetailPage.tsx')).toMatch(/alVolver=\{\(\) => navigate\(-1\)\}/);
-    const m = /onClick=\{alVolver\}[\s\S]*?className="([^"]+)"/.exec(leer('shared/components/ui/PageHeader.jsx'));
+    const src = leer('modules/sales/pages/SaleDetailPage.tsx');
+    const m = /onClick=\{\(\) => navigate\(-1\)\}\s*className="([^"]+)"/.exec(src);
     expect(m).not.toBeNull();
-    expect(m[1].split(/\s+/)).toContain('h-8');
+    expect(m[1].split(/\s+/)).toContain('min-h-8');
   });
   it('Ventas: los desplegables de los filtros ocupan toda su caja', () => {
     const src = leer('modules/sales/pages/SalesPage.tsx');

@@ -402,7 +402,8 @@ export default function DashboardPage({ vista = 'hoy' }) {
           {/* Las cifras del mes, los tramos y el equipo pasan a la columna ancha (J1):
               ocupan el hueco que dejaba la cola y la columna de la derecha queda para la
               persona. No se ha quitado ninguno, y «Mi vista» sigue mandando en cada uno. */}
-          {muestra('cifras_hoy') && <CifrasDeHoy stats={stats} today={today} />}
+          {/* De dos en dos: en esta columna, cuatro seguidas cortaban «Prospectos nuevos». */}
+          {muestra('cifras_hoy') && <CifrasDeHoy stats={stats} today={today} enPanel />}
           {muestra('para_hoy') && <ParaHoyYManana projectId={proyectoReal} projectIds={campusCsv} />}
           <EquipoHoy projectId={proyectoReal} projectIds={campusCsv} enColumnaAncha />
         </ColaDeHoy>
