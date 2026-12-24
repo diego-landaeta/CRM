@@ -44,6 +44,7 @@ import {
   Kanban,
   Export,
   GitMerge,
+  ArrowClockwise,
 } from '@phosphor-icons/react';
 
 const ProjectSettingsDialog = lazy(() => import('@/modules/settings/components/ProjectSettingsDialog'));
@@ -943,6 +944,13 @@ export default function LeadsPage() {
         {(quickFilter === 'sin-gestora' || quickFilter === 'sin-actividad') && (
           <Chip activo onQuitar={() => setQuickFilter('')} quitarEtiqueta="Quitar filtro rápido" aria-pressed>
             {quickFilter === 'sin-gestora' ? 'Sin gestora' : 'Sin actividad'}
+          </Chip>
+        )}
+        {/* Los que han entrado desde la última vez; en el móvil va junto a los filtros. */}
+        {newCount > 0 && (
+          <Chip className="ml-auto" onClick={() => { setNewCount(0); refetch(); }} aria-label={`Actualizar. Han entrado ${newCount}`}
+            icono={<ArrowClockwise size={14} className={loading ? 'animate-spin' : undefined} aria-hidden="true" />}>
+            {newCount > 9 ? '9+' : newCount} {newCount === 1 ? 'nuevo' : 'nuevos'}
           </Chip>
         )}
       </div>
