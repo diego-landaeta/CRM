@@ -168,6 +168,19 @@ export const CAMBIOS = [
   },
 ];
 
+// Auditoría por rol de CRM#1024/CRM-ISEIE#1055 (#631): la pantalla de Integraciones
+// de Moodle le daba 403 al project manager en esta llamada de solo lectura, que se
+// quedó fuera de la lista de `pm-ve-todo` (04/11) por descuido.
+CAMBIOS.push({
+  id: 'pm-ve-estado-plugin-moodle',
+  que: 'El project manager ve el estado del plugin del CRM en el Moodle de cada campus (si está conectado, su último aviso), en Integraciones › Moodle. Sacar el código o apagarlo sigue siendo de administración.',
+  motivo: 'Va con `pm-ve-todo` (Diego, 04/11): «el project manager ve todo, en solo lectura». Esta llamada se quedó fuera de esa lista; con `consultas.gestionar` le daba 403 aunque su menú ya abre la pantalla entera.',
+  filas: ['GET /api/consultas/campus/:projectId/plugin'],
+  roles: ['project_manager'],
+  sentido: 'gana',
+  aprobadoPor: 'Pendiente de Diego',
+});
+
 // #211: decisión de Diego del 06/11 (en la #688): todos los roles.
 CAMBIOS.push({
   id: 'correo-propio-con-codigo',
