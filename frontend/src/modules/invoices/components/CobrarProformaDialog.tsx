@@ -3,11 +3,11 @@ import { useModalAccesible } from '@/shared/hooks/useDialogA11y';
 import { CheckCircle } from '@phosphor-icons/react';
 import { invoicesApi } from '../api/invoices.api';
 import type { Invoice } from '../api/invoices.api';
-import { formatDateNumeric } from '@/shared/lib/format';
+import { formatDateNumeric, formatCurrency } from '@/shared/lib/format';
 import { toast } from '@/shared/hooks/useToast';
 
 const fmt = (n: number | string | null | undefined) =>
-  new Intl.NumberFormat('es-ES', { style: 'currency', currency: 'EUR' }).format(Number(n || 0));
+  formatCurrency(Number(n || 0));
 
 // Hoy en la hora de quien lo usa, no en UTC: a las 21:00 en Caracas ya es mañana en UTC.
 function hoy() {
@@ -128,9 +128,9 @@ export default function CobrarProformaDialog({ invoice, onClose, onSaved }: {
           </p>
         </div>
         <div className="p-3 border-t border-border flex justify-end gap-2 bg-muted/20">
-          <button onClick={onClose} disabled={working} className="h-9 px-3 rounded-md border border-border bg-card text-sm">Cancelar</button>
+          <button onClick={onClose} disabled={working} className="h-8 px-3 rounded-md border border-border bg-card text-sm">Cancelar</button>
           <button onClick={guardar} disabled={working || !valido}
-            className="h-9 px-3 rounded-md bg-success text-success-foreground text-sm font-semibold hover:bg-success/90 disabled:opacity-50 inline-flex items-center gap-1.5">
+            className="h-8 px-3 rounded-md bg-success text-success-foreground text-sm font-semibold hover:bg-success/90 disabled:opacity-50 inline-flex items-center gap-1.5">
             <CheckCircle size={14} weight="bold" /> {working ? 'Guardando…' : 'Apuntar cobro y facturar'}
           </button>
         </div>
