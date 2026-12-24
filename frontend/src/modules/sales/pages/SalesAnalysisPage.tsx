@@ -32,6 +32,7 @@ import {
   MagnifyingGlass, WarningCircle, Calendar,
 } from '@phosphor-icons/react';
 import EntreFechas from '@/shared/components/ui/EntreFechas';
+import { ROLE_LABELS } from '@/modules/users/lib/usersUi';
 
 // «1.800 €», como la propuesta (pasada 2): con el punto de los miles siempre (es-ES
 // no lo pone a cuatro cifras: «6750 €») y los céntimos solo cuando los hay.
@@ -377,7 +378,7 @@ export default function SalesAnalysisPage() {
                     <Fila key={String(a.user_id)}>
                       <Td className="font-medium">
                         {a.nombre}
-                        {a.role && <span className="ml-2 text-xs font-normal text-muted-foreground">{a.role}</span>}
+                        {a.role && <span className="ml-2 text-xs font-normal text-muted-foreground">{ROLE_LABELS[a.role] || a.role}</span>}
                       </Td>
                       <Td numero>{a.ventas.toLocaleString('es-ES')}</Td>
                       <Td numero>{a.clientes}</Td>
