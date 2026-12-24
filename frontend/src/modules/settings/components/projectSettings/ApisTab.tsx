@@ -133,7 +133,7 @@ function CredentialQuickDialog({ project, service, existing, onClose, onSaved })
           <p className="text-xs text-muted-foreground">{service.description}</p>
           <div>
             <label className="text-secundario font-medium text-muted-foreground block mb-1">
-              {existing ? 'Nuevo valor (si no lo cambias, deja vacio y cancela)' : 'API Key / Token'}
+              {existing ? 'Nuevo valor (si no lo cambias, deja vacío y cancela)' : 'API Key / Token'}
             </label>
             <input
               type="password" required value={value} onChange={e => setValue(e.target.value)}

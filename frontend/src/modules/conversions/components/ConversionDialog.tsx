@@ -879,7 +879,7 @@ function FormularioConversion({ open, onClose, lead, projectId, onCreated, produ
           setLinksCreados({ error: errorDe(linkErr) });
         }
       }
-      toast({ title: 'Conversion registrada', description: `${form.producto_contratado} - ${form.importe_total}EUR` });
+      toast({ title: 'Conversión registrada', description: `${form.producto_contratado} - ${form.importe_total}EUR` });
       /*
         EL PASO DEL DOCUMENTO SALE SIEMPRE.
 
