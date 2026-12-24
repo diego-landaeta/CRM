@@ -195,7 +195,7 @@ export default function IntegrationsPage() {
           </span>
         ) as unknown as string}
         subtitle={vistaGeneral
-          ? 'Conecta el CRM con las herramientas que ya usáis y mira de un vistazo qué falta en cada campus.'
+          ? 'Conecta el CRM con las herramientas que ya usas y mira de un vistazo qué falta en cada campus.'
           : `Las conexiones de ${activeProject?.nombre || 'este campus'}: qué funciona, qué falta y cómo conectarlo.`}
         /* El recorrido de Stripe y los links (18/11): con un campus elegido, que es
            cuando salen sus tarjetas. */
