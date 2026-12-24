@@ -11,7 +11,7 @@ export const contrasenaNueva = z
   .string()
   .min(8, 'Mínimo 8 caracteres')
   .max(200)
-  .regex(/[A-Z]/, 'Debe contener al menos una mayuscula')
+  .regex(/[A-Z]/, 'Debe contener al menos una mayúscula')
   .regex(/[0-9]/, 'Debe contener al menos un número');
 
 export const setPasswordSchema = z.object({
