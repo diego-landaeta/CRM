@@ -273,7 +273,7 @@ function FilaTicket({ ticket: t, administra, onAbrir, onCambiado }: {
           : <span className={`inline-flex rounded-full px-2 py-px text-xs font-medium ${TONE_BG[status.tone]}`}>{status.label}</span>}
       </Td>
       <Td className="max-md:hidden">
-        <Persona nombre={t.autor || '—'} debajo={t.apuntadoPor ? <>lo apuntó {t.apuntadoPor}</> : undefined} />
+        <Persona anchoClassName="max-w-52 2xl:max-w-80" nombre={t.autor || '—'} debajo={t.apuntadoPor ? <>lo apuntó {t.apuntadoPor}</> : undefined} />
       </Td>
       <Td numero className="max-lg:hidden">
         {respuesta == null
