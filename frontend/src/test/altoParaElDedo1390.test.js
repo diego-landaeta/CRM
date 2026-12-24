@@ -20,8 +20,8 @@ function clasesDe(src, marca) {
 describe('alto para el dedo (#1413)', () => {
   const com = leer('modules/commissions/pages/CommissionsPage.tsx');
   it('Comisiones: «Mes anterior» y «Mes actual»', () => {
-    expect(clasesDe(com, 'Mes anterior')).toContain('min-h-8');
-    expect(clasesDe(com, 'Mes actual')).toContain('min-h-8');
+    expect(clasesDe(com, 'Mes anterior')).toContain('h-8');
+    expect(clasesDe(com, 'Mes actual')).toContain('h-8');
   });
   it('Comisiones: «Pagar», en la tabla y en las tarjetas del móvil', () => {
     const botones = [...com.matchAll(/onClick=\{\(\) => setPagarUna\(r\)\} className="([^"]+)"/g)];
@@ -38,7 +38,9 @@ describe('alto para el dedo (#1413)', () => {
   it('Ficha de venta: «Volver»', () => {
     // La flecha de volver es la de la cabecera común de las fichas (PageHeader): 32 px.
     expect(leer('modules/sales/pages/SaleDetailPage.tsx')).toMatch(/alVolver=\{\(\) => navigate\(-1\)\}/);
-    const m = /onClick=\{alVolver\}[\s\S]*?className="([^"]+)"/.exec(leer('shared/components/ui/PageHeader.jsx'));
+    const cabecera = leer('shared/components/ui/PageHeader.jsx');
+    expect(cabecera).toMatch(/onClick=\{alVolver\}[^>]*className=\{FLECHA\}/);
+    const m = /const FLECHA = '([^']+)'/.exec(cabecera);
     expect(m).not.toBeNull();
     expect(m[1].split(/\s+/)).toContain('h-8');
   });
