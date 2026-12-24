@@ -11,6 +11,7 @@ import { ShoppingBag, FloppyDisk, ArrowsClockwise, Eye } from '@phosphor-icons/r
 import { toast } from '@/shared/hooks/useToast';
 import PasoAPaso, { Ruta } from '@/shared/components/ui/PasoAPaso';
 import WebsDelCatalogo from '../components/WebsDelCatalogo';
+import CampoLista from '../components/CampoLista';
 import UltimaImportacion, { ESTADO_DE_IMPORTACION, type ImportacionEnCurso } from '../components/UltimaImportacion';
 import { buttonVariants } from '@/shared/components/ui/button';
 
@@ -499,9 +500,10 @@ export default function WooCommercePage() {
           {form.source_strategy === 'wc_plus_cpt' && (
             <label className="block text-xs">
               <span className="font-medium text-muted-foreground">CPT endpoints (uno por línea — sin /wp/v2/)</span>
-              <textarea
-                value={form.cpt_endpoints.join('\n')}
-                onChange={e => setForm({ ...form, cpt_endpoints: e.target.value.split(/\r?\n/).map(s => s.trim()).filter(Boolean) })}
+              <CampoLista
+                separa="linea"
+                valores={form.cpt_endpoints}
+                alCambiar={(cpt_endpoints) => setForm({ ...form, cpt_endpoints })}
                 placeholder={'cursos\nmasters\ndiplomados'}
                 rows={4}
                 className="mt-1 w-full px-3 py-2 rounded-lg border border-border bg-muted/30 text-sm font-mono"
@@ -542,12 +544,11 @@ export default function WooCommercePage() {
                   {Object.keys(form.section_keywords).map((key) => (
                     <div key={key} className="grid grid-cols-[140px_1fr] gap-2 items-start">
                       <label className="text-[11px] font-mono">{key}</label>
-                      <input
-                        value={form.section_keywords[key].join(', ')}
-                        onChange={(e) => {
-                          const arr = e.target.value.split(',').map(s => s.trim()).filter(Boolean);
-                          setForm({ ...form, section_keywords: { ...form.section_keywords, [key]: arr } });
-                        }}
+                      <CampoLista
+                        separa="coma"
+                        aria-label={key}
+                        valores={form.section_keywords[key]}
+                        alCambiar={(lista) => setForm({ ...form, section_keywords: { ...form.section_keywords, [key]: lista } })}
                         className="h-8 px-2 rounded border border-border bg-card text-[11px] font-mono"
                       />
                     </div>

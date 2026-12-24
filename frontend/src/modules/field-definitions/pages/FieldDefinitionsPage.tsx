@@ -306,9 +306,16 @@ function FieldEditorDialog({ field, onChange, onSave, onClose, isEdit, guardando
     onChange({ ...field, ...diff });
   }
 
+  // El texto se guarda tal cual se escribe: rehacerlo desde las opciones limpias se comía
+  // el salto de línea y no dejaba empezar la segunda.
+  const [textoOpciones, setTextoOpciones] = useState((field.options?.choices || []).join('\n'));
+  const aOpciones = (texto: string): FieldOptions | null => {
+    const choices = texto.split('\n').map((s) => s.trim()).filter(Boolean);
+    return choices.length ? { choices } : null;
+  };
   function setOptionsFromText(text: string): void {
-    const choices = text.split('\n').map((s) => s.trim()).filter(Boolean);
-    onChange({ ...field, options: choices.length ? { choices } : null });
+    setTextoOpciones(text);
+    patch({ options: aOpciones(text) });
   }
 
   // Con la pieza común: foco dentro, Escape cierra y el fondo tapa toda la página (#1424).
@@ -354,7 +361,7 @@ function FieldEditorDialog({ field, onChange, onSave, onClose, isEdit, guardando
         <Select<FieldType>
           id="campo-tipo"
           value={field.type}
-          onChange={(v) => patch({ type: v, options: v === 'select' ? (field.options || { choices: [] }) : null })}
+          onChange={(v) => patch({ type: v, options: v === 'select' ? (aOpciones(textoOpciones) || { choices: [] }) : null })}
           options={TYPES.map((t) => ({ value: t.v, label: t.label }))}
           ariaLabel="Tipo de campo"
         />
@@ -364,7 +371,7 @@ function FieldEditorDialog({ field, onChange, onSave, onClose, isEdit, guardando
         <Field label="Opciones (una por línea)" htmlFor="campo-opciones">
           <textarea autoComplete="off"
             id="campo-opciones"
-            value={(field.options?.choices || []).join('\n')}
+            value={textoOpciones}
             onChange={(e) => setOptionsFromText(e.target.value)}
             rows={4}
             placeholder="Opción 1&#10;Opción 2"
