@@ -10,6 +10,7 @@ import Markdown from '@/shared/components/ui/Markdown';
 import { useCampusDeLaPantalla } from '@/shared/hooks/useCampusDeLaPantalla';
 import ElegirCampus from '@/shared/components/ui/ElegirCampus';
 import { useClaudeChat, type ChatMessage } from '../hooks/useClaudeChat';
+import { buttonVariants } from '@/shared/components/ui/button';
 
 /**
  * Preguntarle al CRM en castellano (#30).
@@ -58,7 +59,7 @@ function Gasto({ g }: { g: { instalado: boolean; tope: number; gastado: number |
   }
   if (g.tope === 0) {
     return (
-      <span className="inline-flex items-center h-8 px-2.5 text-[11px] font-medium text-muted-foreground tabular-nums">
+      <span className="inline-flex items-center h-8 px-2.5 text-xs font-medium text-muted-foreground tabular-nums">
         Sin tope · {g.gastado} USD
       </span>
     );
@@ -107,7 +108,7 @@ function Copiar({ texto }: { texto: string }) {
           setTimeout(() => setHecho(false), 1600);
         } catch { /* sin portapapeles no se puede, y no pasa nada */ }
       }}
-      className="opacity-0 group-hover:opacity-100 focus:opacity-100 transition-opacity inline-flex items-center gap-1 rounded-md border border-border bg-card px-2 h-6 text-[10px] font-bold text-muted-foreground hover:bg-muted"
+      className="opacity-0 group-hover:opacity-100 focus:opacity-100 transition-opacity inline-flex items-center gap-1 rounded-md border border-border bg-card px-2 h-6 text-[11px] font-bold text-muted-foreground hover:bg-muted"
     >
       {hecho ? <><Check size={11} weight="bold" /> Copiado</> : <><Copy size={11} /> Copiar</>}
     </button>
@@ -154,7 +155,7 @@ function Intercambio({ m }: { m: ChatMessage }) {
         <div className="max-w-[85%] rounded-lg rounded-br-sm bg-primary px-3.5 py-2.5 text-sm text-primary-foreground shadow-sm">
           <p className="whitespace-pre-wrap leading-relaxed">{m.content}</p>
         </div>
-        {m.ts && <span className="text-[10px] text-muted-foreground tabular-nums pr-1">{hora(m.ts)}</span>}
+        {m.ts && <span className="text-xs text-muted-foreground tabular-nums pr-1">{hora(m.ts)}</span>}
       </div>
     );
   }
@@ -168,7 +169,7 @@ function Intercambio({ m }: { m: ChatMessage }) {
       <div className="min-w-0 flex-1 space-y-2">
         <div className="flex items-baseline gap-2">
           <span className="text-xs font-bold">Claude</span>
-          {m.ts && <span className="text-[10px] text-muted-foreground tabular-nums">{hora(m.ts)}</span>}
+          {m.ts && <span className="text-xs text-muted-foreground tabular-nums">{hora(m.ts)}</span>}
         </div>
         {m.content && <Markdown>{m.content}</Markdown>}
         {m.streaming && <Pensando />}
@@ -330,7 +331,7 @@ export default function AIChatPage() {
         {/* Las conversaciones de antes. Se guardan en el servidor desde
             siempre y no habia forma de volver a ellas. */}
         <aside className="hidden xl:flex flex-col min-h-0 rounded-lg border border-border bg-card shadow-sm p-3">
-          <p className="text-xs font-bold uppercase tracking-wide text-muted-foreground mb-2.5 px-1">
+          <p className="text-xs font-bold text-muted-foreground mb-2.5 px-1">
             Anteriores
           </p>
           {!conversaciones.length ? (
@@ -363,7 +364,7 @@ export default function AIChatPage() {
                       </span>
                       {/* Cuando fue. Una lista de titulos sueltos no dice si la
                           de arriba es de hace diez minutos o de marzo. */}
-                      <span className="block text-[10px] opacity-70">{cuando(c.updated_at)}</span>
+                      <span className="block text-xs opacity-70">{cuando(c.updated_at)}</span>
                     </button>
                   </li>
                 );
@@ -445,7 +446,7 @@ export default function AIChatPage() {
                 className="w-full resize-none bg-transparent px-3 pt-2.5 pb-1 text-sm outline-none placeholder:text-muted-foreground disabled:opacity-60"
               />
               <div className="flex items-center justify-between gap-3 px-3 pb-2">
-                <span className="text-[11px] text-muted-foreground">
+                <span className="text-xs text-muted-foreground">
                   <kbd className="font-sans font-semibold">Enter</kbd> envía ·{' '}
                   <kbd className="font-sans font-semibold">Mayús+Enter</kbd> salta de línea
                 </span>
@@ -462,7 +463,7 @@ export default function AIChatPage() {
                     type="button"
                     onClick={() => mandar(texto)}
                     disabled={bloqueado || !texto.trim()}
-                    className="inline-flex h-8 items-center gap-1.5 rounded-md bg-primary px-3 text-xs font-bold text-primary-foreground transition-opacity hover:opacity-90 disabled:opacity-40"
+                    className={buttonVariants()}
                   >
                     <PaperPlaneRight size={13} weight="fill" /> Enviar
                   </button>

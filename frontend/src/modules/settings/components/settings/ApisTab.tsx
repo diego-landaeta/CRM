@@ -1,8 +1,9 @@
 
 import { inputClass } from '@/shared/lib/ui';import { useState, useEffect, lazy, Suspense } from 'react';
-import { Key, X } from '@phosphor-icons/react';
+import { X } from '@phosphor-icons/react';
 import Portal from '@/shared/components/ui/portal';
 import client from '@/shared/api/client';
+import { buttonVariants } from '@/shared/components/ui/button';
 import SkeletonTable from '@/shared/components/ui/SkeletonTable';
 import { toast } from '@/shared/hooks/useToast';
 import { SERVICES_CATALOG } from './shared';
@@ -67,18 +68,18 @@ export default function ApisTab() {
   return (
     <div className="space-y-5">
       <div>
-        <h2 className="text-seccion">APIs globales</h2>
-        <p className="text-normal text-muted-foreground mt-0.5">Credenciales compartidas por todos los proyectos (ej: Claude AI para reportes). Las APIs por proyecto se configuran en Proyectos &gt; Configurar &gt; APIs.</p>
+        <h2 className="text-base font-semibold leading-tight">APIs globales</h2>
+        <p className="mt-0.5 text-sm text-muted-foreground">Credenciales compartidas por todos los proyectos (ej: Claude AI para reportes). Las APIs por proyecto se configuran en Proyectos &gt; Configurar &gt; APIs.</p>
       </div>
 
       {loading ? (
         <SkeletonTable rows={6} columns={1} />
       ) : (
-        <div className="space-y-3">
+        <div className="-mx-4 divide-y divide-border/60 border-y border-border lg:-mx-6">
           {SERVICES_CATALOG.filter(s => s.global).map((svc) => {
             const cred = getCredFor(svc.service, null);
             return (
-              <div key={svc.service} className="space-y-1.5">
+              <div key={svc.service} className="space-y-2 px-4 py-3.5 lg:px-6">
                 <CredentialCard
                   service={svc}
                   projectName="Global (todos los proyectos)"
@@ -117,12 +118,9 @@ export default function ApisTab() {
 
 function CredentialCard({ service, projectName, credential, onConfigure, onTest, onDelete }) {
   return (
-    <div className="bg-card p-5 rounded-lg border border-border flex items-center gap-4">
-      <div className="w-10 h-10 rounded-md bg-muted flex items-center justify-center">
-        <Key size={18} className="text-muted-foreground" />
-      </div>
-      <div className="flex-1">
-        <p className="font-semibold text-sm">{service.name}</p>
+    <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+      <div className="min-w-0 flex-[1_1_16rem]">
+        <p className="text-sm font-medium">{service.name}</p>
         <p className="text-secundario text-muted-foreground">
           {service.description} - {projectName}
           {credential && <> - <span className="font-mono">{credential.masked_value}</span></>}
@@ -130,19 +128,19 @@ function CredentialCard({ service, projectName, credential, onConfigure, onTest,
       </div>
       {credential ? (
         <>
-          <span className={`px-2.5 py-1 rounded-full text-secundario font-medium ${
+          <span className={`rounded-full px-2 py-0.5 text-xs font-medium ${
             credential.last_test_result === 'ok'
               ? 'bg-success-soft text-success-soft-foreground'
               : 'bg-warning-soft text-warning-soft-foreground'
           }`}>{credential.last_test_result || 'sin probar'}</span>
-          <button onClick={onTest} className="px-3 py-1.5 rounded-lg bg-info-soft text-info text-xs font-semibold">Test</button>
-          <button onClick={onConfigure} className="px-3 py-1.5 rounded-lg border border-border bg-card text-xs font-semibold hover:bg-muted">Editar</button>
+          <button onClick={onTest} className={buttonVariants({ variant: 'ghost', size: 'sm' })}>Test</button>
+          <button onClick={onConfigure} className={buttonVariants({ variant: 'outline', size: 'sm' })}>Editar</button>
           <button onClick={onDelete} aria-label="Eliminar credencial" className="p-2 rounded-lg hover:bg-destructive-soft text-destructive focus:outline-none focus:ring-2 focus:ring-destructive/40"><X size={14} /></button>
         </>
       ) : (
         <>
-          <span className="px-2.5 py-1 rounded-full text-secundario font-medium bg-warning-soft text-warning-soft-foreground">sin configurar</span>
-          <button onClick={onConfigure} className="px-3 py-1.5 rounded-lg bg-primary text-primary-foreground text-xs font-semibold hover:bg-primary/90">Configurar</button>
+          <span className="rounded-full px-2 py-0.5 text-xs font-medium bg-warning-soft text-warning-soft-foreground">sin configurar</span>
+          <button onClick={onConfigure} className={buttonVariants({ variant: 'outline', size: 'sm' })}>Configurar</button>
         </>
       )}
     </div>

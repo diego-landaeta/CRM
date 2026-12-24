@@ -69,14 +69,14 @@ export default function LeadsVentasDownload({ projectId, projectName, range }: P
 
           <div className="flex flex-wrap items-center gap-2 mt-3">
             <button type="button" disabled={busy !== null} onClick={() => handle('xlsx')}
-              className="inline-flex items-center gap-1.5 h-9 px-3 rounded-md bg-primary text-primary-foreground hover:bg-primary/90 disabled:opacity-60 text-xs font-semibold focus:outline-none focus:ring-2 focus:ring-primary/40">
+              className="inline-flex items-center gap-1.5 h-8 px-3 rounded-md bg-primary text-primary-foreground hover:bg-primary/90 disabled:opacity-60 text-xs font-semibold focus:outline-none focus:ring-2 focus:ring-primary/40">
               <FileXls size={14} weight="bold" /> {busy === 'xlsx' ? 'Generando…' : 'Descargar Excel'}
             </button>
             <button type="button" disabled={busy !== null} onClick={() => handle('csv')}
-              className="inline-flex items-center gap-1.5 h-9 px-3 rounded-md border border-border bg-card hover:bg-muted text-muted-foreground hover:text-foreground disabled:opacity-60 text-xs font-medium focus:outline-none focus:ring-2 focus:ring-primary/40">
+              className="inline-flex items-center gap-1.5 h-8 px-3 rounded-md border border-border bg-card hover:bg-muted text-muted-foreground hover:text-foreground disabled:opacity-60 text-xs font-medium focus:outline-none focus:ring-2 focus:ring-primary/40">
               <FileCsv size={14} weight="bold" /> {busy === 'csv' ? 'Generando…' : 'CSV'}
             </button>
-            <span className="inline-flex items-center gap-1 text-[11px] text-muted-foreground">
+            <span className="inline-flex items-center gap-1 text-xs text-muted-foreground">
               <DownloadSimple size={12} /> {projectName || 'Todos los proyectos'}
             </span>
           </div>

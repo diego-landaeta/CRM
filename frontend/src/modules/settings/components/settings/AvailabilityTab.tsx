@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { CalendarBlank, CheckCircle, XCircle, Clock, WarningCircle } from '@phosphor-icons/react';
-import { avatarColorFor, getInitials } from '@/shared/lib/ui';
+import Iniciales from '@/shared/components/ui/Iniciales';
 import useAvailabilityMap from '@/modules/users/hooks/useAvailabilityMap';
 import AvailabilityDialog from '@/modules/users/components/AvailabilityDialog';
 import { formatFecha, ROLE_LABELS } from '@/modules/users/lib/usersUi';
@@ -46,18 +46,16 @@ export default function AvailabilityTab() {
       {usuarios.length === 0 && !error ? (
         <div className="p-8 text-center text-sm text-muted-foreground">Cargando…</div>
       ) : (
-        <div className="bg-card border border-border rounded-lg divide-y">
+        <div className="-mx-4 divide-y divide-border/60 border-y border-border lg:-mx-6">
           {usuarios.map((u) => {
             const bloqueado = !!u.bloque_activo;
             return (
-                           <div key={u.id} className={`p-4 flex items-center gap-3 flex-wrap ${!u.active || u.ya_no_trabaja_aqui ? 'opacity-60' : ''}`}>
-                <div className={`w-9 h-9 rounded-full flex items-center justify-center text-sm font-semibold ${avatarColorFor(u.id)}`}>
-                  {getInitials(u.nombre)}
-                </div>
+              <div key={u.id} className={`flex flex-wrap items-center gap-3 px-4 py-3 lg:px-6 ${!u.active || u.ya_no_trabaja_aqui ? 'opacity-60' : ''}`}>
+                <Iniciales nombre={u.nombre} neutro />
 
                 <div className="flex-1 min-w-0">
                   <div className="flex items-center gap-2 flex-wrap">
-                    <span className="font-semibold text-sm">{u.nombre}</span>
+                    <span className="text-sm font-medium">{u.nombre}</span>
                     <span className="text-secundario px-1.5 py-0.5 rounded bg-muted text-muted-foreground">
                       {ROLE_LABELS[u.role] || u.role}
                     </span>

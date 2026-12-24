@@ -8,6 +8,7 @@ import { getAccessToken } from '@/shared/api/client';
 import PreviewModal from './PreviewModal';
 import { downloadDoc } from '../lib/downloadDoc';
 import NaturalDatePicker from './NaturalDatePicker';
+import { buttonVariants } from '@/shared/components/ui/button';
 
 const inp = 'w-full h-9 px-3 rounded-md border border-border bg-muted/50 text-sm outline-none focus:border-primary focus:ring-2 focus:ring-primary/10 transition-all';
 
@@ -250,7 +251,7 @@ export default function CertificateForm({ onGenerated }: CertificateFormProps) {
         >
           <div>
             <h3 className="font-semibold text-sm">Datos fijos · Psiko Aprende</h3>
-            <p className="text-[11px] text-muted-foreground mt-0.5">Modalidad, ciudad y firmantes — se aplican por defecto</p>
+            <p className="text-xs text-muted-foreground mt-0.5">Modalidad, ciudad y firmantes — se aplican por defecto</p>
           </div>
           <CaretDown size={14} className={`text-muted-foreground transition-transform ${fixedDataOpen ? 'rotate-180' : ''}`} />
         </button>
@@ -281,7 +282,7 @@ export default function CertificateForm({ onGenerated }: CertificateFormProps) {
           type="button"
           onClick={handlePreview}
           disabled={previewing || loading}
-          className="inline-flex items-center justify-center gap-2 h-10 px-4 rounded-md border border-border bg-card text-sm font-medium hover:bg-muted transition-colors disabled:opacity-50 focus:outline-none focus:ring-2 focus:ring-primary/40"
+          className="inline-flex items-center justify-center gap-2 h-9 px-4 rounded-md border border-border bg-card text-sm font-medium hover:bg-muted transition-colors disabled:opacity-50 focus:outline-none focus:ring-2 focus:ring-primary/40"
         >
           <Eye size={16} />
           {previewing ? 'Generando…' : 'Vista previa'}
@@ -289,7 +290,7 @@ export default function CertificateForm({ onGenerated }: CertificateFormProps) {
         <button
           type="submit"
           disabled={loading || previewing}
-          className="inline-flex items-center justify-center gap-2 h-10 px-6 rounded-md bg-primary text-primary-foreground text-sm font-semibold hover:bg-primary/90 transition-colors disabled:opacity-50 focus:outline-none focus:ring-2 focus:ring-primary/40"
+          className={buttonVariants({ size: 'lg' })}
         >
           <Download size={16} />
           {loading ? 'Generando PDF…' : 'Generar Certificado PDF'}

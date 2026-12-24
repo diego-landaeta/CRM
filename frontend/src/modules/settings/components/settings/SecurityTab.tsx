@@ -1,5 +1,3 @@
-import { ShieldCheck } from '@phosphor-icons/react';
-
 const ITEMS = [
   { label: 'Encriptacion de credenciales API', value: 'AES-256-GCM' },
   { label: 'Hash de contraseñas', value: 'bcrypt (cost factor 12)' },
@@ -15,22 +13,17 @@ export default function SecurityTab() {
   return (
     <div className="space-y-5">
       <div>
-        <h2 className="text-seccion">Seguridad</h2>
-        <p className="text-normal text-muted-foreground mt-0.5">Configuración de seguridad del sistema</p>
+        <h2 className="text-base font-semibold leading-tight">Seguridad</h2>
+        <p className="mt-0.5 text-sm text-muted-foreground">Configuración de seguridad del sistema</p>
       </div>
-      <div className="space-y-3">
+      <div className="-mx-4 divide-y divide-border/60 border-y border-border lg:-mx-6">
         {ITEMS.map((s) => (
-          <div key={s.label} className="bg-card p-4 rounded-lg border border-border flex items-center justify-between">
-            <div className="flex items-center gap-3">
-              <div className="w-8 h-8 rounded-lg flex items-center justify-center bg-success-soft">
-                <ShieldCheck size={16} className="text-success" weight="regular" />
-              </div>
-              <div>
-                <p className="text-normal font-semibold">{s.label}</p>
+          <div key={s.label} className="flex items-center justify-between gap-3 px-4 py-3 lg:px-6">
+            <div className="min-w-0">
+                <p className="text-sm font-medium">{s.label}</p>
                 <p className="text-secundario text-muted-foreground">{s.value}</p>
               </div>
-            </div>
-            <span className="bg-success-soft text-success-soft-foreground px-2.5 py-1 rounded-full text-secundario font-medium">OK</span>
+            <span className="bg-success-soft text-success-soft-foreground rounded-full px-2 py-0.5 text-xs font-medium">OK</span>
           </div>
         ))}
       </div>

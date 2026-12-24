@@ -89,7 +89,7 @@ export default function ReportsIAView({ project, showGenerateButton = true, ambi
             onClick={handleGenerate}
             disabled={reportsIA.generating || (general && !campus.id)}
             aria-label="Generar reporte con Claude AI"
-            className="inline-flex items-center gap-2 h-9 px-3 rounded-md bg-primary text-primary-foreground text-sm font-semibold hover:bg-primary/90 disabled:opacity-50 transition-colors focus:outline-none focus:ring-2 focus:ring-primary/40"
+            className="inline-flex items-center gap-2 h-8 px-3 rounded-md bg-primary text-primary-foreground text-sm font-semibold hover:bg-primary/90 disabled:opacity-50 transition-colors focus:outline-none focus:ring-2 focus:ring-primary/40"
           >
             {reportsIA.generating ? <CircleNotch size={14} className="animate-spin" weight="bold" /> : <Sparkle size={14} weight="bold" />}
             <span className="hidden sm:inline">{reportsIA.generating ? 'Generando…' : 'Generar ahora'}</span>
@@ -138,9 +138,9 @@ export default function ReportsIAView({ project, showGenerateButton = true, ambi
                   >
                     <div className="text-sm font-semibold capitalize">{fmtPeriodo(r.periodo)}</div>
                     {general && (r as { proyecto_nombre?: string }).proyecto_nombre && (
-                      <div className="text-[11px] font-medium text-primary/80 truncate">{(r as { proyecto_nombre?: string }).proyecto_nombre}</div>
+                      <div className="text-xs font-medium text-primary/80 truncate">{(r as { proyecto_nombre?: string }).proyecto_nombre}</div>
                     )}
-                    <div className="text-[11px] text-muted-foreground mt-0.5">{fmtDateIA(r.createdAt)} · por {r.generadoPor?.nombre}</div>
+                    <div className="text-xs text-muted-foreground mt-0.5">{fmtDateIA(r.createdAt)} · por {r.generadoPor?.nombre}</div>
                   </button>
                 );
               })}
@@ -189,7 +189,7 @@ export default function ReportsIAView({ project, showGenerateButton = true, ambi
                   onClick={handleExportPdf}
                   disabled={pdfLoading}
                   aria-label="Exportar reporte a PDF"
-                  className="inline-flex items-center gap-2 h-9 px-3 rounded-md border border-border bg-card text-sm font-medium hover:bg-muted disabled:opacity-50 whitespace-nowrap flex-shrink-0 focus:outline-none focus:ring-2 focus:ring-primary/40 transition-colors"
+                  className="inline-flex items-center gap-2 h-8 px-3 rounded-md border border-border bg-card text-sm font-medium hover:bg-muted disabled:opacity-50 whitespace-nowrap flex-shrink-0 focus:outline-none focus:ring-2 focus:ring-primary/40 transition-colors"
                 >
                   {pdfLoading ? <CircleNotch size={14} weight="bold" className="animate-spin" /> : <FilePdf size={14} weight="bold" />}
                   <span className="hidden sm:inline">{pdfLoading ? 'Generando…' : 'Exportar PDF'}</span>

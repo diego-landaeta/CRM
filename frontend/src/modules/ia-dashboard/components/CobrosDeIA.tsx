@@ -5,6 +5,8 @@ import {
   CreditCard, ArrowCounterClockwise, MagnifyingGlass, Receipt, TrendUp, X, CaretLeft, CaretRight,
 } from '@phosphor-icons/react';
 
+import { formatCurrency } from '@/shared/lib/format';
+import EntreFechas from '@/shared/components/ui/EntreFechas';
 /*
   LOS COBROS DE UN PROYECTO IA, ORDENADOS (#44).
 
@@ -35,7 +37,7 @@ const PLANES = [
   { id: 'anual', etiqueta: 'Anual' },
 ] as const;
 
-const eur = (n: number) => new Intl.NumberFormat('es-ES', { style: 'currency', currency: 'EUR' }).format(n || 0);
+const eur = (n: number) => formatCurrency(n || 0);
 const dia = (iso: string) => new Date(iso + 'T00:00:00').toLocaleDateString('es-ES', { day: '2-digit', month: 'short', year: 'numeric' });
 const iso = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 
@@ -70,14 +72,14 @@ function Pastillas<T extends string>({ valor, opciones, onChange, cuenta }: {
             type="button"
             aria-pressed={activa}
             onClick={() => onChange(o.id)}
-            className={`h-8 px-3 rounded-full text-[13px] font-medium border transition-colors ${
+            className={`h-8 px-3 rounded-full text-sm font-medium border transition-colors ${
               activa
-                ? 'bg-primary text-primary-foreground border-primary shadow-sm'
+                ? 'bg-muted text-foreground border-foreground/30 font-semibold'
                 : 'bg-card text-muted-foreground border-border hover:bg-muted hover:text-foreground'}`}
           >
             {o.etiqueta}
             {n !== undefined && (
-              <span className={`ml-1.5 tabular-nums text-[11px] ${activa ? 'opacity-90' : 'opacity-70'}`}>{n}</span>
+              <span className={`ml-1.5 tabular-nums text-xs ${activa ? 'opacity-90' : 'opacity-70'}`}>{n}</span>
             )}
           </button>
         );
@@ -88,11 +90,11 @@ function Pastillas<T extends string>({ valor, opciones, onChange, cuenta }: {
 
 function Etiqueta({ fila }: { fila: Fila }) {
   if (fila.devuelto > 0) {
-    return <span className="inline-flex items-center rounded-full bg-destructive-soft px-2 py-0.5 text-[11px] font-semibold text-destructive-soft-foreground">Devuelto</span>;
+    return <span className="inline-flex items-center rounded-full bg-destructive-soft px-2 py-0.5 text-[11px] font-medium text-destructive-soft-foreground">Devuelto</span>;
   }
   return fila.renovacion
-    ? <span className="inline-flex items-center rounded-full bg-info-soft px-2 py-0.5 text-[11px] font-semibold text-info-soft-foreground">Renovación</span>
-    : <span className="inline-flex items-center rounded-full bg-success-soft px-2 py-0.5 text-[11px] font-semibold text-success-soft-foreground">Alta</span>;
+    ? <span className="inline-flex items-center rounded-full bg-info-soft px-2 py-0.5 text-[11px] font-medium text-info-soft-foreground">Renovación</span>
+    : <span className="inline-flex items-center rounded-full bg-success-soft px-2 py-0.5 text-[11px] font-medium text-success-soft-foreground">Alta</span>;
 }
 
 export default function CobrosDeIA({ projectId, nombre }: { projectId: number; nombre?: string }) {
@@ -163,11 +165,11 @@ export default function CobrosDeIA({ projectId, nombre }: { projectId: number; n
       <div className="bg-card border border-border rounded-xl p-4 space-y-3">
         <div className="flex flex-wrap items-center gap-x-6 gap-y-3">
           <div className="space-y-1">
-            <div className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">Tipo de cobro</div>
+            <div className="text-xs font-semibold text-muted-foreground">Tipo de cobro</div>
             <Pastillas valor={tipo} opciones={TIPOS as any} onChange={(v) => { setTipo(v); setPage(1); }} cuenta={(id) => cuentas[id]} />
           </div>
           <div className="space-y-1">
-            <div className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">Plan</div>
+            <div className="text-xs font-semibold text-muted-foreground">Plan</div>
             <Pastillas valor={plan} opciones={PLANES as any} onChange={(v) => { setPlan(v); setPage(1); }} />
           </div>
         </div>
@@ -192,18 +194,14 @@ export default function CobrosDeIA({ projectId, nombre }: { projectId: number; n
 
           <div className="flex flex-wrap items-center gap-1.5">
             <Pastillas valor={rapido} opciones={RAPIDOS as any} onChange={elegirRapido} />
-            <input type="date" value={fechas.desde} aria-label="Desde"
-              onChange={(e) => { setFechas((f) => ({ ...f, desde: e.target.value })); setRapido(''); setPage(1); }}
-              className="h-8 rounded-md border border-border bg-card px-2 text-[13px]" />
-            <span className="text-xs text-muted-foreground">a</span>
-            <input type="date" value={fechas.hasta} aria-label="Hasta"
-              onChange={(e) => { setFechas((f) => ({ ...f, hasta: e.target.value })); setRapido(''); setPage(1); }}
-              className="h-8 rounded-md border border-border bg-card px-2 text-[13px]" />
+            <EntreFechas desde={fechas.desde} hasta={fechas.hasta}
+              onDesde={(d) => { setFechas((f) => ({ ...f, desde: d })); setRapido(''); setPage(1); }}
+              onHasta={(d) => { setFechas((f) => ({ ...f, hasta: d })); setRapido(''); setPage(1); }} />
           </div>
 
           {hayFiltros && (
             <button type="button" onClick={limpiar}
-              className="h-8 inline-flex items-center gap-1 rounded-md px-2 text-[13px] font-medium text-primary hover:bg-primary/10">
+              className="h-8 inline-flex items-center gap-1 rounded-md px-2 text-sm font-medium text-primary hover:bg-primary/10">
               <X size={13} /> Quitar filtros
             </button>
           )}
@@ -223,9 +221,9 @@ export default function CobrosDeIA({ projectId, nombre }: { projectId: number; n
             {hayFiltros && <button type="button" onClick={limpiar} className="text-xs text-primary hover:underline">Quitar los filtros</button>}
           </div>
         ) : (
-          <table className="tabla-cifras w-full text-[13px]">
+          <table className="tabla-cifras w-full text-sm">
             <thead className="bg-muted/50 border-b">
-              <tr className="text-left text-[11px] uppercase tracking-wide text-muted-foreground">
+              <tr className="text-left text-xs text-muted-foreground">
                 <th className="px-4 py-2.5 font-semibold">Fecha</th>
                 <th className="px-4 py-2.5 font-semibold">Cliente</th>
                 <th className="px-4 py-2.5 font-semibold">Tipo</th>

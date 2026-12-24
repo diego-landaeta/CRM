@@ -14,7 +14,9 @@ import PreviewModal from './PreviewModal';
 import { downloadDoc } from '../lib/downloadDoc';
 import DatePickerInput from './DatePickerInput';
 import { hoyEnMadrid } from '@/shared/lib/fechas';
+import { buttonVariants } from '@/shared/components/ui/button';
 
+import { formatCurrency } from '@/shared/lib/format';
 const inp = 'w-full h-9 px-3 rounded-md border border-border bg-muted/50 text-sm outline-none focus:border-primary focus:ring-2 focus:ring-primary/10 transition-all';
 
 interface InvoiceLine {
@@ -50,7 +52,7 @@ interface InvoiceFormProps {
 const todayLocal = (): string => hoyEnMadrid();
 
 const fmtMoney = (n: number): string =>
-  new Intl.NumberFormat('es-ES', { style: 'currency', currency: 'EUR', minimumFractionDigits: 2 }).format(n);
+  formatCurrency(n);
 
 export default function InvoiceForm({ onGenerated, initialValues }: InvoiceFormProps) {
   const { activeProject } = useProjectContext();
@@ -289,14 +291,14 @@ export default function InvoiceForm({ onGenerated, initialValues }: InvoiceFormP
               <button
                 type="button"
                 onClick={() => nextNumber != null && setNumeroOverride(String(nextNumber))}
-                className="text-[11px] text-primary hover:underline"
+                className="text-xs text-primary hover:underline"
                 title="Volver al siguiente número automático"
               >
                 Restablecer
               </button>
             )}
           </div>
-          <p className="text-[11px] text-muted-foreground mt-1.5">
+          <p className="text-xs text-muted-foreground mt-1.5">
             {overrideEdited
               ? <><span className="font-medium text-foreground">{formattedOverride}</span> · La numeración continuará desde aquí</>
               : <>Siguiente disponible: <span className="font-medium text-foreground">{nextFormatted || '—'}</span></>}
@@ -309,7 +311,7 @@ export default function InvoiceForm({ onGenerated, initialValues }: InvoiceFormP
         <div className="flex items-end justify-between gap-3 mb-4">
           <div>
             <h3 className="font-semibold text-sm">Datos del cliente</h3>
-            <p className="text-[11px] text-muted-foreground">Busca por nombre/email para autocompletar desde tu base de prospectos</p>
+            <p className="text-xs text-muted-foreground">Busca por nombre/email para autocompletar desde tu base de prospectos</p>
           </div>
           <div className="shrink-0">
             <label className="text-xs text-muted-foreground mb-1 block">Fecha <span className="text-destructive">*</span></label>
@@ -376,7 +378,7 @@ export default function InvoiceForm({ onGenerated, initialValues }: InvoiceFormP
         </div>
 
         {/* Desktop header */}
-        <div className="hidden sm:grid grid-cols-12 gap-2 text-[11px] font-semibold text-muted-foreground uppercase tracking-wide px-1 mb-2">
+        <div className="hidden sm:grid grid-cols-12 gap-2 text-xs font-semibold text-muted-foreground px-1 mb-2">
           <span className="col-span-6">Descripción</span>
           <span className="col-span-2 text-center">Cantidad</span>
           <span className="col-span-2 text-center">Precio (€)</span>
@@ -401,7 +403,7 @@ export default function InvoiceForm({ onGenerated, initialValues }: InvoiceFormP
                 />
               </div>
               <div className="col-span-4 sm:col-span-2">
-                <span className="sm:hidden text-[10px] text-muted-foreground block">Cantidad</span>
+                <span className="sm:hidden text-xs text-muted-foreground block">Cantidad</span>
                 <input
                   {...register(`lineas.${i}.cantidad`)}
                   type="number" min="1" step="1"
@@ -411,7 +413,7 @@ export default function InvoiceForm({ onGenerated, initialValues }: InvoiceFormP
                 />
               </div>
               <div className="col-span-4 sm:col-span-2">
-                <span className="sm:hidden text-[10px] text-muted-foreground block">Precio (€)</span>
+                <span className="sm:hidden text-xs text-muted-foreground block">Precio (€)</span>
                 <input
                   {...register(`lineas.${i}.precio`)}
                   type="number" step="0.01" min="0"
@@ -447,7 +449,7 @@ export default function InvoiceForm({ onGenerated, initialValues }: InvoiceFormP
               />
               <span className="leading-snug">
                 <span className="font-medium">Operación exenta de IVA</span>
-                <span className="block text-[11px] text-muted-foreground">Servicios educativos · Art. 20.1.9° LIVA</span>
+                <span className="block text-xs text-muted-foreground">Servicios educativos · Art. 20.1.9° LIVA</span>
               </span>
             </label>
             {!ivaExento && (
@@ -485,7 +487,7 @@ export default function InvoiceForm({ onGenerated, initialValues }: InvoiceFormP
       {/* Notas / IBAN */}
       <section className="bg-card border border-border rounded-lg p-5">
         <h3 className="font-semibold text-sm mb-3">Notas / Datos bancarios</h3>
-        <p className="text-[11px] text-muted-foreground mb-2">Aparecerá al pie de la factura. Se guarda como predeterminado.</p>
+        <p className="text-xs text-muted-foreground mb-2">Aparecerá al pie de la factura. Se guarda como predeterminado.</p>
         <textarea
           {...register('notas')}
           rows={3}
@@ -504,7 +506,7 @@ export default function InvoiceForm({ onGenerated, initialValues }: InvoiceFormP
         >
           <div>
             <h3 className="font-semibold text-sm">Datos del emisor · Psiko Aprende</h3>
-            <p className="text-[11px] text-muted-foreground mt-0.5">Razón social, NIF, dirección — se guardan como predeterminados</p>
+            <p className="text-xs text-muted-foreground mt-0.5">Razón social, NIF, dirección — se guardan como predeterminados</p>
           </div>
           <CaretDown size={14} className={`text-muted-foreground transition-transform ${emisorOpen ? 'rotate-180' : ''}`} />
         </button>
@@ -556,7 +558,7 @@ export default function InvoiceForm({ onGenerated, initialValues }: InvoiceFormP
           type="button"
           onClick={handlePreview}
           disabled={previewing || loading}
-          className="inline-flex items-center justify-center gap-2 h-10 px-4 rounded-md border border-border bg-card text-sm font-medium hover:bg-muted transition-colors disabled:opacity-50 focus:outline-none focus:ring-2 focus:ring-primary/40"
+          className="inline-flex items-center justify-center gap-2 h-9 px-4 rounded-md border border-border bg-card text-sm font-medium hover:bg-muted transition-colors disabled:opacity-50 focus:outline-none focus:ring-2 focus:ring-primary/40"
         >
           <Eye size={16} />
           {previewing ? 'Generando…' : 'Vista previa'}
@@ -564,7 +566,7 @@ export default function InvoiceForm({ onGenerated, initialValues }: InvoiceFormP
         <button
           type="submit"
           disabled={loading || previewing}
-          className="inline-flex items-center justify-center gap-2 h-10 px-6 rounded-md bg-primary text-primary-foreground text-sm font-semibold hover:bg-primary/90 transition-colors disabled:opacity-50 focus:outline-none focus:ring-2 focus:ring-primary/40"
+          className={buttonVariants({ size: 'lg' })}
         >
           <Download size={16} />
           {loading ? 'Generando PDF…' : 'Generar Factura'}
