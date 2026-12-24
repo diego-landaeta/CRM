@@ -13,6 +13,835 @@ export const CRM = { nombre: 'MultiCRM', color: '#1f3a5f' };
 
 const LISTA = [
   {
+    "version": "3.1.26",
+    "fecha": "2026-12-23",
+    "titulo": "Versión 3.1.26",
+    "intro": "El historial de llamadas, en el propio teléfono.",
+    "grupos": [
+      {
+        "titulo": "Llamadas",
+        "items": [
+          {
+            "titulo": "Historial de llamadas",
+            "texto": "En «Teléfono», pestaña «Historial»: a quién llamaste, cuándo, cuánto duró y si contestó, con un botón para volver a llamar. Cada persona ve las suyas; admin, las de sus campus.",
+            "roles": [
+              "superadmin",
+              "admin",
+              "gestor"
+            ],
+            "ruta": "/prospectos"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "version": "3.1.25",
+    "fecha": "2026-12-23",
+    "titulo": "Versión 3.1.25",
+    "intro": "Una llamada a la vez: el teléfono avisa si alguien está llamando.",
+    "grupos": [
+      {
+        "titulo": "Llamadas",
+        "items": [
+          {
+            "titulo": "«Hay una llamada en proceso»",
+            "texto": "Si otra persona está llamando con la misma extensión, el teléfono te dice quién y cuánto lleva, y no deja marcar hasta que termine. Con el teléfono abierto, te avisa en cuanto la línea queda libre.",
+            "roles": [
+              "superadmin",
+              "admin",
+              "gestor"
+            ],
+            "ruta": "/prospectos"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "version": "3.1.24",
+    "fecha": "2026-12-23",
+    "titulo": "Versión 3.1.24",
+    "intro": "El teléfono, a la vista en el menú.",
+    "grupos": [
+      {
+        "titulo": "Llamadas",
+        "items": [
+          {
+            "titulo": "«Teléfono» en el menú lateral",
+            "texto": "Debajo del buscador del menú tienes el botón «Teléfono»: púlsalo, escribe el número con su prefijo (+34…) y llama. Lo ve quien tiene extensión de Zadarma.",
+            "roles": [
+              "superadmin",
+              "admin",
+              "gestor"
+            ],
+            "ruta": "/prospectos"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "version": "3.1.23",
+    "fecha": "2026-12-23",
+    "titulo": "Versión 3.1.23",
+    "intro": "Llama desde el propio CRM y mira el día completo de cada persona en Monitask.",
+    "grupos": [
+      {
+        "titulo": "Llamadas",
+        "items": [
+          {
+            "titulo": "El teléfono del CRM",
+            "texto": "Pulsa «Zadarma» en la ficha de un prospecto y habla con el micrófono del ordenador, sin instalar nada. Para llamar a otro número, pulsa el teléfono de la cabecera, escríbelo con su prefijo (+34…) y llama. Al colgar, la llamada se apunta sola.",
+            "roles": [
+              "superadmin",
+              "admin",
+              "gestor"
+            ],
+            "ruta": "/prospectos"
+          }
+        ]
+      },
+      {
+        "titulo": "Equipo",
+        "items": [
+          {
+            "titulo": "Monitask: tramos y capturas de cada día",
+            "texto": "En Actividad, abre una persona y pulsa un día: verás a qué hora empezó y acabó cada tramo, cuánto duró y sus capturas de pantalla.",
+            "roles": [
+              "superadmin",
+              "admin"
+            ],
+            "ruta": "/equipo/actividad"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "version": "3.1.22",
+    "fecha": "2026-12-23",
+    "titulo": "Versión 3.1.22",
+    "intro": "Varias personas pueden llamar con la misma extensión.",
+    "grupos": [
+      {
+        "titulo": "Llamadas",
+        "items": [
+          {
+            "titulo": "Zadarma: una extensión para varias personas",
+            "texto": "En Integraciones puedes poner la misma extensión a todo el equipo. La llamada cuenta para quien pulsó el botón «Zadarma» en la ficha.",
+            "roles": [
+              "superadmin",
+              "admin"
+            ],
+            "ruta": "/finanzas/integraciones"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "version": "3.1.21",
+    "fecha": "2026-12-23",
+    "titulo": "Versión 3.1.21",
+    "intro": "La app de escritorio de WhatsApp.",
+    "grupos": [
+      {
+        "titulo": "WhatsApp",
+        "items": [
+          {
+            "titulo": "Conecta tu WhatsApp desde tu ordenador",
+            "texto": "En WhatsApp › App de escritorio se descarga la app de Windows. Entras con tu correo y contraseña del CRM, escaneas el QR con el móvil y tus conversaciones del trabajo se guardan en el CRM.",
+            "roles": [
+              "superadmin",
+              "admin",
+              "gestor"
+            ],
+            "ruta": "/whatsapp/app-escritorio"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "version": "3.1.20",
+    "fecha": "2026-12-23",
+    "titulo": "Versión 3.1.20",
+    "intro": "Zadarma y Monitask, a la vista y con su tutorial.",
+    "grupos": [
+      {
+        "titulo": "Llamadas y equipo",
+        "items": [
+          {
+            "titulo": "Zadarma: elige la extensión de una lista",
+            "texto": "La tarjeta enseña las extensiones que hay en Zadarma, de quién es cada una y si está conectada. «Ver cómo funciona» lo explica paso a paso, hasta la primera llamada.",
+            "roles": ["superadmin", "admin"],
+            "ruta": "/finanzas/integraciones"
+          },
+          {
+            "titulo": "Monitask: de qué empresa es cada persona",
+            "texto": "En Actividad se puede filtrar por empresa. En Integraciones, cada conexión dice con qué cuenta de Monitask se entró y avisa si está repetida en otra.",
+            "roles": ["superadmin", "admin"],
+            "ruta": "/equipo/actividad"
+          }
+        ]
+      },
+      {
+        "titulo": "Tutores",
+        "items": [
+          {
+            "titulo": "La apostilla no cuenta en la comisión del tutor",
+            "texto": "Si se vende con la formación, la comisión del tutor sale solo de lo cobrado por la formación.",
+            "roles": ["superadmin", "admin"],
+            "ruta": "/tutores"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "version": "3.1.19",
+    "fecha": "2026-12-23",
+    "titulo": "Versión 3.1.19",
+    "intro": "Zadarma se conecta una vez por empresa.",
+    "grupos": [
+      {
+        "titulo": "Llamadas",
+        "items": [
+          {
+            "titulo": "Zadarma, por empresa",
+            "texto": "Las claves y la extensión de cada persona se ponen una sola vez y valen en todos los campus de la empresa. La tarjeta sale en Integraciones con la empresa elegida, con un campus o con «Todos».",
+            "roles": ["superadmin", "admin"],
+            "ruta": "/finanzas/integraciones"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "version": "3.1.18",
+    "fecha": "2026-12-23",
+    "titulo": "Versión 3.1.18",
+    "intro": "Llamar por teléfono desde el CRM con Zadarma.",
+    "grupos": [
+      {
+        "titulo": "Llamadas",
+        "items": [
+          {
+            "titulo": "Llamar con Zadarma desde la ficha y el chat",
+            "texto": "Con Zadarma conectado en el campus y tu extensión puesta, el botón «Llamar» hace sonar primero tu extensión y después al prospecto. La llamada queda apuntada sola en su ficha, con la duración y si se contestó.",
+            "roles": ["superadmin", "admin", "soporte", "gestor", "lider_equipo"],
+            "ruta": "/prospectos"
+          },
+          {
+            "titulo": "Conectar Zadarma y poner las extensiones",
+            "texto": "En Integraciones, la tarjeta de Zadarma guarda las claves de cada campus, enseña la dirección que hay que pegar en Zadarma y deja poner la extensión de cada persona. En Reportes salen las llamadas por asesora.",
+            "roles": ["superadmin", "admin"],
+            "ruta": "/finanzas/integraciones"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "version": "3.1.17",
+    "fecha": "2026-12-23",
+    "titulo": "Versión 3.1.17",
+    "intro": "Monitask ya se puede conectar.",
+    "grupos": [
+      {
+        "titulo": "Monitask",
+        "items": [
+          {
+            "titulo": "«Conectar con Monitask» ya termina la conexión",
+            "texto": "Con las claves bien puestas, Monitask rechazaba el último paso y el CRM volvía con un error. Ahora la conexión se completa.",
+            "roles": [
+              "superadmin",
+              "admin"
+            ],
+            "ruta": "/finanzas/integraciones"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "version": "3.1.16",
+    "fecha": "2026-12-23",
+    "titulo": "Versión 3.1.16",
+    "intro": "WhatsApp aguanta mejor cuando alguien vincula un número con mucho historial.",
+    "grupos": [
+      {
+        "titulo": "WhatsApp",
+        "items": [
+          {
+            "titulo": "Vincular un número ya no frena el WhatsApp del resto",
+            "texto": "Al vincular un número, el CRM pedía la foto del contacto por cada mensaje antiguo y el WhatsApp de todos podía quedarse unos minutos sin responder. Ahora la foto se pide una sola vez, con el primer mensaje nuevo.",
+            "roles": ["superadmin", "admin", "soporte", "gestor", "lider_equipo"],
+            "ruta": "/whatsapp/chat"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "version": "3.1.15",
+    "fecha": "2026-12-23",
+    "titulo": "Versión 3.1.15",
+    "intro": "Las facturas hechas a mano de madrugada salen con el día correcto.",
+    "grupos": [
+      {
+        "titulo": "Facturas",
+        "items": [
+          {
+            "titulo": "La fecha de la factura es la de España",
+            "texto": "Si hacías una factura a mano sin ponerle fecha entre las 00:00 y la 01:00 (hasta las 02:00 en verano), salía con el día anterior. Ahora sale con el día de España a cualquier hora. Las facturas ya emitidas no cambian.",
+            "roles": ["superadmin", "admin", "soporte", "gestor", "lider_equipo"],
+            "ruta": "/finanzas/facturas"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "version": "3.1.14",
+    "fecha": "2026-12-22",
+    "titulo": "Versión 3.1.14",
+    "intro": "Registrar un contacto tacha solo el paso del proceso de ventas.",
+    "grupos": [
+      {
+        "titulo": "Proceso de ventas",
+        "items": [
+          {
+            "titulo": "El paso se tacha al registrar la interacción",
+            "texto": "Al registrar una llamada, un WhatsApp o un correo se tacha solo el paso que toca, aunque lo hagas antes de su día. Si registras dos el mismo día, solo cuenta uno: los pasos siguientes no se tocan. Una nota no tacha ningún paso. Los contactos que ya estaban apuntados también cuentan, así que mucha gente deja de salir atrasada.",
+            "roles": ["superadmin", "admin", "soporte", "gestor", "lider_equipo"],
+            "ruta": "/prospectos/cola"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "version": "3.1.13",
+    "fecha": "2026-12-22",
+    "titulo": "Versión 3.1.13",
+    "intro": "Los buscadores encuentran a la persona por el ID de su ficha.",
+    "grupos": [
+      {
+        "titulo": "Buscadores",
+        "items": [
+          {
+            "titulo": "Buscar por el ID de la ficha",
+            "texto": "Escribe el número de la ficha, por ejemplo 1234 o #1234, y sale esa persona. Es el número que aparece en la dirección de su ficha. Vale en el buscador general (Ctrl K), Prospectos, Clientes, Ventas, Facturas, Matrículas, la cola del día, Seguimiento, Apostillas, los cobros de Stripe y el chat de WhatsApp.",
+            "roles": ["superadmin", "admin", "soporte", "gestor", "lider_equipo"],
+            "ruta": "/clientes"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "version": "3.1.12",
+    "fecha": "2026-12-21",
+    "titulo": "Versión 3.1.12",
+    "intro": "Cada factura con rectificativa dice con cuál está anulada.",
+    "grupos": [
+      {
+        "titulo": "Facturas",
+        "items": [
+          {
+            "titulo": "«Factura anulada con la rectificativa…»",
+            "texto": "Una factura (o proforma) que tiene una rectificativa sale como ANULADA y dice con cuál, por ejemplo «Factura anulada con la rectificativa 2026/R-9». Si la rectificativa abona solo una parte, sale «Rectificada en parte». Una factura anulada ya no ofrece otro abono ni corregirla.",
+            "roles": ["superadmin", "admin", "soporte", "gestor", "lider_equipo"],
+            "ruta": "/finanzas/facturas"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "version": "3.1.11",
+    "fecha": "2026-12-21",
+    "titulo": "Versión 3.1.11",
+    "intro": "En el tablero de tareas cada uno entra en lo suyo, y cada tarjeta dice a quién le toca.",
+    "grupos": [
+      {
+        "titulo": "Tablero de tareas",
+        "items": [
+          {
+            "titulo": "Al entrar, tus tareas",
+            "texto": "El tablero y el historial se abren en «Mis tareas». Para ver las de tu equipo o las de todos, cambia el selector «Ver» a «Mi equipo» o «Todo» (si tienes permiso para verlas).",
+            "roles": ["admin", "soporte", "gestor", "lider_equipo"],
+            "ruta": "/tareas"
+          },
+          {
+            "titulo": "A quién le toca cada tarea",
+            "texto": "Cada tarjeta muestra el nombre de quien la lleva al lado de su inicial, por ejemplo «Wendy M.».",
+            "roles": ["superadmin", "admin", "soporte", "gestor", "lider_equipo"],
+            "ruta": "/tareas"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "version": "3.1.10",
+    "fecha": "2026-12-18",
+    "titulo": "Versión 3.1.10",
+    "intro": "La líder de equipo gestiona las ventas de su equipo.",
+    "grupos": [
+      {
+        "titulo": "Ventas",
+        "items": [
+          {
+            "titulo": "Las ventas de tu equipo, también desde la ficha",
+            "texto": "Si llevas un equipo, en la ficha del prospecto y del cliente ya puedes gestionar la venta de cualquier gestora de tu equipo (dar de baja, registrar un pago, fraccionar), no solo las tuyas. Si una venta no es tuya ni de tu equipo, el botón sigue apagado y te dice por qué.",
+            "roles": ["gestor", "lider_equipo", "admin", "superadmin"]
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "version": "3.1.9",
+    "fecha": "2026-12-18",
+    "titulo": "Versión 3.1.9",
+    "intro": "Los abonos vuelven a su propia numeración.",
+    "grupos": [
+      {
+        "titulo": "Facturación",
+        "items": [
+          {
+            "titulo": "Cada abono, en la serie de los abonos",
+            "texto": "Al anular una factura o una proforma, su abono se numera siempre en la serie de los abonos de la empresa (por ejemplo, R-2026/0001), nunca en la de las facturas. Así la numeración de las facturas no se salta ningún número.",
+            "roles": ["admin", "superadmin"]
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "version": "3.1.8",
+    "fecha": "2026-12-16",
+    "titulo": "Versión 3.1.8",
+    "intro": "Los chats que llegan desde un anuncio de WhatsApp recuerdan de qué anuncio vienen.",
+    "grupos": [
+      {
+        "titulo": "WhatsApp",
+        "items": [
+          {
+            "titulo": "El anuncio del que viene cada chat",
+            "texto": "Cuando alguien escribe pulsando un anuncio de Meta que abre WhatsApp, el CRM apunta de qué anuncio viene y lo pasa al origen del prospecto. Así se sabe qué anuncios traen conversaciones, y más adelante se le podrá contar a Meta qué ventas salieron de ellos.",
+            "roles": ["admin", "superadmin"]
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "version": "3.1.7",
+    "fecha": "2026-12-16",
+    "titulo": "Versión 3.1.7",
+    "intro": "Se guarda mejor de qué anuncio viene cada prospecto.",
+    "grupos": [
+      {
+        "titulo": "Prospectos",
+        "items": [
+          {
+            "titulo": "El origen de los que entran por el botón de WhatsApp",
+            "texto": "Cuando alguien llega desde un anuncio de Meta y pulsa el botón de WhatsApp de la web, ahora se guarda también el identificador del clic del anuncio. Con los formularios de la web se guardan además la IP y el navegador. Es el primer paso para contarle a Meta qué ventas salen de sus anuncios.",
+            "roles": ["admin", "superadmin"]
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "version": "3.1.6",
+    "fecha": "2026-12-16",
+    "titulo": "Versión 3.1.6",
+    "intro": "El cobro automático acepta también los pagos hechos con Stripe Link.",
+    "grupos": [
+      {
+        "titulo": "Ventas y cobros",
+        "items": [
+          {
+            "titulo": "Cobro automático con Stripe Link",
+            "texto": "Si el alumno paga el link de la primera cuota con Stripe Link (la cartera de pago de Stripe) en vez de escribir la tarjeta, ahora también se guarda y las demás cuotas se cobran solas. En la ficha de la venta sale como «Stripe Link».",
+            "roles": ["admin", "superadmin", "gestor"]
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "version": "3.1.5",
+    "fecha": "2026-12-16",
+    "titulo": "Versión 3.1.5",
+    "intro": "Arreglos de lo que fallaba según el rol de cada persona, encontrados al revisar producción.",
+    "grupos": [
+      {
+        "titulo": "Arreglos por rol",
+        "items": [
+          {
+            "titulo": "Facturas de la venta de una compañera",
+            "texto": "Desde la ficha de una venta de tu campus, aunque sea de otra gestora, el botón de facturas ya las enseña en vez de decir «Venta no encontrada».",
+            "roles": ["gestor", "admin", "superadmin"]
+          },
+          {
+            "titulo": "Soporte: Actividad comercial y Moodle de todos los campus",
+            "texto": "Soporte ya ve «Actividad comercial» en Reportes y los cursos de Moodle de todos los campus, en vez de «No tienes ningún campus asignado».",
+            "roles": ["soporte", "superadmin"]
+          },
+          {
+            "titulo": "Vista previa de plantillas y mensajes de error claros",
+            "texto": "La vista previa de una plantilla de correo con un prospecto vuelve a funcionar. Y cuando falta un dato en un formulario, el aviso dice cuál falta en vez de «Error interno del servidor».",
+            "roles": ["admin", "superadmin"]
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "version": "3.1.4",
+    "fecha": "2026-12-16",
+    "titulo": "Versión 3.1.4",
+    "intro": "El cobro automático de ventas con muchas cuotas ya se programa en Stripe.",
+    "grupos": [
+      {
+        "titulo": "Ventas y cobros",
+        "items": [
+          {
+            "titulo": "Ventas con más de 8 cuotas en el cobro automático",
+            "texto": "Stripe no admite planes tan largos y rechazaba la venta entera. Ahora se programan las 8 próximas cuotas y las demás entran solas a medida que se van cobrando. En la ficha de la venta, esas cuotas dicen «Se programa sola más adelante».",
+            "roles": [
+              "admin",
+              "superadmin",
+              "gestor"
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "version": "3.1.3",
+    "fecha": "2026-12-16",
+    "titulo": "Versión 3.1.3",
+    "intro": "Arreglo del cobro automático de cuotas: el plan vuelve a llegar a Stripe.",
+    "grupos": [
+      {
+        "titulo": "Ventas y cobros",
+        "items": [
+          {
+            "titulo": "El cobro automático de cuotas vuelve a programarse en Stripe",
+            "texto": "Al encender el cobro automático de una venta con la tarjeta ya guardada, Stripe rechazaba el plan de cuotas y no se programaba ningún cobro. Ya se programa: las próximas cuotas se cobrarán solas en su fecha. Si dos cuotas vencen el mismo día, se programa la primera y la ficha avisa de la otra para que le cambies la fecha.",
+            "roles": [
+              "admin",
+              "superadmin",
+              "gestor"
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "version": "3.1.2",
+    "fecha": "2026-12-16",
+    "titulo": "Versión 3.1.2",
+    "intro": "Qué roles de Moodle cuentan como tutora, elegido campus a campus desde la pantalla, y los cursos de Moodle de cada tutor en su ficha.",
+    "grupos": [
+      {
+        "titulo": "Moodle y tutores",
+        "items": [
+          {
+            "titulo": "Qué roles cuentan como tutora",
+            "texto": "En Integraciones › Moodle, cada campus elige qué roles de sus cursos cuentan como tutora, además de «Profesor» y «Profesor sin edición». Por ejemplo, «Gestor»: quien está así en un curso ya ve en «Mi campus» sus alumnos y lo que tiene por corregir.",
+            "roles": [
+              "admin",
+              "superadmin"
+            ],
+            "ruta": "/finanzas/integraciones?seccion=moodle",
+            "boton": "Ir a Integraciones"
+          },
+          {
+            "titulo": "Los cursos de Moodle de cada tutor",
+            "texto": "En la ficha de un tutor, campus a campus, los cursos de Moodle en los que está matriculado, con su rol en cada uno y si ese rol cuenta como tutora.",
+            "roles": [
+              "admin",
+              "superadmin"
+            ],
+            "ruta": "/tutores",
+            "boton": "Ir a Tutores"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "version": "3.1.1",
+    "fecha": "2026-12-15",
+    "titulo": "Versión 3.1.1",
+    "intro": "De qué web entró cada prospecto, en su ficha y en Reportes; el país del formulario cuando la dirección no lo dice, y una fecha propuesta cuando se teclea mal el mes de una factura.",
+    "grupos": [
+      {
+        "titulo": "Prospectos",
+        "items": [
+          {
+            "titulo": "De qué web entró",
+            "texto": "En la ficha del prospecto, debajo del nombre, pone por qué web entró: «entró por mx.fonoaprende.com». Sale de la dirección del formulario; si no la hay (Make, WhatsApp o la carga inicial), no se pone nada.",
+            "roles": [
+              "gestor",
+              "lider_equipo",
+              "admin",
+              "superadmin"
+            ],
+            "ruta": null
+          },
+          {
+            "titulo": "Reportes por subdominio",
+            "texto": "En Reportes, «Por subdominio de entrada» cuenta prospectos, convertidos, ventas, vendido y cobrado de cada web (psikoaprende.com, mxn.psikoaprende.com, col.…). Con el botón de al lado se vuelve a verlo por país.",
+            "roles": [
+              "admin",
+              "superadmin"
+            ],
+            "ruta": "/informes",
+            "boton": "Ir a Reportes"
+          },
+          {
+            "titulo": "El país, también desde el formulario",
+            "texto": "Si la dirección por la que entró no dice el país, se toma el que puso el prospecto en el formulario. Y los que entran por mxn.psikoaprende.com cuentan como México.",
+            "roles": [
+              "admin",
+              "superadmin"
+            ],
+            "ruta": null
+          }
+        ]
+      },
+      {
+        "titulo": "Facturas",
+        "items": [
+          {
+            "titulo": "«¿Querías poner…?» al cambiar la fecha",
+            "texto": "Si al cambiar la fecha de una factura se teclea mal el mes (13/02 en vez de 13/12) y no cabe en la serie, el CRM propone la fecha que sí cabe y la pone con un botón. También en la última factura de la serie.",
+            "roles": [
+              "admin",
+              "superadmin"
+            ],
+            "ruta": "/finanzas/facturas",
+            "boton": "Ir a Facturas"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "version": "3.1.0",
+    "fecha": "2026-12-09",
+    "titulo": "Versión 3.1.0",
+    "intro": "Impagos con suspensión en Moodle (de serie apagada), cada cobro a su cuota, disputas con quién las lleva y facturas con la fecha del pago, sin esperar al DNI y sin huecos en la numeración.",
+    "grupos": [
+      {
+        "titulo": "Cobros e impagos",
+        "items": [
+          {
+            "titulo": "Impagos y suspensiones",
+            "texto": "El día que vence una cuota sin pagar le llega un aviso a su comercial. Si pasan los días de margen (2 de serie) sin pago ni acuerdo, se suspende su cuenta del campus: no puede entrar, pero no se desmatricula ni se borra nada. Al pagar, vuelve a entrar solo. Cada campus se enciende aparte y todos empiezan apagados; arriba, «Cómo funciona» lo explica en tres pasos.",
+            "captura": "impagos.jpg",
+            "roles": [
+              "admin",
+              "superadmin"
+            ],
+            "ruta": "/finanzas/impagos",
+            "boton": "Ir a Impagos",
+            "recorrido": "impagos"
+          },
+          {
+            "titulo": "El correo que recibe el alumno",
+            "texto": "En Impagos › Campus, «Ver el correo» enseña el correo que le llega al alumno el día que se le suspende y el día que vuelve a entrar, con la marca del campus y el correo de facturación al que tiene que escribir.",
+            "captura": "correo-alumno.jpg",
+            "roles": [
+              "admin",
+              "superadmin"
+            ],
+            "ruta": "/finanzas/impagos",
+            "boton": "Ver el correo"
+          },
+          {
+            "titulo": "Acordar otra fecha de pago desde la ficha",
+            "texto": "En la ficha del alumno, la tarjeta «Pagos y acceso al campus» dice si está suspendido, qué cuotas debe y su historial. «Acordar otra fecha» aplaza el aviso y la suspensión hasta ese día y, si ya estaba suspendido, le devuelve el acceso.",
+            "captura": "acordar-fecha.jpg",
+            "roles": [
+              "gestor",
+              "lider_equipo",
+              "admin",
+              "superadmin"
+            ],
+            "ruta": null
+          },
+          {
+            "titulo": "Cada cobro a su cuota",
+            "texto": "Cada pago de Stripe se enlaza solo a su venta y a la cuota pendiente más antigua. Admite que pague otra persona (un familiar, una empresa) y una pequeña diferencia de importe, y si un pago parece de una de tus ventas te llega un aviso. Los reembolsos y las disputas se marcan en su cuota. Si al registrar la venta ya pagó por Stripe, escribe lo pagado en la misma pregunta o pulsa «Lo pagó todo»: no se le vuelve a cobrar.",
+            "captura": "cobro-cuota.jpg",
+            "roles": [
+              "gestor",
+              "lider_equipo",
+              "admin",
+              "superadmin"
+            ],
+            "ruta": null
+          },
+          {
+            "titulo": "Disputas, con quién la lleva",
+            "texto": "El panel de disputas de todos los campus, con filtros, quién la lleva, notas y «respondida». A dirección le llega un aviso por correo de cada disputa nueva.",
+            "captura": "disputas.jpg",
+            "roles": [
+              "admin",
+              "superadmin"
+            ],
+            "ruta": "/finanzas/disputas",
+            "boton": "Ir a Disputas"
+          },
+          {
+            "titulo": "Dar de baja al alumno desde su ficha",
+            "texto": "Con «No pagará más» se cierran sus cuotas pendientes, y si hay una disputa abierta se ve ahí mismo.",
+            "captura": "baja.jpg",
+            "roles": [
+              "gestor",
+              "lider_equipo",
+              "admin",
+              "superadmin"
+            ],
+            "ruta": null
+          }
+        ]
+      },
+      {
+        "titulo": "Facturas",
+        "items": [
+          {
+            "titulo": "Sin DNI ni dirección se factura; sin ellos no sale",
+            "texto": "Sin el DNI/NIF ni la dirección del cliente ya puedes registrar la venta y el cobro, emitir la factura (basta el nombre), editarla y cambiarle la fecha. Lo único que se bloquea es que la factura salga: para descargarla o enviarla al cliente, «Completar datos» con un NIF de verdad (nada de «0000» ni valores de relleno).",
+            "captura": "nif.jpg",
+            "roles": [
+              "gestor",
+              "lider_equipo",
+              "admin",
+              "superadmin"
+            ],
+            "ruta": "/finanzas/facturas",
+            "boton": "Ir a Facturas"
+          },
+          {
+            "titulo": "La numeración en orden, y huecos si hacen falta",
+            "texto": "Si falta un número en una serie, lo avisa (con «Refrescar»), y antes de emitir te dice si vas a dejar un hueco. ¿Una fecha mal? «Cambiar fecha» en la fila de la factura, sin pedir el DNI: si choca con la factura anterior de la serie, te ofrece moverla también. Y si la fecha no cabe en su número pero sí en un hueco, te ofrece «Usar la 2026/0348 con fecha 08/12»: número y fecha en un solo guardado. ¿Te faltan facturas por meter? Pon a mano un número más alto, hasta 20 por delante, y quedan libres los de en medio: el CRM solo comprueba que la fecha quepa entre la anterior y la siguiente.",
+            "captura": "numeracion.jpg",
+            "roles": [
+              "gestor",
+              "lider_equipo",
+              "admin",
+              "superadmin"
+            ],
+            "ruta": "/finanzas/facturas",
+            "boton": "Ir a Facturas"
+          },
+          {
+            "titulo": "Cada factura, con la fecha de su pago",
+            "texto": "La fecha de la factura es la del pago, salvo en la proforma. El cobro de Stripe se factura solo al momento y sin enviarse; a la cola solo va si algo lo impide. El manual sale de la cola con su fecha aunque lo registres días después (los del fin de semana, el lunes). Si la serie ya va por un día posterior, sale con la fecha de la última y te lo dice.",
+            "captura": "automatica.jpg",
+            "roles": [
+              "gestor",
+              "lider_equipo",
+              "admin",
+              "superadmin"
+            ],
+            "ruta": "/finanzas/facturas/automatica",
+            "boton": "Ir a Factura automática"
+          },
+          {
+            "titulo": "Conciliación más lista",
+            "texto": "Propone el cobro del mismo importe y el mismo día, y al fusionar dos fichas sus cargos se mueven con ellas.",
+            "captura": "conciliacion.jpg",
+            "roles": [
+              "admin",
+              "superadmin"
+            ],
+            "ruta": "/finanzas/conciliacion",
+            "boton": "Ir a Conciliación"
+          }
+        ]
+      },
+      {
+        "titulo": "Equipo y conexiones",
+        "items": [
+          {
+            "titulo": "Monitask, una conexión por sociedad",
+            "texto": "Cada sociedad conecta su propia cuenta de Monitask en Integraciones, con los pasos explicados en la misma tarjeta.",
+            "captura": "monitask.jpg",
+            "roles": [
+              "admin",
+              "superadmin"
+            ],
+            "ruta": "/finanzas/integraciones?seccion=monitask",
+            "boton": "Ir a Monitask"
+          },
+          {
+            "titulo": "Integraciones, más clara",
+            "texto": "Un panel con todas las conexiones a la vista y en qué estado está cada una.",
+            "captura": "integraciones.jpg",
+            "roles": [
+              "admin",
+              "superadmin"
+            ],
+            "ruta": "/finanzas/integraciones?seccion=moodle",
+            "boton": "Ir a Integraciones"
+          },
+          {
+            "titulo": "Las mismas pantallas en los dos CRM",
+            "texto": "Mi cuenta, Notificaciones, Tutores, la Cola del día, el Proceso y el menú de usuario se ven y funcionan igual en los dos CRM.",
+            "captura": "pantallas.jpg",
+            "roles": [
+              "gestor",
+              "lider_equipo",
+              "admin",
+              "superadmin"
+            ],
+            "ruta": null
+          }
+        ]
+      },
+      {
+        "titulo": "Tutoras y campus",
+        "items": [
+          {
+            "titulo": "Subir al campus",
+            "texto": "Las tutoras redactoras montan el contenido de sus cursos de Moodle desde el CRM: eligen el curso y el módulo, y suben un archivo, un vídeo (archivo o enlace de YouTube o Vimeo), un enlace, una página, una tarea con fecha de entrega, un H5P o un SCORM, visible ya u oculto hasta revisarlo. «Ver recorrido» lo explica paso a paso.",
+            "captura": "subir-campus.jpg",
+            "roles": [
+              "tutor_redactor",
+              "soporte",
+              "admin",
+              "superadmin"
+            ],
+            "ruta": "/moodle/subir",
+            "boton": "Ir a Subir al campus"
+          }
+        ]
+      }
+    ],
+    "arreglos": [
+      "Las fechas de cobros y facturas van en hora de España.",
+      "Prospectos: «No tiene nombre» y la importación de hasta 500 filas.",
+      "El resumen semanal de cursos pendientes sale el lunes a su hora.",
+      "Tutores, Mi campus y avisos: tres fallos menores corregidos.",
+      "«Asignar pendientes» y la baja de una gestora solo reparten prospectos abiertos: nunca ventas ni descartados.",
+      "Una compra automática en la web ya no se apunta a ninguna gestora: queda «sin gestora»."
+    ]
+  },
+  {
     "version": "3.0.0",
     "fecha": "2026-11-24",
     "titulo": "Versión 3.0.0",
@@ -21,6 +850,13 @@ const LISTA = [
       {
         "titulo": "Moodle",
         "items": [
+          {
+            "titulo": "Aviso si un Moodle se queda a medio actualizar",
+            "texto": "Si el Moodle de un campus se actualiza solo y se queda con la actualización a medias (y el campus sin entrar), te llega un aviso en la campana y la tarjeta Moodle de Integraciones dice desde cuándo, de qué versión a cuál y qué hay que hacer para terminarla.",
+            "roles": ["admin", "superadmin"],
+            "ruta": "/finanzas/integraciones?seccion=moodle",
+            "boton": "Ir a la conexión del campus"
+          },
           {
             "titulo": "Todo lo de Moodle, en un solo sitio del menú",
             "texto": "Un apartado «Moodle» en el menú con Mi campus, Consultas, los cursos y alumnos de cada campus, el curso de Moodle de cada producto, los cursos pendientes, los diplomas y la conexión del campus. Cada uno ve lo mismo que antes: solo cambia de sitio. «Cursos y alumnos» enseña los cursos del campus elegido arriba (con «Todos», la lista de campus) y ya cuenta los campus conectados en Integraciones.",
@@ -136,6 +972,14 @@ const LISTA = [
             "titulo": "Lo completado, en «Qué ha pasado hoy»",
             "texto": "Los recordatorios que se completan salen en la actividad del día.",
             "roles": ["gestor", "admin", "superadmin"]
+          },
+          {
+            "titulo": "Soporte: abrir, responder y resolver un ticket",
+            "texto": "Pulsa un ticket y se abre su ficha: lo que se contó, la URL, los adjuntos y la conversación, con su caja para responder (y «Nota interna», que solo lee el equipo). El estado se cambia con un desplegable y, al pasarlo a «Resuelto», pide la solución, que queda en el ticket y le llega a quien lo reportó. La página Soporte ya tiene la lista, con filtros, buscador y los tiempos de respuesta y de cierre. Al abrir uno se ve y se elige el campus (o «General»), y quien lo apunta por otra persona dice quién lo reporta.",
+            "roles": ["gestor", "lider_equipo", "admin", "superadmin", "soporte"],
+            "ruta": "/soporte",
+            "boton": "Ir a Soporte",
+            "recorrido": "soporte"
           }
         ]
       },
@@ -212,6 +1056,262 @@ const LISTA = [
         ]
       },
       {
+        "titulo": "La web y Google",
+        "items": [
+          {
+            "titulo": "Google Analytics: lo que pasa antes del prospecto",
+            "texto": "Una pantalla nueva en Publicidad › Google Analytics: las visitas de la web de cada campus por día, por canal y por página de entrada, junto a los prospectos y las ventas que salen de ellas. Así se ve si un curso no vende porque no lo visita nadie o porque entran y no piden información.",
+            "roles": ["admin", "superadmin"],
+            "ruta": "/google-analytics",
+            "boton": "Ir a Google Analytics"
+          },
+          {
+            "titulo": "Tráfico orgánico con Search Console",
+            "texto": "En Publicidad › Tráfico orgánico, lo que Google enseña de cada web: clics, impresiones y posición, por página y por búsqueda, y si las páginas de las formaciones están indexadas.",
+            "roles": ["admin", "superadmin"],
+            "ruta": "/trafico-organico",
+            "boton": "Ir a Tráfico orgánico"
+          },
+          {
+            "titulo": "Conectar Google desde Integraciones",
+            "texto": "En Integraciones, cada campus tiene su tarjeta de Google Analytics y de Search Console: se sube la cuenta de Google del campus, se elige la propiedad y se prueba. La clave nunca se vuelve a enseñar.",
+            "roles": ["admin", "superadmin"],
+            "ruta": "/finanzas/integraciones?seccion=moodle",
+            "boton": "Ir a Integraciones"
+          }
+        ]
+      },
+      {
+        "titulo": "Ventas, prospectos y facturas",
+        "items": [
+          {
+            "titulo": "Ventas compartidas, también en Ventas",
+            "texto": "El filtro «Reparto» (solo las compartidas o sin compartir) está también en Ventas, y lo siguen todas las tarjetas: el resumen, los cursos más vendidos, la evolución y los países. Una venta compartida le sigue contando la mitad a cada gestora.",
+            "roles": [
+              "gestor",
+              "lider_equipo",
+              "admin",
+              "superadmin"
+            ],
+            "ruta": "/ventas",
+            "boton": "Ir a Ventas"
+          },
+          {
+            "titulo": "Los filtros se quedan al volver",
+            "texto": "En Finanzas › Ventas, Ventas y Análisis de ventas, los filtros se guardan en la dirección de la página: al recargar, al volver de la ficha de una venta o al pasar el enlace a otra persona, se abre con los mismos filtros.",
+            "roles": [
+              "gestor",
+              "lider_equipo",
+              "admin",
+              "superadmin"
+            ],
+            "ruta": "/finanzas/ventas",
+            "boton": "Ir a Ventas"
+          },
+          {
+            "titulo": "De dónde viene cada prospecto",
+            "texto": "Al entrar por un formulario, por el botón de WhatsApp o por Make, el prospecto guarda de dónde viene (las UTM, la página de la que llega y el clic de Google, Meta o TikTok) y sale ya con su canal. En Reportes los canales son siempre los mismos, y en la ficha, «Origen y UTMs» enseña también el clic de TikTok.",
+            "roles": [
+              "gestor",
+              "lider_equipo",
+              "admin",
+              "superadmin"
+            ],
+            "ruta": "/informes",
+            "boton": "Ir a Reportes"
+          },
+          {
+            "titulo": "Eliminar una factura emitida por error",
+            "texto": "Si una factura se emitió por error, no se ha enviado, no tiene cobro y es la última de su serie, administración la puede eliminar con su motivo, y queda en el Registro. Si no cumple todo eso, se anula con su abono, como siempre.",
+            "roles": [
+              "admin",
+              "superadmin"
+            ],
+            "ruta": "/finanzas/facturas",
+            "boton": "Ir a Facturas"
+          }
+        ]
+      },
+      {
+        "titulo": "Webs de otros países",
+        "items": [
+          {
+            "titulo": "Prospectos de webs de otros países, con su país y su programa",
+            "texto": "Si un campus tiene webs en otros países o idiomas, se añaden en Productos › WooCommerce, en «Otras webs del catálogo», cada una con su país, e «Importar ahora» trae sus programas. El prospecto que entra por una de esas webs sale con su país y con su programa, aunque llegue en inglés o en francés. En el Catálogo y en la ficha, cada programa de esas webs lleva su país.",
+            "roles": [
+              "admin",
+              "superadmin"
+            ],
+            "ruta": "/productos/woocommerce",
+            "boton": "Ir a WooCommerce"
+          },
+          {
+            "titulo": "Cada país, a su propio flujo",
+            "texto": "En Conexión › Asignación de leads, cada país puede tener su propio destino: el escenario de Make que contesta al alumno en su idioma. El prospecto de ese país va a su destino con la misma gestora; los demás siguen como hasta ahora. Si el formulario no dice de qué web viene, el país sale de la sede («Enviado desde …»). Mientras no se configure nada, todo funciona igual que hoy.",
+            "roles": [
+              "admin",
+              "superadmin"
+            ],
+            "ruta": "/conexion/asignacion-leads",
+            "boton": "Ir a Asignación de leads"
+          }
+        ]
+      },
+      {
+        "titulo": "Moodle y tutores",
+        "items": [
+          {
+            "titulo": "Supervisión de tutores",
+            "texto": "Con el permiso «Supervisar tutores», en Mi campus sale la pestaña «Supervisión de tutores»: la carga de cada tutor de tus campus, su Mi campus (consultas por responder, entregas por corregir y lo que tiene por desarrollar), lo que redactan en Moodle y sus tareas. Solo se mira: no se puede tocar nada.",
+            "roles": [
+              "admin",
+              "superadmin"
+            ],
+            "ruta": "/mis-cursos/campus",
+            "boton": "Ir a Mi campus"
+          },
+          {
+            "titulo": "«Avisar al tutor», con la marca del campus",
+            "texto": "En Comisiones de tutores, «Avisar al tutor» manda el correo con la plantilla y la marca del campus, deja anotado quién lo mandó y cuándo, y avisa si ya se le mandó ese mes. Si los correos a tutores están parados, se ve la vista previa y no sale nada.",
+            "roles": [
+              "admin",
+              "superadmin"
+            ],
+            "ruta": "/tutores/comisiones",
+            "boton": "Ir a Comisiones"
+          },
+          {
+            "titulo": "Mi campus cuenta como Moodle",
+            "texto": "Las entregas por corregir y los alumnos de cada tutora salen como los enseña Moodle: según los grupos del curso y de cada tarea, y sin contar como alumnas a las personas del equipo.",
+            "roles": [
+              "tutor",
+              "tutor_redactor",
+              "admin",
+              "superadmin"
+            ],
+            "ruta": "/mis-cursos/campus",
+            "boton": "Ir a Mi campus"
+          },
+          {
+            "titulo": "Los avisos se retiran solos",
+            "texto": "El aviso de entregas de 48 h, el de la carga, los de consultas «cerca del plazo» y «fuera de plazo», y el de un Moodle a medio actualizar desaparecen de la campana en cuanto ya están atendidos.",
+            "roles": [
+              "tutor",
+              "admin",
+              "superadmin"
+            ]
+          }
+        ]
+      },
+      {
+        "titulo": "Diplomas",
+        "items": [
+          {
+            "titulo": "El diploma, en la ficha del alumno",
+            "texto": "En la ficha del cliente, la tarjeta «Diploma» dice si se le pidieron los datos y hasta cuándo, si los ha contestado y si el diploma ya está emitido y enviado. En Diplomas › Pendientes, a quien aún no ha contestado se le ve «Esperando al alumno».",
+            "roles": [
+              "gestor",
+              "admin",
+              "superadmin"
+            ],
+            "ruta": "/clientes/matriculas/diplomas",
+            "boton": "Ir a Diplomas"
+          },
+          {
+            "titulo": "Enviar varios diplomas a la vez",
+            "texto": "En Diplomas › Emitidos se marcan varios y «Enviar al alumno» los manda de una vez. Los que ya se enviaron, los revertidos y los que no tienen correo se quedan fuera, y se dice por qué.",
+            "roles": [
+              "admin",
+              "superadmin"
+            ],
+            "ruta": "/clientes/matriculas/diplomas",
+            "boton": "Ir a Diplomas"
+          }
+        ]
+      },
+      {
+        "titulo": "Usuarios y correo",
+        "items": [
+          {
+            "titulo": "El cambio de correo, en la ficha del usuario",
+            "texto": "En la ficha del usuario se ve si tiene un cambio de correo pendiente (a qué dirección, hasta cuándo vale y cuántos intentos lleva) y los anteriores, y se puede anular. El código no se ve nunca.",
+            "roles": [
+              "soporte",
+              "superadmin"
+            ],
+            "ruta": "/configuracion",
+            "boton": "Ir a Configuración"
+          },
+          {
+            "titulo": "Varios buzones de correo",
+            "texto": "En Correos › Buzones se conectan, se prueban y se quitan los buzones que lee la Bandeja (facturación, soporte, admisiones…), sin tocar el servidor. La contraseña se guarda cifrada y no se vuelve a ver. En la Bandeja se elige de qué buzón leer.",
+            "roles": [
+              "admin",
+              "superadmin",
+              "soporte"
+            ],
+            "ruta": "/correos",
+            "boton": "Ir a Correos",
+            "recorrido": "correos"
+          }
+        ]
+      },
+      {
+        "titulo": "Marketing y Claude",
+        "items": [
+          {
+            "titulo": "Meta Ads dice qué pasa",
+            "texto": "Si los datos no se pueden cargar, lo dice y ofrece «Reintentar», en vez de enseñar «Sin campañas». Y se distingue «no hay cuenta conectada» de «todavía no hay datos».",
+            "roles": [
+              "admin",
+              "superadmin"
+            ],
+            "ruta": "/meta-ads",
+            "boton": "Ir a Meta Ads"
+          },
+          {
+            "titulo": "El aviso de Meta, a quien puede arreglarlo",
+            "texto": "El aviso de que la conexión con Meta falla o está a punto de caducar ya solo llega a quien puede volver a conectar la cuenta de ese campus.",
+            "roles": [
+              "admin",
+              "superadmin"
+            ]
+          },
+          {
+            "titulo": "Aviso los lunes si una web cae en Google",
+            "texto": "Cada lunes, si los clics o las impresiones de Google de una web caen mucho contra la semana anterior, llega un aviso a la campana. En Tráfico orgánico se ve arriba la semana contra la anterior, y las búsquedas y las páginas se bajan en CSV.",
+            "roles": [
+              "admin",
+              "superadmin"
+            ],
+            "ruta": "/trafico-organico",
+            "boton": "Ir a Tráfico orgánico"
+          },
+          {
+            "titulo": "Feedback, en CSV",
+            "texto": "En el panel de Feedback, las respuestas filtradas por campus y periodo se bajan en CSV: fecha, campus, gestora, motivo, puntuación y comentario, sin datos de contacto.",
+            "roles": [
+              "gestor",
+              "lider_equipo",
+              "admin",
+              "superadmin"
+            ],
+            "ruta": "/informes/feedback",
+            "boton": "Ir a Feedback"
+          },
+          {
+            "titulo": "Claude lee Search Console y Google Analytics",
+            "texto": "Desde el conector del CRM, Claude consulta lo que guarda Search Console (lo más buscado, la evolución por semanas y la comparación con el periodo anterior) y Google Analytics 4 de cada campus.",
+            "roles": [
+              "admin",
+              "superadmin"
+            ],
+            "ruta": "/conexion/mcp",
+            "boton": "Ir a Conexión → MCP"
+          }
+        ]
+      },
+      {
         "titulo": "Links de pago",
         "items": [
           {
@@ -263,13 +1363,124 @@ const LISTA = [
             "ruta": "/tareas",
             "boton": "Ir a Tareas",
             "recorrido": "tablero"
+          },
+          {
+            "titulo": "Más pantallas con «Ver recorrido»",
+            "texto": "Tienen su recorrido Seguimiento de fin de mes, Conexión, Banco y Actividad de WhatsApp, Correos, Tutores, el proceso comercial, Convocatorias, Duplicados, Solicitud de admisión y las pantallas de Consultas (alumnos, carga, tutores, métricas y respuestas).",
+            "roles": [
+              "gestor",
+              "admin",
+              "superadmin"
+            ],
+            "ruta": "/prospectos/seguimiento",
+            "boton": "Ir a Seguimiento",
+            "recorrido": "seguimiento-fin-de-mes"
+          }
+        ]
+      },
+      {
+        "titulo": "Lo nuevo del 3 de diciembre",
+        "items": [
+          {
+            "titulo": "Cada cuota, con su factura",
+            "texto": "En la ficha de la venta, el plan de cuotas enseña la factura de cada cuota (se abre en PDF), «Emitir factura» si falta, o «Sin factura hasta que se cobre». Al cobrar una cuota o registrar un abono, antes de guardar, el CRM dice qué documento va a salir y por qué.",
+            "roles": [
+              "gestor",
+              "lider_equipo",
+              "admin",
+              "superadmin"
+            ],
+            "ruta": "/finanzas/ventas",
+            "boton": "Ir a Ventas"
+          },
+          {
+            "titulo": "Lo que no puedes hacer, en gris",
+            "texto": "Un botón para el que no tienes permiso ya no desaparece: sale apagado y, al pulsarlo, dice qué permiso falta y quién te lo puede dar.",
+            "roles": [
+              "gestor",
+              "lider_equipo",
+              "admin",
+              "superadmin"
+            ],
+            "ruta": "/prospectos",
+            "boton": "Ir a Prospectos"
+          },
+          {
+            "titulo": "Moodle avisa si un campus se desconecta",
+            "texto": "Si el Moodle de un campus deja de aceptar la conexión con el CRM, llega un aviso a la campana. Lleva a la tarjeta del campus en Integraciones, que dice qué pasó y cómo renovar la conexión ahí mismo.",
+            "roles": [
+              "admin",
+              "superadmin"
+            ],
+            "ruta": "/finanzas/integraciones?seccion=moodle",
+            "boton": "Ir a la conexión del campus"
+          },
+          {
+            "titulo": "Un solo aviso por tutora",
+            "texto": "Las consultas de alumnos cerca del plazo ya no llenan la campana con un aviso por consulta: llega uno solo por tutora y campus, con cuántas le quedan, y baja al responder.",
+            "roles": [
+              "tutor",
+              "tutor_redactor",
+              "admin",
+              "superadmin"
+            ],
+            "ruta": "/consultas",
+            "boton": "Ir a Consultas"
+          },
+          {
+            "titulo": "La cuenta de Moodle, en la ficha de cada persona",
+            "texto": "En Usuarios, la ficha de cada persona tiene el bloque «Cuenta de Moodle por campus»: si tiene cuenta en cada campus, y si su correo del CRM no es el de Moodle, la cuenta se busca por su correo de Moodle y se enlaza desde ahí.",
+            "roles": [
+              "admin",
+              "superadmin"
+            ],
+            "ruta": "/configuracion",
+            "boton": "Ir a Configuración"
+          },
+          {
+            "titulo": "Copia de las facturas que se envían",
+            "texto": "Cada factura o presupuesto que sale al cliente, con «Enviar factura» o con la factura automática, manda además una copia con el mismo PDF al correo de facturación de su empresa.",
+            "roles": [
+              "admin",
+              "superadmin"
+            ],
+            "ruta": "/finanzas/facturas",
+            "boton": "Ir a Facturas"
+          },
+          {
+            "titulo": "«Ver recorrido» en Email, Formularios, Widget web, Meta Ads y Google Analytics",
+            "texto": "Esas cinco pantallas tienen ya su recorrido: pulsa «Ver recorrido» arriba y te explica cada parte paso a paso.",
+            "roles": [
+              "admin",
+              "superadmin"
+            ]
           }
         ]
       }
     ],
     "arreglos": [
       "La paginación de Prospectos cabe en el móvil.",
-      "Una factura hecha a mano se une sola al cobro del mismo importe, y ese cobro ya no frena la cola."
+      "Una factura hecha a mano se une sola al cobro del mismo importe, y ese cobro ya no frena la cola.",
+      "Feedback: una fecha imposible en el filtro ya no da error, los días se cuentan en hora de Madrid, los campus de pruebas no suman y ya no se escribe a prospectos de campus desactivados.",
+      "Feedback: la encuesta se puede rellenar con el teclado y con lector de pantalla, el correo sale también en texto plano y el CSV dice cuándo se envió cada uno.",
+      "Los avisos de Moodle de una cuenta o una matrícula suspendida ya no hablan en masculino de todas.",
+      "En el móvil, el botón del rayo ya no tapa lo último de la ficha del cliente.",
+      "En Diplomas, «Aprobar y emitir», «Rechazar» y «Editar» se ven siempre, aunque la tabla no quepa.",
+      "La tabla de Actividad (Monitask) cabe en el móvil.",
+      "El CRM ya no satura los campus: las consultas a Moodle salen poco a poco, para que el campus no se caiga con «Database connection failed».",
+      "En el Registro, un admin de campus ya no puede saber si un correo es de otra persona al pedir un cambio de correo.",
+      "En Reportes, «Campus y país de entrada» cuenta a cada gestora su mitad de una venta compartida, no la venta entera.",
+      "La líder de equipo ve «Eliminar» en los prospectos de su equipo que no tienen venta.",
+      "Formaciones: el orden de los módulos se guarda 1, 2, 3… y ya no cambia al volver a guardar.",
+      "Tareas, Usuarios y el Manual usan los colores del diseño, también en modo oscuro.",
+      "Links de pago: al añadir cuotas, las nuevas vuelven a su día (29, 30 o 31) después de febrero en vez de quedarse en el 28, y con ellas las fechas de cobro en Stripe.",
+      "En Ventas, toda la fila abre la venta, y las cifras ya no se cortan en pantallas de 1280 px.",
+      "En la ficha del prospecto, la cabecera ya no aplasta el nombre: se lee entero a cualquier tamaño.",
+      "Una venta creada con un link de pago cuenta el día de su primer cobro, no el del link: ya no sale «500 € cobrados y 0 ventas».",
+      "Ventas compartidas: los cuatro informes que aún daban la venta entera a las dos gestoras cuentan ya solo la parte de cada una.",
+      "Abrir por enlace la venta, la cuota o el pago de otra gestora responde «no encontrada», como si no existiera.",
+      "Entrar en el chat de WhatsApp sin tenerlo activado dice «No tienes acceso», sin errores; y el superadmin sin WhatsApp ya no ve su tarjeta ni provoca errores en Webhooks y Links de pago.",
+      "Los iconos de la aplicación cargan bien desde cualquier pantalla."
     ]
   },
   {
@@ -484,7 +1695,7 @@ const LISTA = [
               "admin",
               "superadmin"
             ],
-            "ruta": "/finanzas/integraciones",
+            "ruta": "/finanzas/integraciones?seccion=moodle",
             "boton": "Ir a Integraciones"
           }
         ]
@@ -808,7 +2019,7 @@ const LISTA = [
               "admin",
               "superadmin"
             ],
-            "ruta": "/finanzas/integraciones",
+            "ruta": "/finanzas/integraciones?seccion=moodle",
             "boton": "Ir a Integraciones"
           },
           {
@@ -901,7 +2112,7 @@ const LISTA = [
               "admin",
               "superadmin"
             ],
-            "ruta": "/finanzas/integraciones",
+            "ruta": "/finanzas/integraciones?seccion=moodle",
             "boton": "Ver en Integraciones"
           },
           {
@@ -984,7 +2195,7 @@ const LISTA = [
               "admin",
               "superadmin"
             ],
-            "ruta": "/finanzas/integraciones",
+            "ruta": "/finanzas/integraciones?seccion=moodle",
             "boton": "Ir a Integraciones"
           }
         ]

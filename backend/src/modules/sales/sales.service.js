@@ -1,5 +1,8 @@
+import { idDeFicha } from '../../shared/utils/idDeFicha.js';
 import * as leadService from '../leads/lead.service.js';
 import { condicionDeCompartidas } from '../conversions/compartidas.js';
+// La parte de cada gestora en una venta compartida: UNA sola forma (#1257).
+import { esDeLaGestora, pesoDeLaGestora } from '../conversions/parteDeGestora.js';
 import * as conversionService from '../conversions/conversion.service.js';
 import { AppError } from '../../shared/utils/AppError.js';
 import { logger } from '../../shared/utils/logger.js';
@@ -60,7 +63,19 @@ export async function createSale(data, requestUser, { comprobarRepetida: mirarRe
     }
     leadId = existing.rows[0].id;
     leadNombre = existing.rows[0].nombre;
+    // «Asignármela y registrar la venta» (CRM#1337): el prospecto es de otra
+    // gestora (o de una que ya no está) y quien registra se lo queda. Si la
+    // venta es repetida, tiene que salir 409 ANTES de tocar nada — igual que
+    // con cliente nuevo — porque si no, el prospecto quedaría reasignado
+    // aunque la venta nunca se cree. Por eso comprobarRepetida va primero, y
+    // reassign() justo antes de crear la conversion — con el destino siempre
+    // quien registra, no hace falta el permiso de reasignar prospectos de
+    // cualquiera. Si falla (la gestora que registra está desactivada, caso
+    // que no debería darse), que suba: mejor un 400 claro que una venta a medias.
     await comprobarRepetida({ leadId });
+    if (data.tomar_prospecto && requestUser?.userId) {
+      await leadService.reassign(leadId, requestUser.userId, requestUser.userId);
+    }
   } else {
     await comprobarRepetida({ email: data.email || null, nombre: data.nombre || null });
     // Modo "cliente nuevo": crear lead manual con canal=directo.
@@ -354,12 +369,10 @@ export async function getTopProducts({ projectId, projectIds = null, limit = 10,
   let PESO = '1';
   if (responsableId) {
     params.push(comoIds(responsableId));
-    where.push(`EXISTS (SELECT 1 FROM conversion_reparto rx
-                         WHERE rx.conversion_id = c.id AND rx.vendedora_id = ANY($${params.length}::int[]))`);
+    where.push(esDeLaGestora('c', `$${params.length}`));
     // SUM: con un equipo, la parte de todas las suyas (una venta repartida
     // entre dos del mismo equipo vale entera para el equipo).
-    PESO = `COALESCE((SELECT SUM(r.peso) FROM conversion_reparto r
-                       WHERE r.conversion_id = c.id AND r.vendedora_id = ANY($${params.length}::int[])), 1)`;
+    PESO = pesoDeLaGestora('c', `$${params.length}`);
   }
   if (days) { params.push(days); where.push(`c.fecha_conversion >= (CURRENT_DATE - ($${params.length}::int))`); }
   // Rango de fechas explícito (tiene prioridad de uso desde el frontend: hoy/semana/mes/personalizado).
@@ -596,11 +609,6 @@ export async function getFacturado({ projectId = null, projectIds = null, from =
 // CRM#1182 y CRM-ISEIE#820).
 //
 // `ph` es el parámetro con la lista de gestoras (una, o las de un equipo).
-const ES_DE_LA_GESTORA = (alias, ph) => `EXISTS (SELECT 1 FROM conversion_reparto r
-    WHERE r.conversion_id = ${alias}.id AND r.vendedora_id = ANY(${ph}::int[]))`;
-// SUM: con un equipo, la parte de todas las suyas.
-const PESO_DE_LA_GESTORA = (alias, ph) => `COALESCE((SELECT SUM(r.peso) FROM conversion_reparto r
-    WHERE r.conversion_id = ${alias}.id AND r.vendedora_id = ANY(${ph}::int[])), 1)`;
 
 // Quita tildes en SQL. Se usa en la busqueda para que "Barbara" encuentre a "Barbara".
 const SIN_TILDES = (expr) =>
@@ -623,8 +631,7 @@ function filtrosVentas({ projectId, projectIds = null, from, to, responsableId, 
   if (from) { cond.push(`cv.fecha_conversion >= $${idx++}`); params.push(from); }
   if (to) { cond.push(`cv.fecha_conversion <= $${idx++}`); params.push(to); }
   if (responsableId) {
-    cond.push(`EXISTS (SELECT 1 FROM conversion_reparto r
-                        WHERE r.conversion_id = cv.id AND r.vendedora_id = ANY($${idx++}::int[]))`);
+    cond.push(esDeLaGestora('cv', `$${idx++}`));
     params.push(comoIds(responsableId));
   }
   // Recortado, igual que en leads: un espacio pegado al nombre vaciaba la lista.
@@ -634,7 +641,8 @@ function filtrosVentas({ projectId, projectIds = null, from, to, responsableId, 
     // que esta en un CRM pero no en el otro.
     cond.push(`(${SIN_TILDES('l.nombre')} ILIKE ${SIN_TILDES('$' + idx)}
                 OR l.email ILIKE $${idx}
-                OR ${SIN_TILDES('cv.producto_contratado')} ILIKE ${SIN_TILDES('$' + idx)})`);
+                OR ${SIN_TILDES('cv.producto_contratado')} ILIKE ${SIN_TILDES('$' + idx)}
+                ${idDeFicha(termino) ? `OR cv.lead_id = ${idDeFicha(termino)}` : ''})`);
     params.push(`%${termino}%`); idx++;
   }
   // Solo compartidas o solo enteras (#163). La parte de cada gestora la sigue
@@ -674,8 +682,7 @@ function pesoDe(responsableId, params, idx) {
   if (!responsableId) return { PESO: '1', params: [...params], idx };
   return {
     // SUM: con un equipo comercial, la parte de todas las de su equipo.
-    PESO: `COALESCE((SELECT SUM(r.peso) FROM conversion_reparto r
-                      WHERE r.conversion_id = cv.id AND r.vendedora_id = ANY($${idx}::int[])), 1)`,
+    PESO: pesoDeLaGestora('cv', `$${idx}`),
     params: [...params, comoIds(responsableId)],
     idx: idx + 1,
   };
@@ -864,8 +871,7 @@ export async function ventasSinFormacion({ projectId, projectIds = null, from = 
   // De una gestora o de un equipo comercial (09/11/2026): por el reparto.
   if (responsableId) {
     params.push(comoIds(responsableId));
-    cond.push(`EXISTS (SELECT 1 FROM conversion_reparto rx
-                        WHERE rx.conversion_id = c.id AND rx.vendedora_id = ANY($${params.length}::int[]))`);
+    cond.push(esDeLaGestora('c', `$${params.length}`));
   }
 
   const { rows } = await query(
@@ -1090,8 +1096,8 @@ export async function getDesglose({ projectId = null, projectIds = null, from = 
   if (reparto) wv.push(reparto);
   if (responsableId) {
     pv.push(comoIds(responsableId));
-    wv.push(ES_DE_LA_GESTORA('c', `$${pv.length}`));
-    pesoV = PESO_DE_LA_GESTORA('c', `$${pv.length}`);
+    wv.push(esDeLaGestora('c', `$${pv.length}`));
+    pesoV = pesoDeLaGestora('c', `$${pv.length}`);
   }
   if (from) { pv.push(from); wv.push(`c.fecha_conversion >= $${pv.length}::date`); }
   if (to) { pv.push(to); wv.push(`c.fecha_conversion <= $${pv.length}::date`); }
@@ -1115,8 +1121,8 @@ export async function getDesglose({ projectId = null, projectIds = null, from = 
   if (reparto) wc.push(reparto);
   if (responsableId) {
     pc.push(comoIds(responsableId));
-    wc.push(ES_DE_LA_GESTORA('c', `$${pc.length}`));
-    pesoC = PESO_DE_LA_GESTORA('c', `$${pc.length}`);
+    wc.push(esDeLaGestora('c', `$${pc.length}`));
+    pesoC = pesoDeLaGestora('c', `$${pc.length}`);
   }
   if (from) { pc.push(from); wc.push(`cp.fecha >= $${pc.length}::date`); }
   if (to) { pc.push(to); wc.push(`cp.fecha <= $${pc.length}::date`); }
@@ -1191,8 +1197,8 @@ async function tramo({ projectId, projectIds = null, from, to, responsableId, po
   if (reparto) wv.push(reparto);
   if (responsableId) {
     pv.push(comoIds(responsableId));
-    wv.push(ES_DE_LA_GESTORA('c', `$${pv.length}`));
-    pesoV = PESO_DE_LA_GESTORA('c', `$${pv.length}`);
+    wv.push(esDeLaGestora('c', `$${pv.length}`));
+    pesoV = pesoDeLaGestora('c', `$${pv.length}`);
   }
   pv.push(from); const iFrom = pv.length;
   pv.push(to); const iTo = pv.length;
@@ -1215,8 +1221,8 @@ async function tramo({ projectId, projectIds = null, from, to, responsableId, po
   if (reparto) wc.push(reparto);
   if (responsableId) {
     pc.push(comoIds(responsableId));
-    wc.push(ES_DE_LA_GESTORA('c', `$${pc.length}`));
-    pesoC = PESO_DE_LA_GESTORA('c', `$${pc.length}`);
+    wc.push(esDeLaGestora('c', `$${pc.length}`));
+    pesoC = pesoDeLaGestora('c', `$${pc.length}`);
   }
   pc.push(from); const cFrom = pc.length;
   pc.push(to); const cTo = pc.length;

@@ -1,3 +1,4 @@
+import { idDeFicha } from '../../shared/utils/idDeFicha.js';
 import { comoLista } from '../../shared/utils/ambito.js';
 import { query } from '../../shared/config/db.js';
 import { recalcularCobrado } from '../conversions/cobrado.js';
@@ -50,6 +51,29 @@ export async function findLeadByEmail(projectId, email) {
   return rows[0] || null;
 }
 
+/**
+ * La ficha de la que ese correo es «otro pagador» (CRM#1438): un familiar o la
+ * empresa que paga por el alumno, apuntado en su ficha. Solo si es de UNA ficha
+ * del campus: si el mismo correo paga por dos alumnos, no se adivina (null).
+ * Sin la 361 (42P01), como antes: null.
+ */
+export async function findLeadByPagador(projectId, email) {
+  if (!email) return null;
+  try {
+    const { rows } = await query(
+      `SELECT DISTINCT l.id, l.status, l.nombre, l.responsable_id
+         FROM lead_pagadores lp
+         JOIN leads l ON l.id = lp.lead_id AND l.deleted_at IS NULL
+        WHERE l.project_id = $1 AND LOWER(lp.email) = LOWER(btrim($2))
+        LIMIT 2`,
+      [projectId, email]);
+    return rows.length === 1 ? rows[0] : null;
+  } catch (err) {
+    if (err?.code === '42P01') return null;
+    throw err;
+  }
+}
+
 export async function findConversionByLeadId(leadId) {
   // Con la formación: la puerta 6 (CRM#806) la necesita para no colgar la compra
   // de un curso nuevo en la venta de otro.
@@ -66,15 +90,19 @@ export async function findConversionByLeadId(leadId) {
  * formulario después de comprar, la ficha nueva no tiene venta y el cargo se
  * quedaba «sin asociar» aunque la venta estuviera en la ficha de antes.
  */
-export async function ventasPorCorreo(projectId, email) {
+export async function ventasPorCorreo(projectId, email, { pagador = false } = {}) {
   if (!email) return [];
+  // `pagador` (CRM#1438): el correo es de «otro pagador» de la ficha, no el suyo.
+  const deQuien = pagador
+    ? 'EXISTS (SELECT 1 FROM lead_pagadores lp WHERE lp.lead_id = l.id AND LOWER(lp.email) = LOWER(btrim($2)))'
+    : 'LOWER(l.email) = LOWER($2)';
   const { rows } = await query(
     `SELECT c.id, c.lead_id, c.importe_total, c.importe_pagado, c.producto_contratado_id,
             l.nombre AS lead_nombre, l.responsable_id
        FROM conversions c
        JOIN leads l ON l.id = c.lead_id
       WHERE c.project_id = $1 AND l.project_id = $1
-        AND LOWER(l.email) = LOWER($2) AND l.deleted_at IS NULL
+        AND ${deQuien} AND l.deleted_at IS NULL
       ORDER BY c.fecha_conversion DESC NULLS LAST, c.id DESC
       LIMIT 50`,
     [projectId, email]
@@ -334,7 +362,7 @@ function construirFiltro({ projectId, projectIds = null, status, linked, search,
   }
   // Recortado: un espacio pegado al nombre dejaba el buscador a cero.
   const termino = typeof search === 'string' ? search.trim() : '';
-  if (termino) { conds.push(`(LOWER(sp.customer_email) LIKE $${i} OR LOWER(sp.customer_name) LIKE $${i} OR sp.stripe_id LIKE $${i})`); params.push(`%${termino.toLowerCase()}%`); i++; }
+  if (termino) { conds.push(`(LOWER(sp.customer_email) LIKE $${i} OR LOWER(sp.customer_name) LIKE $${i} OR sp.stripe_id LIKE $${i}${idDeFicha(termino) ? ` OR sp.lead_id = ${idDeFicha(termino)}` : ''})`); params.push(`%${termino.toLowerCase()}%`); i++; }
   if (from) { conds.push(`sp.stripe_created_at >= $${i++}`); params.push(from); }
   if (to)   { conds.push(`sp.stripe_created_at <= $${i++}`); params.push(to); }
   return { where: conds.join(' AND '), params };
@@ -542,7 +570,7 @@ export async function listConVentaSinCobro(projectId, limit = 500) {
   return rows;
 }
 
-export async function listPendientesDeAsociar(projectId, limit = 500) {
+export async function listPendientesDeAsociar(projectId, limit = 500, { email = null } = {}) {
   const { rows } = await query(
     `SELECT id, project_id, stripe_id, status, amount, currency, customer_email, customer_name,
             customer_stripe_id, metadata,
@@ -566,9 +594,11 @@ export async function listPendientesDeAsociar(projectId, limit = 500) {
           (SELECT s.stripe_ok_hasta FROM invoicing_status s WHERE s.project_id = $1),
           (SELECT pr.created_at::date FROM projects pr WHERE pr.id = $1),
           DATE '1900-01-01')
+        -- CRM#1438: solo los de un correo (al apuntar un «otro pagador» en la ficha).
+        AND ($3::text IS NULL OR LOWER(btrim(customer_email)) = LOWER(btrim($3)))
       ORDER BY stripe_created_at DESC
       LIMIT $2`,
-    [projectId, limit]
+    [projectId, limit, email]
   );
   return rows;
 }

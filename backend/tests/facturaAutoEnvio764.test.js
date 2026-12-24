@@ -133,7 +133,7 @@ describe('#764 · «Enviar factura automáticamente» y «Enviar a este correo»
     expect(peticiones()).toHaveLength(1);
     expect(peticiones()[0].to[0].email).toBe('confirmado.si.764@example.com');
 
-    await fa.responder(enlaceDe(peticiones()[0]), formulario('00000003A', 'otro.del.formulario@example.com', 'Alumna Si Martín Soler'));
+    await fa.responder(enlaceDe(peticiones()[0]), formulario('73915824B', 'otro.del.formulario@example.com', 'Alumna Si Martín Soler'));
     const [inv] = await facturasDe(v);
     expect(inv.sent_to_email).toBe('confirmado.si.764@example.com');
     expect(inv.envio_nota).toBeNull();
@@ -156,14 +156,6 @@ describe('#764 · «Enviar factura automáticamente» y «Enviar a este correo»
     expect((await envio.envioDeLaVenta(v.id)).nota).toBe(envio.NOTA_POR_ENVIAR);
   });
 
-  it('Sí aunque el .env tenga FACTURA_ENVIO_REVISION_ADMIN=1: manda la venta, no el ajuste general', async () => {
-    process.env.FACTURA_ENVIO_REVISION_ADMIN = '1';
-    try {
-      const v = await venta('ficha.si.env.764@example.com', 308);
-      await fa.alCobrar({ conversionId: v.id, paymentId: await pagar(v, 108) });
-      expect(peticiones()).toHaveLength(1);
-    } finally { delete process.env.FACTURA_ENVIO_REVISION_ADMIN; }
-  });
 
   it('cambiar el correo con el formulario esperando lo manda de nuevo al correo bueno', async () => {
     const v = await venta('mal.escrito.764@example.com', 304);

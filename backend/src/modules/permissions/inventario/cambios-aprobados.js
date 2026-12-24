@@ -286,6 +286,7 @@ CAMBIOS_POR_DATOS.push({
  * antes y las de ahora, y la foto del menú (`menuPorPerfil423.test.jsx`) solo
  * deja pasar estas diferencias. `+` aparece, `-` desaparece.
  */
+const ENTRADA_IMPAGOS = ['+ Finanzas › Impagos y suspensiones'];
 const PRODUCTOS_PARA_TODOS = ['+ Académico › Productos', '+ Académico › Productos por categoría'];
 
 export const CAMBIOS_DE_MENU = [
@@ -737,6 +738,98 @@ export const CAMBIOS_DE_MENU = [
       .map((perfil) => [perfil, ['+ Moodle › Conexión del campus']])),
     rutas: { 'Moodle › Conexión del campus': 'GET /api/integrations/' },
     aprobadoPor: 'Diego, 25/11',
+  },
+  {
+    id: 'menu-google-ads-54',
+    que: '«Publicidad › Google Ads»: campañas, grupos y anuncios de Google con su gasto, y los prospectos, ventas y coste por venta que han traído al CRM (CRM#54). La ve quien tiene `google_ads.view`, clave nueva: admin, soporte y project manager de serie, cada uno en sus campus. Sincronizar a mano y asociar una campaña a otro campus, `google_ads.edit` (admin y soporte).',
+    motivo: 'CRM#54: el CRM no sabía nada de Google Ads; ni gasto, ni campañas. Sustituye a «Campañas › Google Ads», que enseñaba «Aún no conectado» (#216).',
+    perfiles: {
+      superadmin: ['+ Publicidad › Google Ads'],
+      admin: ['+ Publicidad › Google Ads'],
+      soporte: ['+ Publicidad › Google Ads'],
+      project_manager: ['+ Publicidad › Google Ads'],
+      'gestora+admin': ['+ Publicidad › Google Ads'],
+    },
+    rutas: {
+      'Publicidad › Google Ads': 'GET /api/google-ads/estado',
+    },
+    aprobadoPor: 'Diego, 27/11',
+  },
+  {
+    id: 'menu-tareas-programadas',
+    que: '«Sistema › Módulos y tareas programadas», nueva: cada tarea programada con su encendido, su ritmo y su hora, cuándo corrió y cómo le fue. Solo el super admin (`tareas_programadas.view`, clave nueva).',
+    motivo: 'CRM#1276 (Diego, 28/11): «una pantalla Módulos y tareas programadas en Configuración, solo para superadmin». Es una pantalla nueva con su permiso y su ruta nuevos: nadie pierde nada.',
+    perfiles: { superadmin: ['+ Sistema › Módulos y tareas programadas'] },
+    rutas: { 'Sistema › Módulos y tareas programadas': 'GET /api/tareas-programadas/' },
+    aprobadoPor: 'Diego, 28/11',
+  },  {
+    id: 'menu-impagos-1439',
+    que: '«Finanzas › Impagos y suspensiones», nueva: las cuotas que vencen hoy sin pagar, las que se suspenden mañana, los alumnos suspendidos en Moodle por impago, los reactivados y lo que se dejó sin suspender (CRM#1439). La ve quien tiene `impagos.view`, clave nueva: admin, gestora (lo suyo), soporte y project manager de serie, cada uno en sus campus. Encender la suspensión de un campus es otra clave (`impagos.ajustes`), que ningún rol trae de serie.',
+    motivo: 'CRM#1439 (Carlos, 07/12, tablero #1394): «vista en Cobros: vencen hoy, se suspenden mañana, suspendidos por impago y reactivados». Pantalla y permiso nuevos: nadie pierde nada.',
+    perfiles: {
+      superadmin: ENTRADA_IMPAGOS,
+      admin: ENTRADA_IMPAGOS,
+      soporte: ENTRADA_IMPAGOS,
+      gestora: ENTRADA_IMPAGOS,
+      project_manager: ENTRADA_IMPAGOS,
+      'gestora+admin': ENTRADA_IMPAGOS,
+      'gestora+tutor': ENTRADA_IMPAGOS,
+      'gestora con factura_manager': ENTRADA_IMPAGOS,
+      'gestora con editar_fechas_factura': ENTRADA_IMPAGOS,
+      'gestora con usa_mcp': ENTRADA_IMPAGOS,
+      'gestora con diplomas.view': ENTRADA_IMPAGOS,
+      'gestora con tasks.close': ENTRADA_IMPAGOS,
+    },
+    rutas: { 'Finanzas › Impagos y suspensiones': 'GET /api/impagos/resumen' },
+    aprobadoPor: 'Diego, 08/12',
+  },
+  {
+    id: 'menu-subir-al-campus',
+    que: '«Moodle › Subir al campus», nueva: subir a un módulo de un curso de Moodle archivos, vídeos, enlaces, páginas, tareas, H5P y SCORM (plugin local_crm 1.19.0). La ve quien tiene `moodle.subir_contenido`, clave nueva: tutora redactora, admin y soporte de serie, cada uno en sus campus, y solo con CONTENIDO_MOODLE_EN_PRODUCCION encendido.',
+    motivo: 'Diego (11/12/2026): «necesito que los tutores redactores puedan subir cosas de módulos desde el CRM… subir archivos, crear tareas, vídeos y todo eso para el Moodle». Pantalla, permiso y rutas nuevos; solo añade en Moodle: nadie pierde nada.',
+    perfiles: Object.fromEntries(['superadmin', 'admin', 'soporte', 'gestora+admin']
+      .map((perfil) => [perfil, ['+ Moodle › Subir al campus']])),
+    rutas: { 'Moodle › Subir al campus': 'GET /api/moodle/contenido/campus' },
+    aprobadoPor: 'Diego, 11/12',
+  },
+  {
+    id: 'menu-notificaciones-tutora-1420',
+    que: '«Sistema › Notificaciones» para quien es SOLO tutora: la pantalla entera de sus avisos y «Qué avisos quiero». La campana ya la veía y el servidor ya le dejaba `/api/notifications`; faltaban la ruta (la echaba a «Mi campus») y la entrada del menú.',
+    motivo: 'CRM#1420 (Diego, 08/12): «La tutora en Notificaciones: sí, que entre». Solo sus avisos: el servidor le devuelve los suyos y nada más.',
+    perfiles: { tutor: ['+ Sistema › Notificaciones'] },
+    rutas: { 'Sistema › Notificaciones': 'GET /api/notifications/' },
+    aprobadoPor: 'Diego, 08/12',
+  },
+  {
+    id: 'menu-notificaciones-colaborador-1420',
+    que: '«Sistema › Notificaciones» también para quien es SOLO colaborador o SOLO tutora redactora, por lo mismo que la tutora: tienen la misma campana y «Ver todas» los devolvía al tablero.',
+    motivo: 'Encontrado al hacer el de la tutora (CRM#1420); Diego lo aprobó el 14/12 para colaborador y tutora redactora.',
+    perfiles: { colaborador: ['+ Sistema › Notificaciones'] },
+    rutas: { 'Sistema › Notificaciones': 'GET /api/notifications/' },
+    aprobadoPor: 'Diego, 14/12',
+  },
+  {
+    id: 'menu-app-escritorio-1572',
+    que: '«WhatsApp › App de escritorio», nueva: bajar la app de Windows que manda los chats al CRM cada noche, sacar su código y ver cómo va. La ve quien ya tiene «Usar su WhatsApp» (`whatsapp.usar`): los mismos que ven «WhatsApp › Conexión». La tabla de todo el equipo pide además `whatsapp.supervisar`.',
+    motivo: 'CRM#1572 (encargo de Carlos, 16/12). Diego decidió la app (19/12) y aprobó fusionar la PR #1613. Solo añade en WhatsApp: nadie pierde nada.',
+    perfiles: Object.fromEntries(['superadmin', 'admin', 'soporte', 'gestora', 'gestora+admin', 'gestora+tutor',
+      'gestora con factura_manager', 'gestora con editar_fechas_factura', 'gestora con usa_mcp', 'gestora con diplomas.view', 'gestora con tasks.close']
+      .map((perfil) => [perfil, ['+ Principal › WhatsApp › App de escritorio']])),
+    rutas: { 'Principal › WhatsApp › App de escritorio': 'GET /api/whatsapp-app/mia' },
+    aprobadoPor: 'Diego, 19/12',
+  },
+  {
+    id: 'menu-lectura-de-mensajes-con-ia',
+    que: 'Entrada nueva «Lectura de mensajes con IA», junto a MCP y Conectores: conectar el Claude que lee los chats de WhatsApp de una empresa, y quién lo ha pedido.',
+    motivo: 'Diego (23/12): una empresa por Claude, con su archivo de instrucciones y su horario desde el CRM. La ve quien ya ve Conectores (`connectors.view`).',
+    perfiles: {
+      superadmin: ['+ Conexión › Lectura de mensajes con IA'],
+      admin: ['+ Conexión › Lectura de mensajes con IA'],
+      project_manager: ['+ Conexión › Lectura de mensajes con IA'],
+      'gestora+admin': ['+ Conexión › Lectura de mensajes con IA'],
+    },
+    rutas: { 'Conexión › Lectura de mensajes con IA': 'GET /api/connectors/lectura-mensajes' },
+    aprobadoPor: 'Diego, 23/12',
   },
 ];
 

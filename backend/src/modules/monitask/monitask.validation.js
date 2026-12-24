@@ -20,6 +20,17 @@ export const desconectarSchema = z.object({
   todo: z.enum(['0', '1', 'true', 'false']).optional(),
 });
 
+/** De qué conexión (una por sociedad, CRM#1453). Sin ella, la 1, como siempre. */
+export const conexionIdSchema = z.object({
+  conexion_id: z.coerce.number().int().positive('Conexión no válida').max(32767).optional().nullable(),
+});
+
+/** Una conexión nueva, o el nombre y la sociedad de una que ya existe. */
+export const conexionSchema = z.object({
+  nombre: z.string().trim().min(1, 'Ponle un nombre (por ejemplo, el de la sociedad)').max(120),
+  issuer_id: z.coerce.number().int().positive().optional().nullable(),
+});
+
 const rango = (obligatorio) => z.object({
   desde: obligatorio ? dia : dia.optional(),
   hasta: obligatorio ? dia : dia.optional(),
@@ -39,6 +50,9 @@ export const actividadSchema = z.object({
 export const diasSchema = z.object({ desde: dia, hasta: dia })
   .refine((r) => r.desde <= r.hasta, 'La fecha «desde» va antes que «hasta»')
   .refine((r) => diasEntre(r.desde, r.hasta) <= 400, 'Como mucho un año de una vez');
+
+export const diaDePersonaSchema = z.object({ id: z.coerce.number().int().positive(), dia });
+export const capturaSchema = z.object({ id: z.coerce.number().int().positive(), dia, ms: z.coerce.number().int().positive() });
 
 export const cotejoSchema = z.object({
   mes: z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/, 'Mes no válido (AAAA-MM)'),

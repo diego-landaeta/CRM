@@ -3,7 +3,8 @@ import { AppError } from '../../shared/utils/AppError.js';
 import { logger } from '../../shared/utils/logger.js';
 import * as model from './factura-automatica.model.js';
 import * as cfg from './factura-automatica.config.js';
-import { problemas, normalizar, deLaFicha } from './datos-fiscales.js';
+import { problemas, normalizar, deLaFicha, conRespaldo } from './datos-fiscales.js';
+import { exigirNifEscrito } from '../../shared/utils/nifCliente.js';
 import { armarPeticion, armarFactura } from './factura-automatica.emails.js';
 import { correoDeEnvio, enviaElCrm, NOTA_POR_ENVIAR, anotarEnLaFactura } from './factura-automatica.envio.js';
 
@@ -60,7 +61,7 @@ export function tokenBienFirmado(token) {
   return esperada.length === llega.length && crypto.timingSafeEqual(esperada, llega);
 }
 
-const caducidad = (desde = new Date()) => new Date(desde.getTime() + cfg.diasDePlazo() * 24 * 3600 * 1000);
+const caducidad = async (desde = new Date()) => new Date(desde.getTime() + (await cfg.diasDePlazoConDb()) * 24 * 3600 * 1000);
 
 // ── Una venta cada vez ───────────────────────────────────────────────────────
 // El formulario, el vigilante y una cuota pueden querer facturar la misma venta
@@ -89,15 +90,19 @@ function deUnoEnUno(conversionId, fn) {
  *   · En revisión → en la cola, para una persona.
  */
 export async function alCobrar({ conversionId, paymentId }) {
-  if (!cfg.activa() || !conversionId) return false;
+  if (!conversionId) return false;
   try {
     const campus = await model.campusDeLaVenta(conversionId);
-    if (!campus || !cfg.activaEn(campus)) return false;
+    if (!campus || !(await cfg.activaEnConDb(campus))) return false;
 
     const fila = await model.deLaVenta(conversionId);
     if (!fila) {
       if (await model.tieneProforma(conversionId)) return false;
-      if (await model.yaTieneFacturas(conversionId)) return false;
+      // Una venta que ya se facturaba antes (a mano o antes de la factura
+      // automática): su cobro nuevo se quedaba en la cola y alguien le ponía el
+      // número a mano, de ahí el desfase con el Excel (CRM#1451). Ahora sale
+      // solo, con los datos que ya tiene, sin escribir al alumno.
+      if (await model.yaTieneFacturas(conversionId)) return deUnaVentaYaFacturada(conversionId, paymentId);
       await pedirDatos(conversionId, paymentId);
       return true;
     }
@@ -118,15 +123,11 @@ export async function pedirDatos(conversionId, paymentId) {
   const v = await model.venta(conversionId);
   if (!v) return null;
   const { token, hash } = nuevoToken();
-  const caducaAt = caducidad();
+  const caducaAt = await caducidad();
   const fila = await model.crear({
     conversionId, projectId: v.project_id, leadId: v.lead_id, paymentId, tokenHash: hash, caducaAt,
   });
   if (!fila) return model.deLaVenta(conversionId); // otra llamada se adelantó
-  // «Por enviar» (FACTURA_ENVIO_REVISION_ADMIN, ISEIE 25/11): al alumno no se le
-  // escribe. Con la ficha completa (la cargó la gestora o vino de la admisión),
-  // la factura sale ya y queda para administración; si no, a revisión y aviso a
-  // la gestora para que complete los datos en la venta.
   // Desde el 01/12 lo decide la venta, no un ajuste general (Diego): con «No» no se le
   // escribe al alumno y la factura sale con la ficha.
   if (!enviaElCrm(v)) return conLosDatosDeLaFicha(fila, v);
@@ -134,9 +135,30 @@ export async function pedirDatos(conversionId, paymentId) {
   return fila;
 }
 
-/** Sin formulario: la factura con los datos de la ficha, o a revisión si faltan. */
-async function conLosDatosDeLaFicha(fila, v) {
-  const d = deLaFicha(v || {});
+/**
+ * El cobro de una venta que ya tenía facturas (CRM#1451). Sin formulario: a esa
+ * persona ya se le factura. Los datos, los de la ficha; lo que le falte, de la
+ * última factura de la venta. Si aun así faltan, a revisión y aviso a la gestora,
+ * como cualquier otra. Una venta marcada «no requiere factura» no se toca.
+ */
+async function deUnaVentaYaFacturada(conversionId, paymentId) {
+  const v = await model.venta(conversionId);
+  if (!v || v.factura_no_requerida) return false;
+  const { hash } = nuevoToken();
+  const fila = await model.crear({
+    conversionId, projectId: v.project_id, leadId: v.lead_id, paymentId, tokenHash: hash, caducaAt: await caducidad(),
+  });
+  if (!fila) return true; // otra llamada se adelantó
+  await conLosDatosDeLaFicha(fila, v, await model.datosDeLaUltimaFactura(conversionId));
+  return true;
+}
+
+/**
+ * Sin formulario: la factura con los datos de la ficha, o a revisión si faltan.
+ * `respaldo`: datos de la última factura de la venta, para lo que falte en la ficha.
+ */
+async function conLosDatosDeLaFicha(fila, v, respaldo = null) {
+  const d = conRespaldo(deLaFicha(v || {}), respaldo);
   const fuera = problemas(d);
   if (fuera.length) {
     const motivo = `Faltan datos fiscales en la ficha: ${fuera.join(', ')}. Complétalos en la venta.`;
@@ -160,10 +182,12 @@ export async function datosDeLaGestora(conversionId, datos) {
   const v = await model.venta(conversionId);
   if (!v || !v.lead_id) return { guardado: false };
   const d = normalizar({ ...deLaFicha(v), ...Object.fromEntries(Object.entries(datos || {}).filter(([, x]) => x != null && String(x).trim() !== '')) });
+  // Un NIF de relleno o con la letra mal no se guarda (CRM#1396, punto 2).
+  exigirNifEscrito(datos?.nif, undefined, d.pais);
   await model.guardarFichaFiscal(v.lead_id, d);
   const fuera = problemas(d);
   const fila = await model.deLaVenta(conversionId);
-  if (!fuera.length && fila && ['pendiente', 'revision'].includes(fila.estado) && cfg.activaEn(await model.campusDeLaVenta(conversionId))) {
+  if (!fuera.length && fila && ['pendiente', 'revision'].includes(fila.estado) && (await cfg.activaEnConDb(await model.campusDeLaVenta(conversionId)))) {
     const lista = await model.guardarDatos(fila.id, d, { origen: 'ficha', estado: 'ficha', desde: ['pendiente', 'revision'] });
     if (lista) await emitirPendientes(lista.id);
     await nota(v.lead_id, '🧾 La gestora completó los datos fiscales en la venta.');
@@ -216,7 +240,7 @@ async function filaDelEnlace(token) {
   const fila = await model.porTokenHash(huella(token));
   if (!fila) throw ENLACE_NO_VALE();
   // El interruptor manda también aquí: apagado, los enlaces que ya salieron no hacen nada.
-  if (!cfg.activaEn({ id: fila.project_id, slug: fila.slug })) throw ENLACE_NO_VALE();
+  if (!(await cfg.activaEnConDb({ id: fila.project_id, slug: fila.slug }))) throw ENLACE_NO_VALE();
   return fila;
 }
 
@@ -289,7 +313,6 @@ export async function cerrarPlazo(filaId) {
 
 /** La vuelta del vigilante: plazos cumplidos y cobros que quedaron esperando. */
 export async function vuelta({ limite = 50 } = {}) {
-  if (!cfg.activa()) return { vencidas: 0, reintentos: 0 };
   let vencidas = 0;
   let reintentos = 0;
   for (const f of await model.vencidas(limite)) {
@@ -324,10 +347,12 @@ async function emitirDeLaFila(filaId) {
   const f = await model.porId(filaId);
   const emitidas = [];
   if (!f || !['respondido', 'ficha'].includes(f.estado)) return { emitidas };
-  if (!cfg.activaEn(await model.campusDeLaVenta(f.conversion_id))) return { emitidas };
+  if (!(await cfg.activaEnConDb(await model.campusDeLaVenta(f.conversion_id)))) return { emitidas };
 
   const v = await model.venta(f.conversion_id);
   if (!v) return { emitidas };
+  // «No requiere factura» en la venta: nada sale solo (CRM#1451).
+  if (v.factura_no_requerida) return { emitidas };
   if (!String(v.emisor_nif || '').trim() || /^PENDIENTE-CIF-/i.test(String(v.emisor_nif))) {
     await model.anotarError(f.id, 'La sociedad emisora del campus no tiene el CIF puesto', 'EMISOR_SIN_CIF');
     return { emitidas };
@@ -350,10 +375,17 @@ async function emitirDeLaFila(filaId) {
     }
     try {
       const inv = await invModel.emitirFacturaDePago(
-        f.conversion_id, { paymentId: cp.id, importe: Number(cp.importe), datosFiscales: f }, null);
+        f.conversion_id, { paymentId: cp.id, importe: Number(cp.importe), datosFiscales: f, fechaDelCobro: true }, null);
       if (!inv?.id) {
         error = 'El cobro es anterior a la primera factura de la sociedad';
         codigo = 'ANTES_DEL_ARRANQUE';
+        break;
+      }
+      // Una anulada nunca se manda al alumno (CRM#1230): si por lo que sea
+      // vuelve una, el cobro se queda en la cola para que lo mire una persona.
+      if (inv.anulada_at) {
+        error = `La factura ${inv.codigo || ''} que cubría este cobro está anulada: revísalo a mano`;
+        codigo = 'FACTURA_ANULADA';
         break;
       }
       if (Number(inv.datos_fiscales_id) === Number(f.id)) {
@@ -392,7 +424,24 @@ async function mandarFactura(inv, v, f) {
     }
     return;
   }
-  if (!cfg.enviarPdf()) return;
+  if (!(await cfg.enviarPdfConDb())) return;
+  // Una factura nueva con un NIF de relleno o sin un dato no sale al alumno
+  // (CRM#1396, Diego 08/12): queda «Por enviar» y pide «Completar datos».
+  {
+    const invModel = await import('../invoices/invoices.model.js');
+    const { faltaNifCliente } = await import('../invoices/nif-para-salir.js');
+    const faltan = invModel.invoiceFaltantes(inv);
+    // Sin DNI/NIF no sale nunca, tampoco sola (Diego, 09/12/2026): queda emitida,
+    // «Por enviar» y con «Completar datos», como las demás.
+    if (faltan.length > 0 || faltaNifCliente(inv)) {
+      logger.info({ invoiceId: inv.id, faltan }, 'factura automática: no se envía hasta completar los datos');
+      try { await anotarEnLaFactura(inv.id, NOTA_POR_ENVIAR); } catch (err) {
+        logger.warn({ err: err.message, invoiceId: inv.id }, 'factura automática: no se pudo dejar «Por enviar»');
+      }
+      return;
+    }
+  }
+
   const email = String(v.factura_envio_email || '').trim() || f.email || v.email;
   if (!email) return;
   try {
@@ -400,18 +449,24 @@ async function mandarFactura(inv, v, f) {
     const invModel = await import('../invoices/invoices.model.js');
     const { bytes } = await invService.generatePDF(inv.id);
     const c = armarFactura({ v, inv });
+    const c2Adjunto = [{ name: `${String(inv.codigo).replace('/', '-')}.pdf`, content: Buffer.from(bytes).toString('base64') }];
     const { sendEmail } = await import('../../shared/services/brevo.service.js');
     const r = await sendEmail({
       to: [{ email, name: inv.cliente_nombre || undefined }],
       subject: c.asunto,
       htmlContent: c.htmlContent,
       textContent: c.textContent,
-      attachment: [{ name: `${String(inv.codigo).replace('/', '-')}.pdf`, content: Buffer.from(bytes).toString('base64') }],
+      attachment: c2Adjunto,
       tags: ['factura-automatica', 'factura'],
       projectId: v.project_id,
       clave: `factura-automatica-${inv.id}`,
     });
-    if (r?.sent) await invModel.markSent(inv.id, email);
+    if (r?.sent) {
+      await invModel.markSent(inv.id, email);
+      // Copia con el mismo PDF al correo de facturación de la empresa (Diego, 03/12/2026).
+      const { copiaALaEmpresa } = await import('../invoices/invoices.copia-empresa.js');
+      await copiaALaEmpresa({ inv, para: email, attachment: c2Adjunto, projectId: v.project_id });
+    }
   } catch (err) {
     logger.warn({ err: err.message, invoiceId: inv.id }, 'factura automática: emitida pero no se pudo mandar el PDF');
   }
@@ -430,7 +485,7 @@ export async function estadoDeLaVenta(conversionId) {
 /** Un enlace nuevo: el anterior deja de valer y el plazo vuelve a empezar. */
 export async function reenviar(conversionId) {
   const campus = await model.campusDeLaVenta(conversionId);
-  if (!campus || !cfg.activaEn(campus)) {
+  if (!campus || !(await cfg.activaEnConDb(campus))) {
     throw new AppError('La factura automática no está encendida en este campus.', 409, 'APAGADA');
   }
   const f = await model.deLaVenta(conversionId);
@@ -439,7 +494,7 @@ export async function reenviar(conversionId) {
     throw new AppError('Esta venta ya tiene sus datos fiscales.', 409, 'YA_RESPONDIDO');
   }
   const { token, hash } = nuevoToken();
-  const fila = await model.renovarEnlace(f.id, { tokenHash: hash, caducaAt: caducidad() });
+  const fila = await model.renovarEnlace(f.id, { tokenHash: hash, caducaAt: await caducidad() });
   if (!fila) throw new AppError('No se pudo renovar el enlace.', 409, 'NO_RENOVADO');
   const v = await model.venta(conversionId);
   const r = await mandarPeticion(fila, v, token, { reenvio: true });
@@ -460,7 +515,7 @@ export async function quitarPausa(conversionId) {
     throw new AppError('La factura automática de esta venta no está en pausa.', 409, 'NO_EN_PAUSA');
   }
   const campus = await model.campusDeLaVenta(conversionId);
-  if (!campus || !cfg.activaEn(campus)) {
+  if (!campus || !(await cfg.activaEnConDb(campus))) {
     throw new AppError('La factura automática no está encendida en este campus: emítela desde la cola.', 409, 'APAGADA');
   }
   const v = await model.venta(conversionId);
@@ -494,6 +549,7 @@ export const MOTIVOS_CORTOS = {
   ANTES_DEL_ARRANQUE: 'el cobro es anterior a la primera factura de la sociedad',
   TOTAL_CORTO: 'lo facturado no cuadra con lo cobrado',
   TIENE_PROFORMA: 'la venta tiene una proforma',
+  FACTURA_ANULADA: 'la factura que cubría el cobro está anulada',
   // CRM#1301: devuelta a la cola por mal emitida; la automática no la saca hasta que se corrija.
   DEVUELTA_A_COLA: 'En pausa: corrige los datos y emítela',
 };
@@ -555,7 +611,6 @@ export function comoVaEnLaCola(d, { posibleDuplicada = false, pausada = false } 
 
 /** Para la cola: qué pasa con los datos fiscales de cada venta. */
 export async function estadosParaCola(conversionIds) {
-  if (!cfg.activa()) return new Map();
   try { return await model.estadosDe(conversionIds); } catch { return new Map(); }
 }
 
@@ -588,3 +643,4 @@ async function avisarGestora(conversionId, mensaje) {
     logger.warn({ err: err.message, conversionId }, 'factura automática: no se pudo avisar a la gestora');
   }
 }
+

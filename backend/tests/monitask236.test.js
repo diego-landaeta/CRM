@@ -1,5 +1,4 @@
 import { describe, it, expect, beforeAll, afterAll, beforeEach, vi } from 'vitest';
-import crypto from 'crypto';
 import express from 'express';
 import supertest from 'supertest';
 import jwt from 'jsonwebtoken';
@@ -37,6 +36,9 @@ const MARCA = `MT236${Date.now().toString(36)}`;
 const marca = MARCA.toLowerCase();
 const CLIENT_ID = `crm-${marca}`;
 const SECRETO = `secreto-${marca}-de-prueba`;
+// La cuenta de la segunda sociedad (CRM#1453): otra aplicación, otros tokens.
+const CLIENT_ID2 = `crm2-${marca}`;
+const SECRETO2 = `secreto2-${marca}-de-prueba`;
 const REDIRECT = 'https://360crm.tech/testeo/api/monitask/oauth/callback';
 const base = 9_000_000_000 + Math.floor(Math.random() * 1_000_000) * 10;
 const MT = { ana: base + 1, beto: base + 2, carla: base + 3 };
@@ -46,15 +48,16 @@ let SUPER; let ADMIN_OTRA; let GESTORA; let COL_ANA; let COL_DANI; let EMPRESA; 
 // ─── Monitask de mentira ───────────────────────────────────────────────────
 const mt = {
   usuarios: [], entradas: {}, actividad: {}, llamadas: [], pedidosDeToken: [],
-  challenge: null, refreshVivo: null, accessValido: null, vueltas: 0,
+  refreshVivo: null, accessValido: null, vueltas: 0,
   // { [userId]: estado HTTP } con el que falla la actividad de esa persona.
   fallaActividad: {},
 };
+// La segunda cuenta de Monitask (CRM#1453), con sus tokens aparte.
+const mt2 = { usuarios: [], accessValido: null, refreshVivo: null, vueltas: 0 };
 const respuesta = (body, status = 200) => ({
   ok: status >= 200 && status < 300, status,
   json: async () => body, text: async () => JSON.stringify(body),
 });
-const b64url = (buf) => buf.toString('base64').replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
 const nuevosTokens = () => {
   mt.vueltas += 1;
   mt.accessValido = `acc-${mt.vueltas}`;
@@ -71,10 +74,19 @@ function fetchFalso(url, opts = {}) {
   if (`${u.origin}${u.pathname}` === URL_TOKEN) {
     const b = Object.fromEntries(new URLSearchParams(opts.body));
     mt.pedidosDeToken.push(b);
+    if (b.client_id === CLIENT_ID2) {
+      if (b.client_secret !== SECRETO2) return respuesta({ error: 'invalid_client' }, 400);
+      // Como Monitask: su aplicación no usa PKCE y un verificador de más es invalid_grant.
+      if (b.grant_type === 'authorization_code' && (b.code !== 'COD-2' || b.code_verifier)) return respuesta({ error: 'invalid_grant' }, 400);
+      if (b.grant_type === 'refresh_token' && b.refresh_token !== mt2.refreshVivo) return respuesta({ error: 'invalid_grant' }, 400);
+      mt2.vueltas += 1;
+      mt2.accessValido = `b-acc-${mt2.vueltas}`;
+      mt2.refreshVivo = `b-ref-${mt2.vueltas}`;
+      return respuesta({ access_token: mt2.accessValido, refresh_token: mt2.refreshVivo, expires_in: 3600, token_type: 'Bearer' });
+    }
     if (b.client_id !== CLIENT_ID || b.client_secret !== SECRETO) return respuesta({ error: 'invalid_client' }, 400);
     if (b.grant_type === 'authorization_code') {
-      const pkce = b64url(crypto.createHash('sha256').update(b.code_verifier || '').digest());
-      if (b.code !== 'COD-1' || b.redirect_uri !== REDIRECT || pkce !== mt.challenge) return respuesta({ error: 'invalid_grant' }, 400);
+      if (b.code !== 'COD-1' || b.redirect_uri !== REDIRECT || b.code_verifier) return respuesta({ error: 'invalid_grant' }, 400);
       return nuevosTokens();
     }
     if (b.grant_type === 'refresh_token') {
@@ -84,8 +96,13 @@ function fetchFalso(url, opts = {}) {
     return respuesta({ error: 'unsupported_grant_type' }, 400);
   }
   if (u.host !== 'external.monitask.com') throw new Error(`fuera de Monitask: ${url}`);
-  if (opts.headers?.Authorization !== `Bearer ${mt.accessValido}`) return respuesta({}, 401);
   const p = u.pathname.replace('/api/v1/external', '');
+  if (mt2.accessValido && opts.headers?.Authorization === `Bearer ${mt2.accessValido}`) {
+    if (p === '/users') return respuesta(mt2.usuarios);
+    if (p === '/projects') return respuesta([]);
+    return respuesta(p.includes('activity') ? { data: [] } : []);
+  }
+  if (opts.headers?.Authorization !== `Bearer ${mt.accessValido}`) return respuesta({}, 401);
   if (p === '/users') return respuesta(mt.usuarios);
   if (p === '/projects') return respuesta([{ id: 11, name: 'CRM' }, { id: 12, name: 'Web' }]);
   const uid = u.searchParams.get('userId');
@@ -222,16 +239,16 @@ describe('#236 · conectar por OAuth', () => {
     expect(decrypt(c.secreto_cifrado, c.secreto_iv, c.secreto_tag)).toBe(SECRETO);
   });
 
-  it('«Conectar» da la dirección de Monitask con PKCE', async () => {
+  it('«Conectar» da la dirección de Monitask, sin PKCE', async () => {
     const r = await api.post('/api/monitask/conexion/autorizar').set(como(SUPER));
     expect(r.status).toBe(200);
     const u = new URL(r.body.data.url);
     expect(`${u.origin}${u.pathname}`).toBe('https://app.monitask.com/identity/connect/authorize');
     expect(u.searchParams.get('client_id')).toBe(CLIENT_ID);
     expect(u.searchParams.get('redirect_uri')).toBe(REDIRECT);
-    expect(u.searchParams.get('code_challenge_method')).toBe('S256');
+    expect(u.searchParams.has('code_challenge')).toBe(false);
+    expect(u.searchParams.has('code_challenge_method')).toBe(false);
     state = u.searchParams.get('state');
-    mt.challenge = u.searchParams.get('code_challenge');
     expect(state).toMatch(/^[A-Za-z0-9_-]{40,}$/);
   });
 
@@ -469,5 +486,80 @@ describe('#236 · si Monitask retira el permiso', () => {
     const r = await api.post('/api/monitask/sincronizar').set(como(SUPER)).send({});
     expect(r.status).toBe(409);
     expect(r.body.code).toBe('MONITASK_SIN_CONECTAR');
+  });
+});
+
+describe('#1453 · una conexión de Monitask por sociedad', () => {
+  let C2; let state2;
+  const EVA = base + 7;
+  const conexionN = (id) => one('SELECT * FROM monitask_conexion WHERE id = $1', [id]);
+
+  afterAll(async () => {
+    await query('DELETE FROM monitask_dias WHERE monitask_id = $1', [EVA]).catch(() => {});
+    await query('DELETE FROM monitask_personas WHERE monitask_id = $1', [EVA]).catch(() => {});
+    if (C2) await query('DELETE FROM monitask_conexion WHERE id = $1', [C2]).catch(() => {});
+  });
+
+  it('se crea otra para otra sociedad; una gestora no puede, y la misma sociedad no repite', async () => {
+    expect((await api.post('/api/monitask/conexiones').set(como(GESTORA)).send({ nombre: 'X' })).status).toBe(403);
+    const r = await api.post('/api/monitask/conexiones').set(como(SUPER)).send({ nombre: 'Segunda sociedad', issuer_id: OTRA });
+    expect(r.status).toBe(201);
+    const nueva = r.body.data.conexiones.find((c) => c.nombre === 'Segunda sociedad');
+    expect(nueva).toMatchObject({ issuer_id: OTRA, issuer_nombre: `${MARCA} OTRA`, conectada: false, tiene_secreto: false });
+    expect(nueva.id).not.toBe(1);
+    C2 = nueva.id;
+    const otra = await api.post('/api/monitask/conexiones').set(como(SUPER)).send({ nombre: 'Repetida', issuer_id: OTRA });
+    expect(otra.status).toBe(409);
+    expect(otra.body.code).toBe('DUPLICADA');
+  });
+
+  it('su aplicación se guarda aparte, sin tocar la de la 1', async () => {
+    const r = await api.put('/api/monitask/conexion').set(como(SUPER)).send({ conexion_id: C2, client_id: CLIENT_ID2, client_secret: SECRETO2 });
+    expect(r.status).toBe(200);
+    expect(JSON.stringify(r.body)).not.toContain(SECRETO2);
+    expect(r.body.data.conexiones.find((c) => c.id === C2)).toMatchObject({ client_id: CLIENT_ID2, tiene_secreto: true });
+    expect((await conexion()).client_id).toBe(CLIENT_ID);
+    const c2 = await conexionN(C2);
+    expect(decrypt(c2.secreto_cifrado, c2.secreto_iv, c2.secreto_tag)).toBe(SECRETO2);
+    // Una conexión que no existe: 404.
+    expect((await api.put('/api/monitask/conexion').set(como(SUPER)).send({ conexion_id: 32000, client_id: 'x', client_secret: 'yyyyyyyyy' })).status).toBe(404);
+  });
+
+  it('«Conectar» y la vuelta del OAuth van a SU conexión, por el `state`', async () => {
+    const a = await api.post('/api/monitask/conexion/autorizar').set(como(SUPER)).send({ conexion_id: C2 });
+    expect(a.status).toBe(200);
+    const u = new URL(a.body.data.url);
+    expect(u.searchParams.get('client_id')).toBe(CLIENT_ID2);
+    state2 = u.searchParams.get('state');
+    const antes1 = await conexion();
+    const r = await api.get(`/api/monitask/oauth/callback?code=COD-2&state=${state2}`);
+    expect(r.headers.location).toContain('monitask=conectado');
+    await esperarSync();
+    const c2 = await conexionN(C2);
+    expect(decrypt(c2.access_cifrado, c2.access_iv, c2.access_tag)).toBe('b-acc-1');
+    expect(c2.conectada_por).toBe(SUPER.id);
+    // La 1 sigue como estaba.
+    expect((await conexion()).access_cifrado).toBe(antes1.access_cifrado);
+  });
+
+  it('sincronizar trae a las personas de esa cuenta, apuntadas a ella', async () => {
+    mt2.usuarios = [{ id: EVA, firstName: 'Eva', lastName: MARCA, userName: `eva@${marca}.test` }];
+    const r = await servicio.sincronizar({ desde: '2026-10-01', hasta: '2026-10-02', conexionId: C2 });
+    expect(r).toMatchObject({ personas: 1 });
+    expect((await persona(EVA)).conexion_id).toBe(C2);
+    const lista = await api.get('/api/monitask/personas').set(como(SUPER));
+    expect(lista.body.data.personas.find((p) => Number(p.monitask_id) === EVA)).toMatchObject({ conexion_id: C2, conexion_nombre: 'Segunda sociedad' });
+    // Y la vuelta de todas incluye la suya.
+    const todas = await servicio.sincronizar({ desde: '2026-10-01', hasta: '2026-10-02' });
+    expect(todas.personas).toBeGreaterThanOrEqual(1);
+  });
+
+  it('se renombra y se desconecta sola, sin tocar la 1', async () => {
+    const r = await api.patch(`/api/monitask/conexiones/${C2}`).set(como(SUPER)).send({ nombre: 'ICTESS', issuer_id: OTRA });
+    expect(r.body.data.conexiones.find((c) => c.id === C2).nombre).toBe('ICTESS');
+    const antes1 = await conexion();
+    await api.delete(`/api/monitask/conexion?conexion=${C2}`).set(como(SUPER));
+    expect((await conexionN(C2)).access_cifrado).toBeNull();
+    expect((await conexion()).client_id).toBe(antes1.client_id);
   });
 });

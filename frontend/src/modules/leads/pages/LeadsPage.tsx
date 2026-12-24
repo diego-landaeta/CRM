@@ -15,6 +15,7 @@ import { useAuth } from '@/contexts/AuthContext';
 import { useProjectContext } from '@/contexts/ProjectContext';
 import { useProducts } from '@/modules/products/hooks/useProducts';
 import client from '@/shared/api/client';
+import NombreGestora from '@/modules/users/components/NombreGestora';
 import {
   MagnifyingGlass,
   Plus,
@@ -70,9 +71,10 @@ import ReminderQuickDialog from '../components/ReminderQuickDialog';
 import BulkActionBar from '../components/BulkActionBar';
 import usePermission from '@/shared/hooks/usePermission';
 import { puedeEliminarLead, type LeadParaEliminar } from '../lib/puedeEliminar';
+import { usePorQueNo } from '@/shared/lib/faltaPermiso';
 import { getLeadPriority, getPriorityStyle } from '../lib/leadPriority';
 import { getLeadExportColumns } from '../lib/leadFormat';
-import { yaPaso } from '@/shared/lib/fechas';
+import { yaPaso, hoyEnMadrid } from '@/shared/lib/fechas';
 import { etiquetaCampusPais, nombreDelPais } from '@/shared/lib/paises';
 import {
   getInitials,
@@ -155,6 +157,8 @@ export default function LeadsPage() {
   // trae `puede_eliminar` en cada fila: la líder de equipo, también los de su
   // equipo; la gestora (#204), los suyos sin venta. El servidor lo vuelve a mirar.
   const puedeEliminar = (l: LeadParaEliminar) => puedeEliminarLead(l, can, user?.id);
+  // Por qué no, para la papelera apagada (CRM#1341): el motivo lo trae cada fila del servidor.
+  const porQueNo = usePorQueNo();
   const {
     leads, stats, total, page, totalPages,
     setPage, search, setSearch,
@@ -233,6 +237,17 @@ export default function LeadsPage() {
   const [formOpen, setFormOpen] = useState(false);
   const [configTab, setConfigTab] = useState(null); // 'campos' | 'webhook' | null
   const [moreOpen, setMoreOpen] = useState(false);
+  // El menú «Configurar» se cierra con Escape y pulsando fuera: antes se quedaba
+  // abierto encima de la lista (QA de CRM-ISEIE#994, 07/12).
+  const moreRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!moreOpen) return;
+    const fuera = (e: MouseEvent) => { if (!moreRef.current?.contains(e.target as Node)) setMoreOpen(false); };
+    const tecla = (e: KeyboardEvent) => { if (e.key === 'Escape') setMoreOpen(false); };
+    document.addEventListener('mousedown', fuera);
+    document.addEventListener('keydown', tecla);
+    return () => { document.removeEventListener('mousedown', fuera); document.removeEventListener('keydown', tecla); };
+  }, [moreOpen]);
   const [gestores, setGestores] = useState([]);
   const [convertingLead, setConvertingLead] = useState(null);
   const [confirmingContact, setConfirmingContact] = useState(null);
@@ -519,7 +534,7 @@ export default function LeadsPage() {
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = `prospectos_${activeProject?.slug || 'proyecto'}_${new Date().toISOString().slice(0, 10)}.csv`;
+    a.download = `prospectos_${activeProject?.slug || 'proyecto'}_${hoyEnMadrid()}.csv`;
     document.body.appendChild(a);
     a.click();
     setTimeout(() => { a.remove(); URL.revokeObjectURL(url); }, 100);
@@ -888,7 +903,7 @@ export default function LeadsPage() {
             <span className="hidden md:inline">Wasapi</span>
           </button>
           {(user?.role === 'admin' || user?.role === 'superadmin') && (
-            <div className="relative">
+            <div className="relative" ref={moreRef}>
               <button
                 onClick={() => setMoreOpen(!moreOpen)}
                 className="h-9 inline-flex items-center gap-1.5 px-2.5 sm:px-3 rounded-md border border-border bg-card text-xs sm:text-sm font-medium hover:bg-muted transition-colors focus:outline-none focus:ring-2 focus:ring-primary/40"
@@ -913,7 +928,7 @@ export default function LeadsPage() {
                     onClick={() => { setConfigTab('campos'); setMoreOpen(false); }}
                     className="w-full text-left px-3 py-1.5 text-sm hover:bg-muted flex items-center gap-2 whitespace-nowrap"
                   >
-                    <Notepad size={13} weight="regular" className="flex-shrink-0" /> Campos custom de prospectos
+                    <Notepad size={13} weight="regular" className="flex-shrink-0" /> Campos personalizados de prospectos
                   </button>
                   <button
                     onClick={() => { setConfigTab('webhook'); setMoreOpen(false); }}
@@ -942,7 +957,7 @@ export default function LeadsPage() {
       <BarraFiltros
         busqueda={search}
         onBusqueda={setSearch}
-        placeholder="Buscar por nombre, email o teléfono"
+        placeholder="Buscar por nombre, email, teléfono o ID de ficha"
         desplegables={[]}
         hayFiltros={!!(search || filterEstado || filterOrigen || filterPais || filterResponsable || filterProducto || dateFrom || dateTo || filterDup || filterReincidente || quickFilter)}
         onLimpiar={() => {
@@ -1102,7 +1117,7 @@ export default function LeadsPage() {
                 >
                   <td className="px-5 py-3.5">
                     <div className="flex items-center gap-2.5">
-                      <div className={`w-7 h-7 rounded-full flex items-center justify-center text-[10px] font-semibold ${getAvatarColor(lead.id)}`}>
+                      <div className={`w-7 h-7 rounded-full flex items-center justify-center text-[10px] font-semibold flex-shrink-0 ${getAvatarColor(lead.id)}`}>
                         {getInitials(lead.nombre)}
                       </div>
                       <span className="font-semibold">{lead.nombre}</span>
@@ -1186,7 +1201,7 @@ export default function LeadsPage() {
                   <td className="px-5 py-3.5 text-xs">
                     {lead.created_at ? (
                       <div className="flex flex-col leading-tight">
-                        <span className="text-foreground">{new Date(lead.created_at).toLocaleDateString('es-ES', { day: '2-digit', month: 'short', year: '2-digit' })}</span>
+                        <span className="whitespace-nowrap text-foreground">{new Date(lead.created_at).toLocaleDateString('es-ES', { day: '2-digit', month: 'short', year: '2-digit' })}</span>
                         <span className="text-muted-foreground text-[11px]">{new Date(lead.created_at).toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit' })}</span>
                       </div>
                     ) : <span className="text-muted-foreground/60">—</span>}
@@ -1201,11 +1216,11 @@ export default function LeadsPage() {
                       </span>
                     ) : <span className="text-muted-foreground/60">—</span>}
                   </td>
-                  <td className="px-5 py-3.5 text-muted-foreground">{lead.responsable_nombre || lead.gestor || 'Sin asignar'}</td>
+                  <td className="px-5 py-3.5 text-muted-foreground">{lead.responsable_id ? <NombreGestora id={lead.responsable_id} nombre={lead.responsable_nombre || lead.gestor || 'Sin asignar'} /> : (lead.responsable_nombre || lead.gestor || 'Sin asignar')}</td>
                   <td className="px-5 py-3.5 text-right pr-3">
                     <div className="flex items-center justify-end gap-1.5">
                     <AtajosDeFicha leadId={lead.id} nombre={lead.nombre} onFichaRapida={() => setDrawerLeadId(lead.id)} />
-                    <QuickActions lead={lead} onMarkContacted={handleMarkContacted} onConvert={handleConvert} onLogInteraction={handleLogInteraction} onCreateReminder={handleCreateReminder} onEnrollSequence={(l) => setEnrollLeadId(l.id)} onSoftDelete={puedeEliminar(lead) ? (l) => setDeletingLead(l) : undefined} onReportSpam={(user?.role === 'superadmin' || user?.role === 'admin') ? (l) => setReportingSpamLead(l) : undefined} templates={waTemplates} projectName={activeProject?.nombre} onEditTemplates={() => navigate('/whatsapp/plantillas')} />
+                    <QuickActions lead={lead} onMarkContacted={handleMarkContacted} onConvert={handleConvert} onLogInteraction={handleLogInteraction} onCreateReminder={handleCreateReminder} onEnrollSequence={(l) => setEnrollLeadId(l.id)} onSoftDelete={puedeEliminar(lead) ? (l) => setDeletingLead(l) : undefined} motivoNoEliminar={puedeEliminar(lead) ? undefined : (lead.motivo_no_eliminar || porQueNo('leads.delete', 'borrar prospectos') || undefined)} onReportSpam={(user?.role === 'superadmin' || user?.role === 'admin') ? (l) => setReportingSpamLead(l) : undefined} templates={waTemplates} projectName={activeProject?.nombre} onEditTemplates={() => navigate('/whatsapp/plantillas')} />
                     </div>
                   </td>
                 </tr>
@@ -1269,10 +1284,10 @@ export default function LeadsPage() {
                 )}
               </div>
               <div className="flex items-center justify-between pt-1 border-t border-border/60">
-                <span className="text-[11px] text-muted-foreground">{lead.responsable_nombre || 'Sin asignar'}</span>
+                <span className="text-[11px] text-muted-foreground">{lead.responsable_id ? <NombreGestora id={lead.responsable_id} nombre={lead.responsable_nombre || 'Sin asignar'} /> : (lead.responsable_nombre || 'Sin asignar')}</span>
                 <span className="flex items-center gap-1.5">
                 <AtajosDeFicha leadId={lead.id} nombre={lead.nombre} onFichaRapida={() => setDrawerLeadId(lead.id)} />
-                <QuickActions lead={lead} onMarkContacted={handleMarkContacted} onConvert={handleConvert} onLogInteraction={handleLogInteraction} onCreateReminder={handleCreateReminder} onEnrollSequence={(l) => setEnrollLeadId(l.id)} onSoftDelete={puedeEliminar(lead) ? (l) => setDeletingLead(l) : undefined} onReportSpam={(user?.role === 'superadmin' || user?.role === 'admin') ? (l) => setReportingSpamLead(l) : undefined} templates={waTemplates} projectName={activeProject?.nombre} onEditTemplates={() => navigate('/whatsapp/plantillas')} />
+                <QuickActions lead={lead} onMarkContacted={handleMarkContacted} onConvert={handleConvert} onLogInteraction={handleLogInteraction} onCreateReminder={handleCreateReminder} onEnrollSequence={(l) => setEnrollLeadId(l.id)} onSoftDelete={puedeEliminar(lead) ? (l) => setDeletingLead(l) : undefined} motivoNoEliminar={puedeEliminar(lead) ? undefined : (lead.motivo_no_eliminar || porQueNo('leads.delete', 'borrar prospectos') || undefined)} onReportSpam={(user?.role === 'superadmin' || user?.role === 'admin') ? (l) => setReportingSpamLead(l) : undefined} templates={waTemplates} projectName={activeProject?.nombre} onEditTemplates={() => navigate('/whatsapp/plantillas')} />
                 </span>
               </div>
             </div>
@@ -1449,7 +1464,7 @@ export default function LeadsPage() {
           onClose={() => setExportOpen(false)}
           context="leads"
           title="Exportar prospectos"
-          filename={`prospectos-${activeProject?.slug || activeProject?.nombre || 'crm'}-${new Date().toISOString().slice(0, 10)}`}
+          filename={`prospectos-${activeProject?.slug || activeProject?.nombre || 'crm'}-${hoyEnMadrid()}`}
           columns={getLeadExportColumns()}
           rows={exportRows}
           scope={

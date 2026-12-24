@@ -9,6 +9,7 @@ import SelectorProyecto from './SelectorProyecto';
 import BotonRecorrido from './BotonRecorrido';
 
 const NotificationsBell = lazy(() => import('./NotificationsBell'));
+const BotonTelefono = lazy(() => import('@/modules/zadarma/components/BotonTelefono'));
 
 /**
  * La cabecera: donde estoy, en que marca, y que puedo hacer aqui.
@@ -52,7 +53,7 @@ export default function Topbar({ onAbrirMenu, className }) {
         <button
           type="button"
           onClick={onAbrirMenu}
-          aria-label="Abrir menu"
+          aria-label="Abrir menú"
           className="lg:hidden -ml-1 flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-md border border-border hover:bg-muted"
         >
           <List size={18} weight="regular" />
@@ -91,6 +92,9 @@ export default function Topbar({ onAbrirMenu, className }) {
           {/* «Recorrido» (CRM#1012): el de esta pantalla y el general según el
               rol. Siempre aquí, en todas las pantallas; ninguno se abre solo. */}
           <BotonRecorrido />
+          <Suspense fallback={null}>
+            <BotonTelefono />
+          </Suspense>
           <Suspense fallback={null}>
             <NotificationsBell />
           </Suspense>

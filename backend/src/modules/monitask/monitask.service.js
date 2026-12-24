@@ -14,7 +14,7 @@ import * as datos from './monitask.datos.js';
 
   1. CONECTAR. En Integraciones se pegan el client id y el secreto de la aplicación
      OAuth creada en Monitask (cifrado el secreto). «Conectar con Monitask» manda a
-     quien lo pulsa a Monitask (authorization code + PKCE); Monitask vuelve a
+     quien lo pulsa a Monitask (authorization code); Monitask vuelve a
      /api/monitask/oauth/callback con un código, y el CRM lo cambia por el access
      token y el refresh token, que se guardan cifrados. El access token se renueva
      solo con el refresh token cuando le quedan menos de dos minutos (o si la API
@@ -24,7 +24,7 @@ import * as datos from './monitask.datos.js';
      de la cuenta, se emparejan por correo con las fichas de colaborador y los
      usuarios del CRM, y por cada una sus entradas de tiempo y su actividad, que se
      resumen por día (de Madrid): horas, horas activas, % de actividad, proyectos y
-     tareas. Nunca las capturas de pantalla.
+     tareas. Las capturas no se guardan: se piden al abrir el día de una persona.
 
   3. COTEJAR. Para cada colaborador y mes: las horas de sus facturas (#202) frente
      a las de Monitask, con la diferencia en horas y en %. Si se pasa del margen
@@ -70,11 +70,26 @@ export function urlDeVuelta(resultado, motivo = null, env = process.env) {
 let enMarcha = false;
 export const sincronizando = () => enMarcha;
 
-/** Lo que enseña la tarjeta. Nunca un secreto ni un token, ni cifrado. */
-export async function estado(env = process.env) {
-  const c = await model.conexion();
+/**
+ * Con qué cuenta de Monitask se entró, leído del propio token (es un JWT): su correo y
+ * su empresa allí. Solo para enseñarlo; sin token, o si no se puede leer, null.
+ */
+export function cuentaDe(c) {
+  if (!c?.access_cifrado) return null;
+  try {
+    const carga = JSON.parse(Buffer.from(decrypt(c.access_cifrado, c.access_iv, c.access_tag).split('.')[1], 'base64url').toString('utf8'));
+    const empresa = carga.CompanyId ?? carga.companyId ?? null;
+    return carga.email || empresa ? { correo: carga.email || null, empresa: empresa == null ? null : String(empresa) } : null;
+  } catch { return null; }
+}
+
+/** Lo que enseña la tarjeta de UNA conexión. Nunca un secreto ni un token, ni cifrado. */
+function estadoDe(c, env = process.env) {
   return {
-    activo: monitaskActivo(env),
+    id: c?.id ?? null,
+    nombre: c?.nombre || null,
+    issuer_id: c?.issuer_id ?? null,
+    issuer_nombre: c?.issuer_nombre || null,
     client_id: c?.client_id || null,
     tiene_secreto: !!c?.secreto_cifrado,
     secreto_cola: c?.secreto_cola || null,
@@ -89,34 +104,104 @@ export async function estado(env = process.env) {
     ultima_sync: c?.ultima_sync_resultado || null,
     ultimo_error: c?.ultimo_error || null,
     ultimo_error_at: c?.ultimo_error_at || null,
+    cuenta: cuentaDe(c)?.correo || null,
+  };
+}
+
+/**
+ * Lo que enseña la pantalla. Arriba, como siempre, la conexión 1 (la de serie);
+ * en `conexiones`, todas: una por sociedad (CRM#1453).
+ */
+export async function estado(env = process.env) {
+  const lista = await model.conexiones();
+  const principal = lista.find((c) => Number(c.id) === 1) || null;
+  // Dos sociedades con la misma cuenta de Monitask traen las mismas horas: se avisa.
+  const empresas = new Map(lista.map((c) => [Number(c.id), cuentaDe(c)?.empresa || null]));
+  const repetida = (c) => {
+    const suya = empresas.get(Number(c.id));
+    const otra = suya && lista.find((o) => Number(o.id) !== Number(c.id) && empresas.get(Number(o.id)) === suya);
+    return otra ? (otra.nombre || otra.issuer_nombre || `Cuenta ${otra.id}`) : null;
+  };
+  return {
+    activo: monitaskActivo(env),
+    ...estadoDe(principal, env),
+    id: 1,
+    conexiones: lista.map((c) => ({ ...estadoDe(c, env), cuenta_repetida_con: repetida(c) })),
     sincronizando: enMarcha,
   };
+}
+
+/** La conexión pedida, o 404. La 1 puede no existir aún: se crea al guardar su aplicación. */
+async function conexionPedida(conexionId) {
+  const c = await model.conexion(conexionId);
+  if (!c && Number(conexionId) !== 1) throw new AppError('Esa conexión de Monitask no existe', 404, 'NOT_FOUND');
+  return c;
+}
+
+/**
+ * Una conexión nueva para otra sociedad (CRM#1453): su nombre y su sociedad. La
+ * aplicación OAuth (Client ID y Client Secret) se pega después en su tarjeta.
+ */
+export async function crearConexion({ nombre, issuerId = null }, userId) {
+  if (issuerId && !(await model.existeSociedad(issuerId))) {
+    throw new AppError('Esa sociedad no existe', 400, 'VALIDATION_ERROR');
+  }
+  // La 1 es la de serie: si aún no existe, la primera que se crea es ella.
+  const hayUna = await model.conexion(1);
+  try {
+    if (!hayUna) {
+      await model.guardarApp({ clientId: null, secreto: null, margenPct: null, userId, id: 1 });
+      await model.renombrarConexion(1, { nombre, issuerId, userId });
+    } else {
+      await model.crearConexion({ nombre, issuerId, userId });
+    }
+  } catch (err) {
+    if (err.code === '23505') throw new AppError('Esa sociedad ya tiene su conexión de Monitask', 409, 'DUPLICADA');
+    throw err;
+  }
+  return estado();
+}
+
+/** El nombre y la sociedad de una conexión. */
+export async function renombrarConexion(conexionId, { nombre, issuerId = null }, userId) {
+  await conexionPedida(conexionId);
+  if (issuerId && !(await model.existeSociedad(issuerId))) {
+    throw new AppError('Esa sociedad no existe', 400, 'VALIDATION_ERROR');
+  }
+  try {
+    await model.renombrarConexion(conexionId, { nombre, issuerId, userId });
+  } catch (err) {
+    if (err.code === '23505') throw new AppError('Esa sociedad ya tiene su conexión de Monitask', 409, 'DUPLICADA');
+    throw err;
+  }
+  return estado();
 }
 
 /**
  * Guarda la aplicación OAuth. El secreto solo si viene. Si cambia el client id,
  * los tokens eran de la otra aplicación: se borran y hay que volver a conectar.
  */
-export async function guardarApp({ clientId, clientSecret, margenPct }, userId) {
-  const antes = await model.conexion();
+export async function guardarApp({ clientId, clientSecret, margenPct, conexionId = 1 }, userId) {
+  const antes = await conexionPedida(conexionId);
   const secreto = clientSecret ? { ...encrypt(clientSecret), cola: clientSecret.slice(-4) } : null;
   if (!antes?.secreto_cifrado && !secreto) {
     throw new AppError('Falta el secreto (Client Secret) de la aplicación de Monitask', 400, 'VALIDATION_ERROR');
   }
-  await model.guardarApp({ clientId, secreto, margenPct, userId });
-  if (antes?.client_id && clientId && antes.client_id !== clientId) await model.borrarTokens();
+  await model.guardarApp({ clientId, secreto, margenPct, userId, id: conexionId });
+  if (antes?.client_id && clientId && antes.client_id !== clientId) await model.borrarTokens(conexionId);
   return estado();
 }
 
-export async function desconectar({ todo = false } = {}) {
-  if (todo) await model.borrarTodo();
-  else await model.borrarTokens();
+export async function desconectar({ todo = false, conexionId = 1 } = {}) {
+  await conexionPedida(conexionId);
+  if (todo) await model.borrarTodo(conexionId);
+  else await model.borrarTokens(conexionId);
   return estado();
 }
 
 /** La dirección de Monitask a la que se manda el navegador de quien pulsa «Conectar». */
-export async function iniciarConexion(userId, env = process.env) {
-  const c = await model.conexion();
+export async function iniciarConexion(userId, env = process.env, conexionId = 1) {
+  const c = await conexionPedida(conexionId);
   if (!c?.client_id || !c?.secreto_cifrado) {
     throw new AppError('Guarda primero el Client ID y el Client Secret de la aplicación de Monitask', 400, 'MONITASK_SIN_APP');
   }
@@ -132,8 +217,9 @@ export async function iniciarConexion(userId, env = process.env) {
     verifier: encrypt(verifier),
     caducaAt: new Date(Date.now() + VIDA_DEL_CONECTAR_MS),
     userId,
+    id: conexionId,
   });
-  return { url: cliente.urlDeAutorizacion({ clientId: c.client_id, redirectUri: uri, state, codeChallenge: challenge, env }) };
+  return { url: cliente.urlDeAutorizacion({ clientId: c.client_id, redirectUri: uri, state, codeChallenge: cliente.usaPkce(env) ? challenge : null, env }) };
 }
 
 /**
@@ -154,14 +240,17 @@ export async function completarConexion({ code, state, error }, env = process.en
   }
   if (error) return { ok: false, motivo: 'denegado' };
   if (!code) return { ok: false, motivo: 'sin_codigo' };
-  const c = await model.conexion();
+  // La conexión del «Conectar» que se pulsó: la del `state` (CRM#1453).
+  const conexionId = Number(pendiente.conexion_id) || 1;
+  const c = await model.conexion(conexionId);
   try {
     const t = await cliente.cambiarCodigo({
       clientId: c.client_id,
       secreto: descifrar(c.secreto_cifrado, c.secreto_iv, c.secreto_tag),
       code,
       redirectUri: redirectUri(env),
-      codeVerifier: descifrar(pendiente.oauth_verifier_cifrado, pendiente.oauth_verifier_iv, pendiente.oauth_verifier_tag),
+      codeVerifier: cliente.usaPkce(env)
+        ? descifrar(pendiente.oauth_verifier_cifrado, pendiente.oauth_verifier_iv, pendiente.oauth_verifier_tag) : null,
     });
     await model.guardarTokens({
       access: encrypt(t.accessToken),
@@ -169,20 +258,23 @@ export async function completarConexion({ code, state, error }, env = process.en
       refresh: t.refreshToken ? encrypt(t.refreshToken) : null,
       conectadaPor: pendiente.oauth_iniciado_por || null,
       nuevaConexion: true,
+      id: conexionId,
     });
-    return { ok: true };
+    return { ok: true, conexionId };
   } catch (err) {
-    logger.warn({ err: err.message }, 'Monitask: no se pudo completar la conexión');
-    await model.apuntarError(err.message).catch(() => {});
+    logger.warn({ err: err.message, conexionId }, 'Monitask: no se pudo completar la conexión');
+    await model.apuntarError(err.message, conexionId).catch(() => {});
     return { ok: false, motivo: 'token' };
   }
 }
 
 // ─── El token ───────────────────────────────────────────────────────────────
 
-let renovando = null;
+// Una renovación a la vez POR CONEXIÓN: cada cuenta tiene su refresh token.
+const renovando = new Map();
 
 async function renovarAhora(c) {
+  const id = Number(c.id) || 1;
   try {
     const t = await cliente.renovar({
       clientId: c.client_id,
@@ -193,25 +285,26 @@ async function renovarAhora(c) {
       access: encrypt(t.accessToken),
       caducaAt: new Date(Date.now() + t.expiraEn * 1000),
       refresh: t.refreshToken ? encrypt(t.refreshToken) : null,
+      id,
     });
     return t.accessToken;
   } catch (err) {
     // `invalid_grant`: el permiso ya no vale (lo retiraron en Monitask, o caducó sin
     // usarse). No hay arreglo sin una persona: se borran los tokens y se dice.
     if (err.codigo === 'invalid_grant') {
-      await model.borrarTokens();
+      await model.borrarTokens(id);
       const msg = 'Monitask ya no acepta la conexión (el permiso caducó o se retiró): vuelve a pulsar «Conectar con Monitask» en Integraciones.';
-      await model.apuntarError(msg);
+      await model.apuntarError(msg, id);
       throw new AppError(msg, 409, 'MONITASK_CADUCADO');
     }
-    await model.apuntarError(err.message);
+    await model.apuntarError(err.message, id);
     throw err;
   }
 }
 
 /** Un access token que sirve ahora. Renueva si le quedan menos de dos minutos (o si se fuerza). */
-export async function tokenVigente({ forzar = false } = {}) {
-  const c = await model.conexion();
+export async function tokenVigente({ forzar = false, conexionId = 1 } = {}) {
+  const c = await model.conexion(conexionId);
   if (!c?.access_cifrado && !c?.refresh_cifrado) {
     throw new AppError('Monitask no está conectado: pulsa «Conectar con Monitask» en Integraciones', 409, 'MONITASK_SIN_CONECTAR');
   }
@@ -226,9 +319,9 @@ export async function tokenVigente({ forzar = false } = {}) {
   // la segunda gastaría uno ya cambiado y tumbaría la conexión.
   // Y se relee la conexión dentro: quien llegue cuando otra ya renovó no puede usar el
   // refresh token viejo (ya cambiado), que Monitask rechazaría y tumbaría la conexión.
-  if (!renovando) {
-    renovando = (async () => {
-      const fresca = await model.conexion();
+  if (!renovando.has(conexionId)) {
+    renovando.set(conexionId, (async () => {
+      const fresca = await model.conexion(conexionId);
       const venceAhora = fresca?.access_caduca_at ? new Date(fresca.access_caduca_at).getTime() : 0;
       if (!forzar && fresca?.access_cifrado && venceAhora - Date.now() > SEGUNDOS_DE_MARGEN_DEL_TOKEN * 1000) {
         return descifrar(fresca.access_cifrado, fresca.access_iv, fresca.access_tag);
@@ -237,19 +330,19 @@ export async function tokenVigente({ forzar = false } = {}) {
         throw new AppError('Monitask no está conectado: pulsa «Conectar con Monitask» en Integraciones', 409, 'MONITASK_SIN_CONECTAR');
       }
       return renovarAhora(fresca);
-    })().finally(() => { renovando = null; });
+    })().finally(() => { renovando.delete(conexionId); }));
   }
-  return renovando;
+  return renovando.get(conexionId);
 }
 
-/** Llama a la API con el token; si contesta 401, renueva y lo intenta una vez más. */
-async function conToken(llamada) {
-  const token = await tokenVigente();
+/** Llama a la API con el token de esa conexión; si contesta 401, renueva y lo intenta una vez más. */
+async function conToken(llamada, conexionId = 1) {
+  const token = await tokenVigente({ conexionId });
   try {
     return await llamada(token);
   } catch (err) {
     if (err?.status !== 401) throw err;
-    return llamada(await tokenVigente({ forzar: true }));
+    return llamada(await tokenVigente({ forzar: true, conexionId }));
   }
 }
 
@@ -263,21 +356,70 @@ const enteroEnv = (v, def, min, max) => {
 export const diasNocturnos = (env = process.env) => enteroEnv(env.MONITASK_SYNC_DIAS, 3, 1, 62);
 const diasPorTramo = (env = process.env) => enteroEnv(env.MONITASK_TRAMO_DIAS, 7, 1, 31);
 
+const conectadaYa = (c) => !!(c?.refresh_cifrado || c?.access_cifrado);
+
 /**
- * Trae de Monitask los días [desde, hasta] (de Madrid) de todas las personas.
- * Una a la vez: si ya hay una vuelta en marcha, 409.
+ * Trae de Monitask los días [desde, hasta] (de Madrid) de todas las personas, de
+ * cada conexión conectada (una por sociedad, CRM#1453), o solo de `conexionId`.
+ * Una vuelta a la vez: si ya hay una en marcha, 409. Los descuadres se miran una
+ * vez, al final, con lo de todas.
  */
-export async function sincronizar({ desde, hasta, nocturna = null } = {}, env = process.env) {
+export async function sincronizar({ desde, hasta, nocturna = null, conexionId = null } = {}, env = process.env) {
   if (!monitaskActivo(env)) return { apagado: true };
   if (enMarcha) throw new AppError('Ya se está sincronizando con Monitask: espera a que termine', 409, 'OCUPADO');
   enMarcha = true;
+  try {
+    const lista = conexionId
+      ? [await model.conexion(conexionId)].filter(conectadaYa)
+      : (await model.conexiones()).filter(conectadaYa);
+    // Sin ninguna conectada, la 1 (o la pedida) dice por qué, como siempre.
+    const ids = lista.length ? lista.map((c) => Number(c.id)) : [Number(conexionId) || 1];
+    const hechas = [];
+    for (const id of ids) {
+      try {
+        hechas.push({ id, r: await sincronizarUna(id, { desde, hasta, nocturna }, env) });
+      } catch (err) {
+        // Con una sola, el fallo se dice tal cual; con varias, una caída no para a las demás.
+        if (ids.length === 1) throw err;
+        hechas.push({ id, fallo: String(err.message).slice(0, 300) });
+      }
+    }
+    let avisos = 0;
+    try {
+      avisos = await avisarDescuadres();
+    } catch (err) {
+      logger.warn({ err: err.message }, 'Monitask: no se pudieron mirar los descuadres');
+    }
+    if (avisos) {
+      for (const h of hechas.filter((x) => x.r)) {
+        await model.apuntarSincronizacion({ ...h.r, avisos, termino: new Date().toISOString() }, {}, h.id);
+      }
+    }
+    if (hechas.length === 1) return { ...hechas[0].r, avisos };
+    const suma = (k) => hechas.reduce((s, h) => s + (Number(h.r?.[k]) || 0), 0);
+    return {
+      desde, hasta, avisos,
+      personas: suma('personas'), dias: suma('dias'), emparejadas: suma('emparejadas'),
+      sin_actividad: hechas.every((h) => !h.r || h.r.sin_actividad),
+      errores: hechas.flatMap((h) => (h.r
+        ? (h.r.errores || []).map((e) => ({ ...e, conexion_id: h.id }))
+        : [{ que: 'conexion', conexion_id: h.id, error: h.fallo }])),
+      conexiones: hechas.map((h) => ({ conexion_id: h.id, ...(h.r || { fallo: h.fallo }) })),
+    };
+  } finally {
+    enMarcha = false;
+  }
+}
+
+/** Una vuelta con UNA conexión: sus personas, sus días. Sin avisos (los da `sincronizar`). */
+async function sincronizarUna(conexionId, { desde, hasta, nocturna = null }, env = process.env) {
   const tz = datos.zona(env);
   const resultado = {
     desde, hasta, personas: 0, dias: 0, emparejadas: 0, avisos: 0,
     sin_actividad: false, errores: [], campos: {}, empezo: new Date().toISOString(),
   };
   try {
-    const usuarios = datos.lista(await conToken((t) => cliente.usuarios(t, env)));
+    const usuarios = datos.lista(await conToken((t) => cliente.usuarios(t, env), conexionId));
     resultado.campos.usuarios = datos.camposDe(usuarios);
     const personas = usuarios.map(datos.normalizarUsuario).filter(Boolean);
     // La API de Monitask no documenta sus respuestas: si trae personas y no se
@@ -285,13 +427,13 @@ export async function sincronizar({ desde, hasta, nocturna = null } = {}, env = 
     if (usuarios.length && !personas.length) {
       resultado.errores.push({ que: 'formato', error: datos.avisoDeFormato('personas', usuarios.length, resultado.campos.usuarios) });
     }
-    for (const p of personas) await model.guardarPersona(p);
+    for (const p of personas) await model.guardarPersona(p, conexionId);
     resultado.emparejadas = await model.emparejarPorCorreo();
 
     // Los nombres de los proyectos, por si las entradas solo traen el id.
     const nombres = new Map();
     try {
-      const proyectos = datos.lista(await conToken((t) => cliente.proyectos(t, env)));
+      const proyectos = datos.lista(await conToken((t) => cliente.proyectos(t, env), conexionId));
       resultado.campos.proyectos = datos.camposDe(proyectos);
       for (const p of proyectos.map(datos.normalizarProyecto).filter(Boolean)) nombres.set(p.id, p.nombre);
     } catch (err) {
@@ -319,7 +461,7 @@ export async function sincronizar({ desde, hasta, nocturna = null } = {}, env = 
             desdeMs: datos.inicioDelDia(a, tz),
             hastaMs: datos.inicioDelDia(datos.sumarDias(b, 1), tz),
           };
-          const crudas = datos.lista(await conToken((t) => cliente.entradas(t, rango, env)));
+          const crudas = datos.lista(await conToken((t) => cliente.entradas(t, rango, env), conexionId));
           if (crudas.length && !resultado.campos.entradas) resultado.campos.entradas = datos.camposDe(crudas);
           const buenas = crudas.map(datos.normalizarEntrada).filter(Boolean);
           leidas.entradas[0] += crudas.length;
@@ -327,7 +469,7 @@ export async function sincronizar({ desde, hasta, nocturna = null } = {}, env = 
           entradas.push(...buenas);
           if (!actividadNegada && actividadDeEsta) {
             try {
-              const act = datos.lista(await conToken((t) => cliente.actividad(t, rango, env)));
+              const act = datos.lista(await conToken((t) => cliente.actividad(t, rango, env), conexionId));
               if (act.length && !resultado.campos.actividad) resultado.campos.actividad = datos.camposDe(act);
               const tramosAct = act.map(datos.normalizarActividad).filter(Boolean);
               leidas.actividad[0] += act.length;
@@ -371,21 +513,13 @@ export async function sincronizar({ desde, hasta, nocturna = null } = {}, env = 
 
     const sinFallos = resultado.errores.filter((e) => e.que.startsWith('persona')).length === 0;
     await model.apuntarSincronizacion({ ...resultado, termino: new Date().toISOString() },
-      { nocturna, cubierto: sinFallos ? desde : null });
-    try {
-      resultado.avisos = await avisarDescuadres();
-    } catch (err) {
-      logger.warn({ err: err.message }, 'Monitask: no se pudieron mirar los descuadres');
-    }
-    if (resultado.avisos) await model.apuntarSincronizacion({ ...resultado, termino: new Date().toISOString() });
+      { nocturna, cubierto: sinFallos ? desde : null }, conexionId);
     return resultado;
   } catch (err) {
-    await model.apuntarError(err.message).catch(() => {});
-    await model.apuntarSincronizacion({ ...resultado, fallo: String(err.message).slice(0, 300) }, { nocturna })
+    await model.apuntarError(err.message, conexionId).catch(() => {});
+    await model.apuntarSincronizacion({ ...resultado, fallo: String(err.message).slice(0, 300) }, { nocturna }, conexionId)
       .catch(() => {});
     throw err;
-  } finally {
-    enMarcha = false;
   }
 }
 
@@ -418,6 +552,8 @@ export async function actividad({ desde, hasta, ambito, monitaskId = null, proye
     colaborador_nombre: f.colaborador_nombre,
     user_id: f.user_id,
     usuario_nombre: f.usuario_nombre,
+    conexion_id: f.conexion_id == null ? null : Number(f.conexion_id),
+    empresa: f.empresa || null,
     horas: horas(f.segundos),
     horas_activas: f.segundos_activos === null ? null : horas(f.segundos_activos),
     actividad_pct: pct(f.segundos_activos, f.segundos_medidos),
@@ -443,6 +579,92 @@ export async function diasDePersona({ monitaskId, desde, hasta, ambito }) {
       tareas: (d.tareas || []).slice(0, 10).map((t) => ({ nombre: t.nombre, proyecto: t.proyecto, horas: horas(t.segundos) })),
     })),
   };
+}
+
+// ─── Un día de una persona: sus tramos y sus capturas ─────────────────────
+
+/*
+  Se pide a Monitask en el momento y no se guarda en la base. Las direcciones de las
+  imágenes se quedan aquí, unos minutos y en memoria: cada una abre toda la carpeta de
+  la cuenta, así que al navegador solo le llega la hora, y la imagen se la da el CRM
+  (con sesión, permiso y ámbito) por `captura`.
+*/
+const VIDA_DE_LAS_CAPTURAS_MS = 15 * 60 * 1000;
+const MAX_DIAS_EN_MEMORIA = 200;
+const capturasEnMemoria = new Map();
+
+const rangoDelDia = (persona, dia, tz) => ({
+  userId: Number(persona.monitask_id),
+  desdeMs: datos.inicioDelDia(dia, tz),
+  hastaMs: datos.inicioDelDia(datos.sumarDias(dia, 1), tz),
+});
+
+/** Las capturas de ese día, por su hora (ms) → dirección. Dos a la vez no preguntan dos veces. */
+function capturasDelDia(persona, dia, env) {
+  const clave = `${persona.monitask_id}|${dia}`;
+  const guardada = capturasEnMemoria.get(clave);
+  if (guardada && guardada.hasta > Date.now()) return guardada.promesa;
+  const promesa = conToken((t) => cliente.capturas(t, rangoDelDia(persona, dia, datos.zona(env)), env), persona.conexion_id || 1)
+    .then((r) => new Map(datos.lista(r)
+      .map((c) => [datos.aMs(c?.date), c?.fileUrl])
+      .filter(([ms, url]) => ms !== null && /^https:\/\/[a-z0-9-]+\.blob\.core\.windows\.net\//.test(String(url)))
+      .sort((x, y) => x[0] - y[0])));
+  promesa.catch(() => capturasEnMemoria.delete(clave));
+  capturasEnMemoria.delete(clave);
+  capturasEnMemoria.set(clave, { promesa, hasta: Date.now() + VIDA_DE_LAS_CAPTURAS_MS });
+  if (capturasEnMemoria.size > MAX_DIAS_EN_MEMORIA) capturasEnMemoria.delete(capturasEnMemoria.keys().next().value);
+  return promesa;
+}
+
+async function personaDelAmbito(monitaskId, ambito) {
+  const persona = await model.personaEnAmbito(monitaskId, ambito);
+  if (!persona) throw new AppError('Persona no encontrada', 404, 'NOT_FOUND');
+  return persona;
+}
+
+const falloDeMonitask = (err) => (err instanceof AppError ? err
+  : new AppError('Monitask no ha contestado. Prueba otra vez en un momento.', 502, 'MONITASK_FALLO'));
+
+/** Un día: cada tramo de trabajo (inicio, fin, duración, proyecto y tarea) y, con permiso, la hora de sus capturas. */
+export async function detalleDelDia({ monitaskId, dia, ambito, conCapturas }, env = process.env) {
+  const persona = await personaDelAmbito(monitaskId, ambito);
+  const rango = rangoDelDia(persona, dia, datos.zona(env));
+  try {
+    const [crudas, imagenes] = await Promise.all([
+      conToken((t) => cliente.entradas(t, rango, env), persona.conexion_id || 1),
+      conCapturas ? capturasDelDia(persona, dia, env) : null,
+    ]);
+    return {
+      tramos: datos.lista(crudas).filter((e) => !e?.isDeleted).map((e) => ({ ...datos.normalizarEntrada(e), manual: !!e?.isManual }))
+        .filter((e) => e.inicio).map((e) => {
+          // Lo que cruza la medianoche, recortado a este día: así suma lo mismo que la tabla.
+          const inicio = Math.max(e.inicio, rango.desdeMs);
+          const fin = Math.min(e.fin, rango.hastaMs);
+          return {
+            inicio: new Date(inicio).toISOString(), fin: new Date(fin).toISOString(), segundos: Math.round((fin - inicio) / 1000),
+            proyecto: e.proyectoNombre || null, tarea: e.tareaNombre || null, manual: e.manual,
+          };
+        }).filter((e) => e.segundos > 0).sort((x, y) => x.inicio.localeCompare(y.inicio)),
+      capturas: imagenes ? [...imagenes.keys()] : null,
+    };
+  } catch (err) {
+    logger.warn({ monitaskId, dia, err: err.message }, 'monitask: no se pudo leer el día');
+    throw falloDeMonitask(err);
+  }
+}
+
+/** La imagen de una captura, traída por el servidor. `ms`: su hora, la que dio `detalleDelDia`. */
+export async function captura({ monitaskId, dia, ms, ambito }, env = process.env) {
+  const persona = await personaDelAmbito(monitaskId, ambito);
+  let r;
+  try {
+    const url = (await capturasDelDia(persona, dia, env)).get(ms);
+    if (!url) throw new AppError('Captura no encontrada', 404, 'NOT_FOUND');
+    r = await fetch(url, { signal: AbortSignal.timeout(15_000), redirect: 'error' });
+  } catch (err) { throw falloDeMonitask(err); }
+  const tipo = { 'image/jpg': 'image/jpeg', 'image/jpeg': 'image/jpeg', 'image/png': 'image/png', 'image/webp': 'image/webp' }[r.headers.get('content-type')];
+  if (!r.ok || !tipo) throw new AppError('Monitask ya no tiene esa captura', 404, 'NOT_FOUND');
+  return { tipo, imagen: Buffer.from(await r.arrayBuffer()) };
 }
 
 // ─── Emparejar ──────────────────────────────────────────────────────────────
@@ -534,8 +756,11 @@ const mesEscrito = (p) => { const [a, m] = String(p).split('-').map(Number); ret
  * paga (superadmin y los admin de esa empresa, como el aviso de factura recibida).
  */
 export async function avisarDescuadres({ ahora = new Date() } = {}) {
-  const c = await model.conexion();
-  if (!c?.cubierto_desde_txt) return 0;
+  // Con varias cuentas (CRM#1453), el mes tiene que estar cubierto en TODAS las
+  // conectadas: se toma el «cubierto desde» más tardío.
+  const cubiertos = (await model.conexiones()).filter(conectadaYa).map((x) => x.cubierto_desde_txt);
+  if (!cubiertos.length || cubiertos.some((x) => !x)) return 0;
+  const c = { cubierto_desde_txt: cubiertos.sort().at(-1) };
   const hoy = datos.diaEn(ahora);
   const esteMes = `${hoy.slice(0, 7)}-01`;
   const mesAnterior = datos.sumarDias(esteMes, -1).slice(0, 7) + '-01';

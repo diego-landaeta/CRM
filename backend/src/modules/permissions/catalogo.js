@@ -127,6 +127,19 @@ export const SECCIONES = [
           a('plantillas', 'Sus plantillas', 'Crear y usar sus propias plantillas de mensaje.', TODOS, { propia: true }),
           a('plantillas_compartidas', 'Plantillas compartidas', 'Crear y cambiar las plantillas de todo el equipo, y las de otras personas.', ADMIN_SOPORTE, { requiere: ['whatsapp.plantillas'], soloPrincipal: true }),
           a('forma_avisos', 'Forma de los avisos', 'Ver y reiniciar cómo llegan los avisos de WhatsApp (diagnóstico).', SOPORTE),
+          // CRM#1572 (fase 2): la cuenta con la que se conecta la tarea programada de Claude Code.
+          // Ningún rol la trae: se da a mano. Sin ella, el MCP sigue siendo de solo lectura.
+          a('evaluar_ia', 'Evaluar los chats con IA', 'Desde Claude conectado por MCP: leer los chats de la lista de seguimiento de WhatsApp de sus campus y guardar en qué punto se quedó cada uno, la objeción pendiente y un mensaje propuesto. No envía nada.', NADIE,
+            { nunca: ['tutor', 'colaborador', 'tutor_redactor'], requiere: ['mcp.usar'] }),
+        ],
+      },
+      {
+        // Zadarma (#137): la centralita. Llamar es sobre lo suyo (el servicio recorta a sus prospectos
+        // con la sesión, como la ficha); la extensión de cada una la pone un admin en Integraciones
+        // (`integrations.edit`) y el reporte va con Reportes (`reports.mis_informes`).
+        clave: 'zadarma', nombre: 'Llamadas (Zadarma)', acciones: [
+          a('llamar', 'Llamar con Zadarma', 'Llamar a sus prospectos por la centralita, con su extensión; la llamada se apunta sola al colgar.', TODOS,
+            { nunca: ['tutor', 'colaborador', 'tutor_redactor'] }),
         ],
       },
       {
@@ -189,6 +202,9 @@ export const SECCIONES = [
           a('create', 'Crear plantillas', 'Una plantilla nueva.', ADMIN_SOPORTE),
           a('edit', 'Editar plantillas', 'Cambiar el texto de una plantilla.', ADMIN_SOPORTE),
           a('delete', 'Borrar plantillas', 'Quitar una plantilla.', ADMIN_SOPORTE),
+          // CRM#1421 (Diego, 14/12): una «De la casa» sale en todos los campus;
+          // cambiarla desde uno los cambia a todos. De serie, solo superadmin.
+          a('comunes', 'Editar las plantillas comunes', 'Cambiar o desactivar una plantilla «De la casa», la que comparten todos los campus: lo que se guarde sale en todos.', NADIE, { requiere: ['email_templates.edit'] }),
         ],
       },
       {
@@ -257,6 +273,15 @@ export const SECCIONES = [
           a('edit', 'Sincronizar Search Console', 'Traer ya los datos de Search Console de un campus.', ADMIN_SOPORTE),
         ],
       },
+      {
+        // CRM#54: campañas, grupos y anuncios de Google con su gasto y su coste por venta.
+        clave: 'google_ads', nombre: 'Google Ads', acciones: [
+          a('view', 'Ver Google Ads', 'Campañas, grupos y anuncios de Google con su gasto, y lo que han traído al CRM.', yPM(ADMIN_SOPORTE)),
+          a('edit', 'Conectar y sincronizar Google Ads', 'Conectar la cuenta de Google Ads del campus en Integraciones (probarla y quitarla), traer ya sus datos y asociar campañas a otro campus.', ADMIN_SOPORTE),
+          // CRM#1273: el cliente OAuth de Google y el developer token, de todo el CRM.
+          a('app', 'Configurar la app de Google', 'El cliente OAuth de Google (ID y secreto) y el developer token de la MCC con los que el CRM habla con Google Ads, de todo el CRM: ponerlos, probarlos y quitarlos. Solo para quien ve el CRM entero.', NADIE, { requiere: ['google_ads.edit'] }),
+        ],
+      },
     ],
   },
   {
@@ -273,6 +298,9 @@ export const SECCIONES = [
           // CRM#1113: en Productos › Formaciones, los alumnos de cada formación (activos, terminados y
           // cómo van de pagos). Son ventas y cobros: con el alcance de Ventas (la gestora, lo suyo).
           a('alumnos', 'Ver los alumnos de cada formación', 'Cuántos alumnos activos tiene cada formación, hasta cuándo y cómo van de pagos (una gestora, los suyos).', TODOS, { requiere: ['conversions.view'] }),
+          // CRM#1258: en Productos › Formaciones, el aviso de las formaciones con los módulos fuera de
+          // 1…n (guardadas antes de CRM#1215) y «Ordenar 1…n». Solo en sus campus.
+          a('ordenar_modulos', 'Ordenar 1…n los módulos', 'Ver las formaciones de sus campus con el orden de los módulos fuera de sitio y renumerarlas 1…n, sin cambiar qué módulo va antes de cuál.', ADMIN_SOPORTE, { requiere: ['products.edit'] }),
         ],
       },
       {
@@ -311,6 +339,9 @@ export const SECCIONES = [
           a('ajustes', 'Ajustes de comisiones', 'Cambiar los porcentajes y reglas de las comisiones.', ADMIN, { requiere: ['tutores.gestionar'] }),
           a('contrasena', 'Contraseña de un tutor', 'Ponerle contraseña nueva a un tutor de sus campus.', ADMIN, { requiere: ['tutores.gestionar'] }),
           a('cambiar_correo', 'Correo de un tutor', 'Cambiar el correo de un tutor (es el de su factura).', NADIE, { requiere: ['tutores.gestionar'] }),
+          // CRM#1426: en su ficha, sus cursos de Moodle con su rol. Solo lee, pero cada curso es
+          // una llamada al campus: por eso va aparte y no con «Gestionar colaboraciones».
+          a('cursos_moodle', 'Cursos de Moodle de un tutor', 'Ver en su ficha, campus a campus, los cursos de Moodle en los que está matriculado, con su rol en cada uno y si ese rol cuenta como tutora. Solo lee.', ADMIN, { requiere: ['tutores.gestionar'] }),
         ],
       },
       {
@@ -344,7 +375,7 @@ export const SECCIONES = [
           // Diego, 25/11/2026 (sobre CRM#1113): la baja o el desistimiento del alumno en la venta.
           // Como editar o cobrar la venta, la gestora la da en LAS SUYAS (ventaPorId) y la líder
           // de equipo en las de su equipo: es quien habla con el alumno. No toca dinero.
-          a('baja_alumno', 'Dar de baja al alumno', 'Apuntar en la venta la baja o el desistimiento del alumno (fecha, motivo y nota) y deshacerla. Deja de contar como activo en Formaciones › Alumnos; no anula facturas ni toca cobros ni Moodle. Una gestora, en sus ventas.', [...ADMIN, 'gestor']),
+          a('baja_alumno', 'Dar de baja al alumno', 'Apuntar en la venta la baja o el desistimiento del alumno (fecha, motivo y nota) y deshacerla. Deja de contar como activo en Formaciones › Alumnos; no anula facturas ni toca Moodle; con «No pagará más», apaga el cobro automático y cancela la suscripción de Stripe. Una gestora, en sus ventas.', [...ADMIN, 'gestor']),
           a('sin_gestora', 'Venta sin gestora', 'Registrar una venta que no es de nadie: no cuenta en el informe de ninguna gestora.', ADMIN),
         ],
       },
@@ -374,6 +405,7 @@ export const SECCIONES = [
           // factura sigue el modo del CRM (en ISEIE, «Por enviar» para administración).
           a('envio_auto', 'Elegir el envío de la factura', '«Enviar factura automáticamente: Sí / No» y «Enviar a este correo» al registrar una venta o crear un link, y cambiarlo en la venta.', ADMIN),
           a('automatica', 'Ver la facturación automática', 'Los formularios de datos fiscales (enviados, contestados y vencidos), las facturas que salieron solas y las que esperan revisión. Una gestora, las de sus alumnos.', [...ADMIN, 'gestor']),
+          a('automatica_configurar', 'Configurar la facturación automática', 'Encender/apagar por campus, días de plazo, envío del PDF y la auditoría (antes solo por el .env, #1202).', ADMIN),
           a('editar_fechas', 'Cambiar fechas', 'Cambiar la fecha de emisión y de pago, sin tocar importes.', [...ADMIN, 'gestor']),
           a('edit', 'Editar facturas', 'Cambiar cualquier dato de una factura.', [...ADMIN_SOPORTE, 'gestor']),
           a('configurar', 'Configurar la facturación', 'Empresas emisoras, regímenes, plantillas, series y ajustes.', ADMIN_SOPORTE),
@@ -415,6 +447,19 @@ export const SECCIONES = [
         clave: 'stripe', nombre: 'Pagos de Stripe', acciones: [
           a('view', 'Ver pagos de Stripe', 'Los cobros por Stripe, y traer los nuevos.', TODOS),
           a('edit', 'Asociar pagos de Stripe', 'Enlazar un pago con su venta y llevar las disputas.', ADMIN_SOPORTE),
+          // CRM#1438: la comercial apunta en SU venta el pago que el CRM le avisa que parece suyo.
+          a('apuntar_sugerido', 'Apuntar un pago que parece de su venta', 'Cuando el CRM avisa de un pago de Stripe sin asociar que parece de una venta suya, apuntarlo en ella con un clic o decir que no es suyo.', COMERCIAL),
+          // CRM#1437: dirección elige a qué correos más va el aviso de cada disputa, de todas las empresas.
+          a('avisos_disputas', 'Avisos de disputas a dirección', 'Elegir qué correos de dirección reciben el aviso de cada disputa nueva, a punto de vencer o resuelta, de todas las empresas.', [], { requiere: ['stripe.edit'] }),
+        ],
+      },
+      {
+        // CRM#1439: aviso el día que vence una cuota, suspensión en Moodle por impago y reactivación al pagar.
+        clave: 'impagos', nombre: 'Impagos y suspensiones', acciones: [
+          a('view', 'Ver impagos y suspensiones', 'Las cuotas que vencen hoy, las que se suspenden mañana, los alumnos suspendidos por impago y los reactivados. Una gestora, los suyos.', yPM(COMERCIAL)),
+          a('acuerdo', 'Acordar otra fecha de pago', 'En la ficha, apuntar un acuerdo con el alumno con una fecha nueva para una cuota: aplaza el aviso y la suspensión y queda quién lo acordó.', COMERCIAL),
+          a('gestionar', 'Volver a revisar una cuota', 'Que una cuota que se dejó sin suspender (cobro sin asociar, fecha rara…) se vuelva a mirar en la siguiente vuelta.', ADMIN_SOPORTE),
+          a('ajustes', 'Encender la suspensión por impago', 'Por campus: apagado, solo avisos o suspender en Moodle; los días de margen, el tope diario y el correo de facturación que ve el alumno.', NADIE, { requiere: ['impagos.view'] }),
         ],
       },
       {
@@ -451,6 +496,7 @@ export const SECCIONES = [
         // facturas. Solo admin y superadmin (Manuel, 05/10): es actividad de personas.
         clave: 'monitask', nombre: 'Monitask', acciones: [
           a('view', 'Ver la actividad de Monitask', 'Horas, % de actividad, proyectos y tareas de cada persona, y el cotejo con las horas de sus facturas (de sus empresas).', ADMIN),
+          a('capturas', 'Ver las capturas de Monitask', 'Las capturas de pantalla del día de cada persona (de sus empresas). El CRM no las guarda.', ADMIN, { requiere: ['monitask.view'] }),
           a('configurar', 'Configurar Monitask', 'Conectar la cuenta de Monitask, sincronizar y emparejar sus personas con las del CRM.', ADMIN, { independiente: true }),
         ],
       },
@@ -466,6 +512,9 @@ export const SECCIONES = [
           // del aviso de caída de Search Console, sin `.env`.
           a('google', 'Conectar Google Analytics y Search Console', 'Subir la cuenta de servicio de Google de un campus, elegir su propiedad de GA4 o de Search Console, probarla y quitarla; encender su sincronización, sincronizar ahora y poner los umbrales del aviso de caída de Search Console.', ADMIN),
           a('salud', 'Ver la salud de las conexiones', 'Si cada conexión de sus campus funciona (Stripe, Moodle, WooCommerce, Brevo, Meta, webhooks), con su última señal y el motivo si falla; y comprobarlas ahora.', ADMIN),
+          // CRM#1244: el freno común a las llamadas a los Moodle, sin `.env`. Es de todo el
+          // CRM (todos los campus a la vez), no de uno: aparte de `edit`, y solo admin.
+          a('moodle_ritmo', 'Cambiar el ritmo de llamadas a los campus', 'Cuántas llamadas a los Moodle salen por segundo y a la vez, cuánto se espera turno, las repeticiones cuando el campus rechaza la conexión y el desfase de las tareas. Vale para todos los campus.', ADMIN),
         ],
       },
     ],
@@ -582,6 +631,11 @@ export const SECCIONES = [
           a('administrar', 'Administrar el MCP', 'Dar o quitar el MCP a personas de sus campus y ver qué se ha consultado.', ADMIN),
           a('supervisar', 'Apagar el MCP', 'El interruptor de emergencia y rechazar conexiones ajenas.', NADIE),
           // #1277: lo que antes solo se ponía en el .env (MCP_CODIGO_*, MCP_TOKEN_*, MCP_ALERTA*…).
+          // CRM#1622 (18/12/2026): cuatro cambios en prospectos desde Claude (formación, paso y próximo
+          // contacto, reasignar, unir duplicados). Ningún rol lo trae: se da a mano. Cada herramienta
+          // exige además el permiso de la pantalla que hace lo mismo.
+          a('escribir_prospectos', 'Cambiar prospectos desde Claude', 'Desde Claude conectado por MCP: poner la formación de interés, mover el paso o el próximo contacto, reasignar y unir duplicados de los prospectos de sus campus, con nota en la ficha. No crea ni borra prospectos.', NADIE,
+            { nunca: ['tutor', 'colaborador', 'tutor_redactor'], requiere: ['mcp.usar', 'leads.edit'] }),
           a('seguridad', 'Ajustar la seguridad del MCP', 'El código al conectar, la caducidad de las URLs, las alertas y a quién llegan, el máximo de filas y los límites de Moodle, para todo el CRM.', NADIE),
         ],
       },
@@ -606,6 +660,9 @@ export const SECCIONES = [
           // CRM#1113, fase 2: desde Productos › Formaciones, crear en el Moodle del campus el curso
           // de una formación, o actualizarlo, con una sección por módulo. Escribe en Moodle.
           a('crear_cursos', 'Crear cursos en Moodle', 'Crear o actualizar en el Moodle de sus campus el curso de una formación, con una sección por módulo.', ADMIN_SOPORTE, { independiente: true }),
+          // Las tutoras redactoras suben lo que hacen a los módulos de un curso (plugin 1.19.0):
+          // archivos, vídeos, enlaces, páginas, tareas, H5P y SCORM. Escribe en Moodle; solo añade.
+          a('subir_contenido', 'Subir contenido a los módulos', 'Subir a los módulos de los cursos del Moodle de sus campus archivos, vídeos, enlaces, páginas, tareas, H5P y SCORM. Solo añade: no borra ni cambia lo que ya hay.', [...ADMIN_SOPORTE, 'tutor_redactor'], { independiente: true }),
         ],
       },
       {
@@ -653,6 +710,11 @@ export const SECCIONES = [
         // campus; quien lo tenga sin ser admin, todos los tickets, como soporte.
         clave: 'soporte', nombre: 'Soporte', acciones: [
           a('gestionar', 'Atender tickets de Soporte', 'Responder los tickets, escribir notas internas y cambiarles el estado (en curso, resuelto, cerrado).', ADMIN_SOPORTE, { independiente: true }),
+          // CRM#1307 (Diego, 01/12): quien apunta un ticket por otra persona (admin o
+          // soporte) dice de quién es con «Lo reporta». El ticket pasa a ser de esa
+          // persona y queda dicho quién lo apuntó.
+          a('reportar_por_otro', 'Apuntar tickets de otra persona', 'Abrir un ticket a nombre de otra persona del CRM («Lo reporta»): el ticket es suyo y queda dicho quién lo apuntó.',
+            ADMIN_SOPORTE, { independiente: true }),
         ],
       },
       {
@@ -706,6 +768,24 @@ export const SECCIONES = [
         ],
       },
       {
+        // CRM#1276: lo que antes solo se ponía en el .env de cada tarea programada
+        // (*_DISABLED, *_TICK_MS, *_HORA) y de cada módulo (*_EN_PRODUCCION, *_ACTIVO).
+        // De todo el CRM: solo el super admin.
+        clave: 'tareas_programadas', nombre: 'Módulos y tareas programadas', acciones: [
+          a('view', 'Ver los módulos y las tareas programadas', 'Qué módulos están encendidos y de dónde sale; qué tareas, cada cuánto van, a qué hora, y cuándo corrieron por última vez y cómo les fue.', NADIE),
+          a('edit', 'Cambiar los módulos y las tareas programadas', 'Encender o apagar cada módulo (también lo que aún está en pruebas, como el cobro automático) y cada tarea, cada cuánto va y la hora de sus avisos, sin reiniciar el servidor.', NADIE, { requiere: ['tareas_programadas.view'] }),
+        ],
+      },
+      {
+        // CRM#1252: el freno de correos a tutores (Diego, 15/09), que solo se
+        // levantaba con CORREOS_A_TUTORES=1 en el .env. Va aparte de
+        // `tareas_programadas.edit` porque levantarlo escribe a los tutores.
+        // De todo el CRM: solo el super admin.
+        clave: 'correos_tutores', nombre: 'Correos a los tutores', acciones: [
+          a('edit', 'Levantar o poner el freno de correos a tutores', 'Quitar el freno para que a los tutores les salgan los correos del CRM (bienvenida, código para cambiar su correo, «Avisar al tutor», avisos de consultas…) o volver a ponerlo. Vale en el siguiente envío, sin reiniciar, y queda en el Registro.', NADIE, { requiere: ['tareas_programadas.view'] }),
+        ],
+      },
+      {
         clave: 'credentials', nombre: 'Claves y variables', acciones: [
           // El admin las ve, de sus campus (CRM#632, Diego 03/11: «el admin debe
           // ver todo de todo»). Guardar y revelar siguen siendo de soporte.
@@ -721,6 +801,16 @@ export const SECCIONES = [
           a('numeracion', 'Numeración', 'Ver y cambiar el siguiente número.', ADMIN_SOPORTE),
           a('delete', 'Borrar documentos', 'Quitar un documento.', ADMIN_SOPORTE),
           a('auditar', 'Auditoría de documentos', 'Quién generó y descargó cada documento.', yPM(SOPORTE)),
+        ],
+      },
+      {
+        // CRM#1275: lo que antes solo se ponía en el `.env` (SOPORTE_EMAIL,
+        // SUSCRIPCION_AVISO_PARA, EMAIL_LISTA_BLANCA). MCP_AVISO_EMAIL no está
+        // aquí: tiene su propio permiso (`mcp.seguridad`). De todo el CRM: solo
+        // el super admin.
+        clave: 'avisos_sistema', nombre: 'Avisos del sistema', acciones: [
+          a('view', 'Ver los avisos del sistema', 'A quién llegan los avisos de soporte y suscripciones, la lista blanca de pruebas, y de dónde sale cada valor.', NADIE),
+          a('edit', 'Cambiar los avisos del sistema', 'A quién llegan los avisos de soporte y suscripciones, y la lista blanca de pruebas, sin tocar el servidor.', NADIE, { requiere: ['avisos_sistema.view'] }),
         ],
       },
     ],

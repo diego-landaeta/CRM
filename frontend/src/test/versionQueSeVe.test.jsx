@@ -19,6 +19,16 @@ import { MemoryRouter } from 'react-router-dom';
 vi.mock('@/contexts/AuthContext', () => ({
   useAuth: () => ({ login: vi.fn(), isAuthenticated: false, loading: false }),
 }));
+// Soporte tiene ya la lista de tickets (CRM#1307): pide el campus y la lista.
+vi.mock('@/contexts/ProjectContext', () => ({ useProjectContext: () => ({ projects: [] }) }));
+vi.mock('@/modules/soporte/lib/tickets', async (orig) => ({
+  ...(await orig()),
+  listTickets: async () => [],
+  tiemposTickets: async () => null,
+  // #1424: /soporte usa estas dos, que distinguen «no hay» de «no llegó».
+  cargarTickets: async () => ({ tickets: [], error: null }),
+  cargarTiempos: async () => ({ tiempos: null, error: null }),
+}));
 
 const { ACTUAL } = await import('../../../backend/src/modules/novedades/versiones.js');
 const { versionDeLaApp, versionDeNovedades } = await import('../../scripts/versionDeLaApp.js');

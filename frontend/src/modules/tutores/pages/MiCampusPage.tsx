@@ -1,8 +1,11 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import {
-  ArrowSquareOut, ArrowsClockwise, CaretRight, ChatCircleText, CheckCircle, ClipboardText, Coins, Eye, GraduationCap, ListBullets, Warning,
+  ArrowSquareOut, ArrowsClockwise, CaretRight, ChatCircleText, CheckCircle, ClipboardText, Coins, Eye, GraduationCap, Info, ListBullets, Warning,
 } from '@phosphor-icons/react';
+
+/** Para buscar un curso sin que importen mayúsculas ni tildes. */
+const sinTildes = (t: string) => t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
 import PageHeader from '@/shared/components/ui/PageHeader';
 import { EtiquetaEnPruebas } from '@/shared/components/ui/EnPruebas';
 import { Button } from '@/shared/components/ui/button';
@@ -34,6 +37,8 @@ import CampusAdministracion from '../components/CampusAdministracion';
 // Supervisión de tutores (26/11/2026, gemela de CRM-ISEIE): con `tutores.supervisar`, lo de los demás tutores, solo lectura.
 import SupervisionTutores from '../components/SupervisionTutores';
 import { soloSupervisaTutores } from '@/shared/lib/soloSupervisaTutores';
+// Quién ha metido la matrícula automática en sus cursos esta semana (CRM#1429).
+import AlumnosNuevos, { alumnosNuevosDe, nuevosDelCurso, desdeCuando } from '../components/AlumnosNuevos';
 
 /*
   «Mi campus» (#681): lo que la tutora tiene que hacer hoy en Moodle.
@@ -130,11 +135,31 @@ function MensajeSinResponder({ mensaje }: { mensaje: MiCampusMensaje }) {
   );
 }
 
-function Curso({ projectId, curso, abierto, alternar, mensajeria }: {
+function Curso({ projectId, curso, abierto, alternar, mensajeria, nuevos = 0 }: {
   projectId: number; curso: MiCampusCurso; abierto: boolean; alternar: () => void;
   /** Con la cuenta de administración del sitio (excepción): su mensajería de Moodle; responde y corrige allí. */
   mensajeria?: string | null;
+  /** Matrículas que el CRM ha hecho solo en este curso esta semana (CRM#1429). */
+  nuevos?: number;
 }) {
+  // Con muchos cursos (más de 40 en el campus), la lista llega sin leer cada curso: se abre en su ficha.
+  if (curso.sinDetalle) {
+    return (
+      <li data-testid="curso-campus">
+        <Link to={`/mis-cursos/campus/curso/${projectId}/${curso.id}`}
+          className="flex w-full items-center gap-3 px-4 py-3 text-left transition-colors hover:bg-muted/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring">
+          <span aria-hidden className="grid h-8 w-8 shrink-0 place-items-center rounded-md bg-muted text-muted-foreground">
+            <GraduationCap size={16} />
+          </span>
+          <span className="min-w-0 flex-1">
+            <span className="block truncate text-normal font-semibold text-foreground">{curso.nombre || `Curso ${curso.id}`}</span>
+            <span className="text-secundario text-muted-foreground">Ábrelo para ver sus temas y todas sus actividades</span>
+          </span>
+          <CaretRight size={14} weight="bold" aria-hidden className="shrink-0 text-muted-foreground" />
+        </Link>
+      </li>
+    );
+  }
   const corregir = (tareaId: number) => `/mis-cursos/campus/tarea/${projectId}/${curso.id}/${tareaId}`;
   const enMoodle = mensajeria !== undefined;
   const conEntregas = curso.tareas.filter((t) => t.sinCorregir.length > 0);
@@ -158,6 +183,11 @@ function Curso({ projectId, curso, abierto, alternar, mensajeria }: {
             {mensajes.length > 0 && <span className="font-medium text-info-soft-foreground">{plural(mensajes.length, 'mensaje sin responder', 'mensajes sin responder')}</span>}
             {alDia && <span className="inline-flex items-center gap-1 text-muted-foreground"><CheckCircle size={12} weight="fill" className="text-success" aria-hidden /> Al día</span>}
             <span className="text-muted-foreground">{plural(curso.alumnos.length, 'alumno', 'alumnos')}</span>
+            {nuevos > 0 && (
+              <span data-testid="curso-nuevos" className="font-medium text-success-soft-foreground" title="Matriculados por el CRM en los últimos 7 días">
+                {plural(nuevos, 'matrícula nueva', 'matrículas nuevas')}
+              </span>
+            )}
             {curso.alumnos.some((a) => sinEntrar(a.ultimoAcceso)) && (
               <span className="text-muted-foreground" title={`Llevan ${DIAS_SIN_ENTRAR} días o más sin entrar al curso, o no han entrado nunca`}>
                 · <span className="font-medium text-foreground">{curso.alumnos.filter((a) => sinEntrar(a.ultimoAcceso)).length} sin entrar</span> hace +{DIAS_SIN_ENTRAR} días
@@ -271,7 +301,16 @@ function Curso({ projectId, curso, abierto, alternar, mensajeria }: {
                         <span className="flex items-center gap-2.5">
                           <Iniciales nombre={a.nombre} tamano="xs" />
                           <span className="min-w-0">
-                            <span className="block truncate text-secundario font-medium text-foreground">{a.nombre || 'Sin nombre'}</span>
+                            <span className="flex min-w-0 items-center gap-1.5">
+                              <span className="truncate text-secundario font-medium text-foreground">{a.nombre || 'Sin nombre'}</span>
+                              {/* CRM#1429: lo matriculó el CRM solo esta semana. */}
+                              {a.nuevoDesde && (
+                                <span data-testid="alumno-nuevo" title={`Matriculado por el CRM: ${desdeCuando(a.nuevoDesde).toLowerCase()}`}
+                                  className="shrink-0 rounded-full bg-success-soft dark:bg-success/15 px-1.5 py-px text-[11px] font-medium leading-4 text-success-soft-foreground">
+                                  Nueva matrícula
+                                </span>
+                              )}
+                            </span>
                             <span className="block truncate text-secundario text-muted-foreground sm:hidden">
                               {ultimoAcceso(a.ultimoAcceso)} · {a.progreso === null || a.progreso === undefined ? <span title={sinProgreso(curso)}>— hecho</span> : <span className="tabular-nums">{a.progreso}% hecho</span>}
                             </span>
@@ -448,6 +487,8 @@ export default function MiCampusPage() {
   // Los cursos con algo que hacer empiezan abiertos, como antes (Diego, 24/11: «todo abierto
   // como antes, no minimizado»), aunque lo pendiente también esté arriba, todo junto.
   const [abiertos, setAbiertos] = useState<Set<string>>(new Set());
+  // Con muchos cursos en un campus (llegan sin detalle), el buscador de la lista.
+  const [buscaCurso, setBuscaCurso] = useState('');
   // Los campus que ve: [] = todos. Se recuerda en este navegador.
   const [elegidos, setElegidos] = useState<number[]>(leerCampusElegidos);
   const elegidosRef = useRef(elegidos);
@@ -506,6 +547,7 @@ export default function MiCampusPage() {
     return consultas.filter((c) => !filtro || filtro.has(Number(c.project_id)));
   }, [consultas, datos]);
   const porCorregir = useMemo(() => entregasPorCorregir(datos), [datos]);
+  const nuevos = useMemo(() => alumnosNuevosDe(datos), [datos]);
   // Los campus con la cuenta de administración del sitio (excepción): responde y corrige en Moodle.
   const soloMoodle = useMemo(() => campusSoloDesdeMoodle(datos), [datos]);
   const respondida = (id: number) => {
@@ -572,11 +614,14 @@ export default function MiCampusPage() {
         )}
       />
 
+      {/* En el móvil (375 px) las pestañas se partían en dos renglones y la última
+          se salía de la pantalla (QA de la gemela en ISEIE, CRM#1392). Cada una en
+          un renglón, y la barra se desliza a lo ancho. */}
       {pestanas.length > 1 && (
-      <div role="tablist" aria-label="Mi campus" data-recorrido="mi-campus-pestanas" className="inline-flex rounded-md bg-muted p-0.5">
+      <div role="tablist" aria-label="Mi campus" data-recorrido="mi-campus-pestanas" className="inline-flex max-w-full overflow-x-auto rounded-md bg-muted p-0.5">
         {pestanas.map((t) => (
           <button key={t.id} type="button" role="tab" aria-selected={vista === t.id} onClick={() => irA(t.id)}
-            className={cn('inline-flex h-8 items-center gap-1.5 rounded px-3 text-secundario font-medium transition-colors',
+            className={cn('inline-flex h-8 shrink-0 items-center gap-1.5 whitespace-nowrap rounded px-3 text-secundario font-medium transition-colors',
               vista === t.id ? 'bg-card text-foreground shadow-sm' : 'text-muted-foreground hover:text-foreground')}>
             {t.icono} {t.label}
           </button>
@@ -688,11 +733,23 @@ export default function MiCampusPage() {
                   {!c.error && c.cursos.length === 0 && (
                     <p className="px-4 py-8 text-center text-secundario text-muted-foreground">No figuras como profesora en ningún curso de este campus.</p>
                   )}
+                  {(c.cursosSinDetalle ?? 0) > 0 && (
+                    <div className="m-4 space-y-2">
+                      <p role="status" data-testid={`cursos-sin-detalle-${c.projectId}`} className="flex items-start gap-2 rounded-md bg-info-soft dark:bg-transparent dark:ring-1 dark:ring-inset dark:ring-info/35 px-3 py-2 text-secundario text-info-soft-foreground">
+                        <Info size={14} weight="fill" className="mt-0.5 shrink-0" aria-hidden />
+                        <span>Tienes {c.cursosSinDetalle} cursos en este campus. Para que la página cargue al momento, aquí sale la lista con un buscador: abre un curso para ver sus temas y todas sus actividades. Tus dudas abiertas salen abajo.</span>
+                      </p>
+                      <input type="search" value={buscaCurso} onChange={(e) => setBuscaCurso(e.target.value)} placeholder="Buscar un curso por su nombre"
+                        aria-label="Buscar un curso por su nombre"
+                        className="h-9 w-full rounded-md border border-border bg-card px-3 text-normal text-foreground placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring" />
+                    </div>
+                  )}
                   {c.cursos.length > 0 && (
                     <ul className="divide-y divide-border">
-                      {c.cursos.map((k) => (
+                      {c.cursos.filter((k) => !k.sinDetalle || !buscaCurso.trim() || sinTildes(k.nombre || '').includes(sinTildes(buscaCurso.trim()))).map((k) => (
                         <Curso key={k.id} projectId={c.projectId} curso={k} abierto={abiertos.has(`${c.projectId}-${k.id}`)} alternar={() => alternar(`${c.projectId}-${k.id}`)}
-                          mensajeria={soloMoodle.has(c.projectId) ? soloMoodle.get(c.projectId) ?? null : undefined} />
+                          mensajeria={soloMoodle.has(c.projectId) ? soloMoodle.get(c.projectId) ?? null : undefined}
+                          nuevos={nuevosDelCurso(datos, c.projectId, k.id)} />
                       ))}
                     </ul>
                   )}
@@ -714,7 +771,9 @@ export default function MiCampusPage() {
               ))}
             </div>
 
-            <aside className="lg:sticky lg:top-4">
+            <aside className="space-y-5 lg:sticky lg:top-4">
+              {/* CRM#1429: solo informa (no pide nada), así que va al lado y solo si hay alguien. */}
+              <AlumnosNuevos lista={nuevos} />
               <PorDesarrollar lista={datos.pendientes} />
             </aside>
           </div>

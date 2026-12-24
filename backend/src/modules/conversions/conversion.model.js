@@ -1,11 +1,14 @@
 import { query, getClient } from '../../shared/config/db.js';
-import { condicionDeCompartidas } from './compartidas.js';
-import { COBRADO_DE, recalcularCobrado } from './cobrado.js';
-import { saldarCuotas, cargosStripeSueltos } from './saldar-cuotas.js';
-import { activa as matriculaMoodleActiva } from '../matricula-moodle/matricula-moodle.config.js';
 import { AppError } from '../../shared/utils/AppError.js';
+import { condicionDeCompartidas } from './compartidas.js';
+// La parte de cada gestora en una venta compartida: UNA sola forma (#1257).
+import { esDeLaGestora } from './parteDeGestora.js';
+import { COBRADO_DE, recalcularCobrado } from './cobrado.js';
+import { saldarCuotas, cargosStripeSueltos, notaDeDiferencia } from './saldar-cuotas.js';
+import { activa as matriculaMoodleActiva } from '../matricula-moodle/matricula-moodle.config.js';
 import { comoLista, SIN_PRUEBAS } from '../../shared/utils/ambito.js';
 import { CLASE_FACTURA, FACTURA_REAL } from '../invoices/clase.sql.js';
+import { antesDeBorrarCobro, COLUMNAS_DEL_BLOQUEO, conBloqueoDelCobro, negarSiLaVentaNoSeBorra, cobroOcupado } from './cobro-facturado.js';
 // Una gestora o varias (las de un equipo comercial, 09/11/2026).
 import { comoIds } from '../../shared/utils/roles.js';
 
@@ -305,34 +308,40 @@ export async function findById(id) {
             i.tipo AS factura_tipo, i.cliente_nif, i.cliente_direccion, i.cliente_ciudad,
             i.cliente_cp, i.cliente_pais, i.items AS factura_items,
             -- La factura salió sola sin mandarse: «la envía la gestora» (#764, 24/11).
-            i.envio_nota AS factura_envio_nota, i.sent_to_email AS factura_enviada_a
+            i.envio_nota AS factura_envio_nota, i.sent_to_email AS factura_enviada_a,
+            i.anulada_at IS NOT NULL AS factura_anulada,
+            -- Si se puede borrar y por qué no: la misma regla que el borrado (CRM#1228 + #1230).
+            ${COLUMNAS_DEL_BLOQUEO('cp.id')}
        FROM conversion_payments cp
        LEFT JOIN invoices i ON i.payment_id = cp.id AND i.estado <> 'cancelada'
       WHERE cp.conversion_id = $1
       ORDER BY cp.fecha DESC, cp.id DESC`,
     [id]
   );
-  conversion.payments = payments;
+  conversion.payments = payments.map(conBloqueoDelCobro);
 
   // Cuotas (plan de pago fraccionado) con la factura de la cuota ya cobrada.
   const { rows: installments } = await query(
     `SELECT ci.id, ci.numero, ci.importe_previsto, ci.fecha_vencimiento,
             ci.fecha_cobro, ci.importe_cobrado, ci.metodo, ci.payment_id,
-            ci.cobro_auto_cancelado_el, ci.cobro_auto_cancelado_motivo,
+            ci.cobro_auto_cancelado_el, ci.cobro_auto_cancelado_motivo, ci.notas,
+            -- CRM#1438: devuelta, en disputa o disputa perdida/ganada (migración 361).
+            ci.incidencia, ci.incidencia_at, ci.incidencia_nota,
             (ci.metodo = 'tarjeta_stripe' OR EXISTS (
               SELECT 1 FROM stripe_payments sp
                WHERE sp.conversion_payment_id = ci.payment_id AND sp.status = 'succeeded'
             )) AS pagado_por_stripe,
             i.id AS factura_id, i.codigo AS factura_codigo, i.estado AS factura_estado,
             i.tipo AS factura_tipo, i.cliente_nif, i.cliente_direccion, i.cliente_ciudad,
-            i.cliente_cp, i.cliente_pais
+            i.cliente_cp, i.cliente_pais, i.anulada_at IS NOT NULL AS factura_anulada,
+            ${COLUMNAS_DEL_BLOQUEO('ci.payment_id')}
        FROM conversion_installments ci
        LEFT JOIN invoices i ON i.payment_id = ci.payment_id AND i.estado <> 'cancelada'
       WHERE ci.conversion_id = $1
       ORDER BY ci.numero ASC`,
     [id]
   );
-  conversion.installments = installments;
+  conversion.installments = installments.map(conBloqueoDelCobro);
   return conversion;
 }
 
@@ -383,7 +392,7 @@ export async function findAll({ projectId, projectIds = null, leadId, responsabl
   if (lista) { conditions.push(`c.project_id = ANY($${idx++}::int[])`); params.push(lista); }
   else conditions.push(SIN_PRUEBAS('c.project_id'));
   if (leadId) { conditions.push(`c.lead_id = $${idx++}`); params.push(leadId); }
-  if (responsableId) { conditions.push(`EXISTS (SELECT 1 FROM conversion_reparto r WHERE r.conversion_id = c.id AND r.vendedora_id = ANY($${idx++}::int[]))`); params.push(comoIds(responsableId)); }
+  if (responsableId) { conditions.push(esDeLaGestora('c', `$${idx++}`)); params.push(comoIds(responsableId)); }
   // Pagada o no, por lo que suman sus pagos (#692), no por el campo guardado.
   if (pendiente === 'true') { conditions.push(`${COBRADO_DE('c')} < c.importe_total`); }
   if (pendiente === 'false') { conditions.push(`${COBRADO_DE('c')} >= c.importe_total`); }
@@ -425,7 +434,7 @@ export async function findAll({ projectId, projectIds = null, leadId, responsabl
             COUNT(*) FILTER (WHERE EXISTS (
               SELECT 1 FROM invoices i
                WHERE i.conversion_id = c.id
-                 AND i.tipo <> 'proforma' AND i.estado <> 'cancelada'
+                 AND ${FACTURA_REAL}
             )) AS facturadas,
             /*
               «Sin factura» no significa lo mismo en todos los casos.
@@ -445,7 +454,7 @@ export async function findAll({ projectId, projectIds = null, leadId, responsabl
             COUNT(*) FILTER (WHERE
               NOT EXISTS (SELECT 1 FROM invoices i
                            WHERE i.conversion_id = c.id
-                             AND i.tipo <> 'proforma' AND i.estado <> 'cancelada')
+                             AND ${FACTURA_REAL})
               AND c.factura_no_requerida IS NOT TRUE
               AND COALESCE(c.importe_total, 0) > 0
             ) AS pendientes_de_facturar
@@ -513,7 +522,7 @@ export async function findAll({ projectId, projectIds = null, leadId, responsabl
     // Los mismos recortes que la lista y que «Por proyecto»: gestora y curso.
     // Sin esto la tarjeta decia 3 cuotas y la lista enseñaba 1 al filtrar.
     let porGestora = '', porProducto = '';
-    if (responsableId) { args.push(comoIds(responsableId)); porGestora = `AND EXISTS (SELECT 1 FROM conversion_reparto r WHERE r.conversion_id = cv.id AND r.vendedora_id = ANY($${args.length}::int[]))`; }
+    if (responsableId) { args.push(comoIds(responsableId)); porGestora = `AND ${esDeLaGestora('cv', `$${args.length}`)}`; }
     if (producto) { args.push(String(producto).trim()); porProducto = `AND TRIM(cv.producto_contratado) = $${args.length}`; }
     // Y el «Reparto» (#163, revisión de Diego 05/11). Con `cv` en LEFT JOIN, una
     // factura suelta (sin venta) no es compartida: no sale con «Solo
@@ -575,7 +584,7 @@ export async function findAll({ projectId, projectIds = null, leadId, responsabl
     // Los MISMOS recortes que las tarjetas --gestora y curso--, o la columna no
     // sumaria la tarjeta en cuanto se filtre. Salio en la revision.
     let porGestora = '', porProducto = '';
-    if (responsableId) { args.push(comoIds(responsableId)); porGestora = `AND EXISTS (SELECT 1 FROM conversion_reparto r WHERE r.conversion_id = c.id AND r.vendedora_id = ANY($${args.length}::int[]))`; }
+    if (responsableId) { args.push(comoIds(responsableId)); porGestora = `AND ${esDeLaGestora('c', `$${args.length}`)}`; }
     if (producto) { args.push(String(producto).trim()); porProducto = `AND TRIM(c.producto_contratado) = $${args.length}`; }
     // Y el «Reparto» (#163): la columna tiene que sumar la tarjeta con el filtro puesto.
     const repartoC = condicionDeCompartidas(compartidas, 'c');
@@ -732,8 +741,7 @@ export async function cuotasDelPeriodo({
     // venta repartida, la gestora que puso la mitad TAMBIEN tiene que verla.
     // Si no, el equipo diria que lleva 2,5 ventas y la lista de abajo enseñaria
     // 2 — dos cifras que se contradicen en la misma pantalla.
-    porGestora = `AND EXISTS (SELECT 1 FROM conversion_reparto r
-                               WHERE r.conversion_id = c.id AND r.vendedora_id = ANY($${args.length}::int[]))`;
+    porGestora = `AND ${esDeLaGestora('c', `$${args.length}`)}`;
   }
   // El «Reparto» (#163): la lista de cuotas, igual que la tarjeta.
   const repartoC = condicionDeCompartidas(compartidas, 'c');
@@ -795,8 +803,7 @@ export async function filasDelPeriodo({
     // venta repartida, la gestora que puso la mitad TAMBIEN tiene que verla.
     // Si no, el equipo diria que lleva 2,5 ventas y la lista de abajo enseñaria
     // 2 — dos cifras que se contradicen en la misma pantalla.
-    porGestora = `AND EXISTS (SELECT 1 FROM conversion_reparto r
-                               WHERE r.conversion_id = c.id AND r.vendedora_id = ANY($${args.length}::int[]))`;
+    porGestora = `AND ${esDeLaGestora('c', `$${args.length}`)}`;
   }
   let porProducto = '';
   if (producto) {
@@ -979,6 +986,20 @@ export async function addPayment(conversionId, { importe, fecha, notas, metodo, 
     // importe_pagado = suma de los pagos, con este ya dentro (#692).
     await recalcularCobrado(client, conversionId);
 
+    // LA VENTA DE UN LINK CUENTA EL DÍA DE SU PRIMER COBRO (Diego, 03/12/2026).
+    // Desde el 24/11 la venta nace al crear el link (links-pago.venta.js), con la
+    // fecha de ese día. Si el alumno paga semanas después, la venta quedaba en un
+    // mes sin cobro y el cobro en otro mes sin venta: Karla veía 500 € cobrados en
+    // diciembre y 0 ventas. Con el primer cobro, la venta pasa a la fecha de ese
+    // cobro. Solo las que creó el link (sus notas) y solo hacia delante.
+    await client.query(
+      `UPDATE conversions c SET fecha_conversion = $2::date, updated_at = NOW()
+        WHERE c.id = $1
+          AND c.notas_pago LIKE 'Venta creada por el CRM al crear el link de pago%'
+          AND c.fecha_conversion < $2::date
+          AND (SELECT count(*) FROM conversion_payments p WHERE p.conversion_id = c.id) = 1`,
+      [conversionId, payRows[0].fecha]);
+
     // Si la venta tiene plan de cuotas, el cobro salda la primera pendiente por
     // número, con su fecha y su importe; y con él, cualquier cobro de antes que
     // se hubiera quedado sin cuota (CRM#888). Antes solo saldaba si llegaba
@@ -986,12 +1007,22 @@ export async function addPayment(conversionId, { importe, fecha, notas, metodo, 
     // suelto hacía que el cobro de septiembre saldara la cuota 1.
     // Con `cuotaId` (el link de pago de UNA cuota, plan de pago del 19/11/2026),
     // el cobro salda esa cuota y no la primera pendiente.
-    if (opts.cuotaId) {
+    // Si Stripe dice qué cuota es (la factura del cobro automático), manda Stripe
+    // aunque haya otra antes pendiente (CRM#309): esa tiene su propio reintento.
+    // CRM#1438: la diferencia con lo previsto queda anotada en la cuota.
+    const cuotaPedida = opts.cuotaId ? Number(opts.cuotaId) : null;
+    if (cuotaPedida) {
+      const { rows: [prev] } = await client.query(
+        'SELECT importe_previsto FROM conversion_installments WHERE id = $1 AND conversion_id = $2',
+        [cuotaPedida, conversionId]);
+      const nota = prev ? notaDeDiferencia(importe, prev.importe_previsto) : null;
       await client.query(
         `UPDATE conversion_installments
-            SET fecha_cobro = $1::date, importe_cobrado = $2, payment_id = $3, metodo = $4, updated_at = NOW()
+            SET fecha_cobro = $1::date, importe_cobrado = $2, payment_id = $3, metodo = $4,
+                notas = CASE WHEN $7::text IS NULL THEN notas ELSE concat_ws(' · ', NULLIF(notas, ''), $7::text) END,
+                updated_at = NOW()
           WHERE id = $5 AND conversion_id = $6 AND fecha_cobro IS NULL`,
-        [payRows[0].fecha, importe, payRows[0].id, metodo || null, Number(opts.cuotaId), conversionId]);
+        [payRows[0].fecha, importe, payRows[0].id, metodo || null, cuotaPedida, conversionId, nota]);
     }
     await saldarCuotas(client, conversionId);
 
@@ -1034,9 +1065,10 @@ export async function getPaymentOwnership(paymentId) {
  *
  * Ahora hace lo mismo que `unpay`, que si lo hacia bien, y ademas NO deja
  * borrar un cobro que ya tiene factura emitida: eso no se deshace borrando, se
- * deshace con una rectificativa.
+ * deshace anulándola (CRM#793). Anulada y a cero, el cobro ya se puede borrar
+ * (CRM#1230). La regla es la de «Deshacer el pago»: cobro-facturado.js.
  */
-export async function deletePayment(paymentId) {
+export async function deletePayment(paymentId, { userId = null, ip = null } = {}) {
   const client = await getClient();
   try {
     await client.query('BEGIN');
@@ -1050,20 +1082,13 @@ export async function deletePayment(paymentId) {
       return null;
     }
 
-    // Una factura emitida no se borra por detras.
-    const { rows: fact } = await client.query(
-      `SELECT codigo FROM invoices
-        WHERE payment_id = $1 AND tipo <> 'proforma' AND estado <> 'cancelada'
-        LIMIT 1`,
-      [paymentId]
-    );
-    if (fact[0]) {
-      await client.query('ROLLBACK');
-      throw new AppError(
-        `Ese cobro tiene la factura ${fact[0].codigo}. Anulala o emite una rectificativa antes de borrarlo.`,
-        409, 'PAYMENT_HAS_INVOICE'
-      );
-    }
+    // Una factura emitida no se borra por detras. La regla (y su texto) es la
+    // misma que en «Deshacer el pago» de una cuota: `cobro-facturado.js`
+    // (CRM#1228 + CRM#1230). Ahí se bloquea el cobro, se mira la comisión de
+    // la gestora y se deja el rastro.
+    const { comisionPagada } = await antesDeBorrarCobro(client, {
+      paymentId, conversionId: rows[0].conversion_id, accion: 'eliminar_pago', userId, ip,
+    });
 
     // La cuota vuelve a pendiente. Sin esto seguiria diciendo que se cobro.
     await client.query(
@@ -1079,23 +1104,61 @@ export async function deletePayment(paymentId) {
     await recalcularCobrado(client, rows[0].conversion_id);
 
     await client.query('COMMIT');
-    return rows[0];
+    return { ...rows[0], comision_pagada: comisionPagada };
   } catch (err) {
     await client.query('ROLLBACK');
-    throw err;
+    throw cobroOcupado(err) || err;
   } finally {
     client.release();
   }
 }
 
 export async function deleteConversion(id) {
-  // Matrícula en Moodle (#767): la que aún no está hecha se cancela; la fila se
-  // queda (sin venta) para saber qué pasó. Apagado el interruptor, nada.
-  if (matriculaMoodleActiva()) {
-    const { alBorrarLaVenta } = await import('../matricula-moodle/matricula-moodle.service.js');
-    await alBorrarLaVenta(id);
+  // Los cobros se van por cascada y las facturas se quedarían sin cobro ni
+  // venta (SET NULL): la regla va aquí, con la venta y sus cobros bloqueados
+  // para que no entre a la vez una factura o un cobro (CRM#1234).
+  //
+  // Moodle y Stripe, DESPUÉS de esa comprobación (revisión de Diego, 28/11):
+  // antes iban delante, y si entre la comprobación previa y esta entraba una
+  // factura, el 409 llegaba con la matrícula y las cuotas ya canceladas y la
+  // venta viva.
+  const client = await getClient();
+  // ¿Se han cancelado ya las cuotas en Stripe? Eso no se deshace: si el borrado
+  // falla después, el 409 tiene que decirlo (revisión de Diego, 01/12).
+  let stripeCancelado = false;
+  try {
+    await client.query('BEGIN');
+    await negarSiLaVentaNoSeBorra(client, id, { bloquear: true });
+    // Matrícula en Moodle (#767): la que aún no está hecha se cancela; la fila
+    // se queda (sin venta) para saber qué pasó. En esta transacción: si algo
+    // falla después, vuelve a estar como estaba. Apagado el interruptor, nada.
+    if (matriculaMoodleActiva()) {
+      const { alBorrarLaVenta } = await import('../matricula-moodle/matricula-moodle.service.js');
+      await alBorrarLaVenta(id, client);
+    }
+    // Cobro automático (309): si Stripe tenía cuotas programadas, se cancelan:
+    // borrada la venta, el CRM ya no sabría de ellas y Stripe las seguiría
+    // cobrando. Es lo último antes del DELETE, porque no tiene vuelta atrás;
+    // si Stripe no deja o no contesta a tiempo, 409 y no se borra nada.
+    const { antesDeBorrarLaVenta } = await import('../links-pago/links-pago.cobro-auto.js');
+    stripeCancelado = await antesDeBorrarLaVenta(id);
+    await client.query(`DELETE FROM conversions WHERE id = $1`, [id]);
+    await client.query('COMMIT');
+  } catch (err) {
+    await client.query('ROLLBACK');
+    // Interbloqueo con otro cambio a la vez (QA de la PR, 30/11): PostgreSQL
+    // aborta una de las dos. No se ha borrado nada; un 409 claro, no un 500.
+    if (err?.code === '40P01') {
+      throw new AppError('Esta venta se estaba cambiando a la vez desde otro sitio y no se ha borrado. Inténtalo de nuevo.'
+        + (stripeCancelado
+          ? ' Ojo: sus cuotas programadas en Stripe ya se han cancelado y el cobro automático no cobrará más; al reintentar se borra sin volver a cancelarlas.'
+          : ''),
+        409, 'VENTA_OCUPADA');
+    }
+    throw err;
+  } finally {
+    client.release();
   }
-  await query(`DELETE FROM conversions WHERE id = $1`, [id]);
 }
 
 // Valores distintos de producto para el desplegable de filtros. Va aparte de
@@ -1107,7 +1170,7 @@ export async function listProductos({ projectId, projectIds = null, responsableI
   const listaP = comoLista(projectId, projectIds);
   if (listaP) { cond.push(`c.project_id = ANY($${idx++}::int[])`); params.push(listaP); }
   else cond.push(SIN_PRUEBAS('c.project_id'));
-  if (responsableId) { cond.push(`EXISTS (SELECT 1 FROM conversion_reparto r WHERE r.conversion_id = c.id AND r.vendedora_id = ANY($${idx++}::int[]))`); params.push(comoIds(responsableId)); }
+  if (responsableId) { cond.push(esDeLaGestora('c', `$${idx++}`)); params.push(comoIds(responsableId)); }
   const { rows } = await query(
     `SELECT DISTINCT TRIM(c.producto_contratado) AS producto
        FROM conversions c
