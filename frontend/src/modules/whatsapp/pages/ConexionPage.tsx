@@ -241,8 +241,8 @@ export default function ConexionPage() {
         actions={(
           <>
             <SelectorDeSesion valor={sesion} onCambiar={setSesion} />
-            <Button variant="ghost" asChild>
-              <Link to="/whatsapp/ayuda" title="Como se usa">¿Cómo se hace?</Link>
+            <Button variant="ghost" className="max-sm:hidden" asChild>
+              <Link to="/whatsapp/ayuda" title="Cómo se usa">¿Cómo se hace?</Link>
             </Button>
             <Button variant="ghost" size="icon" onClick={mirar} title="Comprobar ahora">
               <ArrowClockwise size={16} aria-hidden="true" />
@@ -265,8 +265,8 @@ export default function ConexionPage() {
           <span className="text-muted-foreground">Comprobando…</span>
         ) : !estado.configurado ? (
           <>
-            <WarningCircle size={18} weight="fill" className="text-warning shrink-0" />
-            <span className="text-warning">{estado.motivo}</span>
+            <WarningCircle size={18} weight="fill" className="text-warning-soft-foreground shrink-0" />
+            <span className="text-warning-soft-foreground">{estado.motivo}</span>
           </>
         ) : conectado ? (
           <>
@@ -278,8 +278,8 @@ export default function ConexionPage() {
           </>
         ) : (
           <>
-            <WarningCircle size={18} weight="fill" className="text-warning shrink-0" />
-            <span className="text-warning">
+            <WarningCircle size={18} weight="fill" className="text-warning-soft-foreground shrink-0" />
+            <span className="text-warning-soft-foreground">
               Todavía no has enlazado tu número.
             </span>
           </>
@@ -646,7 +646,7 @@ export default function ConexionPage() {
               que lo suspendan.</li>
           <li>· <strong className="text-foreground">Nada de envíos masivos</strong> ni el mismo mensaje en
               cadena. Hay topes: 6 por minuto, 60 por hora, 300 al día. Son por número, así que lo
-              que mande un companero no te frena a ti.</li>
+              que mande un compañero no te frena a ti.</li>
           <li>· Si alguien pide que no le escribas, <strong className="text-foreground">márcalo en el
               chat</strong>. No se le envía nada más, ni con plantilla.</li>
           <li>· Si se desconecta —pasa, sobre todo con el móvil sin cobertura—, vuelve aquí y enlaza
