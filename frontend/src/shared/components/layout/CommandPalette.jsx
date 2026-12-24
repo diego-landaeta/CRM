@@ -26,6 +26,7 @@ import { tipoDelMenu } from '@/shared/lib/proyectosIA';
 import { rolesDe } from '@/shared/lib/roles';
 import client from '@/shared/api/client';
 import { abrirChatCrm } from '@/shared/lib/abrirChatCrm';
+import { useLinksPagoEncendidos } from '@/shared/lib/linksPago';
 import Iniciales from '@/shared/components/ui/Iniciales';
 import { euros as importe } from '@/shared/lib/format';
 import { STATUS_LABELS, STATUS_STYLES } from '@/shared/components/ui/StatusBadge';
@@ -356,6 +357,7 @@ export function legible(valor, etiquetas = {}) {
 export default function CommandPalette() {
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState('');
+  const linksEncendidos = useLinksPagoEncendidos();
   const [selectedIdx, setSelectedIdx] = useState(0);
   const [recents, setRecents] = useState(() => getRecents());
   const inputRef = useRef(null);
@@ -653,7 +655,7 @@ export default function CommandPalette() {
     // cobrarle, escribirle o apuntarle una nota. Cada una, con el permiso que pide en la ficha.
     const primera = leadResults[0];
     const conPersona = primera ? [
-      can('links_pago.crear') && { id: 'persona-cobrar', label: `Enviar link de pago a ${primera.nombre}`, icon: LinkSimple,
+      linksEncendidos && can('links_pago.crear') && { id: 'persona-cobrar', label: `Enviar link de pago a ${primera.nombre}`, icon: LinkSimple,
         run: () => navigate(`/prospectos/${primera.id}?accion=cobrar`) },
       primera.telefono && { id: 'persona-whatsapp', label: `Escribir por WhatsApp a ${primera.nombre}`, icon: ChatCircle,
         run: () => { abrirChatCrm({ leadId: primera.id, telefono: primera.telefono }).then((d) => navigate(d || `/prospectos/${primera.id}`)); } },
@@ -724,7 +726,7 @@ export default function CommandPalette() {
       sublabel: [c.nombre_corto, c.categoria, legible(c.estado)].filter(Boolean).join(' · '),
     }));
     return out;
-  }, [query, recents, quickActions, projectActions, pages, busca, can, navigate, activeProject?.modules, activeProject?.type, activeProject?.sidebar_labels, leadResults, productResults, otros, projects]);
+  }, [query, recents, quickActions, projectActions, pages, busca, can, linksEncendidos, navigate, activeProject?.modules, activeProject?.type, activeProject?.sidebar_labels, leadResults, productResults, otros, projects]);
 
   const flatItems = useMemo(() => groups.flatMap((g) => g.items), [groups]);
 
