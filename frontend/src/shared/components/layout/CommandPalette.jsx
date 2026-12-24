@@ -799,7 +799,7 @@ export default function CommandPalette() {
             aria-activedescendant={flatItems[selectedIdx] ? `command-palette-opcion-${selectedIdx}` : undefined}
             className="h-full min-w-0 w-full bg-transparent text-base outline-none placeholder:text-tenue"
           />
-          {searching && <span className="hidden sm:inline text-xs text-tenue animate-pulse flex-shrink-0">Buscando…</span>}
+          {searching && flatItems.length > 0 && <span className="hidden sm:inline text-xs text-tenue animate-pulse flex-shrink-0">Buscando…</span>}
           <kbd className="hidden sm:inline-flex flex-shrink-0 items-center rounded border border-border bg-card px-1 font-sans text-[11px] font-normal text-tenue">
             Esc
           </kbd>
@@ -878,7 +878,7 @@ export default function CommandPalette() {
             : <span className="flex items-center gap-1"><kbd className="rounded border border-border px-1 font-sans text-[11px] font-normal">?</kbd> atajos</span>}
           {/* Con un solo campus no hace falta decir en cuál se busca. */}
           {activeProject?.nombre && (projects || []).length > 1 && (
-            <span className="ml-auto truncate min-w-0">en <strong>{activeProject.nombre}</strong></span>
+            <span className="ml-auto truncate min-w-0">En <strong>{activeProject.nombre}</strong></span>
           )}
         </div>
       </div>
