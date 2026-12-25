@@ -154,6 +154,9 @@ export interface Invoice {
   motivo_anulacion?: string | null;
   anulada_por_nombre?: string | null;
   anulada_abono_codigo?: string | null;
+  /** 3.1.12: las rectificativas que la abonan (códigos) y cuánto suman. */
+  abonos_codigos?: string | null;
+  abonado_total?: number | string | null;
   /** CRM#1301: es la última de su serie (solo esa vuelve a la cola sin dejar hueco). */
   es_ultima_de_serie?: boolean;
   /** CRM#1301: tiene una rectificativa que la abona. */
@@ -163,12 +166,14 @@ export interface Invoice {
 }
 
 /**
- * ¿Factura EMITIDA? Con número fiscal, y ni borrador ni proforma (CRM#793).
- * Una emitida no se borra ni se cambia: se anula con su motivo y sale su abono.
- * Es la misma regla que el servidor (invoices.inmutable.js), que responde 409.
+ * ¿Factura EMITIDA? Con número fiscal y no en borrador (CRM#793). Incluye la
+ * proforma YA APROBADA: toma número de la misma serie fiscal, así que con
+ * número cuenta igual (CRM#1324). Una emitida no se borra ni se cambia: se
+ * anula con su motivo y sale su abono. Es la misma regla que el servidor
+ * (invoices.inmutable.js), que responde 409.
  */
 export function esFacturaEmitida(inv: Pick<Invoice, 'tipo' | 'estado' | 'numero'>): boolean {
-  return inv.tipo !== 'proforma' && inv.estado !== 'borrador' && inv.numero != null;
+  return inv.estado !== 'borrador' && inv.numero != null;
 }
 
 /** Lo que se dice al pasar el ratón por un botón que una emitida no tiene. */
@@ -381,6 +386,8 @@ export const invoicesApi = {
     // El numero se puede cambiar desde la pantalla de edicion: el servidor
     // comprueba que este libre y dice quien lo tiene si no lo esta.
     numero?: number;
+    // Con el número, la fecha: pasar una factura a un hueco de la serie (15/12/2026).
+    fechaEmision?: string;
     exento?: boolean; ivaPct?: number; ivaIncluido?: boolean;
     items?: InvoiceItem[];
     clienteNombre?: string; clienteNif?: string; clienteDireccion?: string;
