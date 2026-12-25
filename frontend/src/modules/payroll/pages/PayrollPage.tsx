@@ -1,5 +1,6 @@
 import { useEffect, useState, useCallback } from 'react';
 import { useProjectContext } from '@/contexts/ProjectContext';
+import usePermission from '@/shared/hooks/usePermission';
 import { ponerAmbito } from '@/shared/lib/ambitoInforme';
 import client from '@/shared/api/client';
 import PageHeader from '@/shared/components/ui/PageHeader';
@@ -143,6 +144,7 @@ function EligeCampus({ que }: { que: string }) {
 }
 
 function PlansTab({ project, ambito, deUnCampus }: TabProps) {
+  const { can } = usePermission();
   const [plans, setPlans] = useState<PayrollPlan[]>([]);
   const [users, setUsers] = useState<User[]>([]);
   const [loading, setLoading] = useState(true);
@@ -187,7 +189,7 @@ function PlansTab({ project, ambito, deUnCampus }: TabProps) {
   return (
     <div>
       <div className="flex justify-end gap-2 border-b border-border bg-card px-4 py-2.5 empty:hidden lg:px-6">
-        {usersWithoutPlan.length > 0 && (
+        {can('payroll.edit') && usersWithoutPlan.length > 0 && (
           <div data-recorrido="nominas-anadir">
           <Select<string>
             value=""
@@ -227,8 +229,8 @@ function PlansTab({ project, ambito, deUnCampus }: TabProps) {
                     <td className="px-4 py-3 text-right tabular-nums">{p.modo_horas != null && p.modo_horas !== '' ? euros(p.modo_horas) : '—'}</td>
                     <td className="px-4 py-3 text-center">{p.modo_comisiones ? 'Sí' : '—'}</td>
                     <td className="px-4 py-3 text-right">
-                      <button onClick={() => setEditing(p)} className="px-2 py-1 rounded-[7px] text-xs font-medium text-muted-foreground hover:bg-muted hover:text-foreground mr-1">Editar</button>
-                      <button onClick={() => handleDelete(p)} className="px-2 py-1 rounded-[7px] text-destructive hover:bg-destructive-soft text-xs font-medium">Eliminar</button>
+                      {can('payroll.edit') && (<button onClick={() => setEditing(p)} className="px-2 py-1 rounded-[7px] text-xs font-medium text-muted-foreground hover:bg-muted hover:text-foreground mr-1">Editar</button>)}
+                      {can('payroll.delete') && (<button onClick={() => handleDelete(p)} className="px-2 py-1 rounded-[7px] text-destructive hover:bg-destructive-soft text-xs font-medium">Eliminar</button>)}
                     </td>
                   </tr>
                 ))}
@@ -250,8 +252,8 @@ function PlansTab({ project, ambito, deUnCampus }: TabProps) {
                   </div>
                 </div>
                 <div className="flex flex-col items-end gap-1 flex-shrink-0">
-                  <button onClick={() => setEditing(p)} className="px-2 py-1 rounded-[7px] text-xs font-medium text-muted-foreground hover:bg-muted hover:text-foreground">Editar</button>
-                  <button onClick={() => handleDelete(p)} className="px-2 py-1 rounded-[7px] text-destructive hover:bg-destructive-soft text-xs font-medium w-full">Eliminar</button>
+                  {can('payroll.edit') && (<button onClick={() => setEditing(p)} className="px-2 py-1 rounded-[7px] text-xs font-medium text-muted-foreground hover:bg-muted hover:text-foreground">Editar</button>)}
+                  {can('payroll.delete') && (<button onClick={() => handleDelete(p)} className="px-2 py-1 rounded-[7px] text-destructive hover:bg-destructive-soft text-xs font-medium w-full">Eliminar</button>)}
                 </div>
               </div>
             ))}
@@ -313,6 +315,7 @@ function PlanEditor({ plan, users, onSave, onClose }: PlanEditorProps) {
 }
 
 function PeriodsTab({ project, ambito, deUnCampus }: TabProps) {
+  const { can } = usePermission();
   const today = new Date();
   const [year, setYear] = useState(today.getFullYear());
   const [month, setMonth] = useState(today.getMonth() + 1);
@@ -359,7 +362,7 @@ function PeriodsTab({ project, ambito, deUnCampus }: TabProps) {
           ariaLabel="Mes"
           className="w-36"
         />
-        <button onClick={generateAll} className={buttonVariants({ className: 'ml-auto' })}><span className="sm:hidden">Calcular</span><span className="max-sm:hidden">Generar o recalcular periodos</span></button>
+        {can('payroll.edit') && (<button onClick={generateAll} className={buttonVariants({ className: 'ml-auto' })}><span className="sm:hidden">Calcular</span><span className="max-sm:hidden">Generar o recalcular periodos</span></button>)}
       </div>
       {loading ? <div className="px-4 py-4 lg:px-6"><SkeletonTable rows={4} columns={8} /></div> : periods.length === 0 ? (
         <div className="border-b border-border bg-card"><EmptyState icon={Calendar} title="Sin periodos" description="Genera los periodos del mes" /></div>
@@ -391,8 +394,8 @@ function PeriodsTab({ project, ambito, deUnCampus }: TabProps) {
                     <span className={`px-2 py-0.5 rounded-full text-[11px] font-medium ${p.estado === 'pagado' ? 'bg-success-soft text-success-soft-foreground' : p.estado === 'cerrado' ? 'bg-info-soft text-info-soft-foreground' : 'bg-warning-soft text-warning-soft-foreground'}`}>{conMayuscula(p.estado)}</span>
                     </td>
                     <td className="px-4 py-3 text-right">
-                      {p.estado === 'abierto' && <button onClick={() => close(p)} className="h-7 px-2.5 rounded-[7px] text-xs font-medium text-primary hover:bg-muted mr-1">Cerrar</button>}
-                      {p.estado === 'cerrado' && <button onClick={() => pay(p)} className="h-7 px-2.5 rounded-[7px] text-xs font-medium text-primary hover:bg-muted">Pagar</button>} </td>
+                      {can('payroll.edit') && p.estado === 'abierto' && <button onClick={() => close(p)} className="h-7 px-2.5 rounded-[7px] text-xs font-medium text-primary hover:bg-muted mr-1">Cerrar</button>}
+                      {can('payroll.edit') && p.estado === 'cerrado' && <button onClick={() => pay(p)} className="h-7 px-2.5 rounded-[7px] text-xs font-medium text-primary hover:bg-muted">Pagar</button>} </td>
                   </tr>
                 ))}
               </tbody>
@@ -417,8 +420,8 @@ function PeriodsTab({ project, ambito, deUnCampus }: TabProps) {
                 </div>
                 <div className="flex flex-col items-end gap-1 flex-shrink-0">
                   <span className="text-sm font-semibold tabular-nums">{euros(p.total)}</span>
-                  {p.estado === 'abierto' && <button onClick={() => close(p)} className="h-7 px-2.5 rounded-[7px] text-xs font-medium text-primary hover:bg-muted">Cerrar</button>}
-                  {p.estado === 'cerrado' && <button onClick={() => pay(p)} className="h-7 px-2.5 rounded-[7px] text-xs font-medium text-primary hover:bg-muted">Pagar</button>}
+                  {can('payroll.edit') && p.estado === 'abierto' && <button onClick={() => close(p)} className="h-7 px-2.5 rounded-[7px] text-xs font-medium text-primary hover:bg-muted">Cerrar</button>}
+                  {can('payroll.edit') && p.estado === 'cerrado' && <button onClick={() => pay(p)} className="h-7 px-2.5 rounded-[7px] text-xs font-medium text-primary hover:bg-muted">Pagar</button>}
                 </div>
               </div>
             ))}
@@ -430,6 +433,7 @@ function PeriodsTab({ project, ambito, deUnCampus }: TabProps) {
 }
 
 function HoursTab({ project, ambito, deUnCampus }: TabProps) {
+  const { can } = usePermission();
   const [hours, setHours] = useState<PayrollHour[]>([]);
   const [users, setUsers] = useState<PayrollPlan[]>([]);
   const [loading, setLoading] = useState(true);
@@ -465,7 +469,7 @@ function HoursTab({ project, ambito, deUnCampus }: TabProps) {
 
   return (
     <div>
-      <div className="border-b border-border bg-card grid grid-cols-2 gap-2 px-4 py-2.5 md:grid-cols-[minmax(0,14rem)_auto_6rem_minmax(0,1fr)_auto] lg:px-6">
+      {can('payroll.create') && (<div className="border-b border-border bg-card grid grid-cols-2 gap-2 px-4 py-2.5 md:grid-cols-[minmax(0,14rem)_auto_6rem_minmax(0,1fr)_auto] lg:px-6">
         <Select<string>
           value={form.user_id}
           onChange={(v) => setForm({ ...form, user_id: v })}
@@ -479,7 +483,7 @@ function HoursTab({ project, ambito, deUnCampus }: TabProps) {
         <input type="number" step="0.25" placeholder="Horas" value={form.horas} onChange={e => setForm({ ...form, horas: e.target.value })} className="h-8 min-w-0 rounded-md border border-border bg-card px-2.5 text-sm" />
         <input placeholder="Notas" value={form.notas} onChange={e => setForm({ ...form, notas: e.target.value })} className="h-8 min-w-0 rounded-md border border-border bg-card px-2.5 text-sm md:col-span-1" />
         <button onClick={add} className={buttonVariants({ className: 'max-md:col-span-2' })}><Plus size={14} /> Registrar</button>
-      </div>
+      </div>)}
 
       {loading ? <div className="px-4 py-4 lg:px-6"><SkeletonTable rows={4} columns={5} /></div> : hours.length === 0 ? (
         <div className="border-b border-border bg-card"><EmptyState icon={Clock} title="Sin horas registradas" description="Registra horas trabajadas para los usuarios con plan por hora" /></div>
@@ -502,7 +506,7 @@ function HoursTab({ project, ambito, deUnCampus }: TabProps) {
                     <td className="px-4 py-3 font-semibold">{h.user_nombre}</td>
                     <td className="px-4 py-3 text-right tabular-nums">{Number(h.horas).toLocaleString('es-ES', { maximumFractionDigits: 2 })}</td>
                     <td className="px-4 py-3 text-xs text-muted-foreground">{h.notas || ''}</td>
-                    <td className="px-4 py-3 text-right"><button onClick={() => del(h)} className="px-2 py-1 rounded-[7px] text-destructive hover:bg-destructive-soft text-xs font-medium">Eliminar</button></td>
+                    <td className="px-4 py-3 text-right">{can('payroll.delete') && (<button onClick={() => del(h)} className="px-2 py-1 rounded-[7px] text-destructive hover:bg-destructive-soft text-xs font-medium">Eliminar</button>)}</td>
                     </tr>
                 ))}
               </tbody>
@@ -522,7 +526,7 @@ function HoursTab({ project, ambito, deUnCampus }: TabProps) {
                 </div>
                 <div className="flex flex-col items-end gap-1 flex-shrink-0">
                   <span className="text-sm font-semibold tabular-nums">{Number(h.horas).toLocaleString('es-ES', { maximumFractionDigits: 2 })} h</span>
-                  <button onClick={() => del(h)} className="px-2 py-1 rounded-[7px] text-destructive hover:bg-destructive-soft text-xs font-medium">Eliminar</button>
+                  {can('payroll.delete') && (<button onClick={() => del(h)} className="px-2 py-1 rounded-[7px] text-destructive hover:bg-destructive-soft text-xs font-medium">Eliminar</button>)}
                 </div>
               </div>
             ))}
