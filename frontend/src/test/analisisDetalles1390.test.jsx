@@ -40,18 +40,19 @@ afterEach(cleanup);
 describe('#1390 · Análisis de ventas, los detalles', () => {
   it('una cuota vencida dice «1 cuota»', async () => {
     render(<MemoryRouter><SalesAnalysisPage /></MemoryRouter>);
-    expect(await screen.findByText(/· 1 cuota$/)).toBeTruthy();
+    expect(await screen.findByText(/^1 cuota$/)).toBeTruthy();
     expect(screen.queryByText(/1 cuotas/)).toBeNull();
   });
 
   it('cada etiqueta de los filtros va junto a su control', async () => {
     render(<MemoryRouter><SalesAnalysisPage /></MemoryRouter>);
-    for (const nombre of ['Desde', 'Hasta', 'Reparto']) {
-      const control = screen.getByLabelText(nombre);
-      const etiqueta = screen.getByText(nombre, { selector: 'label' });
-      expect(control.parentElement).toBe(etiqueta.parentElement);
-      expect(control.parentElement.className).toMatch(/inline-flex/);
-    }
+    // Las dos fechas van en el mismo campo (EntreFechas): no se separan al partirse la fila.
+    const desde = screen.getByLabelText('Desde');
+    expect(desde.parentElement).toBe(screen.getByLabelText('Hasta').parentElement);
+    expect(desde.parentElement.className).toMatch(/inline-flex/);
+    const reparto = screen.getByLabelText('Reparto');
+    expect(reparto.parentElement).toBe(screen.getByText('Reparto', { selector: 'label' }).parentElement);
+    expect(reparto.parentElement.className).toMatch(/inline-flex/);
   });
 });
 

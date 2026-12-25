@@ -95,7 +95,7 @@ describe('Nueva factura y su ficha (#1391)', () => {
     const casilla = screen.getByLabelText('Número de esta factura');
     fireEvent.change(casilla, { target: { value: '9' } });
     expect(screen.getByText(/su número de ahora queda como un hueco en la serie/)).toBeTruthy();
-    fireEvent.click(screen.getByRole('button', { name: 'dejar el suyo' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Dejar el suyo' }));
     expect(casilla.value).toBe('');
     expect(screen.getByText(/Déjalo vacío para que lo siga siendo/)).toBeTruthy();
   });
