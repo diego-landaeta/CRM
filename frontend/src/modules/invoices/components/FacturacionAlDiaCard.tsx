@@ -11,6 +11,10 @@ import { soloFecha } from '@/shared/lib/fechas';
 import { useEffect, useState, useCallback } from 'react';
 import client from '@/shared/api/client';
 import { toast } from '@/shared/hooks/useToast';
+import { Button } from '@/shared/components/ui/button';
+import Dialogo from '@/shared/components/ui/Dialogo';
+import { inputClass } from '@/shared/lib/ui';
+import { cn } from '@/shared/lib/utils';
 import { CreditCard, User } from '@phosphor-icons/react';
 import usePermission from '@/shared/hooks/usePermission';
 import { posibleDuplicada, preguntarSiEmitirDuplicada, textoDuplicada, type OtraFactura } from '../lib/posibleDuplicada';
@@ -295,88 +299,45 @@ export default function FacturacionAlDiaCard({ projectId, titulo, ocultarSiVacia
   const cola = estado.cola || [];
   if (ocultarSiVacia && (estado.pagos_sin_factura || 0) === 0 && (estado.proformas_pendientes?.length || 0) === 0) return null;
 
-  // El cuadro que pide el numero. Va antes que nada: mientras esta abierto,
-
-  // no se ha emitido nada y cancelar no gasta numero.
-
+  // El cuadro que pide el número: mientras está abierto no se ha emitido nada, y
+  // cancelar no gasta número.
+  function emitirConNumero() {
+    if (!pidiendoNumero?.texto) return;
+    const p = pidiendoNumero;
+    setPidiendoNumero(null);
+    generar(p.paymentId, p.forzar, p.texto, p.confirmarDuplicada);
+  }
   const cuadroNumero = pidiendoNumero && (
-
-    <div className="fixed inset-0 z-50 grid place-items-center bg-black/40 p-4" role="dialog" aria-modal="true">
-
-      <div className="w-full max-w-sm rounded-lg border border-border bg-card p-4 shadow-xl">
-
-        <h3 className="text-sm font-semibold">Número de la factura</h3>
-
-        <p className="mt-1 text-xs text-muted-foreground">
-
-          {pidiendoNumero.sugerido
-
-            ? <>El siguiente disponible es el <b className="text-foreground tabular-nums">{pidiendoNumero.sugerido}</b>.</>
-
-            : 'Escribe el número que quieres darle.'}
-
-        </p>
-
-        {/* CRM#1454: si el número deja atrás uno que falta, lo primero que se ve. */}
-        {avisoHuecoAntes(pidiendoNumero.serie, pidiendoNumero.texto) && (
-          <div className="mt-2 rounded-md border border-warning/40 bg-warning-soft px-2.5 py-2 text-[11px] font-semibold text-warning-soft-foreground"
-            data-testid="hueco-antes">
-            <p>{avisoHuecoAntes(pidiendoNumero.serie, pidiendoNumero.texto)}</p>
-            <button type="button"
-              onClick={() => setPidiendoNumero({ ...pidiendoNumero, texto: String(huecoQueRellenar(pidiendoNumero.serie, pidiendoNumero.texto)) })}
-              className="mt-1.5 h-7 rounded border border-warning/40 px-2.5 text-[11px] font-semibold hover:bg-warning/10">
-              Poner {huecoQueRellenar(pidiendoNumero.serie, pidiendoNumero.texto)}
-            </button>
-          </div>
-        )}
-        {/* Diego, 14/09: que antes de emitir se recuerde el Excel. Desde el 07/12
-            (CRM#1451) al revés: el número lo da el CRM y la hoja lo copia. */}
-        <p className="mt-2 flex items-start gap-1.5 rounded-md border border-warning/30 bg-warning-soft px-2.5 py-2 text-[11px] font-medium text-warning-soft-foreground">
-          <span>
-            {NUMERO_LO_DA_EL_CRM}
-          </span>
-        </p>
-
-        <input
-
-          autoFocus
-
-          value={pidiendoNumero.texto}
-
-          onChange={(e) => setPidiendoNumero({ ...pidiendoNumero, texto: e.target.value.replace(/[^0-9]/g, '') })}
-
-          onKeyDown={(e) => { if (e.key === 'Enter' && pidiendoNumero.texto) { const p = pidiendoNumero; setPidiendoNumero(null); generar(p.paymentId, p.forzar, p.texto, p.confirmarDuplicada); } }}
-
-          inputMode="numeric"
-
-          className="mt-3 h-9 w-full rounded-md border border-border bg-background px-3 text-lg tabular-nums"
-
-        />
-
-        <div className="mt-4 flex justify-end gap-2">
-
-          <button type="button" onClick={() => setPidiendoNumero(null)}
-
-            className="h-9 px-3 rounded-md border border-border text-sm">Cancelar</button>
-
-          <button type="button" disabled={!pidiendoNumero.texto}
-
-            onClick={() => { const p = pidiendoNumero; setPidiendoNumero(null); generar(p.paymentId, p.forzar, p.texto, p.confirmarDuplicada); }}
-
-            className="h-8 px-3 rounded-md bg-primary text-primary-foreground text-sm font-semibold disabled:opacity-40">
-
-            Emitir la factura
-
-          </button>
-
+    <Dialogo open onClose={() => setPidiendoNumero(null)} ancho="sm" titulo="Número de la factura"
+      ayuda={pidiendoNumero.sugerido
+        ? <>El siguiente disponible es el <strong className="font-medium text-foreground tabular-nums">{pidiendoNumero.sugerido}</strong>.</>
+        : 'Escribe el número que quieres darle.'}
+      accion={{ texto: 'Emitir la factura', onClick: emitirConNumero, disabled: !pidiendoNumero.texto }}>
+      {/* CRM#1454: si el número deja atrás uno que falta, lo primero que se ve. */}
+      {avisoHuecoAntes(pidiendoNumero.serie, pidiendoNumero.texto) && (
+        <div className="rounded-md border border-warning/40 bg-warning-soft px-3 py-2 text-xs text-warning-soft-foreground"
+          data-testid="hueco-antes">
+          <p className="font-medium">{avisoHuecoAntes(pidiendoNumero.serie, pidiendoNumero.texto)}</p>
+          <Button type="button" variant="outline" size="sm" className="mt-1.5"
+            onClick={() => setPidiendoNumero({ ...pidiendoNumero, texto: String(huecoQueRellenar(pidiendoNumero.serie, pidiendoNumero.texto)) })}>
+            Poner {huecoQueRellenar(pidiendoNumero.serie, pidiendoNumero.texto)}
+          </Button>
         </div>
-
-      </div>
-
-    </div>
-
+      )}
+      <input
+        data-autofocus
+        aria-label="Número de la factura"
+        value={pidiendoNumero.texto}
+        onChange={(e) => setPidiendoNumero({ ...pidiendoNumero, texto: e.target.value.replace(/[^0-9]/g, '') })}
+        onKeyDown={(e) => { if (e.key === 'Enter') emitirConNumero(); }}
+        inputMode="numeric"
+        className={cn(inputClass, 'tabular-nums')}
+      />
+      {/* Diego, 14/09: que antes de emitir se recuerde el Excel. Desde el 07/12
+          (CRM#1451) al revés: el número lo da el CRM y la hoja lo copia. */}
+      <p className="text-xs text-warning-soft-foreground">{NUMERO_LO_DA_EL_CRM}</p>
+    </Dialogo>
   );
-
 
   const colaVacia = estado.pagos_sin_factura === 0 && (estado.proformas_pendientes?.length || 0) === 0;
 
