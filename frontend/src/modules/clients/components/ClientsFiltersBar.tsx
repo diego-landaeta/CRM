@@ -86,7 +86,7 @@ export default function ClientsFiltersBar(props: Props) {
 
   // Lista de pildoras activas
   const activePills: Array<{ key: string; label: string; onClear: () => void }> = [];
-  if (search.trim()) activePills.push({ key: 'search', label: `🔎 "${search.slice(0, 20)}${search.length > 20 ? '…' : ''}"`, onClear: () => setSearch('') });
+  if (search.trim()) activePills.push({ key: 'search', label: `Búsqueda: "${search.slice(0, 20)}${search.length > 20 ? '…' : ''}"`, onClear: () => setSearch('') });
   if (filterResp === 'unassigned') activePills.push({ key: 'resp', label: 'Sin asignar', onClear: () => setFilterResp('') });
   else if (filterResp) {
     const g = gestores.find((x) => String(x.id) === filterResp);

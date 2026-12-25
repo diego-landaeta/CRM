@@ -293,7 +293,7 @@ export default function SeguimientoPage() {
     try {
       await client.post(`/leads/${p.lead_id}/interactions`, {
         tipo: 'nota',
-        nota: '📋 Mensaje del paso copiado desde el repaso de fin de mes.',
+        nota: 'Mensaje del paso copiado desde el repaso de fin de mes.',
         fecha: new Date().toISOString(),
       });
     } catch {
