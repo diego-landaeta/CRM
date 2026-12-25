@@ -1,7 +1,8 @@
-import { useEffect, useState, useCallback } from 'react';
+import { useEffect, useRef, useState, useCallback } from 'react';
 import { useProjectContext } from '@/contexts/ProjectContext';
 import { ponerAmbito } from '@/shared/lib/ambitoInforme';
 import client from '@/shared/api/client';
+import { avisoDeFallo, avisoDeGenerados, type ResultadoGenerar } from '../lib/avisos';
 import PageHeader from '@/shared/components/ui/PageHeader';
 // El recorrido guiado de la pantalla (#941): señala, paso a paso, cada parte.
 import VerRecorrido from '@/shared/components/ui/VerRecorrido';
@@ -134,6 +135,18 @@ function EligeCampus({ que }: { que: string }) {
   );
 }
 
+/**
+ * Para que una carga que llega tarde no pise a la última: `const vale = turno()`
+ * antes de pedir, y `vale()` antes de guardar (#1672).
+ */
+function useTurno() {
+  const ultimo = useRef(0);
+  return useCallback(() => {
+    const mio = ++ultimo.current;
+    return () => mio === ultimo.current;
+  }, []);
+}
+
 function PlansTab({ project, ambito, deUnCampus }: TabProps) {
   const [plans, setPlans] = useState<PayrollPlan[]>([]);
   const [users, setUsers] = useState<User[]>([]);
@@ -141,8 +154,10 @@ function PlansTab({ project, ambito, deUnCampus }: TabProps) {
   const [editing, setEditing] = useState<PayrollPlan | null>(null);
   const [pendingDelete, setPendingDelete] = useState<PayrollPlan | null>(null);
 
+  const turno = useTurno();
   const load = useCallback(async () => {
     if (!project?.id) return;
+    const vale = turno();
     setLoading(true);
     try {
       const [pl, us] = await Promise.all([
@@ -150,10 +165,11 @@ function PlansTab({ project, ambito, deUnCampus }: TabProps) {
         // Sin `limit` el servidor da 20 y faltaban personas (25/11/2026).
         client.get(`/users?incluirTodos=true&limit=100`),
       ]);
+      if (!vale()) return;
       if (pl.success) setPlans(pl.data as PayrollPlan[]);
       if (us.success) setUsers(us.data as User[]);
-    } finally { setLoading(false); }
-  }, [project?.id]);
+    } finally { if (vale()) setLoading(false); }
+  }, [project?.id, ambito.activeIssuerId]);
 
   useEffect(() => { load(); }, [load]);
 
@@ -312,33 +328,68 @@ function PeriodsTab({ project, ambito, deUnCampus }: TabProps) {
   const [users, setUsers] = useState<PayrollPlan[]>([]);
   const [loading, setLoading] = useState(true);
 
+  const turno = useTurno();
   const load = useCallback(async () => {
     if (!project?.id) return;
+    const vale = turno();
     setLoading(true);
     try {
       const [p, u] = await Promise.all([
         client.get(`/payroll/periods?${consulta(ambito)}&year=${year}&month=${month}`),
         client.get(`/payroll/plans?${consulta(ambito)}`),
       ]);
+      if (!vale()) return;
       if (p.success) setPeriods(p.data as PayrollPeriod[]);
       if (u.success) setUsers(u.data as PayrollPlan[]);
-    } finally { setLoading(false); }
-  }, [project?.id, year, month]);
+    } finally { if (vale()) setLoading(false); }
+  }, [project?.id, ambito.activeIssuerId, year, month]);
 
   useEffect(() => { load(); }, [load]);
 
+  // Una acción cada vez: sin esto, un doble clic en «Pagar» pagaba con la primera
+  // petición y avisaba de un fallo con la segunda (#1672).
+  const enCurso = useRef(false);
+  const [ocupado, setOcupado] = useState(false);
+  // La carga del mes y el campus que se ven al terminar, no los de al empezar.
+  const cargaActual = useRef(load);
+  cargaActual.current = load;
+  async function unaVez(accion: () => Promise<void>): Promise<void> {
+    if (enCurso.current) return;
+    enCurso.current = true;
+    setOcupado(true);
+    try {
+      await accion();
+      await cargaActual.current();
+    } finally {
+      enCurso.current = false;
+      setOcupado(false);
+    }
+  }
+
   async function generateAll(): Promise<void> {
     if (!project?.id) return;
+    const r: ResultadoGenerar = { hechos: 0, cerrados: 0, fallos: [] };
     for (const u of users) {
+      if (u.active === false) continue;
       if (!deUnCampus) { toast({ title: 'Elige un campus', description: 'Un periodo se genera para un campus concreto.', variant: 'destructive' }); return; }
-      try { await client.post('/payroll/periods/generate', { project_id: project.id, user_id: u.user_id, year, month }); }
-      catch { /* skip usuario si ya tiene periodo generado */ }
+      try { await client.post('/payroll/periods/generate', { project_id: project.id, user_id: u.user_id, year, month }); r.hechos += 1; }
+      catch (err: any) {
+        // Lo ya cerrado o pagado no se recalcula, y no es un fallo.
+        if (err?.data?.code === 'PERIODO_CERRADO') r.cerrados += 1;
+        else r.fallos.push(u.user_nombre || `Usuario ${u.user_id}`);
+      }
     }
-    toast({ title: 'Periodos generados' });
-    load();
+    toast(avisoDeGenerados(r));
   }
-  async function close(p: PayrollPeriod): Promise<void> { await client.post(`/payroll/periods/${p.id}/close`); load(); }
-  async function pay(p: PayrollPeriod): Promise<void> { await client.post(`/payroll/periods/${p.id}/pay`, { fecha_pago: hoyEnMadrid() }); load(); }
+  // Se recarga también si falla: lo normal es que la pantalla estuviera sin refrescar.
+  async function close(p: PayrollPeriod): Promise<void> {
+    try { await client.post(`/payroll/periods/${p.id}/close`); }
+    catch (err) { toast(avisoDeFallo('No se ha cerrado el periodo', err)); }
+  }
+  async function pay(p: PayrollPeriod): Promise<void> {
+    try { await client.post(`/payroll/periods/${p.id}/pay`, { fecha_pago: hoyEnMadrid() }); }
+    catch (err) { toast(avisoDeFallo('No se ha pagado la nómina', err)); }
+  }
 
   return (
     <div className="space-y-3">
@@ -351,7 +402,7 @@ function PeriodsTab({ project, ambito, deUnCampus }: TabProps) {
           ariaLabel="Mes"
           className="w-20"
         />
-        <button onClick={generateAll} className="ml-auto px-3 py-1.5 rounded bg-primary text-primary-foreground text-xs font-bold">Generar/recalcular periodos</button>
+        <button onClick={() => unaVez(generateAll)} disabled={ocupado} className="disabled:opacity-50 ml-auto px-3 py-1.5 rounded bg-primary text-primary-foreground text-xs font-bold">Generar/recalcular periodos</button>
       </div>
       {loading ? <SkeletonTable rows={4} columns={8} /> : periods.length === 0 ? (
         <EmptyState icon={Calendar} title="Sin periodos" description="Genera los periodos del mes" />
@@ -383,8 +434,8 @@ function PeriodsTab({ project, ambito, deUnCampus }: TabProps) {
                     <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${p.estado === 'pagado' ? 'bg-success-soft text-success-soft-foreground' : p.estado === 'cerrado' ? 'bg-info-soft text-info-soft-foreground' : 'bg-warning-soft text-warning-soft-foreground'}`}>{p.estado}</span>
                     </td>
                     <td className="px-4 py-3 text-right">
-                      {p.estado === 'abierto' && <button onClick={() => close(p)} className="px-2 py-1 rounded bg-info text-info-foreground text-xs font-bold mr-1">Cerrar</button>}
-                      {p.estado === 'cerrado' && <button onClick={() => pay(p)} className="px-2 py-1 rounded bg-success text-success-foreground text-xs font-bold">Pagar</button>} </td>
+                      {p.estado === 'abierto' && <button onClick={() => unaVez(() => close(p))} disabled={ocupado} className="disabled:opacity-50 px-2 py-1 rounded bg-info text-info-foreground text-xs font-bold mr-1">Cerrar</button>}
+                      {p.estado === 'cerrado' && <button onClick={() => unaVez(() => pay(p))} disabled={ocupado} className="disabled:opacity-50 px-2 py-1 rounded bg-success text-success-foreground text-xs font-bold">Pagar</button>} </td>
                   </tr>
                 ))}
               </tbody>
@@ -409,8 +460,8 @@ function PeriodsTab({ project, ambito, deUnCampus }: TabProps) {
                 </div>
                 <div className="flex flex-col items-end gap-1 flex-shrink-0">
                   <span className="text-sm font-bold tabular-nums">{Number(p.total).toFixed(2)} €</span>
-                  {p.estado === 'abierto' && <button onClick={() => close(p)} className="px-2 py-1 rounded bg-info text-info-foreground text-[11px] font-bold w-full">Cerrar</button>}
-                  {p.estado === 'cerrado' && <button onClick={() => pay(p)} className="px-2 py-1 rounded bg-success text-success-foreground text-[11px] font-bold w-full">Pagar</button>}
+                  {p.estado === 'abierto' && <button onClick={() => unaVez(() => close(p))} disabled={ocupado} className="disabled:opacity-50 px-2 py-1 rounded bg-info text-info-foreground text-[11px] font-bold w-full">Cerrar</button>}
+                  {p.estado === 'cerrado' && <button onClick={() => unaVez(() => pay(p))} disabled={ocupado} className="disabled:opacity-50 px-2 py-1 rounded bg-success text-success-foreground text-[11px] font-bold w-full">Pagar</button>}
                 </div>
               </div>
             ))}
@@ -425,20 +476,24 @@ function HoursTab({ project, ambito, deUnCampus }: TabProps) {
   const [hours, setHours] = useState<PayrollHour[]>([]);
   const [users, setUsers] = useState<PayrollPlan[]>([]);
   const [loading, setLoading] = useState(true);
+  const [pendingDelete, setPendingDelete] = useState<PayrollHour | null>(null);
   const [form, setForm] = useState<HoursForm>({ user_id: '', fecha: hoyEnMadrid(), horas: '', notas: '' });
 
+  const turno = useTurno();
   const load = useCallback(async () => {
     if (!project?.id) return;
+    const vale = turno();
     setLoading(true);
     try {
       const [h, p] = await Promise.all([
         client.get(`/payroll/hours?${consulta(ambito)}`),
         client.get(`/payroll/plans?${consulta(ambito)}`),
       ]);
+      if (!vale()) return;
       if (h.success) setHours(h.data as PayrollHour[]);
       if (p.success) setUsers((p.data as PayrollPlan[]).filter(x => x.modo_horas != null && x.modo_horas !== ''));
-    } finally { setLoading(false); }
-  }, [project?.id]);
+    } finally { if (vale()) setLoading(false); }
+  }, [project?.id, ambito.activeIssuerId]);
 
   useEffect(() => { load(); }, [load]);
 
@@ -453,7 +508,15 @@ function HoursTab({ project, ambito, deUnCampus }: TabProps) {
       load();
     } catch (err: any) { toast({ title: 'Error', description: err?.data?.error, variant: 'destructive' }); }
   }
-  async function del(h: PayrollHour): Promise<void> { await client.delete(`/payroll/hours/${h.id}`); load(); }
+  function del(h: PayrollHour): void { setPendingDelete(h); }
+  async function doDelete(): Promise<void> {
+    if (!pendingDelete) return;
+    const { id } = pendingDelete;
+    setPendingDelete(null);
+    try { await client.delete(`/payroll/hours/${id}`); }
+    catch (err) { toast(avisoDeFallo('No se han borrado las horas', err)); }
+    load();
+  }
 
   return (
     <div className="space-y-3">
@@ -521,6 +584,9 @@ function HoursTab({ project, ambito, deUnCampus }: TabProps) {
           </div>
         </>
       )}
+      <ConfirmDialog open={pendingDelete !== null} tone="destructive" title="¿Eliminar estas horas?" confirmLabel="Eliminar"
+        message={pendingDelete ? `${Number(pendingDelete.horas).toFixed(2)} h de ${pendingDelete.user_nombre || 'este usuario'} del ${pendingDelete.fecha}. No se puede deshacer.` : ''}
+        onConfirm={doDelete} onCancel={() => setPendingDelete(null)} />
     </div>
   );
 }
