@@ -1,4 +1,3 @@
-import { Button } from '@/shared/components/ui/button';
 import { Link } from 'react-router-dom';
 import { Power, Ear, EarSlash, Trash, GraduationCap, Users, ArrowRight } from '@phosphor-icons/react';
 import type { Icon as PhosphorIcon } from '@phosphor-icons/react';
@@ -50,10 +49,10 @@ export default function WebhookCard({ webhook, onToggleActive, onToggleListen, o
           </span>
           {webhook.awaiting_sample && (
             <span className="inline-flex h-[20px] items-center gap-1 rounded-[6px] bg-warning-soft px-1.5 text-[11px] font-medium text-warning-soft-foreground animate-pulse">
-              ● ESCUCHANDO
+              Escuchando
             </span>
           )}
-          {!webhook.active && <span className="inline-flex h-[20px] items-center rounded-[6px] bg-muted px-1.5 text-[11px] font-medium">INACTIVO</span>}
+          {!webhook.active && <span className="inline-flex h-[20px] items-center rounded-[6px] bg-muted px-1.5 text-[11px] font-medium">Inactivo</span>}
         </div>
         <p className="mt-0.5 truncate text-xs text-muted-foreground">
           {/* Los que crearon algo; los rechazados están en el historial de su ficha. */}
@@ -70,7 +69,7 @@ export default function WebhookCard({ webhook, onToggleActive, onToggleListen, o
         }`}
         title={webhook.active ? 'Apagar webhook (no recibe más)' : 'Encender webhook'}
       >
-        <Power size={12} weight="bold" /> {webhook.active ? 'ON' : 'OFF'}
+        <Power size={12} weight="bold" /> {webhook.active ? 'Encendido' : 'Apagado'}
       </button>}
 
       {puedeEditar && webhook.active && (
@@ -79,19 +78,19 @@ export default function WebhookCard({ webhook, onToggleActive, onToggleListen, o
           className={`inline-flex h-7 items-center gap-1 rounded-[7px] px-2.5 text-xs font-medium ${
             webhook.awaiting_sample ? 'bg-warning text-warning-foreground' : 'bg-muted'
           }`}
-          title={webhook.awaiting_sample ? 'Apagar escucha' : 'Esperar payload de prueba'}
+          title={webhook.awaiting_sample ? 'Dejar de escuchar' : 'Esperar un envío de prueba'}
         >
           {webhook.awaiting_sample ? (
-            <><EarSlash size={12} weight="bold" /> Escucha OFF</>
+            <><EarSlash size={12} weight="bold" /> Dejar de escuchar</>
           ) : (
-            <><Ear size={12} weight="bold" /> Escucha ON</>
+            <><Ear size={12} weight="bold" /> Escuchar</>
           )}
         </button>
       )}
 
       <Link
         to={`/conexion/webhooks/prospectos/${webhook.id}`}
-        className={buttonVariants()}
+        className={buttonVariants({ variant: 'outline' })}
       >
         Detalle <ArrowRight size={12} weight="bold" />
       </Link>

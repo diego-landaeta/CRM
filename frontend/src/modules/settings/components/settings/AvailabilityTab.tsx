@@ -106,7 +106,7 @@ export default function AvailabilityTab() {
                   <CalendarBlank size={13} />
                   Gestionar
                   {u.bloques_futuros > 0 && (
-                    <span className="text-secundario font-bold bg-primary/15 text-primary rounded-full px-1.5">
+                    <span className="text-secundario font-semibold bg-primary/15 text-primary rounded-full px-1.5">
                       {u.bloques_futuros}
                     </span>
                   )}

@@ -309,7 +309,7 @@ export default function AsesorasPanel({ from, to }) {
                     <span className="bg-info" style={{ width: `${Math.max(0, m.cobradoEnCuotas / m.cobrado) * 100}%` }} />
                   </span>
                 )}
-                <span className="text-sm font-bold w-28 text-right">
+                <span className="text-sm font-semibold w-28 text-right">
                   <Num tipo="cobros" mes={m.mes}>{fmtMoney(m.cobrado)}</Num>
                 </span>
               </div>

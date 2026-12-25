@@ -114,11 +114,11 @@ export function SampleTable({ sample, totalCount }: { sample: AudienceLeadSample
         <table className="w-full text-sm">
           <thead className="bg-muted/50 text-xs text-muted-foreground">
             <tr>
-              <th className="text-left px-4 py-2 font-bold">Nombre</th>
-              <th className="text-left px-4 py-2 font-bold">Email</th>
-              <th className="text-left px-4 py-2 font-bold">Teléfono</th>
-              <th className="text-left px-4 py-2 font-bold">Estado</th>
-              <th className="text-left px-4 py-2 font-bold">Canal</th>
+              <th className="text-left px-4 py-2 font-semibold">Nombre</th>
+              <th className="text-left px-4 py-2 font-semibold">Email</th>
+              <th className="text-left px-4 py-2 font-semibold">Teléfono</th>
+              <th className="text-left px-4 py-2 font-semibold">Estado</th>
+              <th className="text-left px-4 py-2 font-semibold">Canal</th>
             </tr>
           </thead>
           <tbody>

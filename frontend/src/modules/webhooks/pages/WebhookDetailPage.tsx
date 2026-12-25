@@ -329,7 +329,6 @@ export default function WebhookDetailPage() {
       )}
 
       <section className="border-b border-border bg-card px-4 py-5 lg:px-6 space-y-3">
-        <h3 className="text-sm font-semibold">Escuchar un envío de prueba</h3>
         <ListenModePanel
           webhookId={webhook.id}
           listening={listening}
@@ -340,7 +339,7 @@ export default function WebhookDetailPage() {
 
       {samplePayload && (
         <section className="border-b border-border bg-card px-4 py-5 lg:px-6 space-y-3">
-          <h3 className="text-sm font-semibold">Mapeo del payload</h3>
+          <h3 className="text-sm font-semibold">Mapeo de campos</h3>
           <PayloadMapper
             payload={samplePayload}
             mapping={mapping}
@@ -348,12 +347,12 @@ export default function WebhookDetailPage() {
             onChange={patchMapping}
           />
           <p className="text-xs text-muted-foreground">
-            Los cambios en el mapeo no se guardan automáticamente — pulsa «Guardar».
+            El mapeo se guarda al pulsar «Guardar».
           </p>
         </section>
       )}
 
-      <div className="border-b border-border bg-card px-4 py-5 lg:px-6">
+      <div className="border-b border-border bg-card">
         <EventsHistory webhookId={webhook.id} />
       </div>
 

@@ -155,7 +155,7 @@ export default function FormsPage() {
                     className={`flex items-center gap-1 h-7 px-2.5 rounded-full text-xs font-medium ${f.active ? 'bg-success-soft text-success-soft-foreground' : 'bg-muted text-muted-foreground'}`}
                     title={f.active ? 'Apagar form' : 'Encender form'}
                   >
-                    <Power size={12} /> {f.active ? 'ON' : 'OFF'}
+                    <Power size={12} /> {f.active ? 'Encendido' : 'Apagado'}
                   </button>
                   <button onClick={() => setEmbedFor(f)} className="flex items-center gap-1 h-7 px-2.5 rounded-[7px] text-xs font-medium text-muted-foreground hover:bg-muted hover:text-foreground">
                     <Code size={12} /> Embed

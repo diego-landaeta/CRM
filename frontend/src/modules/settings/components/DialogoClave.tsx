@@ -94,7 +94,7 @@ export default function DialogoClave({ clave, onCerrar, onGuardada }: Props) {
           className="bg-card rounded-2xl border border-border shadow-2xl max-w-md w-full max-h-[90vh] overflow-y-auto"
         >
           <header className="flex items-center justify-between p-5 border-b border-border">
-            <h3 className="font-extrabold">{cambio ? 'Cambiar la clave' : 'Añadir una clave'}</h3>
+            <h3 className="font-semibold">{cambio ? 'Cambiar la clave' : 'Añadir una clave'}</h3>
             <button type="button" onClick={onCerrar} aria-label="Cerrar"
               className="p-1.5 rounded hover:bg-muted text-muted-foreground hover:text-foreground">
               <X size={16} weight="bold" />
@@ -169,11 +169,11 @@ export default function DialogoClave({ clave, onCerrar, onGuardada }: Props) {
 
           <footer className="p-4 border-t border-border flex gap-2 justify-end">
             <button type="button" onClick={onCerrar}
-              className="h-9 px-4 rounded-lg text-sm font-bold hover:bg-muted transition-colors">
+              className="h-9 px-4 rounded-lg text-sm font-semibold hover:bg-muted transition-colors">
               Cancelar
             </button>
             <button type="submit" disabled={guardando}
-              className="h-9 px-4 rounded-lg bg-primary text-primary-foreground text-sm font-bold
+              className="h-9 px-4 rounded-lg bg-primary text-primary-foreground text-sm font-semibold
                          hover:bg-primary/90 disabled:opacity-50 transition-colors">
               {guardando ? 'Guardando…' : cambio ? 'Cambiar' : 'Guardar'}
             </button>

@@ -104,7 +104,7 @@ function Insignia({ tono, children }: { tono: 'ok' | 'error' | 'aviso' | 'info' 
     info: 'bg-info-soft text-info-soft-foreground',
     nada: 'bg-muted text-muted-foreground',
   }[tono];
-  return <span className={`inline-flex items-center gap-1 text-[11px] font-bold px-2 py-1 rounded-full whitespace-nowrap ${color}`}>{children}</span>;
+  return <span className={`inline-flex items-center gap-1 text-[11px] font-semibold px-2 py-1 rounded-full whitespace-nowrap ${color}`}>{children}</span>;
 }
 
 function EstadoToken({ t }: { t: TokenCampus }) {
