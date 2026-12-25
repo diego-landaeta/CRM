@@ -70,28 +70,28 @@ export default function EstadoDeWooCommerce({ ambito }: { ambito: Record<string,
     return () => { vivo = false; };
   }, [ambito]);
 
-  if (error) return <div className="bg-card border border-border rounded-lg p-6 text-sm text-destructive">No se pudo cargar el estado de WooCommerce.</div>;
-  if (!campus) return <div className="bg-card border border-border rounded-lg p-6 text-sm text-muted-foreground">Cargando…</div>;
-  if (!campus.length) return <div className="bg-card border border-border rounded-lg p-6 text-sm text-muted-foreground">No hay campus en esta vista.</div>;
+  if (error) return <div className="border-b border-border bg-card px-4 py-6 text-sm lg:px-6 text-destructive">No se pudo cargar el estado de WooCommerce.</div>;
+  if (!campus) return <div className="border-b border-border bg-card px-4 py-6 text-sm lg:px-6 text-muted-foreground">Cargando…</div>;
+  if (!campus.length) return <div className="border-b border-border bg-card px-4 py-6 text-sm lg:px-6 text-muted-foreground">No hay campus en esta vista.</div>;
 
   return (
-    <div className="bg-card border border-border rounded-lg overflow-x-auto">
+    <div className="overflow-x-auto border-b border-border bg-card">
       <table className="w-full text-sm" aria-label="WooCommerce de cada campus">
         <thead>
           <tr className="text-left text-xs text-muted-foreground border-b border-border">
-            <th className="px-5 py-2 font-semibold">Campus</th>
+            <th className="px-4 py-2 lg:px-6 font-semibold">Campus</th>
             <th className="px-3 py-2 font-semibold">Tienda</th>
             <th className="px-3 py-2 font-semibold">Última importación</th>
-            <th className="px-5 py-2" />
+            <th className="px-4 py-2 lg:px-6" />
           </tr>
         </thead>
         <tbody>
           {campus.map((c) => (
             <tr key={c.id} className="border-b border-border last:border-0">
-              <td className="px-5 py-2.5 font-medium">{c.nombre}</td>
+              <td className="px-4 py-2.5 lg:px-6 font-medium">{c.nombre}</td>
               <td className="px-3 py-2.5"><Tienda c={c} /></td>
               <td className="px-3 py-2.5 text-xs"><Ultima c={c} /></td>
-              <td className="px-5 py-2.5 text-right">
+              <td className="px-4 py-2.5 lg:px-6 text-right">
                 {switchProject && (
                   <button
                     type="button"
