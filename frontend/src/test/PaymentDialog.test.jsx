@@ -7,7 +7,7 @@ vi.mock('@/shared/components/ui/portal', () => ({
 }));
 
 vi.mock('@/shared/hooks/useDialogA11y', () => ({
-  useEscapeKey: () => {},
+  useEscapeKey: () => {}, useModalAccesible: () => {},
 }));
 
 const addPaymentMock = vi.fn();
