@@ -51,11 +51,11 @@ export default function LeadInteractionsCard({ interacciones, onOpen }: { intera
                 </div>
                 <div className="flex-1 min-w-0">
                   <div className="flex items-center gap-2 mb-0.5">
-                    <span className="text-[11px] font-medium text-muted-foreground">{inter.tipo}</span>
-                    <span className="text-[11px] text-muted-foreground">&bull; {inter.fecha ? new Date(inter.fecha).toLocaleString('es-ES') : ''}</span>
+                    <span className="text-xs font-medium text-muted-foreground">{inter.tipo}</span>
+                    <span className="text-xs text-muted-foreground">&bull; {inter.fecha ? new Date(inter.fecha).toLocaleString('es-ES') : ''}</span>
                   </div>
-                  <p className="text-[13px]">{inter.nota || <span className="text-muted-foreground italic">Sin nota</span>}</p>
-                  {inter.created_by_nombre && <p className="text-[11px] text-muted-foreground mt-1">Por {inter.created_by_nombre}</p>}
+                  <p className="text-sm">{inter.nota || <span className="text-muted-foreground italic">Sin nota</span>}</p>
+                  {inter.created_by_nombre && <p className="text-xs text-muted-foreground mt-1">Por {inter.created_by_nombre}</p>}
                 </div>
               </div>
             );
@@ -105,7 +105,7 @@ export function InteractionDialog({ open, onClose, onSubmit }: InteractionDialog
   return (
     <Portal>
       <div className="fixed inset-0 !m-0 z-[70] flex items-center justify-center sm:p-4">
-        <div className="fixed inset-0 !m-0 bg-black/50 backdrop-blur-sm" onClick={onClose} />
+        <div className="fixed inset-0 !m-0 bg-black/40" onClick={onClose} />
         <div className="relative bg-card rounded-lg border border-border shadow-[0_20px_25px_-5px_rgb(0_0_0/0.1)] w-full max-w-md p-6">
           <h2 className="text-lg font-semibold mb-1">Nueva interacción</h2>
           <p className="text-muted-foreground text-sm mb-5">Registra un contacto con este prospecto</p>
@@ -132,7 +132,7 @@ export function InteractionDialog({ open, onClose, onSubmit }: InteractionDialog
                 onChange={(e) => setFecha(e.target.value)}
                 className="w-full h-9 px-3 rounded-md border border-border bg-muted/50 text-sm outline-none focus:border-primary focus:ring-4 focus:ring-primary/10 focus:bg-card"
               />
-              <p className="text-[10px] text-muted-foreground mt-1">Por defecto es ahora. Edítala si la interacción ocurrió antes.</p>
+              <p className="text-xs text-muted-foreground mt-1">Por defecto es ahora. Edítala si la interacción ocurrió antes.</p>
             </div>
             <div>
               <label className="text-xs text-muted-foreground mb-1.5 block">Nota</label>
