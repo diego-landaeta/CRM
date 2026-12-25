@@ -2,6 +2,7 @@ import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import express from 'express';
 import supertest from 'supertest';
 import jwt from 'jsonwebtoken';
+import { dniValido } from './helpers/dniValido.js';
 
 /**
  * CRM#1434 · Un abono por el total anula la factura original.
@@ -22,6 +23,7 @@ const { default: pool } = await import('../src/shared/config/db.js');
 const { default: modulo } = await import('../src/modules/invoices/index.js');
 const { errorHandler } = await import('../src/shared/middleware/errorHandler.js');
 const { olvidarPermisos } = await import('../src/modules/permissions/permissions.service.js');
+const { listPagosSinFactura } = await import('../src/modules/invoices/invoices.model.js');
 
 const app = express();
 app.use(express.json());
@@ -286,5 +288,78 @@ describe('#1434 · alcance de /pendientes-de-anular (revisión del PR #1469)', (
     const idsAdmin = rAdmin.body.data.map((f) => f.id);
     expect(idsAdmin).toContain(F1);
     expect(idsAdmin).toContain(F2);
+  });
+});
+
+/*
+ * Revisión de molinangel en el PR #1469 (24/12, punto 3): al anular una
+ * factura por el total de la venta, sin cobro propio enlazado, deja de
+ * cubrir los cobros de esa venta — `VENTA_YA_FACTURADA_LO_CUBRE` exige
+ * `anulada_at IS NULL` — y esos cobros vuelven a `listPagosSinFactura`.
+ */
+describe('#1434 · los cobros de la venta vuelven a la cola al anular (revisión de molinangel)', () => {
+  const idsCola = { leads: [], conversions: [], issuers: [] };
+  let V; let COBRO1; let COBRO2; let FACTURA_SIN_COBRO;
+
+  beforeAll(async () => {
+    // El proyecto P no tiene empresa emisora (la de por defecto, "sin
+    // asignar", tiene un NIF placeholder inválido — bug preexistente, no de
+    // esta prueba): le pone una propia, válida, solo para este bloque.
+    const emisora = await one(
+      `INSERT INTO invoice_issuers (project_id, razon_social, nif, serie) VALUES ($1, $2, 'B00000000', $3) RETURNING id`,
+      [P, `${MARCA} Emisora cola`, SERIE]);
+    idsCola.issuers.push(emisora.id);
+    await q('UPDATE projects SET sociedad_emisora_id = $1 WHERE id = $2', [emisora.id, P]);
+
+    const l = await one(`INSERT INTO leads (nombre, project_id) VALUES ($1, $2) RETURNING id`, [`${MARCA} cola`, P]);
+    idsCola.leads.push(l.id);
+    V = (await one(
+      `INSERT INTO conversions (lead_id, project_id, producto_contratado, importe_total, importe_pagado, fecha_conversion)
+       VALUES ($1, $2, 'Curso', 200, 200, (NOW() AT TIME ZONE 'Europe/Madrid')::date) RETURNING id`, [l.id, P])).id;
+    idsCola.conversions.push(V);
+    COBRO1 = (await one(`INSERT INTO conversion_payments (conversion_id, importe, fecha, metodo) VALUES ($1, 100, CURRENT_DATE, 'tarjeta') RETURNING id`, [V])).id;
+    COBRO2 = (await one(`INSERT INTO conversion_payments (conversion_id, importe, fecha, metodo) VALUES ($1, 100, CURRENT_DATE, 'tarjeta') RETURNING id`, [V])).id;
+
+    // Factura por el TOTAL de la venta (200), distinto del importe de cada
+    // cobro (100): asi `cobroQueFactura` no la engancha a ninguno de los dos
+    // y queda sin `payment_id` — la factura «sin cobro enlazado» del punto 3.
+    const r = await request.post('/api/invoices').set(como(ADMIN)).send({
+      projectId: P, conversionId: V, leadId: l.id,
+      clienteNombre: `${MARCA} cliente cola`, clienteNif: dniValido(),
+      clienteDireccion: 'Calle 1', clienteCiudad: 'Madrid', clienteCp: '28001', clientePais: 'España',
+      items: [{ descripcion: 'Curso', cantidad: 1, precio_unitario: 200 }], ivaPct: 0,
+      metodoPago: 'tarjeta', confirmar_duplicada: true,
+    });
+    expect(r.status, JSON.stringify(r.body)).toBe(200);
+    FACTURA_SIN_COBRO = r.body.data.id;
+    expect((await factura(FACTURA_SIN_COBRO)).payment_id).toBeNull();
+  }, 60000);
+
+  afterAll(async () => {
+    const quita = (sql, p) => q(sql, p).catch(() => {});
+    await quita('DELETE FROM invoices WHERE id = $1', [FACTURA_SIN_COBRO]);
+    await quita('DELETE FROM conversion_payments WHERE conversion_id = ANY($1::int[])', [idsCola.conversions]);
+    await quita('DELETE FROM conversions WHERE id = ANY($1::int[])', [idsCola.conversions]);
+    await quita('DELETE FROM leads WHERE id = ANY($1::int[])', [idsCola.leads]);
+    await quita('UPDATE projects SET sociedad_emisora_id = NULL WHERE id = $1', [P]);
+    await quita('DELETE FROM invoice_issuers WHERE id = ANY($1::int[])', [idsCola.issuers]);
+  }, 60000);
+
+  it('antes de anular, la factura cubre la venta y los dos cobros no están en la cola', async () => {
+    const cola = await listPagosSinFactura(P);
+    const idsCobros = cola.map((c) => c.payment_id);
+    expect(idsCobros).not.toContain(COBRO1);
+    expect(idsCobros).not.toContain(COBRO2);
+  });
+
+  it('al anular por abono íntegro (sin cobro propio), los dos cobros vuelven a la cola', async () => {
+    const r = await request.post(`/api/invoices/${FACTURA_SIN_COBRO}/rectificar`).set(como(ADMIN)).send({ motivo: 'Devolución total' });
+    expect(r.status, JSON.stringify(r.body)).toBe(200);
+    expect(r.body.data.anulada_automaticamente).toBe(true);
+
+    const cola = await listPagosSinFactura(P);
+    const idsCobros = cola.map((c) => c.payment_id);
+    expect(idsCobros).toContain(COBRO1);
+    expect(idsCobros).toContain(COBRO2);
   });
 });
