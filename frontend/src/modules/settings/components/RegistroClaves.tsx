@@ -45,7 +45,7 @@ export default function RegistroClaves({ onCerrar }: { onCerrar: () => void }) {
   return (
     <Portal>
       <div
-        className="fixed inset-0 z-[60] flex items-center justify-center p-4 bg-black/50 backdrop-blur-sm"
+        className="fixed inset-0 z-[60] flex items-center justify-center p-4 bg-black/40"
         onClick={onCerrar}
       >
         <div
@@ -54,7 +54,7 @@ export default function RegistroClaves({ onCerrar }: { onCerrar: () => void }) {
         >
           <header className="flex items-center justify-between p-5 border-b border-border flex-shrink-0">
             <div>
-              <h3 className="font-extrabold">Quién ha tocado qué</h3>
+              <h3 className="font-semibold">Quién ha tocado qué</h3>
               <p className="text-sm text-muted-foreground mt-0.5">
                 Aquí no hay ningún valor, y no lo habrá: solo quién, qué y cuándo.
               </p>

@@ -1,11 +1,12 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
-  Key, WarningCircle, Clock, ShieldCheck, Eye, EyeSlash, Plus,
+  Key, WarningCircle, Eye, EyeSlash, Plus,
   ClockCounterClockwise, MagnifyingGlass, EnvelopeSimple, CreditCard, PencilSimple, Trash,
   ChartBar, WhatsappLogo, Cloud, ShoppingBag, Robot, Lightning, Copy,
 } from '@phosphor-icons/react';
 import PageHeader from '@/shared/components/ui/PageHeader';
-import KpiCard from '@/shared/components/ui/KpiCard';
+import { Pantalla } from '@/shared/components/ui/Seccion';
+import { FranjaCifras, CifraFranja } from '@/shared/components/ui/FranjaCifras';
 import EmptyState from '@/shared/components/ui/EmptyState';
 import { toast } from '@/shared/hooks/useToast';
 import usePermission from '@/shared/hooks/usePermission';
@@ -142,7 +143,7 @@ Lo que la use dejara de funcionar en cuanto se despliegue. ¿Seguir?`)) return;
   const sinUsar = claves.filter((c) => olvidada(c.last_used_at)).length;
 
   return (
-    <div className="space-y-5 pb-8">
+    <Pantalla>
       <PageHeader
         title="Claves y variables"
         subtitle={puedeGuardar
@@ -152,39 +153,32 @@ Lo que la use dejara de funcionar en cuanto se despliegue. ¿Seguir?`)) return;
           <>
             <button
               onClick={() => setVerRegistro(true)}
-              className="inline-flex items-center gap-1.5 h-9 px-3 rounded-md border border-border bg-card text-sm font-medium hover:bg-muted transition-colors focus:outline-none focus:ring-2 focus:ring-primary/40">
-              <ClockCounterClockwise size={14} weight="bold" /> Registro
+              aria-label="Registro"
+              className="inline-flex items-center gap-1.5 h-8 px-2.5 rounded-[7px] text-sm font-medium text-muted-foreground hover:bg-muted hover:text-foreground transition-colors focus:outline-none focus:ring-2 focus:ring-primary/40">
+              <ClockCounterClockwise size={14} /> <span className="hidden sm:inline">Registro</span>
             </button>
             {puedeGuardar && <button
               onClick={() => setEditando(null)}
-              className="inline-flex items-center gap-1.5 h-9 px-3 rounded-md bg-primary text-primary-foreground text-sm font-semibold hover:bg-primary/90 transition-colors focus:outline-none focus:ring-2 focus:ring-primary/40">
-              <Plus size={14} weight="bold" /> Añadir clave
+              aria-label="Añadir clave"
+              className="inline-flex items-center gap-1.5 h-8 px-3 rounded-[7px] bg-primary text-primary-foreground text-sm font-medium hover:bg-primary/90 transition-colors focus:outline-none focus:ring-2 focus:ring-primary/40">
+              <Plus size={14} /> <span className="hidden sm:inline">Añadir clave</span>
             </button>}
           </>
         }
       />
 
-      <div className="grid grid-cols-2 md:grid-cols-4 gap-3 sm:gap-4">
-        <KpiCard icon={Key} label="Claves guardadas" numericValue={claves.length} />
-        <KpiCard
-          icon={WarningCircle} iconBg="bg-destructive-soft text-destructive-soft-foreground"
-          label="Huecos entre entornos" numericValue={huecos.length}
-        />
-        <KpiCard
-          icon={Clock} iconBg="bg-warning-soft text-warning-soft-foreground"
-          label="Sin usarse en 90 días" numericValue={sinUsar}
-        />
-        <KpiCard
-          icon={ShieldCheck} iconBg="bg-success-soft text-success-soft-foreground"
-          label="Proyectos cubiertos" numericValue={new Set(claves.map((c) => c.project_id)).size}
-        />
-      </div>
+      <FranjaCifras etiqueta="Resumen de las claves">
+        <CifraFranja titulo="Claves guardadas" cifra={claves.length} />
+        <CifraFranja titulo="Huecos entre entornos" cifra={huecos.length} tono={huecos.length > 0 ? 'peligro' : 'neutro'} />
+        <CifraFranja titulo="Sin usarse en 90 días" cifra={sinUsar} tono={sinUsar > 0 ? 'aviso' : 'neutro'} />
+        <CifraFranja titulo="Proyectos cubiertos" cifra={new Set(claves.map((c) => c.project_id)).size} />
+      </FranjaCifras>
 
       {/* El aviso que motivó el ticket: si esto hubiera existido, no se habría
           perdido la mañana buscando en el código por qué no salían los correos. */}
       {huecos.length > 0 && (
-        <div className="flex gap-3 bg-warning-soft border border-warning/30 rounded-lg p-4">
-          <WarningCircle size={20} weight="fill" className="text-warning flex-shrink-0 mt-0.5" />
+        <div className="flex gap-3 border-b border-border bg-warning-soft px-4 py-3 lg:px-6">
+          <WarningCircle size={18} weight="fill" className="text-warning flex-shrink-0 mt-0.5" />
           <div className="min-w-0">
             <p className="font-semibold text-sm text-warning-soft-foreground">
               {huecos.length === 1 ? 'Falta una clave en un entorno' : `Faltan ${huecos.length} claves entre entornos`}
@@ -203,13 +197,14 @@ Lo que la use dejara de funcionar en cuanto se despliegue. ¿Seguir?`)) return;
         </div>
       )}
 
-      <div className="flex items-center gap-2 flex-wrap">
-        <div className="inline-flex bg-muted rounded-lg p-0.5 gap-0.5">
+      <div className="fila-desliza flex items-center gap-2 flex-wrap border-b border-border bg-card px-4 py-2.5 lg:px-6">
+        <div className="inline-flex gap-1">
           {(['produccion', 'pruebas', 'todos'] as const).map((e) => (
             <button
               key={e} onClick={() => setEntorno(e)}
-              className={`h-8 px-3 rounded-md text-[13px] font-semibold transition-colors ${
-                entorno === e ? 'bg-card text-foreground shadow-sm' : 'text-muted-foreground hover:text-foreground'}`}
+              aria-pressed={entorno === e}
+              className={`h-8 px-3 rounded-[7px] text-sm font-medium transition-colors ${
+                entorno === e ? 'bg-muted text-foreground' : 'text-muted-foreground hover:text-foreground hover:bg-muted/50'}`}
             >
               {e === 'produccion' ? 'Producción' : e === 'pruebas' ? 'Pruebas' : 'Los dos'}
             </button>
@@ -226,7 +221,7 @@ Lo que la use dejara de funcionar en cuanto se despliegue. ¿Seguir?`)) return;
         </div>
       </div>
 
-      <div className="bg-card border border-border rounded-lg overflow-hidden">
+      <div className="border-b border-border bg-card overflow-x-auto [&_td:first-child]:pl-4 [&_th:first-child]:pl-4 lg:[&_td:first-child]:pl-6 lg:[&_th:first-child]:pl-6 [&_td:last-child]:pr-4 [&_th:last-child]:pr-4 lg:[&_td:last-child]:pr-6 lg:[&_th:last-child]:pr-6">
         {cargando ? (
           <p className="p-8 text-center text-sm text-muted-foreground">Cargando…</p>
         ) : !mostradas.length ? (
@@ -234,37 +229,35 @@ Lo que la use dejara de funcionar en cuanto se despliegue. ¿Seguir?`)) return;
             description="Las que están en el .env de cada servidor no salen todavía en este panel." />
         ) : (
           <table className="w-full text-sm">
-            <thead className="bg-muted/50">
-              <tr className="text-[11px] uppercase text-muted-foreground">
-                <th className="text-left font-bold px-4 py-2.5">Servicio</th>
-                <th className="text-left font-bold px-4 py-2.5">Proyecto</th>
-                <th className="text-left font-bold px-4 py-2.5">Entorno</th>
-                <th className="text-left font-bold px-4 py-2.5">Valor</th>
-                <th className="text-left font-bold px-4 py-2.5">Quién y cuándo</th>
-                <th className="text-left font-bold px-4 py-2.5">Último uso</th>
+            <thead className="border-b border-border">
+              <tr className="text-xs text-muted-foreground">
+                <th className="text-left font-medium px-4 py-2.5">Servicio</th>
+                <th className="text-left font-medium px-4 py-2.5">Proyecto</th>
+                <th className="text-left font-medium px-4 py-2.5">Entorno</th>
+                <th className="text-left font-medium px-4 py-2.5">Valor</th>
+                <th className="text-left font-medium px-4 py-2.5">Quién y cuándo</th>
+                <th className="text-left font-medium px-4 py-2.5">Último uso</th>
                 <th className="px-4 py-2.5"></th>
               </tr>
             </thead>
             <tbody>
               {mostradas.map((c) => {
-                const { Icon, color, que } = deServicio(c.service);
+                const { Icon, que } = deServicio(c.service);
                 const abierta = visible?.id === c.id;
                 return (
                   <tr key={c.id} className="border-b border-border last:border-0 hover:bg-muted/30 transition-colors">
                     <td className="px-4 py-3">
                       <div className="flex items-center gap-3 min-w-0">
-                        <div className={`w-8 h-8 rounded-md flex items-center justify-center flex-shrink-0 ${color}`}>
-                          <Icon size={16} weight="regular" />
-                        </div>
+                        <Icon size={16} className="flex-shrink-0 text-muted-foreground" />
                         <div className="min-w-0">
-                          <p className="font-semibold truncate">{NOMBRE[c.service] || c.service}</p>
+                          <p className="font-medium truncate">{NOMBRE[c.service] || c.service}</p>
                           {que && <p className="text-xs text-muted-foreground truncate">{que}</p>}
                         </div>
                       </div>
                     </td>
                     <td className="px-4 py-3">{c.project_nombre || <span className="text-muted-foreground">— global</span>}</td>
                     <td className="px-4 py-3">
-                      <span className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-semibold ${
+                      <span className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-medium ${
                         c.entorno === 'produccion'
                           ? 'bg-primary/10 text-primary'
                           : 'bg-secondary text-secondary-foreground'}`}>
@@ -272,7 +265,7 @@ Lo que la use dejara de funcionar en cuanto se despliegue. ¿Seguir?`)) return;
                       </span>
                     </td>
                     <td className="px-4 py-3">
-                      <code className="text-[13px] text-muted-foreground break-all">
+                      <code className="text-sm text-muted-foreground break-all">
                         {abierta ? visible.value : `••••${c.cola || '····'}`}
                       </code>
                       {abierta && (
@@ -280,14 +273,14 @@ Lo que la use dejara de funcionar en cuanto se despliegue. ¿Seguir?`)) return;
                           onClick={() => { navigator.clipboard?.writeText(visible.value); toast({ title: 'Copiada al portapapeles' }); }}
                           aria-label="Copiar la clave"
                           className="ml-2 text-muted-foreground hover:text-foreground align-middle"
-                        ><Copy size={14} weight="bold" /></button>
+                        ><Copy size={14} /></button>
                       )}
                     </td>
                     <td className="px-4 py-3">
-                      <p className="text-[13px]">{c.puesta_por || '—'}</p>
+                      <p className="text-sm">{c.puesta_por || '—'}</p>
                       <p className="text-xs text-muted-foreground">{hace(c.updated_at)}</p>
                     </td>
-                    <td className={`px-4 py-3 text-xs ${olvidada(c.last_used_at) ? 'text-warning font-semibold' : 'text-muted-foreground'}`}>
+                    <td className={`px-4 py-3 text-xs ${olvidada(c.last_used_at) ? 'text-warning font-medium' : 'text-muted-foreground'}`}>
                       {hace(c.last_used_at)}
                     </td>
                     <td className="px-4 py-3">
@@ -295,27 +288,27 @@ Lo que la use dejara de funcionar en cuanto se despliegue. ¿Seguir?`)) return;
                         {puedeRevelar && <button
                           onClick={() => ver(c.id)}
                           aria-label={abierta ? 'Ocultar la clave' : 'Ver la clave entera'}
-                          className="inline-flex items-center gap-1.5 h-8 px-2.5 rounded-md border border-primary/20
-                                     bg-primary/5 text-primary text-xs font-semibold hover:bg-primary/10 transition-colors
+                          className="inline-flex items-center gap-1.5 h-8 px-2.5 rounded-[7px]
+                                     text-primary text-xs font-medium hover:bg-muted transition-colors
                                      focus:outline-none focus:ring-2 focus:ring-primary/40"
                         >
-                          {abierta ? <EyeSlash size={14} weight="bold" /> : <Eye size={14} weight="bold" />}
+                          {abierta ? <EyeSlash size={14} /> : <Eye size={14} />}
                           {abierta ? 'Ocultar' : 'Ver'}
                         </button>}
                         {puedeGuardar && <button
                           onClick={() => setEditando(c)}
                           aria-label={`Cambiar la clave de ${NOMBRE[c.service] || c.service}`}
-                          className="inline-flex items-center justify-center w-8 h-8 rounded-md border border-border
-                                     bg-card text-muted-foreground hover:text-foreground hover:bg-muted transition-colors
+                          className="inline-flex items-center justify-center w-8 h-8 rounded-[7px]
+                                     text-muted-foreground hover:text-foreground hover:bg-muted transition-colors
                                      focus:outline-none focus:ring-2 focus:ring-primary/40"
-                        ><PencilSimple size={14} weight="bold" /></button>}
+                        ><PencilSimple size={14} /></button>}
                         {puedeGuardar && <button
                           onClick={() => borrar(c)}
                           aria-label={`Borrar la clave de ${NOMBRE[c.service] || c.service}`}
-                          className="inline-flex items-center justify-center w-8 h-8 rounded-md border border-border
-                                     bg-card text-muted-foreground hover:text-destructive hover:border-destructive/30
+                          className="inline-flex items-center justify-center w-8 h-8 rounded-[7px]
+                                     text-muted-foreground hover:text-destructive hover:bg-destructive-soft
                                      transition-colors focus:outline-none focus:ring-2 focus:ring-destructive/40"
-                        ><Trash size={14} weight="bold" /></button>}
+                        ><Trash size={14} /></button>}
                       </div>
                     </td>
                   </tr>
@@ -326,7 +319,7 @@ Lo que la use dejara de funcionar en cuanto se despliegue. ¿Seguir?`)) return;
         )}
       </div>
 
-      <p className="text-xs text-muted-foreground leading-relaxed">
+      <p className="px-4 py-3 text-xs text-muted-foreground leading-relaxed lg:px-6">
         El listado nunca trae el valor: solo los cuatro últimos caracteres. Pulsar <strong>Ver</strong> es
         otra llamada y <strong>queda registrada</strong> — quién lo miró y cuándo.
       </p>
@@ -339,6 +332,6 @@ Lo que la use dejara de funcionar en cuanto se despliegue. ¿Seguir?`)) return;
         />
       )}
       {verRegistro && <RegistroClaves onCerrar={() => setVerRegistro(false)} />}
-    </div>
+    </Pantalla>
   );
 }

@@ -86,7 +86,7 @@ export default function DialogoClave({ clave, onCerrar, onGuardada }: Props) {
   return (
     <Portal>
       <div
-        className="fixed inset-0 z-[60] flex items-center justify-center p-4 bg-black/50 backdrop-blur-sm"
+        className="fixed inset-0 z-[60] flex items-center justify-center p-4 bg-black/40"
         onClick={onCerrar}
       >
         <form
@@ -94,7 +94,7 @@ export default function DialogoClave({ clave, onCerrar, onGuardada }: Props) {
           className="bg-card rounded-2xl border border-border shadow-2xl max-w-md w-full max-h-[90vh] overflow-y-auto"
         >
           <header className="flex items-center justify-between p-5 border-b border-border">
-            <h3 className="font-extrabold">{cambio ? 'Cambiar la clave' : 'Añadir una clave'}</h3>
+            <h3 className="font-semibold">{cambio ? 'Cambiar la clave' : 'Añadir una clave'}</h3>
             <button type="button" onClick={onCerrar} aria-label="Cerrar"
               className="p-1.5 rounded hover:bg-muted text-muted-foreground hover:text-foreground">
               <X size={16} weight="bold" />
@@ -103,7 +103,7 @@ export default function DialogoClave({ clave, onCerrar, onGuardada }: Props) {
 
           <div className="p-5 space-y-4">
             <label className="block">
-              <span className="text-xs font-bold uppercase text-muted-foreground">Servicio *</span>
+              <span className="text-xs font-medium text-muted-foreground">Servicio *</span>
               <select
                 value={service} onChange={(e) => setService(e.target.value)} disabled={cambio}
                 className="mt-1 w-full h-9 px-3 rounded-md border border-border bg-muted/30 text-sm
@@ -114,7 +114,7 @@ export default function DialogoClave({ clave, onCerrar, onGuardada }: Props) {
             </label>
 
             <label className="block">
-              <span className="text-xs font-bold uppercase text-muted-foreground">Proyecto</span>
+              <span className="text-xs font-medium text-muted-foreground">Proyecto</span>
               <select
                 value={projectId} onChange={(e) => setProjectId(e.target.value)} disabled={cambio}
                 className="mt-1 w-full h-9 px-3 rounded-md border border-border bg-muted/30 text-sm
@@ -128,12 +128,12 @@ export default function DialogoClave({ clave, onCerrar, onGuardada }: Props) {
             </label>
 
             <div>
-              <span className="text-xs font-bold uppercase text-muted-foreground">Entorno *</span>
+              <span className="text-xs font-medium text-muted-foreground">Entorno *</span>
               <div className="mt-1 inline-flex bg-muted rounded-lg p-0.5 gap-0.5 w-full">
                 {(['produccion', 'pruebas'] as const).map((e) => (
                   <button
                     key={e} type="button" onClick={() => !cambio && setEntorno(e)} disabled={cambio}
-                    className={`flex-1 h-8 rounded-md text-[13px] font-semibold transition-colors ${
+                    className={`flex-1 h-8 rounded-md text-sm font-semibold transition-colors ${
                       entorno === e ? 'bg-card text-foreground shadow-sm' : 'text-muted-foreground'
                     } ${cambio ? 'cursor-not-allowed' : ''}`}
                   >
@@ -146,7 +146,7 @@ export default function DialogoClave({ clave, onCerrar, onGuardada }: Props) {
             <GuiaClave servicio={service} nueva={!cambio} />
 
             <label className="block">
-              <span className="text-xs font-bold uppercase text-muted-foreground">
+              <span className="text-xs font-medium text-muted-foreground">
                 {cambio ? 'Clave nueva *' : 'Clave *'}
               </span>
               <input
@@ -169,11 +169,11 @@ export default function DialogoClave({ clave, onCerrar, onGuardada }: Props) {
 
           <footer className="p-4 border-t border-border flex gap-2 justify-end">
             <button type="button" onClick={onCerrar}
-              className="h-9 px-4 rounded-lg text-sm font-bold hover:bg-muted transition-colors">
+              className="h-9 px-4 rounded-lg text-sm font-semibold hover:bg-muted transition-colors">
               Cancelar
             </button>
             <button type="submit" disabled={guardando}
-              className="h-9 px-4 rounded-lg bg-primary text-primary-foreground text-sm font-bold
+              className="h-9 px-4 rounded-lg bg-primary text-primary-foreground text-sm font-semibold
                          hover:bg-primary/90 disabled:opacity-50 transition-colors">
               {guardando ? 'Guardando…' : cambio ? 'Cambiar' : 'Guardar'}
             </button>

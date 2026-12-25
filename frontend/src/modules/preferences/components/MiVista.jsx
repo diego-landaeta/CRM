@@ -86,7 +86,7 @@ export default function MiVista({ preferences, update }) {
       <div className="bg-card border border-border rounded-2xl p-5 space-y-3">
         <div className="flex items-center gap-2">
           <EyeSlash size={18} weight="duotone" className="text-primary" />
-          <h3 className="font-bold">Lo que no quiero en el menú</h3>
+          <h3 className="font-semibold">Lo que no quiero en el menú</h3>
         </div>
         <p className="text-xs text-muted-foreground">
           Marca lo que prefieres no ver. Lo que ya te recorta tu rol sale con candado y no se puede recuperar desde aquí.
@@ -124,7 +124,7 @@ export default function MiVista({ preferences, update }) {
           </div>
         )}
 
-        <p className="text-[11px] text-muted-foreground">
+        <p className="text-xs text-muted-foreground">
           {mios.length === 0
             ? 'No has escondido nada tú.'
             : `Escondes ${mios.length} además de lo que recorta tu rol.`}
@@ -136,7 +136,7 @@ export default function MiVista({ preferences, update }) {
         <div className="bg-card border border-border rounded-2xl p-5 space-y-3">
           <div className="flex items-center gap-2">
             <SquaresFour size={18} weight="duotone" className="text-primary" />
-            <h3 className="font-bold">Bloques de mi dashboard</h3>
+            <h3 className="font-semibold">Bloques de mi dashboard</h3>
           </div>
           <p className="text-xs text-muted-foreground">
             De los que trae tu rol, quédate con los que uses. Si los apagas todos, vuelven todos.

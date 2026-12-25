@@ -41,12 +41,12 @@ interface Comentario {
 
 /** Un color por motivo, estable: el mismo motivo, el mismo color cada mes. */
 const COLOR: Record<string, string> = {
-  unused: 'bg-emerald-500',
-  missing_features: 'bg-blue-500',
+  unused: 'bg-success',
+  missing_features: 'bg-info',
   switched_service: 'bg-pink-500',
-  too_expensive: 'bg-orange-500',
-  too_complex: 'bg-amber-500',
-  low_quality: 'bg-rose-500',
+  too_expensive: 'bg-warning',
+  too_complex: 'bg-warning',
+  low_quality: 'bg-destructive',
   customer_service: 'bg-violet-500',
   other: 'bg-purple-500',
   sin_motivo: 'bg-muted-foreground/40',
@@ -70,7 +70,7 @@ export default function PorQueSeVan({
     <div className="bg-card border border-border rounded-lg p-4">
       <div className="flex items-baseline justify-between gap-3 mb-3">
         <h3 className="text-sm font-semibold">Por qué se van</h3>
-        <span className="text-[11px] text-muted-foreground">
+        <span className="text-xs text-muted-foreground">
           {datos.total} {datos.total === 1 ? 'baja' : 'bajas'} este mes
         </span>
       </div>
@@ -105,12 +105,12 @@ export default function PorQueSeVan({
 
       {comentarios.length > 0 && (
         <div className="mt-4 border-t border-border pt-3">
-          <p className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground mb-2">
+          <p className="text-xs font-semibold text-muted-foreground mb-2">
             Lo que escribieron
           </p>
           <ul className="space-y-2">
             {comentarios.map((c, i) => (
-              <li key={i} className="flex gap-2 text-[11px]">
+              <li key={i} className="flex gap-2 text-xs">
                 <ChatCircleText size={13} className="mt-0.5 flex-shrink-0 text-muted-foreground" />
                 <span>
                   <span className="text-muted-foreground">{c.cuando}{c.motivo ? ` · ${c.motivo}` : ''} — </span>
