@@ -292,7 +292,7 @@ export default function LeadFormDialog({ open, onClose, lead, onSubmit }: Props)
   return (
     <Portal>
       <div role="dialog" aria-label={isEdit ? 'Editar prospecto' : 'Nuevo prospecto'} className="fixed inset-0 !m-0 z-[70] flex items-center justify-center sm:p-4">
-        <div className="fixed inset-0 !m-0 bg-black/50 backdrop-blur-sm" onClick={onClose} />
+        <div className="fixed inset-0 !m-0 bg-black/40" onClick={onClose} />
 
         <div className="relative bg-card rounded-lg border border-border shadow-[0_20px_25px_-5px_rgb(0_0_0/0.1)] w-full max-w-2xl mx-4 p-4 sm:p-6 overflow-y-auto max-h-[90vh]">
           <div className="flex items-center justify-between mb-4">
@@ -416,7 +416,7 @@ export default function LeadFormDialog({ open, onClose, lead, onSubmit }: Props)
                     if (!c) return null;
                     return (
                       <span className="absolute right-2 top-1/2 -translate-y-1/2 text-base leading-none pointer-events-none" title={c.name}>
-                        {c.flag} <span className="text-[10px] text-muted-foreground align-middle">{c.code}</span>
+                        {c.flag} <span className="text-xs text-muted-foreground align-middle">{c.code}</span>
                       </span>
                     );
                   })()}
@@ -527,7 +527,7 @@ export default function LeadFormDialog({ open, onClose, lead, onSubmit }: Props)
 
             {customFields.length > 0 && (
               <div className="border-t border-border pt-3 mt-3 space-y-3">
-                <p className="mb-1.5 px-1 text-tabla uppercase text-muted-foreground">Campos personalizados</p>
+                <p className="mb-1.5 px-1 text-tabla text-muted-foreground">Campos personalizados</p>
                 <FilaCampos>
                   {customFields.map(f => (
                     <Field key={f.id} label={f.label} required={f.required} htmlFor={`prospecto-cf-${f.field_key}`}
@@ -601,10 +601,10 @@ export default function LeadFormDialog({ open, onClose, lead, onSubmit }: Props)
 
             <div className="flex justify-end gap-2 pt-2">
               <button type="button" onClick={onClose}
-                className="h-9 px-4 rounded-md border border-border bg-card text-sm font-semibold hover:bg-muted transition-colors"
+                className="h-8 px-4 rounded-md border border-border bg-card text-sm font-semibold hover:bg-muted transition-colors"
               >Cancelar</button>
               <button type="submit" disabled={isSubmitting}
-                className="h-9 px-4 rounded-md bg-primary text-primary-foreground text-sm font-semibold hover:bg-primary/90 transition-colors disabled:opacity-50"
+                className="h-8 px-4 rounded-md bg-primary text-primary-foreground text-sm font-semibold hover:bg-primary/90 transition-colors disabled:opacity-50"
               >{isSubmitting ? 'Guardando...' : isEdit ? 'Guardar cambios' : 'Crear prospecto'}</button>
             </div>
           </form>
@@ -613,7 +613,7 @@ export default function LeadFormDialog({ open, onClose, lead, onSubmit }: Props)
 
       {pendingDup && (
         <div role="dialog" aria-label="Prospecto duplicado detectado" className="fixed inset-0 z-[80] flex items-center justify-center p-4">
-          <div className="absolute inset-0 bg-black/60 backdrop-blur-sm" onClick={() => setPendingDup(null)} />
+          <div className="absolute inset-0 bg-black/40" onClick={() => setPendingDup(null)} />
           <div className="relative bg-card border border-border rounded-xl shadow-dialog w-full max-w-md p-6 space-y-4">
             <div>
               <h3 className="text-base font-semibold mb-1">Ya existe un prospecto con estos datos</h3>
@@ -644,12 +644,12 @@ export default function LeadFormDialog({ open, onClose, lead, onSubmit }: Props)
               {!pendingDup.lead.masked && (
                 <button type="button"
                   onClick={() => { const id = pendingDup.lead.id; setPendingDup(null); onClose(); const base = (import.meta.env.BASE_URL || '/').replace(/\/$/, ''); window.location.href = `${base}/prospectos/${id}`; }}
-                  className="h-9 px-4 rounded-md bg-primary text-primary-foreground text-sm font-semibold hover:bg-primary/90"
+                  className="h-8 px-4 rounded-md bg-primary text-primary-foreground text-sm font-semibold hover:bg-primary/90"
                 >Ver prospecto existente</button>
               )}
               <button type="button"
                 onClick={async () => { const p = pendingDup; setPendingDup(null); await proceedSubmit(p.formData, p.productoInteresId, p.nombreFinal); }}
-                className="h-9 px-4 rounded-md border border-border bg-card text-sm font-semibold hover:bg-muted"
+                className="h-8 px-4 rounded-md border border-border bg-card text-sm font-semibold hover:bg-muted"
               >Crear igualmente (marcar como duplicado)</button>
               <button type="button" onClick={() => setPendingDup(null)}
                 className="h-9 px-4 rounded-md text-sm text-muted-foreground hover:bg-muted"
