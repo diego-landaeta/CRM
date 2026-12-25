@@ -1,3 +1,4 @@
+import { useAuth } from '@/contexts/AuthContext';
 import { useProjectContext } from '@/contexts/ProjectContext';
 import { Outlet, useLocation } from 'react-router-dom';
 import {
@@ -6,8 +7,10 @@ import {
 } from '@phosphor-icons/react';
 import SubNav from '@/shared/components/ui/SubNav';
 import BetaDisclaimer from '@/shared/components/ui/BetaDisclaimer';
+import usePermission from '@/shared/hooks/usePermission';
 import { esProyectoIA } from '@/shared/lib/proyectosIA';
 import { SOLO_EN_PRUEBAS } from '@/shared/lib/soloEnPruebas';
+import { sinFacturasYCobros } from './ConciliacionLayout';
 
 export const TABS = [
   { label: 'Dashboard', to: '/finanzas', icon: ChartBar },
@@ -93,10 +96,14 @@ export default function FinanzasLayout() {
   // Solo en pruebas (`shared/lib/proyectosIA`): en /crm, las pestañas de siempre.
   const enIA = esProyectoIA(activeProject);
   const enCobros = !enIA && esDeCobros(pathname);
+  // Quien solo ve lo suyo únicamente podría entrar a los cargos de Stripe (`stripe.edit`).
+  const { can } = usePermission();
+  const { user } = useAuth() as { user?: unknown };
+  const veConciliacion = !sinFacturasYCobros(user) || can('stripe.edit');
   const tabs = enIA
     // En IA los cobros no entran por Stripe: la pestaña se llama como lo que enseña.
     ? TABS.filter((t) => EN_IA.has(t.to)).map((t) => (t.to === '/finanzas/pagos-stripe' ? { ...t, label: 'Cobros' } : t))
-    : enCobros ? PESTANAS_COBROS : TABS;
+    : (enCobros ? PESTANAS_COBROS : TABS).filter((t) => t.to !== '/finanzas/conciliacion' || veConciliacion);
 
   return (
     <div className="flex flex-col h-full">
