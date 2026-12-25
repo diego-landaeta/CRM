@@ -62,10 +62,10 @@ describe('#1391 · las ventanas de Facturas se manejan con teclado', () => {
 
   it('las tres ventanas que pinta la propia lista (descargar, eliminar, proyecto de la sociedad), igual', () => {
     const s = readFileSync(resolve(__dirname, '../modules/invoices/pages/InvoicesPage.tsx'), 'utf8');
-    for (const [ref, id] of [['descargarRef', 'descargar-factura-titulo'], ['eliminarRef', 'eliminar-factura-titulo'], ['sociedadRef', 'sociedad-proyecto-titulo']]) {
-      expect(s).toContain(`useModalAccesible(${ref}, { open:`);
-      expect(s).toContain(`ref={${ref}} tabIndex={-1} role="dialog" aria-modal="true" aria-labelledby="${id}"`);
-      expect(s).toContain(`<h3 id="${id}"`);
+    expect(s).toContain("import Dialogo from '@/shared/components/ui/Dialogo'");
+    for (const estado of ['descargarInv', 'deletingInv', 'socPrompt']) {
+      expect(s).toMatch(new RegExp(`\\{${estado} && \\(\\s*<Dialogo open onClose=`));
     }
+    expect(s).not.toMatch(/role="dialog"|fixed inset-0/);
   });
 });

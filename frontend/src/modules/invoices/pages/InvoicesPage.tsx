@@ -1,6 +1,6 @@
 import Iniciales from '@/shared/components/ui/Iniciales';
-import { useEffect, useState, useCallback, useRef, type ReactNode } from 'react';
-import { useModalAccesible } from '@/shared/hooks/useDialogA11y';
+import { useEffect, useState, useCallback, type ReactNode } from 'react';
+import Dialogo from '@/shared/components/ui/Dialogo';
 import { Receipt, Eye, PaperPlaneTilt, CheckCircle, X, MagnifyingGlass, Gear, ArrowCounterClockwise, FileText, DownloadSimple, Trash, LinkSimple, ArrowUUpLeft, PencilSimple, CalendarBlank, CaretRight } from '@phosphor-icons/react';
 import FilaFiltros from '@/shared/components/ui/FilaFiltros';
 import SelectorPeriodo from '@/shared/components/ui/SelectorPeriodo';
@@ -298,12 +298,6 @@ export default function InvoicesPage() {
 
   // Las tres ventanas que pinta esta página, con teclado: el foco entra, Tab no
   // se sale, Escape cierra y el foco vuelve al botón que la abrió (QA #1443).
-  const descargarRef = useRef<HTMLDivElement>(null);
-  const eliminarRef = useRef<HTMLDivElement>(null);
-  const sociedadRef = useRef<HTMLDivElement>(null);
-  useModalAccesible(descargarRef, { open: !!descargarInv, onClose: () => setDescargarInv(null) });
-  useModalAccesible(eliminarRef, { open: !!deletingInv, onClose: () => setDeletingInv(null), bloqueado: deleting });
-  useModalAccesible(sociedadRef, { open: !!socPrompt, onClose: () => setSocPrompt(null) });
 
   const load = useCallback(async () => {
     if (!pid) return;
@@ -1110,28 +1104,21 @@ export default function InvoicesPage() {
 
       {/* ¿Qué PDF? Solo se pregunta en cobros por Stripe. */}
       {descargarInv && (
-        <div className="fixed inset-0 z-[85] flex items-center justify-center p-4" onClick={() => setDescargarInv(null)}>
-          <div className="fixed inset-0 bg-black/60 backdrop-blur-sm" />
-          <div ref={descargarRef} tabIndex={-1} role="dialog" aria-modal="true" aria-labelledby="descargar-factura-titulo" className="relative bg-card rounded-xl border border-border w-full max-w-md p-5" onClick={(e) => e.stopPropagation()}>
-            <h3 id="descargar-factura-titulo" className="font-semibold text-base mb-1">Descargar {descargarInv.codigo}</h3>
-            <p className="text-xs text-muted-foreground mb-4">Este cobro entró por Stripe: elige qué versión necesitas.</p>
-            <div className="space-y-2">
-              <button onClick={() => { descargar(descargarInv); setDescargarInv(null); }}
-                className="w-full text-left p-3 rounded-md border border-border hover:bg-muted/50">
-                <div className="text-sm font-semibold">Factura del alumno</div>
-                <div className="text-xs text-muted-foreground">Importe bruto: {fmt(Number(descargarInv.total))} — lo que pagó el alumno. Es la factura fiscal.</div>
-              </button>
-              <button onClick={() => { descargar(descargarInv, 'gestor'); setDescargarInv(null); }}
-                className="w-full text-left p-3 rounded-md border border-primary/30 hover:bg-primary/5">
-                <div className="text-sm font-semibold text-primary">Copia de gestión</div>
-                <div className="text-xs text-muted-foreground">Importe neto liquidado por Stripe (descontada su comisión). Uso interno.</div>
-              </button>
-            </div>
-            <div className="flex justify-end mt-4">
-              <button onClick={() => setDescargarInv(null)} className="h-8 px-3 rounded-md border border-border bg-card text-sm">Cancelar</button>
-            </div>
+        <Dialogo open onClose={() => setDescargarInv(null)} capa="z-[85]" titulo={`Descargar ${descargarInv.codigo}`}
+          ayuda="Este cobro entró por Stripe: elige qué versión necesitas.">
+          <div className="space-y-2">
+            <button type="button" onClick={() => { descargar(descargarInv); setDescargarInv(null); }}
+              className="w-full rounded-md border border-border p-3 text-left hover:bg-muted/50">
+              <span className="block text-sm font-semibold">Factura del alumno</span>
+              <span className="block text-xs text-muted-foreground">Importe bruto: {fmt(Number(descargarInv.total))}, lo que pagó el alumno. Es la factura fiscal.</span>
+            </button>
+            <button type="button" onClick={() => { descargar(descargarInv, 'gestor'); setDescargarInv(null); }}
+              className="w-full rounded-md border border-border p-3 text-left hover:bg-muted/50">
+              <span className="block text-sm font-semibold">Copia de gestión</span>
+              <span className="block text-xs text-muted-foreground">Importe neto liquidado por Stripe (descontada su comisión). Uso interno.</span>
+            </button>
           </div>
-        </div>
+        </Dialogo>
       )}
       {fechasInv && (
         <EditarFechasDialog invoice={fechasInv} onClose={() => setFechasInv(null)}
@@ -1161,65 +1148,47 @@ export default function InvoicesPage() {
 
       {/* Confirmación de borrado de factura (libera el número). */}
       {deletingInv && (
-        <div className="fixed inset-0 z-[85] flex items-center justify-center p-4" onClick={() => !deleting && setDeletingInv(null)}>
-          <div className="fixed inset-0 bg-black/60 backdrop-blur-sm" />
-          <div ref={eliminarRef} tabIndex={-1} role="dialog" aria-modal="true" aria-labelledby="eliminar-factura-titulo" className="relative bg-card rounded-xl border border-border w-full max-w-md p-5" onClick={e => e.stopPropagation()}>
-            <h3 id="eliminar-factura-titulo" className="font-semibold text-base mb-1 flex items-center gap-2 text-destructive"><Trash size={18} weight="bold" /> Eliminar factura</h3>
-            <p className="text-sm text-muted-foreground mb-4">
-              Vas a eliminar <b>{deletingInv.tipo === 'proforma' ? 'la proforma' : 'la factura'} {deletingInv.codigo}</b> ({fmt(Number(deletingInv.total))}).
-              Es {deletingInv.tipo === 'proforma' ? 'una proforma' : 'un borrador'}: no es una factura emitida, así que se puede borrar.
-              La venta se mantiene y podrás volver a facturarla. Esta acción no se puede deshacer.
-            </p>
-            <div className="flex justify-end gap-2">
-              <button onClick={() => setDeletingInv(null)} disabled={deleting}
-                className="h-8 px-4 rounded-md border border-border bg-card text-sm font-medium hover:bg-muted disabled:opacity-50">Cancelar</button>
-              <button disabled={deleting}
-                onClick={async () => {
-                  setDeleting(true);
-                  try {
-                    const res = await invoicesApi.remove(deletingInv.id);
-                    if (res.success) { toast({ title: 'Eliminada', description: deletingInv.codigo || undefined }); setDeletingInv(null); load(); }
-                    else toast({ title: 'Error', description: (res as { error?: string }).error, variant: 'destructive' });
-                  } catch (e: any) {
-                    toast({ title: 'Error', description: e?.data?.error || e?.message, variant: 'destructive' });
-                  } finally { setDeleting(false); }
-                }}
-                className="h-8 px-4 rounded-md bg-destructive text-white text-sm font-semibold hover:bg-destructive/90 inline-flex items-center gap-1.5 disabled:opacity-50">
-                <Trash size={15} weight="bold" /> {deleting ? 'Eliminando…' : 'Eliminar'}
-              </button>
-            </div>
-          </div>
-        </div>
+        <Dialogo open onClose={() => setDeletingInv(null)} bloqueado={deleting} focoEnCancelar capa="z-[85]" titulo="Eliminar factura"
+          accion={{
+            texto: deleting ? 'Eliminando…' : 'Eliminar', tono: 'peligro', disabled: deleting,
+            onClick: async () => {
+              setDeleting(true);
+              try {
+                const res = await invoicesApi.remove(deletingInv.id);
+                if (res.success) { toast({ title: 'Eliminada', description: deletingInv.codigo || undefined }); setDeletingInv(null); load(); }
+                else toast({ title: 'Error', description: (res as { error?: string }).error, variant: 'destructive' });
+              } catch (e: any) {
+                toast({ title: 'Error', description: e?.data?.error || e?.message, variant: 'destructive' });
+              } finally { setDeleting(false); }
+            },
+          }}>
+          <p className="text-sm text-muted-foreground">
+            Vas a eliminar <strong className="font-medium text-foreground">{deletingInv.tipo === 'proforma' ? 'la proforma' : 'la factura'} {deletingInv.codigo}</strong> ({fmt(Number(deletingInv.total))}).
+            Es {deletingInv.tipo === 'proforma' ? 'una proforma' : 'un borrador'}: no es una factura emitida, así que se puede borrar.
+            La venta se mantiene y podrás volver a facturarla. Esta acción no se puede deshacer.
+          </p>
+        </Dialogo>
       )}
 
       {/* Aviso: la facturación NO se cruza entre sociedades. Para ver otra hay que
           entrar a uno de sus proyectos — con atajo directo para cambiar. */}
       {socPrompt && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4" onClick={() => setSocPrompt(null)}>
-          <div ref={sociedadRef} tabIndex={-1} role="dialog" aria-modal="true" aria-labelledby="sociedad-proyecto-titulo" className="bg-card border border-border rounded-lg shadow-xl max-w-md w-full p-5 space-y-3" onClick={(e) => e.stopPropagation()}>
-            <h3 id="sociedad-proyecto-titulo" className="font-semibold text-base">Entra a un proyecto de {socPrompt.nombre}</h3>
-            <p className="text-sm text-muted-foreground">
-              La facturación se consulta <strong>dentro de cada sociedad</strong>: no se mezclan facturas
-              de sociedades distintas. Para ver la de <strong>{socPrompt.nombre}</strong>, entra a uno de sus proyectos:
-            </p>
-            <div className="space-y-1.5 max-h-64 overflow-auto">
-              {proyectosDeSociedad(socPrompt.id).map((p) => (
-                <button key={p.id}
-                  onClick={() => { switchProject(p.id); setSocPrompt(null); }}
-                  className="w-full text-left px-3 py-2 rounded-md border border-border hover:bg-muted text-sm font-medium flex items-center justify-between">
-                  <span>{p.nombre}</span>
-                  <span className="text-xs text-primary font-semibold">Entrar →</span>
-                </button>
-              ))}
-              {proyectosDeSociedad(socPrompt.id).length === 0 && (
-                <p className="text-xs text-warning">No tienes proyectos asignados en esta sociedad.</p>
-              )}
-            </div>
-            <div className="flex justify-end">
-              <button onClick={() => setSocPrompt(null)} className="h-8 px-3 rounded-md border border-border bg-card text-sm">Cancelar</button>
-            </div>
+        <Dialogo open onClose={() => setSocPrompt(null)} titulo={`Entra a un proyecto de ${socPrompt.nombre}`}
+          ayuda="Cada sociedad lleva su facturación aparte. Para ver la suya, entra a uno de sus proyectos.">
+          <div className="divide-y divide-border">
+            {proyectosDeSociedad(socPrompt.id).map((p) => (
+              <button key={p.id} type="button"
+                onClick={() => { switchProject(p.id); setSocPrompt(null); }}
+                className="flex w-full items-center justify-between gap-3 px-1 py-2.5 text-left text-sm hover:bg-muted/50">
+                <span className="min-w-0 truncate">{p.nombre}</span>
+                <span className="flex-shrink-0 text-sm font-medium text-primary">Entrar</span>
+              </button>
+            ))}
+            {proyectosDeSociedad(socPrompt.id).length === 0 && (
+              <p className="text-sm text-warning-soft-foreground">No tienes proyectos asignados en esta sociedad.</p>
+            )}
           </div>
-        </div>
+        </Dialogo>
       )}
     </Pantalla>
   );
