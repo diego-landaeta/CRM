@@ -211,7 +211,7 @@ export default function InvoiceButton({ projectId, leadId, conversionId, items, 
               <>
                 <h3 className="font-semibold text-base mb-1">¿Emitir una proforma?</h3>
                 <p className="text-sm text-muted-foreground mb-4">
-                  Esta venta <b>no tiene ningún pago</b>. Se emitirá una <b>PROFORMA</b> (documento sin validez fiscal) que reserva el número y se <b>convertirá en factura</b> automáticamente cuando registres el pago.
+                  Esta venta <b>no tiene ningún pago</b>. Se emitirá una <b>proforma</b> (documento sin validez fiscal) que reserva el número y se <b>convertirá en factura</b> automáticamente cuando registres el pago.
                 </p>
             {/* El numero, para las dos. Una proforma NO tiene numeracion aparte:
                 sale del mismo correlativo que las facturas y se queda con el
