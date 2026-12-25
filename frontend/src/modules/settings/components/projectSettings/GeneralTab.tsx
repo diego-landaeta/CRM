@@ -182,7 +182,7 @@ export default function GeneralTab({ project, onSaved }) {
           >
             {logoPreviewSrc
               ? <img src={logoPreviewSrc} alt={form.nombre} className="max-h-11 max-w-[200px]" onError={(e) => { e.currentTarget.style.display = 'none'; }} />
-              : <span className="text-base font-bold text-[#1d2530]">{form.nombre}</span>}
+              : <span className="text-base font-semibold text-[#1d2530]">{form.nombre}</span>}
           </div>
           <p className="bg-card px-5 py-2 text-xs text-muted-foreground">Vista previa de la cabecera</p>
         </div>

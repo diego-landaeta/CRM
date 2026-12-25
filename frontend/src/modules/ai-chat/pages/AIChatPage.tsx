@@ -51,7 +51,7 @@ function Gasto({ g }: { g: { instalado: boolean; tope: number; gastado: number |
     return (
       <span
         title="Falta aplicar la migración 145: las llamadas no se están contando y no hay tope."
-        className="inline-flex items-center gap-1.5 rounded-md border border-warning/30 bg-warning-soft px-2.5 h-8 text-[11px] font-bold text-warning-soft-foreground"
+        className="inline-flex items-center gap-1.5 rounded-md border border-warning/30 bg-warning-soft px-2.5 h-8 text-[11px] font-semibold text-warning-soft-foreground"
       >
         <WarningCircle size={13} weight="fill" /> Sin tope instalado
       </span>
@@ -75,7 +75,7 @@ function Gasto({ g }: { g: { instalado: boolean; tope: number; gastado: number |
   return (
     <span
       title="Lo que Anthropic factura este mes. En dólares, que es como cobra."
-      className={`inline-flex items-center gap-2 rounded-md border px-2.5 h-8 text-[11px] font-bold tabular-nums ${tono}`}
+      className={`inline-flex items-center gap-2 rounded-md border px-2.5 h-8 text-[11px] font-semibold tabular-nums ${tono}`}
     >
       {/* La barra dice de un vistazo lo que el numero dice leyendo. Con el tope
           cerca eso es la diferencia entre enterarse y no enterarse.
@@ -108,7 +108,7 @@ function Copiar({ texto }: { texto: string }) {
           setTimeout(() => setHecho(false), 1600);
         } catch { /* sin portapapeles no se puede, y no pasa nada */ }
       }}
-      className="opacity-0 group-hover:opacity-100 focus:opacity-100 transition-opacity inline-flex items-center gap-1 rounded-md border border-border bg-card px-2 h-6 text-[11px] font-bold text-muted-foreground hover:bg-muted"
+      className="opacity-0 group-hover:opacity-100 focus:opacity-100 transition-opacity inline-flex items-center gap-1 rounded-md border border-border bg-card px-2 h-6 text-[11px] font-semibold text-muted-foreground hover:bg-muted"
     >
       {hecho ? <><Check size={11} weight="bold" /> Copiado</> : <><Copy size={11} /> Copiar</>}
     </button>
@@ -168,7 +168,7 @@ function Intercambio({ m }: { m: ChatMessage }) {
       </span>
       <div className="min-w-0 flex-1 space-y-2">
         <div className="flex items-baseline gap-2">
-          <span className="text-xs font-bold">Claude</span>
+          <span className="text-xs font-semibold">Claude</span>
           {m.ts && <span className="text-xs text-muted-foreground tabular-nums">{hora(m.ts)}</span>}
         </div>
         {m.content && <Markdown>{m.content}</Markdown>}
@@ -297,7 +297,7 @@ export default function AIChatPage() {
                 onClick={aPdf}
                 disabled={haciendoPdf || enviando}
                 title="Descargar la conversación entera en PDF"
-                className="inline-flex h-8 items-center gap-1.5 rounded-md border border-border bg-card px-3 text-xs font-bold hover:bg-muted disabled:opacity-50"
+                className="inline-flex h-8 items-center gap-1.5 rounded-md border border-border bg-card px-3 text-xs font-semibold hover:bg-muted disabled:opacity-50"
               >
                 {haciendoPdf
                   ? <CircleNotch size={14} weight="bold" className="animate-spin" />
@@ -308,7 +308,7 @@ export default function AIChatPage() {
             <button
               type="button"
               onClick={nueva}
-              className="inline-flex h-8 items-center gap-1.5 rounded-md border border-border bg-card px-3 text-xs font-bold hover:bg-muted"
+              className="inline-flex h-8 items-center gap-1.5 rounded-md border border-border bg-card px-3 text-xs font-semibold hover:bg-muted"
             >
               <Plus size={14} weight="bold" /> Nueva
             </button>
@@ -331,7 +331,7 @@ export default function AIChatPage() {
         {/* Las conversaciones de antes. Se guardan en el servidor desde
             siempre y no habia forma de volver a ellas. */}
         <aside className="hidden xl:flex flex-col min-h-0 rounded-lg border border-border bg-card shadow-sm p-3">
-          <p className="text-xs font-bold text-muted-foreground mb-2.5 px-1">
+          <p className="text-xs font-semibold text-muted-foreground mb-2.5 px-1">
             Anteriores
           </p>
           {!conversaciones.length ? (
@@ -355,7 +355,7 @@ export default function AIChatPage() {
                       }`}
                     >
                       <span className="flex items-center gap-1.5">
-                        <span className={`truncate flex-1 ${activa ? 'font-bold' : ''}`}>
+                        <span className={`truncate flex-1 ${activa ? 'font-semibold' : ''}`}>
                           {c.title || 'Sin título'}
                         </span>
                         {!activa && (
@@ -381,7 +381,7 @@ export default function AIChatPage() {
                   <span className="inline-flex w-11 h-11 rounded-lg bg-primary/10 text-primary items-center justify-center">
                     <Sparkle size={22} weight="duotone" />
                   </span>
-                  <h2 className="text-lg font-bold">Pregunta lo que quieras saber</h2>
+                  <h2 className="text-lg font-semibold">Pregunta lo que quieras saber</h2>
                   <p className="text-sm text-muted-foreground leading-relaxed">
                     Responde con los datos de <strong className="font-semibold text-foreground">{activeProject?.nombre}</strong>.
                     Si algo no lo sabe, lo dice en vez de inventárselo.
@@ -454,7 +454,7 @@ export default function AIChatPage() {
                   <button
                     type="button"
                     onClick={parar}
-                    className="inline-flex h-8 items-center gap-1.5 rounded-md border border-border bg-card px-3 text-xs font-bold hover:bg-muted"
+                    className="inline-flex h-8 items-center gap-1.5 rounded-md border border-border bg-card px-3 text-xs font-semibold hover:bg-muted"
                   >
                     <Stop size={13} weight="fill" /> Parar
                   </button>

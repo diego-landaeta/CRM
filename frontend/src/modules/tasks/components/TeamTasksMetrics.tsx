@@ -63,7 +63,7 @@ export function TeamTasksMetrics({ metrics, loading, onSelectUser }: TeamTasksMe
                 </div>
               </td>
               <td className="px-3 py-2.5 text-right tabular-nums font-medium">{m.open_tasks}</td>
-              <td className={`px-3 py-2.5 text-right tabular-nums ${m.overdue_tasks > 0 ? 'text-destructive font-bold' : 'text-muted-foreground'}`}>
+              <td className={`px-3 py-2.5 text-right tabular-nums ${m.overdue_tasks > 0 ? 'text-destructive font-semibold' : 'text-muted-foreground'}`}>
                 {m.overdue_tasks}
               </td>
               <td className="px-3 py-2.5 text-right tabular-nums">{m.completed_this_week}</td>
@@ -118,7 +118,7 @@ export function TeamAreaMetrics({ metrics, loading, onSelectArea }: TeamAreaMetr
               </td>
               <td className="px-3 py-2.5 text-right tabular-nums text-muted-foreground">{m.area_id ? m.people : '—'}</td>
               <td className="px-3 py-2.5 text-right tabular-nums font-medium">{m.open_tasks}</td>
-              <td className={`px-3 py-2.5 text-right tabular-nums ${m.overdue_tasks > 0 ? 'text-destructive font-bold' : 'text-muted-foreground'}`}>
+              <td className={`px-3 py-2.5 text-right tabular-nums ${m.overdue_tasks > 0 ? 'text-destructive font-semibold' : 'text-muted-foreground'}`}>
                 {m.overdue_tasks}
               </td>
               <td className="px-3 py-2.5 text-right tabular-nums">{m.completed_this_week}</td>

@@ -138,7 +138,7 @@ export default function CategoriesTab({ project }) {
               <div className="flex items-center justify-between">
                 <div className="flex items-center gap-2">
                   <Tag size={14} className="text-primary" weight="fill" />
-                  <span className="font-bold text-sm">{p.nombre}</span>
+                  <span className="font-semibold text-sm">{p.nombre}</span>
                   {childrenByParent[p.id]?.length > 0 && (
                     <span className="text-secundario px-1.5 py-0.5 rounded bg-muted text-muted-foreground">
                       {childrenByParent[p.id].length} subcategoria{childrenByParent[p.id].length > 1 ? 's' : ''}

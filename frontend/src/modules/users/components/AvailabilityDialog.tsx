@@ -362,8 +362,8 @@ export default function AvailabilityDialog({ user, estadoInicial, onClose, onCha
                         {formatFecha(b.fecha_inicio)} → {formatFecha(b.fecha_fin)}
                       </span>
                       {b.activo && (
-                        <span className="text-secundario px-1.5 py-0.5 rounded bg-warning-soft text-warning-soft-foreground font-bold whitespace-nowrap">
-                          ACTIVO HOY
+                        <span className="text-secundario px-1.5 py-0.5 rounded bg-warning-soft text-warning-soft-foreground font-semibold whitespace-nowrap">
+                          Activo hoy
                         </span>
                       )}
                       <span className="flex-1 text-muted-foreground truncate">{b.motivo || '—'}</span>

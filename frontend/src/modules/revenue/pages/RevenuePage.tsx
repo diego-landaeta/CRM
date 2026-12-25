@@ -185,7 +185,7 @@ export default function RevenuePage() {
                     <tr key={c.id} className="border-b last:border-0 hover:bg-muted/50 transition-colors">
                       <td className="px-4 py-3 first:pl-4 lg:first:pl-6"><Persona anchoClassName="max-w-52 2xl:max-w-80" nombre={c.lead_nombre || c.lead} /></td>
                       <td className="px-4 py-3 first:pl-4 lg:first:pl-6 text-muted-foreground">{c.producto_contratado || '—'}</td>
-                      <td className="px-4 py-3 first:pl-4 lg:first:pl-6 font-bold">{fmt(c.importe_total)} &euro;</td>
+                      <td className="px-4 py-3 first:pl-4 lg:first:pl-6 font-semibold">{fmt(c.importe_total)} &euro;</td>
                       <td className="px-4 py-3 first:pl-4 lg:first:pl-6">
                         <span className={`px-2.5 py-1 rounded-full text-[11px] font-medium ${TIPO_STYLES[c.tipo_pago] || 'bg-muted text-muted-foreground'}`}>
                           {c.tipo_pago === 'pago_completo' ? 'Completo' : c.tipo_pago === 'abono_parcial' ? 'Parcial' : c.tipo_pago || '—'}
@@ -202,7 +202,7 @@ export default function RevenuePage() {
                 <div key={c.id} className="p-4 space-y-2">
                   <div className="flex items-center justify-between">
                     <span className="text-sm font-semibold">{c.lead_nombre || '—'}</span>
-                    <span className="text-sm font-bold">{fmt(c.importe_total)} &euro;</span>
+                    <span className="text-sm font-semibold">{fmt(c.importe_total)} &euro;</span>
                   </div>
                   <p className="text-sm text-muted-foreground">{c.producto_contratado || '—'}</p>
                   <div className="flex items-center gap-2 flex-wrap">

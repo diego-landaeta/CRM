@@ -71,7 +71,7 @@ function fecha(d: string | null | undefined) {
 export function Pastilla({ estado }: { estado: Estado }) {
   const e = ESTILO[estado] || ESTILO.sin_datos;
   return (
-    <span className={`inline-flex items-center gap-1 text-[11px] font-bold px-2 py-1 rounded-full whitespace-nowrap ${e.clase}`}>
+    <span className={`inline-flex items-center gap-1 text-[11px] font-semibold px-2 py-1 rounded-full whitespace-nowrap ${e.clase}`}>
       <e.Icono size={10} weight="fill" /> {e.etiqueta}
     </span>
   );
@@ -230,7 +230,7 @@ export default function SaludDeLasConexiones({ deTodos = false }: { deTodos?: bo
           <tbody key={g.id ?? 'sin'} data-testid={conEmpresas ? 'grupo-empresa' : undefined}>
             {conEmpresas && (
               <tr className="bg-muted/40 border-b border-border">
-                <th scope="colgroup" colSpan={salud.conexiones.length + 1} className="px-5 py-1.5 text-left text-xs font-bold text-muted-foreground sticky left-0">
+                <th scope="colgroup" colSpan={salud.conexiones.length + 1} className="px-5 py-1.5 text-left text-xs font-semibold text-muted-foreground sticky left-0">
                   {g.nombre}
                 </th>
               </tr>

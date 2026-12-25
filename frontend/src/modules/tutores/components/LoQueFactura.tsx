@@ -137,7 +137,7 @@ export default function LoQueFactura({
         </div>
         <div className="flex justify-between gap-4 border-t border-border pt-1 mt-1">
           <dt className="font-semibold">Total a facturar</dt>
-          <dd className="tabular-nums font-bold text-sm">{euros(f.total)}</dd>
+          <dd className="tabular-nums font-semibold text-sm">{euros(f.total)}</dd>
         </div>
       </dl>
       <ul className="mt-2 space-y-0.5 text-xs text-muted-foreground">
