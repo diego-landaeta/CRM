@@ -156,32 +156,32 @@ export default function AccountsPayablePage() {
               <table className="tabla-cifras w-full text-sm [&_td]:whitespace-nowrap [&_td:first-child]:pl-6 [&_th:first-child]:pl-6 [&_td:last-child]:pr-6 [&_th:last-child]:pr-6">
                 <thead className="text-xs text-muted-foreground border-b border-border">
                   <tr>
-                    <th className="text-left px-4 py-2.5 font-medium">Proveedor</th>
-                    <th className="text-left px-4 py-2.5 font-medium">Concepto</th>
-                    <th className="text-right px-4 py-2.5 font-medium">Total</th>
-                    <th className="text-right px-4 py-2.5 font-medium">Pendiente</th>
-                    <th className="text-left px-4 py-2.5 font-medium">Vence</th>
-                    <th className="text-left px-4 py-2.5 font-medium">Estado</th>
-                    <th className="px-4 py-2.5"></th>
+                    <th className="text-left px-3 2xl:px-4 py-2.5 font-medium">Proveedor</th>
+                    <th className="text-left px-3 2xl:px-4 py-2.5 font-medium">Concepto</th>
+                    <th className="text-right px-3 2xl:px-4 py-2.5 font-medium">Total</th>
+                    <th className="text-right px-3 2xl:px-4 py-2.5 font-medium">Pendiente</th>
+                    <th className="text-left px-3 2xl:px-4 py-2.5 font-medium">Vence</th>
+                    <th className="text-left px-3 2xl:px-4 py-2.5 font-medium">Estado</th>
+                    <th className="px-3 2xl:px-4 py-2.5"></th>
                   </tr>
                 </thead>
                 <tbody>
                   {items.map(r => (
                     <tr key={r.id} className="border-b last:border-0 hover:bg-muted/30">
-                      <td className="px-4 py-3">
-                        <Persona nombre={r.proveedor} debajo={r.proyecto_nombre} anchoClassName="max-w-52 2xl:max-w-80"><span title={r.proveedor || undefined}>{r.proveedor || 'Sin nombre'}</span></Persona>
+                      <td className="px-3 2xl:px-4 py-3">
+                        <Persona nombre={r.proveedor} debajo={r.proyecto_nombre} anchoClassName="max-w-44 2xl:max-w-80"><span title={r.proveedor || undefined}>{r.proveedor || 'Sin nombre'}</span></Persona>
                       </td>
                       {/* El concepto en una línea, con la categoría debajo; lo ya pagado, debajo del total. Así caben el vencimiento y el estado. */}
-                      <td className="px-4 py-3">
-                        <div className="max-w-56 truncate 2xl:max-w-96" title={r.concepto || undefined}>{r.concepto}</div>
-                        <div className="max-w-56 truncate text-xs text-tenue">{conMayuscula(r.categoria)}</div>
+                      <td className="px-3 2xl:px-4 py-3">
+                        <div className="max-w-40 truncate 2xl:max-w-96" title={r.concepto || undefined}>{r.concepto}</div>
+                        <div className="max-w-40 truncate text-xs text-tenue">{conMayuscula(r.categoria)}</div>
                       </td>
-                      <td className="px-4 py-3 text-right tabular-nums">
+                      <td className="px-3 2xl:px-4 py-3 text-right tabular-nums">
                         {fmt(r.importe_total)}
                         {Number(r.importe_pagado) > 0 && <div className="text-xs text-tenue">Pagado {fmt(r.importe_pagado)}</div>}
                       </td>
-                      <td className="px-4 py-3 text-right tabular-nums font-medium">{fmt(r.importe_pendiente)}</td>
-                      <td className="px-4 py-3">
+                      <td className="px-3 2xl:px-4 py-3 text-right tabular-nums font-medium">{fmt(r.importe_pendiente)}</td>
+                      <td className="px-3 2xl:px-4 py-3">
                         {r.fecha_compromiso_pago ? (
                           <span className={r.vencido ? 'text-destructive font-semibold' : ''}>
                             {r.vencido && <WarningCircle size={12} weight="fill" className="inline mr-1" />}
@@ -189,7 +189,7 @@ export default function AccountsPayablePage() {
                           </span>
                         ) : <span className="text-muted-foreground">—</span>}
                       </td>
-                      <td className="px-4 py-3">
+                      <td className="px-3 2xl:px-4 py-3">
                         <span className={`px-2 py-0.5 rounded-full text-[11px] font-medium ${
                           r.estado === 'pagado' ? 'bg-success-soft text-success-soft-foreground' :
                           r.estado === 'parcial' ? 'bg-warning-soft text-warning-soft-foreground' :
@@ -197,14 +197,14 @@ export default function AccountsPayablePage() {
                           'bg-warning-soft text-warning-soft-foreground'
                         }`}>{conMayuscula(r.estado)}</span>
                       </td>
-                      <td className="px-4 py-3 text-right">
+                      <td className="px-3 2xl:px-4 py-3 text-right">
                         <div className="flex items-center justify-end gap-1">
                           {can('accounts_payable.edit') && r.estado !== 'pagado' && r.estado !== 'cancelado' && (
                             <button
                               onClick={() => setDialog({ type: 'pay', payable: r })}
                               aria-label="Registrar pago"
                               title="Registrar pago"
-                              className="p-1.5 rounded hover:bg-success-soft text-success focus:outline-none focus:ring-2 focus:ring-primary/40"
+                              className="p-1.5 rounded text-muted-foreground hover:bg-muted hover:text-foreground focus:outline-none focus:ring-2 focus:ring-primary/40"
                             >
                               <CurrencyEur size={14} weight="bold" />
                             </button>
@@ -213,7 +213,7 @@ export default function AccountsPayablePage() {
                             onClick={() => handleDelete(r.id)}
                             aria-label="Eliminar factura"
                             title="Eliminar"
-                            className="p-1.5 rounded hover:bg-destructive-soft text-destructive focus:outline-none focus:ring-2 focus:ring-primary/40"
+                            className="p-1.5 rounded text-muted-foreground hover:bg-destructive-soft hover:text-destructive focus:outline-none focus:ring-2 focus:ring-primary/40"
                           >
                             <Trash size={14} />
                           </button>)}
@@ -270,7 +270,7 @@ export default function AccountsPayablePage() {
                         <button
                           onClick={() => setDialog({ type: 'pay', payable: r })}
                           aria-label="Registrar pago"
-                          className="p-1.5 rounded hover:bg-success-soft text-success focus:outline-none focus:ring-2 focus:ring-primary/40"
+                          className="p-1.5 rounded text-muted-foreground hover:bg-muted hover:text-foreground focus:outline-none focus:ring-2 focus:ring-primary/40"
                         >
                           <CurrencyEur size={14} weight="bold" />
                         </button>
@@ -278,7 +278,7 @@ export default function AccountsPayablePage() {
                       {can('accounts_payable.delete') && (<button
                         onClick={() => handleDelete(r.id)}
                         aria-label="Eliminar factura"
-                        className="p-1.5 rounded hover:bg-destructive-soft text-destructive focus:outline-none focus:ring-2 focus:ring-primary/40"
+                        className="p-1.5 rounded text-muted-foreground hover:bg-destructive-soft hover:text-destructive focus:outline-none focus:ring-2 focus:ring-primary/40"
                       >
                         <Trash size={14} />
                       </button>)}
