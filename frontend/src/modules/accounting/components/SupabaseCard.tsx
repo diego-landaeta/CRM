@@ -179,7 +179,7 @@ Cada una se marca con su id, así que volver a pulsar no duplica nada.
             y desde qué país.
           </p>
         </div>
-        <span className={`text-[11px] font-bold px-2 py-1 rounded-full h-fit whitespace-nowrap ${conectado
+        <span className={`text-[11px] font-semibold px-2 py-1 rounded-full h-fit whitespace-nowrap ${conectado
           ? 'bg-success-soft text-success-soft-foreground'
           : 'bg-muted text-muted-foreground'}`}
         >
