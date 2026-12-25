@@ -2,6 +2,7 @@ import Persona from '@/shared/components/ui/Persona';
 import { lazy, Suspense, useEffect, useState } from 'react';
 import { payableApi } from '../api/payable.api';
 import { useProjectContext } from '@/contexts/ProjectContext';
+import usePermission from '@/shared/hooks/usePermission';
 import PageHeader from '@/shared/components/ui/PageHeader';
 // El recorrido guiado de la pantalla (#941): señala, paso a paso, cada parte.
 import VerRecorrido from '@/shared/components/ui/VerRecorrido';
@@ -39,6 +40,8 @@ function fmt(n) {
 }
 
 export default function AccountsPayablePage() {
+  // Cada acción, a quien el servidor se la deja hacer: a quien solo mira no se le ofrecen.
+  const { can } = usePermission();
   const { activeProject, activeIssuerId } = useProjectContext();
   const [items, setItems] = useState([]);
   const [stats, setStats] = useState(null);
@@ -95,14 +98,14 @@ export default function AccountsPayablePage() {
         subtitle={`${activeProject ? activeProject.nombre + ' — ' : ''}Facturas y deudas con proveedores`}
         actions={<>
           <VerRecorrido id="por-pagar" listo={!loading} />
-          <button
+          {can('accounts_payable.create') && (<button
             data-recorrido="pagar-nueva"
             onClick={() => setDialog('new')}
             aria-label="Nueva factura"
             className="inline-flex items-center gap-2 h-8 px-3 sm:px-4 rounded-md bg-primary text-primary-foreground text-sm font-semibold hover:bg-primary/90 focus:outline-none focus:ring-2 focus:ring-primary/40"
           >
             <Plus size={14} weight="bold" /> <span className="hidden sm:inline">Nueva factura</span>
-          </button>
+          </button>)}
         </>}
       />
 
@@ -196,7 +199,7 @@ export default function AccountsPayablePage() {
                       </td>
                       <td className="px-4 py-3 text-right">
                         <div className="flex items-center justify-end gap-1">
-                          {r.estado !== 'pagado' && r.estado !== 'cancelado' && (
+                          {can('accounts_payable.edit') && r.estado !== 'pagado' && r.estado !== 'cancelado' && (
                             <button
                               onClick={() => setDialog({ type: 'pay', payable: r })}
                               aria-label="Registrar pago"
@@ -206,14 +209,14 @@ export default function AccountsPayablePage() {
                               <CurrencyEur size={14} weight="bold" />
                             </button>
                           )}
-                          <button
+                          {can('accounts_payable.delete') && (<button
                             onClick={() => handleDelete(r.id)}
                             aria-label="Eliminar factura"
                             title="Eliminar"
                             className="p-1.5 rounded hover:bg-destructive-soft text-destructive focus:outline-none focus:ring-2 focus:ring-primary/40"
                           >
                             <Trash size={14} />
-                          </button>
+                          </button>)}
                         </div>
                       </td>
                     </tr>
@@ -263,7 +266,7 @@ export default function AccountsPayablePage() {
                       )}
                     </div>
                     <div className="flex items-center gap-1 flex-shrink-0">
-                      {r.estado !== 'pagado' && r.estado !== 'cancelado' && (
+                      {can('accounts_payable.edit') && r.estado !== 'pagado' && r.estado !== 'cancelado' && (
                         <button
                           onClick={() => setDialog({ type: 'pay', payable: r })}
                           aria-label="Registrar pago"
@@ -272,13 +275,13 @@ export default function AccountsPayablePage() {
                           <CurrencyEur size={14} weight="bold" />
                         </button>
                       )}
-                      <button
+                      {can('accounts_payable.delete') && (<button
                         onClick={() => handleDelete(r.id)}
                         aria-label="Eliminar factura"
                         className="p-1.5 rounded hover:bg-destructive-soft text-destructive focus:outline-none focus:ring-2 focus:ring-primary/40"
                       >
                         <Trash size={14} />
-                      </button>
+                      </button>)}
                     </div>
                   </div>
                 </div>
