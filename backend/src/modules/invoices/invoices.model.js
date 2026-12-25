@@ -2787,6 +2787,9 @@ export async function listFacturasConAbonoTotalSinAnular(projectId, { personas =
         AND i.tipo = 'normal'
         AND i.anulada_at IS NULL
         AND i.estado <> 'cancelada'
+        AND i.total > 0.005
+        AND EXISTS (SELECT 1 FROM invoices r
+              WHERE r.rectifica_id = i.id AND r.tipo = 'rectificativa' AND r.estado <> 'cancelada')
         AND (SELECT COALESCE(SUM(r.total), 0) FROM invoices r
               WHERE r.rectifica_id = i.id AND r.tipo = 'rectificativa' AND r.estado <> 'cancelada'
             ) <= -i.total + 0.005
