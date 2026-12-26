@@ -1183,7 +1183,7 @@ export async function eliminarEmitidaPorError(id, { motivo, userId, ip = null, d
  * Deja el apunte en `user_activity_log` (`factura.igualar_iva`), que el
  * Registro ya enseña, igual que `eliminarEmitidaPorError`.
  */
-export async function igualarIvaFacturas({ conversionId, ivaPct, ivaIncluido, userId, ip = null }) {
+export async function igualarIvaFacturas({ conversionId, ivaPct, ivaIncluido, userId, role, ip = null }) {
   const client = await getClient();
   try {
     await client.query('BEGIN');
@@ -1197,13 +1197,37 @@ export async function igualarIvaFacturas({ conversionId, ivaPct, ivaIncluido, us
         noActualizables.push({ id: f.id, codigo: f.codigo, motivo: 'Ya se envió al cliente.' });
         continue;
       }
+      // Mismo alcance que «Corregir y abonar» (molinangel, 15/12): quien lleva
+      // un equipo no corrige ninguna factura, ni la suya ni la de su equipo.
+      if (!(await esFacturaQueGestiona(userId, role, f.id))) {
+        noActualizables.push({ id: f.id, codigo: f.codigo, motivo: 'No tienes permiso para corregir esta factura.' });
+        continue;
+      }
+      // Factura en otra moneda (molinangel, 15/12): el total_divisa no se
+      // reescala aquí; se deja fuera para no desajustar el PDF.
+      if (f.moneda && f.moneda !== 'EUR') {
+        noActualizables.push({ id: f.id, codigo: f.codigo, motivo: 'Está en otra moneda.' });
+        continue;
+      }
+      // Ya tiene un abono (molinangel, 15/12): cambiarle el total la descuadraría.
+      const { rows: abonoRows } = await client.query(
+        `SELECT 1 FROM invoices WHERE rectifica_id = $1 AND estado <> 'cancelada' LIMIT 1`, [f.id]);
+      if (abonoRows.length) {
+        noActualizables.push({ id: f.id, codigo: f.codigo, motivo: 'Ya tiene un abono.' });
+        continue;
+      }
       const totalAnterior = Number(f.total) || 0;
-      // Con IVA incluido el total NO cambia: lo que cambia es cuánto de ese
-      // total es base y cuánto es IVA. Sin incluido, la base se mantiene y el
-      // IVA se suma encima (como antes). Antes siempre sumaba el IVA encima de
-      // la base aunque "Con IVA incluido" estuviera marcado (molinangel, 24/12).
+      // Con un cobro ya enlazado —o pagada a mano, o con fecha de pago
+      // (molinangel, 15/12)— ese dinero ya entró por ese total exacto: no se
+      // mueve pase lo que pase, se recalcula la base hacia atrás (Diego,
+      // decisión del 10/12, punto 3). Sin cobro, manda el tratamiento elegido:
+      // con IVA incluido el total tampoco se mueve; sin incluido, la base se
+      // mantiene y el IVA se suma encima (como antes). Antes siempre sumaba el
+      // IVA encima de la base aunque "Con IVA incluido" estuviera marcado
+      // (molinangel, 24/12).
+      const tieneCobro = !!(f.payment_id || f.estado === 'pagada' || f.fecha_pago);
       let base; let ivaImporte; let total;
-      if (ivaIncluido) {
+      if (tieneCobro || ivaIncluido) {
         total = totalAnterior;
         base = ivaPct > 0 ? Number((total / (1 + ivaPct / 100)).toFixed(2)) : total;
         ivaImporte = Number((total - base).toFixed(2));
@@ -2023,14 +2047,14 @@ export async function emitirFacturaDePago(conversionId, { paymentId, importe, sa
     }
   }
 
-  // El IVA lo decide la venta (#1432): antes esto forzaba siempre exenta,
-  // ignorando iva_exento/iva_pct de la venta — a diferencia de
-  // _convertirProformaEnFactura (línea ~1453) y autoEmitirPorPago, que ya lo
-  // leían bien. Eso hacía que la primera factura de una venta saliera con un
-  // IVA y la siguiente cuota con otro.
-  const ivaPct = conv.iva_exento ? 0 : Number(conv.iva_pct ?? 21);
-  const base = ivaPct > 0 ? Number((monto / (1 + ivaPct / 100)).toFixed(2)) : monto;
-  const ivaImporte = Number((monto - base).toFixed(2));
+  // Decisión de dirección (Diego, 10/12): el IVA de cada factura lo pone a
+  // mano el equipo (con IVA si el alumno es de España, exenta si es de
+  // fuera). `emitirFacturaDePago` NO debe leer iva_exento/iva_pct de la
+  // venta — ese campo vale 21 por defecto y no refleja lo decidido en cada
+  // factura. Queda exactamente como en staging.
+  const ivaPct = 0;
+  const base = monto;
+  const ivaImporte = 0;
   // Concepto FIJO: "Producto/servicio: servicio académico, <programa>". Si el pago
   // es una cuota (notas "Cuota N") → "...mensualidad N de <programa>".
   // El programa viene del catálogo (no del texto libre, que puede traer el nombre del cliente).

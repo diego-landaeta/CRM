@@ -176,7 +176,7 @@ export async function igualarIva(req, res, next) {
     if (!parsed.success) throw new AppError(parsed.error.errors[0].message, 400, 'VALIDATION_ERROR');
     const resultado = await model.igualarIvaFacturas({
       conversionId, ivaPct: parsed.data.ivaPct, ivaIncluido: parsed.data.ivaIncluido,
-      userId: req.user.userId, ip: req.ip || null,
+      userId: req.user.userId, role: req.user.role, ip: req.ip || null,
     });
     res.json({ success: true, data: resultado });
   } catch (e) {

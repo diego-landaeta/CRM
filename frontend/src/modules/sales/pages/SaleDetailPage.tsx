@@ -176,10 +176,23 @@ export default function SaleDetailPage() {
   const guardado = venta.importe_pagado_guardado;
   const noCuadra = guardado != null && Math.abs(Number(guardado) - Number(venta.importe_pagado || 0)) > 0.005;
   // CRM#1432: facturas vivas (sin anular ni cancelar) con tratamientos de IVA distintos.
-   const facturasVivasIva = facturasIva.filter((f) => !f.anulada_at && f.estado !== 'cancelada' && (f.tipo ?? 'normal') === 'normal');
+  const facturasVivasIva = facturasIva.filter((f) => !f.anulada_at && f.estado !== 'cancelada' && (f.tipo ?? 'normal') === 'normal');
   const tratamientosDistintos = new Set(facturasVivasIva.map(tratamientoDeFactura));
   const ivaDistinto = facturasVivasIva.length > 1 && tratamientosDistintos.size > 1;
-  const tratamientoVenta: 'exenta' | 'incluido' | 'sumado' = venta.iva_exento ? 'exenta' : (venta.iva_incluido ? 'incluido' : 'sumado');
+  // «Igualar» no debe dar por bueno el IVA de la venta (Diego, decisión del
+  // 10/12): se preselecciona el tratamiento que ya llevan la mayoría de las
+  // facturas emitidas, no el de la venta. Sin ninguna emitida, se usa el de la
+  // venta solo como punto de partida razonable.
+  const facturasEmitidasIva = facturasVivasIva.filter((f) => f.estado !== 'borrador');
+  const tratamientoVenta: 'exenta' | 'incluido' | 'sumado' = (() => {
+    if (!facturasEmitidasIva.length) return venta.iva_exento ? 'exenta' : (venta.iva_incluido ? 'incluido' : 'sumado');
+    const conteo: Record<string, number> = {};
+    for (const f of facturasEmitidasIva) {
+      const t = tratamientoDeFactura(f);
+      conteo[t] = (conteo[t] || 0) + 1;
+    }
+    return (Object.entries(conteo).sort((a, b) => b[1] - a[1])[0][0]) as 'exenta' | 'incluido' | 'sumado';
+  })();
 
   return (
     // El margen de scroll, como en Ventas (#941): la barra fija de arriba no
