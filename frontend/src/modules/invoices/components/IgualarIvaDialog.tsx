@@ -46,6 +46,12 @@ export default function IgualarIvaDialog({ conversionId, facturas, tratamientoVe
   const nuevoIncluido = tratamiento === 'incluido';
 
   function previa(f: Invoice) {
+    if (nuevoIncluido) {
+      const total = Number(f.total || 0);
+      const base = nuevoPct > 0 ? Number((total / (1 + nuevoPct / 100)).toFixed(2)) : total;
+      const ivaImporte = Number((total - base).toFixed(2));
+      return { base, ivaImporte, total };
+    }
     const base = Number(f.base_imponible || 0);
     const ivaImporte = nuevoPct > 0 ? Number((base * nuevoPct / 100).toFixed(2)) : 0;
     return { base, ivaImporte, total: Number((base + ivaImporte).toFixed(2)) };
