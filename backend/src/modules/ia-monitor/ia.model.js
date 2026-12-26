@@ -1,3 +1,4 @@
+import { idDeFicha } from '../../shared/utils/idDeFicha.js';
 import { query } from '../../shared/config/db.js';
 
 export async function listSnapshots(projectId, monthsBack = 12) {
@@ -46,7 +47,7 @@ function condiciones(projectId, f = {}) {
     if (f.tipo === 'devuelto') donde.push('EXISTS (SELECT 1 FROM conversion_refunds r0 WHERE r0.conversion_id = c.id)');
   }
   if (PLANES.has(f.plan)) donde.push("c.producto_contratado ILIKE '%" + f.plan + "%'");
-  if (f.q) { params.push('%' + String(f.q).trim().slice(0, 80) + '%'); donde.push('(l.email ILIKE $' + params.length + ' OR l.nombre ILIKE $' + params.length + ')'); }
+  if (f.q) { params.push('%' + String(f.q).trim().slice(0, 80) + '%'); donde.push('(l.email ILIKE $' + params.length + ' OR l.nombre ILIKE $' + params.length + (idDeFicha(f.q) ? ' OR l.id = ' + idDeFicha(f.q) : '') + ')'); }
   if (/^\d{4}-\d{2}-\d{2}$/.test(f.desde || '')) { params.push(f.desde); donde.push('c.fecha_conversion >= $' + params.length); }
   if (/^\d{4}-\d{2}-\d{2}$/.test(f.hasta || '')) { params.push(f.hasta); donde.push('c.fecha_conversion <= $' + params.length); }
   return { params, donde: donde.join(' AND ') };

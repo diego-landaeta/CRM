@@ -56,7 +56,15 @@ export default function EmitirBorradorDialog({ invoice, onClose, onEmitted }: { 
   const nifNoVale = motivoNifNoValido(nifOriginal, invoice.cliente_pais) !== null;
   const mirarNif = esBorrador || nifEstrictoPara(invoice) || limpiarNif(nif) !== limpiarNif(nifOriginal);
   const errorNif = mirarNif ? errorNifEscrito(nif, pais) : null;
-  const completo = nombre.trim() && nif.trim() && direccion.trim() && ciudad.trim() && cp.trim() && pais.trim() && !errorNif;
+  // Para EMITIR un borrador el NIF ya no hace falta (Diego, 09/12/2026): sale
+  // con su número y pide «Completar datos» antes de descargarse o enviarse.
+  // Para «Completar datos» de una emitida, sí: es justo lo que se completa.
+  // Un borrador se emite con solo el nombre (Diego, 09/12/2026): sin DNI ni dirección
+  // tiene su número y no se descarga ni se envía hasta «Completar datos». Completar
+  // los datos de una emitida sí los pide todos: es justo lo que se completa.
+  const completo = esBorrador
+    ? !!nombre.trim() && !errorNif
+    : nombre.trim() && nif.trim() && direccion.trim() && ciudad.trim() && cp.trim() && pais.trim() && !errorNif;
 
   async function emitir() {
     if (!completo) {
@@ -85,9 +93,12 @@ export default function EmitirBorradorDialog({ invoice, onClose, onEmitted }: { 
     } finally { setWorking(false); }
   }
 
+  // Teclado y lector de pantalla: el foco entra, Tab no se sale, Escape cierra
+  // y el foco vuelve al botón que la abrió (QA #1443).
+
   return (
     <div className="fixed inset-0 z-[80] bg-black/50 flex items-center justify-center p-4" onClick={onClose}>
-      <div ref={ventana} role="dialog" aria-modal="true" aria-labelledby={tituloId}
+      <div ref={ventana} tabIndex={-1} role="dialog" aria-modal="true" aria-labelledby={tituloId}
         className="bg-card rounded-lg shadow-xl w-full max-w-md max-h-[90vh] overflow-y-auto" onClick={(e) => e.stopPropagation()}>
         <div className="p-4 border-b border-border">
           <h3 id={tituloId} className="font-semibold text-base">{esBorrador ? 'Validar y emitir factura' : `Completar datos — Factura Nº ${invoice.codigo || ''}`}</h3>

@@ -5,6 +5,7 @@ import { sendEmail } from '../../shared/services/brevo.service.js';
 import { notifyUsers } from '../notifications/notifications.service.js';
 import { CRM, VERSIONES, ACTUAL, versionDe } from './versiones.js';
 import { pdfDeVersion, fechaLarga } from './novedades.pdf.js';
+import { versionPara, rolesDePara, claveDeRoles, nombrePara } from './novedades.para.js';
 
 /**
  * Las novedades de cada versión (Diego, 28/09): «esta es la versión 2.0.0; en
@@ -31,14 +32,31 @@ function base() {
 const escapar = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => (
   { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
-export function listar() {
-  return { crm: CRM, actual: ACTUAL.version, versiones: VERSIONES };
+/** ¿Trae algo para quien tiene estos roles? */
+const traeAlgo = (v) => v.grupos.length > 0 || v.arreglos.length > 0;
+
+/**
+ * Las versiones tal como las ve quien pregunta: solo lo de sus roles, como en el
+ * correo y el PDF (Diego, 23/12/2026). Las que no traen nada suyo no salen.
+ */
+export function listar(roles = null) {
+  const versiones = VERSIONES.map((v) => versionPara(v, roles)).filter(traeAlgo);
+  return { crm: CRM, actual: versiones[0]?.version ?? ACTUAL.version, versiones: versiones.length ? versiones : [versionPara(ACTUAL, roles)] };
 }
 
-export async function pdf(version) {
-  const v = versionDe(version);
-  if (!v) throw new AppError('Esa versión no existe', 404, 'NOT_FOUND');
-  return { nombre: `novedades-${CRM.nombre.toLowerCase().replace(/\s+/g, '-')}-${v.version}.pdf`, buffer: await pdfDeVersion(v, { crm: CRM, baseUrl: base() }) };
+/**
+ * El PDF de una versión para quien tiene estos `roles` (solo lo suyo y con las
+ * capturas); `roles` null = la versión entera.
+ */
+export async function pdf(version, roles = null) {
+  const completa = versionDe(version);
+  if (!completa) throw new AppError('Esa versión no existe', 404, 'NOT_FOUND');
+  const v = versionPara(completa, roles);
+  const sufijo = v.para ? `-${claveDeRoles(v.para).replace(/\+/g, '-').replace(/_/g, '-')}` : '';
+  return {
+    nombre: `novedades-${CRM.nombre.toLowerCase().replace(/\s+/g, '-')}-${v.version}${sufijo}.pdf`,
+    buffer: await pdfDeVersion(v, { crm: CRM, baseUrl: base() }),
+  };
 }
 
 /** El correo: saludo, lo más importante de cada grupo, el botón y el PDF adjunto. */
@@ -62,7 +80,7 @@ export function correoDe(v, nombre) {
     <div style="background:#ffffff;border-radius:0 0 10px 10px;padding:24px 26px 28px">
       <p style="font-size:15px;margin:0 0 12px">${primer ? `Hola, ${escapar(primer)}:` : 'Hola:'}</p>
       <p style="font-size:15px;line-height:1.55;margin:0 0 6px">${escapar(v.intro)}</p>
-      <p style="font-size:14px;margin:0 0 4px;color:#5b6572">${total} novedades y ${v.arreglos.length} arreglos. Estas son las principales:</p>
+      <p style="font-size:14px;margin:0 0 4px;color:#5b6572">${total} ${total === 1 ? 'novedad' : 'novedades'}${v.arreglos.length ? ` y ${v.arreglos.length} arreglos` : ''}. Estas son las principales:</p>
       ${grupos}
       <p style="margin:26px 0 8px">
         <a href="${escapar(enlace)}" style="background:${CRM.color};color:#ffffff;text-decoration:none;padding:12px 22px;border-radius:6px;font-weight:bold;display:inline-block">Leer todas las novedades</a></p>
@@ -96,14 +114,15 @@ function aviso(v) {
   return {
     type: 'novedades',
     title: `Novedades: versión ${v.version}`,
-    message: `${total} novedades y ${v.arreglos.length} arreglos. Pulsa para leerlas.`,
+    message: `${total} ${total === 1 ? 'novedad' : 'novedades'}${v.arreglos.length ? ` y ${v.arreglos.length} arreglos` : ''}. Pulsa para leerlas.`,
     link_path: '/novedades',
     metadata: { version: v.version },
   };
 }
 
 async function mandarCorreo(v, persona, adjunto, clave) {
-  const { asunto, html } = correoDe(v, persona.nombre);
+  // Solo las novedades que le tocan (el PDF adjunto es el de sus roles).
+  const { asunto, html } = correoDe(versionPara(v, persona.roles || null), persona.nombre);
   const r = await sendEmail({
     to: { email: persona.email, name: persona.nombre || undefined },
     subject: asunto,
@@ -120,28 +139,53 @@ async function mandarCorreo(v, persona, adjunto, clave) {
  *   alcance 'prueba': a `userId` (campana) y al correo `correo` (o el suyo).
  *   alcance 'equipo': a todo el equipo, una sola vez por versión.
  */
-export async function enviar(version, { alcance, userId = null, correo = null }) {
+/** Los roles de una persona (el principal y los añadidos). */
+const rolesDeFila = (u) => [...new Set([u?.role, ...(Array.isArray(u?.roles_extra) ? u.roles_extra : [])].filter(Boolean))];
+
+/** El adjunto del PDF para unos roles, hecho una sola vez por combinación. */
+function adjuntos(version) {
+  const hechos = new Map();
+  return async (roles) => {
+    const k = claveDeRoles(roles);
+    if (!hechos.has(k)) {
+      const { buffer, nombre } = await pdf(version, k === 'todo' ? null : roles);
+      hechos.set(k, { name: nombre, content: buffer.toString('base64') });
+    }
+    return hechos.get(k);
+  };
+}
+
+/**
+ * `para` (solo en la prueba): cómo la recibiría alguien con ese rol (`gestor`,
+ * `admin`…) o `todo`; sin él, con los roles de quien la pide.
+ */
+export async function enviar(version, { alcance, userId = null, correo = null, para = null }) {
   const v = versionDe(version);
   if (!v) throw new AppError('Esa versión no existe', 404, 'NOT_FOUND');
-  const { buffer, nombre } = await pdf(version);
-  const adjunto = { name: nombre, content: buffer.toString('base64') };
+  const adjuntoPara = adjuntos(version);
 
   if (alcance === 'prueba') {
-    const { rows: [yo] } = await query('SELECT id, nombre, email FROM users WHERE id = $1', [userId]);
+    const { rows: [yo] } = await query('SELECT id, nombre, email, role::text AS role, roles_extra::text[] AS roles_extra FROM users WHERE id = $1', [userId]);
     const destino = String(correo || yo?.email || '').trim();
     if (!destino) throw new AppError('Falta un correo al que mandarlo', 400, 'VALIDATION_ERROR');
-    if (yo) await notifyUsers({ ...aviso(v), targetUserIds: [yo.id], triggered_by_user_id: yo.id });
+    const roles = para ? rolesDePara(para) : rolesDeFila(yo);
+    if (yo) await notifyUsers({ ...aviso(versionPara(v, roles)), targetUserIds: [yo.id], triggered_by_user_id: yo.id });
     // Sin clave de idempotencia: una prueba se puede repetir las veces que haga falta.
-    const r = await mandarCorreo(v, { nombre: yo?.nombre, email: destino }, adjunto, null);
+    const r = await mandarCorreo(v, { nombre: yo?.nombre, email: destino, roles }, await adjuntoPara(roles), null);
     await registrar({ version: v.version, alcance, userId, personas: 1, correos: r?.sent ? 1 : 0 });
-    return { alcance, a: destino, correo: r?.sent ? 'enviado' : (r?.reason || 'no salió'), detalle: r?.detalle || null };
+    return {
+      alcance, a: destino, para: nombrePara(roles) || 'versión completa',
+      correo: r?.sent ? 'enviado' : (r?.reason || 'no salió'), detalle: r?.detalle || null,
+    };
   }
 
   if (alcance !== 'equipo') throw new AppError('Alcance no válido', 400, 'VALIDATION_ERROR');
-  const { rows: equipo } = await query(
-    `SELECT id, nombre, email FROM users
+  const { rows: todos } = await query(
+    `SELECT id, nombre, email, role::text AS role, roles_extra::text[] AS roles_extra FROM users
       WHERE active AND email IS NOT NULL AND email <> '' AND role <> 'tutor'
       ORDER BY id`);
+  // A quien no le toca nada de esta versión no se le escribe: sería un correo vacío.
+  const equipo = todos.filter((p) => traeAlgo(versionPara(v, rolesDeFila(p))));
   // Primero se reserva la fila: si dos arranques llegan a la vez, el índice
   // único deja pasar a uno y el otro recibe el error (y no manda nada).
   let fila;
@@ -151,12 +195,22 @@ export async function enviar(version, { alcance, userId = null, correo = null })
     if (err.code === '23505') throw new AppError(`La versión ${v.version} ya se mandó al equipo`, 409, 'YA_ENVIADA');
     throw err;
   }
-  await notifyUsers({ ...aviso(v), targetUserIds: equipo.map((p) => p.id), triggered_by_user_id: userId });
+  // La campana, también con lo de cada rol: un aviso por combinación de roles.
+  const porRoles = new Map();
+  for (const p of equipo) {
+    const k = claveDeRoles(rolesDeFila(p));
+    porRoles.set(k, [...(porRoles.get(k) || []), p]);
+  }
+  for (const personas of porRoles.values()) {
+    await notifyUsers({ ...aviso(versionPara(v, rolesDeFila(personas[0]))), targetUserIds: personas.map((p) => p.id), triggered_by_user_id: userId });
+  }
   let enviados = 0;
   const fallos = [];
-  for (const persona of equipo) {
+  for (const fila of equipo) {
+    // Cada uno, con lo suyo: su correo y su PDF son los de sus roles.
+    const persona = { ...fila, roles: rolesDeFila(fila) };
     // Con clave: si algo se corta a medias y se relanza, nadie lo recibe dos veces.
-    const r = await mandarCorreo(v, persona, adjunto, `novedades:${v.version}:${persona.id}`);
+    const r = await mandarCorreo(v, persona, await adjuntoPara(persona.roles), `novedades:${v.version}:${persona.id}`);
     if (r?.sent || r?.reason === 'YA_ENVIADO') enviados += 1;
     else fallos.push({ id: persona.id, motivo: r?.reason || '¿?' });
   }

@@ -1,19 +1,20 @@
 import fs from 'fs/promises';
 import crypto from 'crypto';
 import * as model from './invoices.model.js';
-import { margenDeFecha } from './fecha-en-orden.js';
+import { margenDeFecha, huecosDeLaSerie } from './fecha-en-orden.js';
 import { query as consultar } from '../../shared/config/db.js';
 import { alcanceDeFacturas } from './invoices.alcance.js';
+import { puedeConLaFactura } from './invoices.acceso.js';
+import { exigirNifParaSalir } from './nif-para-salir.js';
 import * as service from './invoices.service.js';
 import { AppError } from '../../shared/utils/AppError.js';
 import { logger } from '../../shared/utils/logger.js';
 import { saveLocal, getLocal, deleteLocal } from '../../shared/services/localStorage.service.js';
 import { exigirNifEscrito, nifEstrictoPara } from '../../shared/utils/nifCliente.js';
-import { createInvoiceSchema, setSequenceSchema, updateConfigSchema, issuerSchema, cobrarProformaSchema, anularSchema, eliminarPorErrorSchema, devolverAColaSchema, igualarIvaSchema } from './invoices.validation.js';
 import { proyectosDelAmbito, veTodoElCrm, campusDeLaPersona, campusDeTodos } from '../../shared/utils/ambito.js';
 import { tienePermiso } from '../../shared/middleware/permissions.js';
 import { alcanceDeLider, alcanceComercial } from '../../shared/utils/roles.js';
-
+import { createInvoiceSchema, setSequenceSchema, updateConfigSchema, issuerSchema, cobrarProformaSchema, anularSchema, eliminarPorErrorSchema, devolverAColaSchema, igualarIvaSchema, fechasSchema } from './invoices.validation.js';
 function logoExt(mime) {
   if (mime === 'image/png') return 'png';
   if (mime === 'image/webp') return 'webp';
@@ -114,10 +115,17 @@ export async function getOne(req, res, next) {
     // Borrador: informar qué falta para poder emitir ("Falta: ...").
     const faltantes = inv.estado === 'borrador' ? model.invoiceFaltantes(inv) : [];
     // Entre qué fechas puede ir (la serie va en orden): el frontal lo avisa antes de guardar.
+    // Con ?numero=N, el margen de ese otro número: quien cambia número y fecha
+    // en la misma pantalla ve el aviso del número nuevo (Diego, 09/12/2026).
+    const otroNumero = Number(req.query?.numero);
+    const numeroMargen = inv.numero != null && Number.isInteger(otroNumero) && otroNumero > 0 ? otroNumero : inv.numero;
     const margen_fecha = inv.numero != null
-      ? await margenDeFecha({ query: consultar }, { ano: inv.ano, serie: inv.serie, numero: inv.numero, excluirId: inv.id })
+      ? await margenDeFecha({ query: consultar }, { ano: inv.ano, serie: inv.serie, numero: numeroMargen, excluirId: inv.id })
       : null;
-    res.json({ success: true, data: { ...inv, faltantes, margen_fecha } });
+    const huecos_serie = inv.numero != null
+      ? await huecosDeLaSerie({ query: consultar }, { ano: inv.ano, serie: inv.serie, excluirId: inv.id })
+      : [];
+    res.json({ success: true, data: { ...inv, faltantes, margen_fecha, huecos_serie } });
   } catch (e) { next(e); }
 }
 
@@ -367,22 +375,65 @@ export async function corregir(req, res, next) {
 }
 
 // PATCH /:id/fechas — cambiar SOLO la fecha de emisión y/o de pago de una factura.
-// Para admins y para usuarios con el permiso editar_fechas_factura (que solo pueden eso).
+// Para quien tiene «Cambiar fechas» (facturas.editar_fechas): no pide el NIF ni
+// ningún otro dato de la factura.
+//
+// `arrastrarAnteriores` (09/12/2026): si la fecha nueva choca con facturas
+// anteriores de la serie (409 FECHA_FUERA_DE_ORDEN), las mueve también a esa
+// fecha, en la misma transacción. Solo si quien lo pide puede con TODAS: mismo
+// permiso (el de la ruta) y facturas de su campus y su alcance. Si alguna no es
+// suya, 403 diciendo cuál y quién la lleva.
 export async function updateFechas(req, res, next) {
   try {
     const id = Number(req.params.id);
     if (!(await tienePermiso(req, 'facturas.editar_fechas'))) {
       throw new AppError('No tienes permiso para cambiar fechas de facturas.', 403, 'FORBIDDEN');
     }
-    const { fechaEmision = null, fechaPago = null } = req.body || {};
-    const okFecha = (v) => v == null || /^\d{4}-\d{2}-\d{2}$/.test(String(v));
-    if (!okFecha(fechaEmision) || !okFecha(fechaPago)) {
-      throw new AppError('Fecha inválida (formato YYYY-MM-DD).', 400, 'BAD_DATE');
-    }
+    const parsed = fechasSchema.safeParse(req.body || {});
+    if (!parsed.success) throw new AppError('Fecha inválida (formato YYYY-MM-DD).', 400, 'BAD_DATE');
+    const { fechaEmision = null, fechaPago = null, arrastrarAnteriores } = parsed.data;
     if (fechaEmision == null && fechaPago == null) {
       throw new AppError('Indica al menos una fecha.', 400, 'NO_DATE');
     }
-    const inv = await model.updateFechas(id, { fechaEmision, fechaPago });
+    let permitidas = null;
+    if (arrastrarAnteriores && fechaEmision) {
+      const anteriores = await model.anterioresQueArrastra(id, fechaEmision);
+      const ajenas = [];
+      for (const a of anteriores) {
+        if (!(await puedeConLaFactura(req.user, a.id))) ajenas.push(a);
+      }
+      if (ajenas.length) {
+        const cuales = ajenas.map((a) => `la ${a.codigo}${a.gestora ? ` (la lleva ${a.gestora})` : ''}`).join(', ');
+        throw new AppError(
+          `No puedes cambiar la fecha de ${cuales}: no es de tu cartera o de tus campus. `
+          + 'Puede cambiarla quien la lleva o un administrador del campus, con «Cambiar fecha»; después, cambia la tuya.',
+          403, 'ANTERIOR_AJENA',
+          { ajenas: ajenas.map((a) => ({ id: a.id, codigo: a.codigo, fecha: a.fecha, gestora: a.gestora || null })) });
+      }
+      permitidas = anteriores.map((a) => a.id);
+    }
+    let inv;
+    try {
+      inv = await model.updateFechas(id, { fechaEmision, fechaPago, arrastrarAnteriores: !!permitidas, permitidas });
+    } catch (err) {
+      // Choca con las ANTERIORES de la serie: se dice cuáles habría que mover con
+      // ella y si son suyas, para que el diálogo ofrezca «Cambiar también…».
+      if (!permitidas && err?.code === 'FECHA_FUERA_DE_ORDEN' && err.data?.lado === 'anterior' && fechaEmision) {
+        const anteriores = await model.anterioresQueArrastra(id, fechaEmision);
+        err.data.arrastraria = [];
+        for (const a of anteriores) {
+          err.data.arrastraria.push({
+            id: a.id, codigo: a.codigo, fecha: a.fecha, gestora: a.gestora || null,
+            tuya: !!(await puedeConLaFactura(req.user, a.id)),
+          });
+        }
+      }
+      throw err;
+    }
+    if (inv?.arrastradas?.length) {
+      logger.info({ invoiceId: id, userId: req.user?.userId, fechaEmision, arrastradas: inv.arrastradas },
+        'cambiar fecha: anteriores de la serie movidas con ella');
+    }
     res.json({ success: true, data: inv });
   } catch (e) {
     logger.error({ e: e.message }, 'updateFechas failed');
@@ -394,11 +445,12 @@ export async function updateFechas(req, res, next) {
 export async function asociarVenta(req, res, next) {
   try {
     const id = Number(req.params.id);
-    if (!(await model.esFacturaQueGestiona(req.user.userId, req.user.role, id))) {
-      throw new AppError('No tienes permiso para gestionar esta factura.', 403, 'FORBIDDEN');
-    }
     const conversionId = Number(req.body?.conversionId);
     if (!conversionId) throw new AppError('Falta la venta a asociar.', 400, 'NO_CONVERSION');
+    // Sin cliente, la que manda es la venta destino (21/12/2026).
+    if (!(await model.esFacturaQueGestiona(req.user.userId, req.user.role, id, { ventaDestino: conversionId }))) {
+      throw new AppError('No tienes permiso para gestionar esta factura o esa venta.', 403, 'FORBIDDEN');
+    }
     const inv = await model.asociarVenta(id, conversionId);
     if (!inv) throw new AppError('La venta no existe o es de otro proyecto.', 404, 'NOT_FOUND');
     res.json({ success: true, data: inv });
@@ -426,6 +478,8 @@ export async function pdf(req, res, next) {
     // Una factura NUEVA no se descarga ni «igualmente» (CRM#1396, Diego 08/12:
     // «que no deje enviar factura ni descargar hasta que se llenen los datos,
     // para las nuevas»). El «forzar» queda para las de antes.
+    // Sin DNI/NIF no sale, ni «igualmente» (Diego, 09/12/2026): 409 FALTAN_DATOS_FISCALES.
+    if (!preliminar) exigirNifParaSalir(inv);
     if (!preliminar && (!forzar || nifEstrictoPara(inv)) && inv.tipo !== 'proforma' && inv.estado !== 'borrador') {
       const faltan = model.invoiceFaltantes(inv);
       if (faltan.length > 0) {
@@ -466,6 +520,8 @@ export async function enviadaPorWhatsapp(req, res, next) {
     const inv = await model.findById(id);
     if (!inv) throw new AppError('Factura no encontrada', 404, 'NOT_FOUND');
     if (inv.estado === 'borrador') throw new AppError('Un borrador no se envía: emítela antes', 409, 'BORRADOR');
+    // Sin DNI/NIF tampoco sale por WhatsApp (Diego, 09/12/2026).
+    exigirNifParaSalir(inv);
     const { query: q } = await import('../../shared/config/db.js');
     const { rows: [u] } = await q('SELECT nombre FROM users WHERE id = $1', [req.user.userId]);
     const r = await model.markSentWhatsapp(id, u?.nombre || null);
@@ -487,6 +543,8 @@ export async function send(req, res, next) {
     }
     // Emitida pero con datos incompletos (auto-emitida al pagar): no se envía
     // hasta rellenar los datos del cliente.
+    // Sin DNI/NIF no se envía (Diego, 09/12/2026): 409 FALTAN_DATOS_FISCALES.
+    exigirNifParaSalir(inv);
     if (inv.tipo !== 'proforma') {
       const faltan = model.invoiceFaltantes(inv);
       if (faltan.length > 0) {
@@ -519,7 +577,7 @@ export async function markPaid(req, res, next) {
 export async function cobrarProforma(req, res, next) {
   try {
     const id = Number(req.params.id);
-    if (!Number.isInteger(id) || id <= 0) throw new AppError('Proforma no valida', 400, 'BAD_ID');
+    if (!Number.isInteger(id) || id <= 0) throw new AppError('Proforma no válida', 400, 'BAD_ID');
     const parsed = cobrarProformaSchema.safeParse(req.body || {});
     if (!parsed.success) throw new AppError(parsed.error.errors[0].message, 400, 'VALIDATION_ERROR');
     const inv = await service.cobrarProforma(id, parsed.data, req.user);
@@ -886,7 +944,7 @@ export async function setFacturacionAlDia(req, res, next) {
     // Solo quien lleva la facturacion mueve el corte. El superadmin siempre puede.
     // El flag no viaja en el token, asi que se consulta en la base de datos.
     if (!(await tienePermiso(req, 'facturas.cola'))) {
-      throw new AppError('Solo quien gestiona la facturacion puede mover esta fecha', 403, 'FORBIDDEN');
+      throw new AppError('Solo quien gestiona la facturación puede mover esta fecha', 403, 'FORBIDDEN');
     }
     // La fecha «al día» es de todo el campus: mueve la cola de todas las
     // gestoras. Quien lleva un equipo comercial no la toca (QA del 09/11/2026).
@@ -905,7 +963,7 @@ export async function generarDeCola(req, res, next) {
     const paymentId = parseInt(req.body?.paymentId);
     if (!projectId || !paymentId) throw new AppError('projectId y paymentId requeridos', 400, 'BAD_REQUEST');
     if (!(await tienePermiso(req, 'facturas.cola'))) {
-      throw new AppError('Solo quien gestiona la facturacion puede emitir desde la cola', 403, 'FORBIDDEN');
+      throw new AppError('Solo quien gestiona la facturación puede emitir desde la cola', 403, 'FORBIDDEN');
     }
     const inv = await service.generarFacturaDePago(projectId, paymentId, req.user.userId, {
       forzar: req.body?.forzar === true,
@@ -925,7 +983,7 @@ export async function generarDeCola(req, res, next) {
 export async function cobrosDeVentaEnCola(req, res, next) {
   try {
     const conversionId = Number(req.params.conversionId);
-    if (!Number.isInteger(conversionId) || conversionId <= 0) throw new AppError('Venta no valida', 400, 'BAD_ID');
+    if (!Number.isInteger(conversionId) || conversionId <= 0) throw new AppError('Venta no válida', 400, 'BAD_ID');
     const data = await service.cobrosDeVentaEnCola(conversionId, { personas: await alcanceDeLider(req.user) });
     // Si puede emitirlos aquí mismo: el botón «Emitir ya» solo sale con «Emitir desde la cola».
     res.json({ success: true, data: { ...data, puede_emitir: await tienePermiso(req, 'facturas.cola') } });
@@ -939,7 +997,7 @@ export async function emitirColaHasta(req, res, next) {
     const hasta = req.body?.hasta;
     if (!projectId || !hasta) throw new AppError('projectId y hasta requeridos', 400, 'BAD_REQUEST');
     if (!(await tienePermiso(req, 'facturas.cola'))) {
-      throw new AppError('Solo quien gestiona la facturacion puede emitir desde la cola', 403, 'FORBIDDEN');
+      throw new AppError('Solo quien gestiona la facturación puede emitir desde la cola', 403, 'FORBIDDEN');
     }
     // «Emitir hasta» emite la cola ENTERA del campus: con equipo comercial no
     // (QA del 09/11/2026); sus cobros, uno a uno desde su cola.
@@ -954,7 +1012,7 @@ export async function emitirColaHasta(req, res, next) {
 export async function marcarEntregada(req, res, next) {
   try {
     const id = Number(req.params.id);
-    if (!Number.isInteger(id) || id <= 0) throw new AppError('Factura no valida', 400, 'BAD_ID');
+    if (!Number.isInteger(id) || id <= 0) throw new AppError('Factura no válida', 400, 'BAD_ID');
     const fila = await model.marcarEntregada(id, {
       entregada: req.body?.entregada !== false,
       userId: req.user?.userId,

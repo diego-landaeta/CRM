@@ -40,6 +40,7 @@ import {
 } from '../../shared/services/moodle.client.js';
 import { conexionDelCampus } from './tutor.campus.js';
 import { peticionCerrada } from '../../shared/services/moodle.limitador.js';
+import { nuevasEnLosCursos } from '../matricula-moodle/matricula-moodle.model.js';
 
 const CACHE_MS = 2 * 60 * 1000;
 /** Lo leído con algún fallo se guarda menos: al volver a entrar se intenta otra vez. */
@@ -67,19 +68,20 @@ export { esAlumno };
 const VEN_TODOS_LOS_GRUPOS = new Set(['editingteacher', 'manager']);
 
 /**
- * ¿Ese rol ve todos los grupos? Los de serie, salvo que el campus lo haya puesto en
- * `MOODLE_ROLES_TUTORA` (ISEIE: `manager`): ese rol cuenta como tutora, no como quien ve
- * a todos; si está en algún grupo, se recorta como a una profesora sin edición (nunca
- * enseñar de más; al poner la nota, el plugin mira los permisos exactos).
+ * ¿Ese rol ve todos los grupos? Los de serie, salvo que el campus lo haya añadido como rol
+ * de tutora (Integraciones › Moodle o `MOODLE_ROLES_TUTORA`; ISEIE: `manager`): ese rol
+ * cuenta como tutora, no como quien ve a todos; si está en algún grupo, se recorta como a
+ * una profesora sin edición (nunca enseñar de más; al poner la nota, el plugin mira los
+ * permisos exactos). `fuente`: la conexión del campus (ver `esRolDeTutora`).
  */
-export const veTodosLosGrupos = (rol) => VEN_TODOS_LOS_GRUPOS.has(rol) && !esRolExtraDeTutora(rol);
+export const veTodosLosGrupos = (rol, fuente) => VEN_TODOS_LOS_GRUPOS.has(rol) && !esRolExtraDeTutora(rol, fuente);
 
 /**
  * ¿Le pueden recortar los grupos? Solo a una profesora SIN permiso de edición (de serie no
  * tiene «ver todos los grupos») que está en algún grupo. Sin grupo, Moodle le deja el grupo
  * activo en 0 y le enseña a todos.
  */
-export const recortadaPorGrupos = (yo) => !yo.roles.some(veTodosLosGrupos) && (yo.grupos || []).length > 0;
+export const recortadaPorGrupos = (yo, fuente) => !yo.roles.some((r) => veTodosLosGrupos(r, fuente)) && (yo.grupos || []).length > 0;
 
 /**
  * Los alumnos que le tocan a la profesora `yo`, como se los enseña Moodle (#1062): quien
@@ -88,11 +90,12 @@ export const recortadaPorGrupos = (yo) => !yo.roles.some(veTodosLosGrupos) && (y
  * Sin grupos o con grupos visibles, Moodle le enseña a todos y el plugin le deja calificarlos.
  * `modo`: el de Moodle (SIN_GRUPOS, GRUPOS_SEPARADOS, GRUPOS_VISIBLES); null = no se sabe, y
  * entonces se recorta como con grupos separados (nunca enseñar de más). Al poner la nota, el
- * plugin lo vuelve a mirar con los permisos exactos.
+ * plugin lo vuelve a mirar con los permisos exactos. `conexion`: la del campus, para sus
+ * roles de tutora (CRM#1393); sin ella, los del `.env`.
  */
-export function alumnosDe(gente, yo, { modo = null } = {}) {
-  const alumnos = gente.filter((g) => g.id !== yo.id && esAlumno(g));
-  if (!recortadaPorGrupos(yo) || modo === SIN_GRUPOS || modo === GRUPOS_VISIBLES) return alumnos;
+export function alumnosDe(gente, yo, { modo = null, conexion } = {}) {
+  const alumnos = gente.filter((g) => g.id !== yo.id && esAlumno(g, conexion));
+  if (!recortadaPorGrupos(yo, conexion) || modo === SIN_GRUPOS || modo === GRUPOS_VISIBLES) return alumnos;
   const misGrupos = new Set(yo.grupos);
   return alumnos.filter((a) => (a.grupos || []).some((x) => misGrupos.has(x)));
 }
@@ -104,18 +107,18 @@ export function alumnosDe(gente, yo, { modo = null } = {}) {
  * a Moodle los modos si los grupos la pueden recortar; si no, son todos.
  */
 export async function vistaDeLaProfesora(conexion, cursoId, gente, yo, opciones) {
-  if (!recortadaPorGrupos(yo)) {
-    const todos = alumnosDe(gente, yo);
+  if (!recortadaPorGrupos(yo, conexion)) {
+    const todos = alumnosDe(gente, yo, { conexion });
     return { alumnos: todos, deLaTarea: () => todos };
   }
   const modos = await modosDeGrupoDelCurso(conexion, cursoId, opciones);
-  const alumnos = alumnosDe(gente, yo, { modo: modos.curso });
+  const alumnos = alumnosDe(gente, yo, { modo: modos.curso, conexion });
   const porModo = new Map([[modos.curso, alumnos]]);
   return {
     alumnos,
     deLaTarea: (cmid) => {
       const m = modoDeLaTarea(modos, cmid);
-      if (!porModo.has(m)) porModo.set(m, alumnosDe(gente, yo, { modo: m }));
+      if (!porModo.has(m)) porModo.set(m, alumnosDe(gente, yo, { modo: m, conexion }));
       return porModo.get(m);
     },
   };
@@ -322,7 +325,7 @@ async function unCampus(tutorId, c, { conProgreso = true, conMensajes = true, si
     try {
       const gente = await matriculadosDe(conexion, curso.id, opciones);
       const yo = gente.find((g) => g.id === c.moodleId);
-      if (!yo || !yo.roles.some((r) => esRolDeTutora(r))) return null;
+      if (!yo || !yo.roles.some((r) => esRolDeTutora(r, conexion))) return null;
       const { alumnos, deLaTarea } = await vistaDeLaProfesora(conexion, curso.id, gente, yo, opciones);
       return { ...curso, alumnos, deLaTarea, error: null };
     } catch (err) {
@@ -499,6 +502,51 @@ async function sinLasYaAtendidas(tutorId, datos) {
   };
 }
 
+/** Los días que sale como nuevo un alumno que el CRM ha matriculado solo (CRM#1429). */
+export const DIAS_ALUMNOS_NUEVOS = 7;
+
+/**
+ * Los alumnos que la matrícula automática ha metido en sus cursos estos días (CRM#1429).
+ * Salen de la base (`matriculas_moodle`), no de Moodle: se leen en cada visita, fuera de
+ * la copia de dos minutos. Cada campus lleva `alumnosNuevos` (quién, en qué curso, cuándo
+ * entró y cuándo empieza) y cada alumno de sus cursos, `nuevoDesde` si es uno de ellos.
+ * Si falla la lectura, el campus sale sin ellos: «Mi campus» no se cae por esto.
+ */
+export async function conAlumnosNuevos(datos, { dias = DIAS_ALUMNOS_NUEVOS, leer = nuevasEnLosCursos } = {}) {
+  const campus = await Promise.all(datos.campus.map(async (c) => {
+    let filas = [];
+    try {
+      filas = await leer(c.projectId, c.cursos.map((k) => k.id), { dias });
+    } catch (err) {
+      logger.warn({ projectId: c.projectId, err: err.message }, 'tutores/mi-campus: no se han podido leer los alumnos nuevos');
+    }
+    const nombreDe = new Map(c.cursos.map((k) => [Number(k.id), k.nombre]));
+    const alumnosNuevos = filas.map((f) => ({
+      matriculaId: Number(f.matricula_id),
+      alumno: f.alumno || null,
+      alumnoId: f.moodle_user_id == null ? null : Number(f.moodle_user_id),
+      cursoId: Number(f.curso_moodle_id),
+      curso: nombreDe.get(Number(f.curso_moodle_id)) || f.curso_nombre || null,
+      desde: f.hecha_at instanceof Date ? f.hecha_at.toISOString() : f.hecha_at,
+      inicio: f.fecha_inicio ? String(f.fecha_inicio).slice(0, 10) : null,
+    }));
+    const marca = new Map(alumnosNuevos.filter((n) => n.alumnoId != null)
+      .map((n) => [`${n.cursoId}:${n.alumnoId}`, n.desde]));
+    return {
+      ...c,
+      alumnosNuevos,
+      cursos: c.cursos.map((k) => (Array.isArray(k.alumnos) ? {
+        ...k,
+        alumnos: k.alumnos.map((a) => {
+          const desde = marca.get(`${k.id}:${a.id}`);
+          return desde ? { ...a, nuevoDesde: desde } : a;
+        }),
+      } : k)),
+    };
+  }));
+  return { ...datos, campus };
+}
+
 /**
  * Los campus pedidos, de entre los suyos. Sin pedir nada (o nada válido), todos: lo de
  * otra tutora o un campus que no es suyo no se lee, se ignora.
@@ -545,7 +593,8 @@ export async function miCampus(tutorId, { refrescar = false, campus: pedidos = n
   const sinConectar = (await campusSinConectar(tutorId))
     .filter((s) => !filtro || filtro.has(s.projectId))
     .filter((s) => dentro(s.projectId));
-  return sinLasYaAtendidas(tutorId, {
+  // CRM#1429: y quién ha entrado nuevo en sus cursos esta semana (de la base, sin copia).
+  return conAlumnosNuevos(await sinLasYaAtendidas(tutorId, {
     leidoAt: new Date(leidoAt ?? Date.now()).toISOString(),
     campus,
     pendientes,
@@ -553,5 +602,5 @@ export async function miCampus(tutorId, { refrescar = false, campus: pedidos = n
     // Para el selector: todos los campus conectados de la tutora, también los no elegidos.
     todosLosCampus: suyos.map((c) => ({ projectId: c.projectId, campus: c.campus })),
     elegidos: filtro ? [...filtro] : null,
-  });
+  }));
 }

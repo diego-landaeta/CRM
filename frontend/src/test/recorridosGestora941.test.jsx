@@ -27,6 +27,7 @@ const { permisos, api, yo, ambito } = vi.hoisted(() => ({
 }));
 
 vi.mock('@/shared/api/client', () => ({
+  getAccessToken: () => 'token-de-prueba',
   default: { get: (...a) => api.get(...a), post: vi.fn(async () => ({ success: true })), patch: vi.fn(async () => ({ success: true })) },
 }));
 vi.mock('@/contexts/AuthContext', () => ({ useAuth: () => ({ user: yo.current }) }));
