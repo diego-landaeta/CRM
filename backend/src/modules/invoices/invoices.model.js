@@ -615,7 +615,7 @@ export async function anularEmitida(id, { motivo, userId }) {
 export async function findAllByConversion(conversionId) {
   const { rows } = await query(
     `SELECT id, codigo, tipo, estado, fecha_emision, total, moneda, total_divisa,
-            iva_pct, iva_incluido, base_imponible, sent_at
+            iva_pct, iva_incluido, base_imponible, sent_at, anulada_at
        FROM invoices
       WHERE conversion_id = $1
       ORDER BY fecha_emision, id`,
@@ -1107,14 +1107,42 @@ export async function igualarIvaFacturas({ conversionId, ivaPct, ivaIncluido, us
         noActualizables.push({ id: f.id, codigo: f.codigo, motivo: 'Ya se envió al cliente.' });
         continue;
       }
-      const base = Number(f.base_imponible) || 0;
-      const ivaImporte = ivaPct > 0 ? Number((base * ivaPct / 100).toFixed(2)) : 0;
-      const total = Number((base + ivaImporte).toFixed(2));
+      const totalAnterior = Number(f.total) || 0;
+      // Con IVA incluido el total NO cambia: lo que cambia es cuánto de ese
+      // total es base y cuánto es IVA. Sin incluido, la base se mantiene y el
+      // IVA se suma encima (como antes). Antes siempre sumaba el IVA encima de
+      // la base aunque "Con IVA incluido" estuviera marcado (molinangel, 24/12).
+      let base; let ivaImporte; let total;
+      if (ivaIncluido) {
+        total = totalAnterior;
+        base = ivaPct > 0 ? Number((total / (1 + ivaPct / 100)).toFixed(2)) : total;
+        ivaImporte = Number((total - base).toFixed(2));
+      } else {
+        base = Number(f.base_imponible) || 0;
+        ivaImporte = ivaPct > 0 ? Number((base * ivaPct / 100).toFixed(2)) : 0;
+        total = Number((base + ivaImporte).toFixed(2));
+      }
       const leyendaIva = ivaPct === 0 ? 'Operación exenta de IVA conforme a la normativa aplicable.' : null;
+      // Las líneas (items) del PDF también deben cuadrar con el nuevo total: se
+      // reescalan en la misma proporción, igual que hace createRectificativa con
+      // los abonos (molinangel, 24/12: las líneas quedaban con el IVA viejo).
+      const factorItems = totalAnterior > 0.005 ? total / totalAnterior : 1;
+      const itemsOrig = Array.isArray(f.items) ? f.items : JSON.parse(f.items || '[]');
+      const items = itemsOrig.map((it) => {
+        const subAnterior = (it.subtotal != null && it.subtotal !== '')
+          ? Number(it.subtotal)
+          : Number(it.precio_unitario || 0) * (Number(it.cantidad) || 1);
+        return {
+          ...it,
+          precio_unitario: Number((Number(it.precio_unitario || 0) * factorItems).toFixed(2)),
+          subtotal: Number((subAnterior * factorItems).toFixed(2)),
+        };
+      });
       const { rows } = await client.query(
-        `UPDATE invoices SET iva_pct = $2, iva_incluido = $3, iva_importe = $4, total = $5, leyenda_iva = $6, updated_at = NOW()
+        `UPDATE invoices SET iva_pct = $2, iva_incluido = $3, iva_importe = $4, total = $5, leyenda_iva = $6,
+            base_imponible = $7, items = $8::jsonb, pdf_path = NULL, updated_at = NOW()
           WHERE id = $1 RETURNING id, codigo`,
-        [f.id, ivaPct, ivaIncluido, ivaImporte, total, leyendaIva]);
+        [f.id, ivaPct, ivaIncluido, ivaImporte, total, leyendaIva, base, JSON.stringify(items)]);
       actualizadas.push(rows[0]);
     }
     if (actualizadas.length) {

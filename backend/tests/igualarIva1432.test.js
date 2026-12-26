@@ -51,17 +51,17 @@ async function venta({ ivaExento = false, ivaPct = 21, ivaIncluido = false } = {
   return conv.id;
 }
 
-async function factura(conversionId, { ivaPct = 0, ivaIncluido = false, baseImponible = 100, total = 100, estado = 'emitida', sentAt = null, anuladaAt = null } = {}) {
+async function factura(conversionId, { ivaPct = 0, ivaIncluido = false, baseImponible = 100, total = 100, estado = 'emitida', sentAt = null, anuladaAt = null, items = [], pdfPath = null } = {}) {
   numeroContador += 1;
   const r = await one(
     `INSERT INTO invoices (project_id, conversion_id, ano, numero, codigo, tipo, estado,
                            cliente_nombre, cliente_nif, cliente_direccion, cliente_ciudad, cliente_cp, cliente_pais,
-                           items, base_imponible, iva_pct, iva_incluido, iva_importe, total, sent_at, anulada_at, motivo_anulacion)
-     VALUES ($1, $2, $3, $4, $5, 'normal', $6, $7, 'X1234567L', '—', '—', '—', '—', '[]'::jsonb, $8, $9, $10, $11, $12, $13, $14, $15)
+                           items, base_imponible, iva_pct, iva_incluido, iva_importe, total, sent_at, anulada_at, motivo_anulacion, pdf_path)
+     VALUES ($1, $2, $3, $4, $5, 'normal', $6, $7, 'X1234567L', '—', '—', '—', '—', $8::jsonb, $9, $10, $11, $12, $13, $14, $15, $16, $17)
      RETURNING id`,
     [P, conversionId, ANO, numeroContador, `${MARCA}-${Math.random().toString(36).slice(2, 8)}`, estado,
-     `${MARCA} Cliente`, baseImponible, ivaPct, ivaIncluido, total - baseImponible, total, sentAt, anuladaAt,
-     anuladaAt ? 'Motivo de prueba' : null]);
+     `${MARCA} Cliente`, JSON.stringify(items), baseImponible, ivaPct, ivaIncluido, total - baseImponible, total, sentAt, anuladaAt,
+     anuladaAt ? 'Motivo de prueba' : null, pdfPath]);
   return r.id;
 }
 
@@ -178,6 +178,61 @@ describe('CRM#1432 · POST /by-conversion/:id/igualar-iva', () => {
     const r = await request.post(`/api/invoices/by-conversion/${convId}/igualar-iva`).set(como(ADMIN))
       .send({ ivaIncluido: false });
     expect(r.status).toBe(400);
+  });
+});
+
+describe('CRM#1432 · revisión de molinangel (24/12): anulada_at, ivaIncluido y líneas/PDF', () => {
+  it('by-conversion también distingue la anulada de la vigente (trae anulada_at)', async () => {
+    const convId = await venta();
+    const vigente = await factura(convId, { ivaPct: 21, baseImponible: 100, total: 121 });
+    const anulada = await factura(convId, { ivaPct: 21, baseImponible: 50, total: 60.5, anuladaAt: new Date().toISOString() });
+
+    const r = await request.get(`/api/invoices/by-conversion/${convId}?todas=1`).set(como(ADMIN));
+    expect(r.status).toBe(200);
+    const filaVigente = r.body.data.find((f) => f.id === vigente);
+    const filaAnulada = r.body.data.find((f) => f.id === anulada);
+    expect(filaVigente.anulada_at).toBeNull();
+    expect(filaAnulada.anulada_at).not.toBeNull();
+  });
+
+  it('ivaIncluido=true: el total NO se mueve, baja la base y sube el IVA', async () => {
+    const convId = await venta({ ivaExento: false, ivaPct: 21, ivaIncluido: true });
+    const factId = await factura(convId, { ivaPct: 0, baseImponible: 100, total: 100 });
+
+    const r = await request.post(`/api/invoices/by-conversion/${convId}/igualar-iva`).set(como(ADMIN))
+      .send({ ivaPct: 21, ivaIncluido: true });
+    expect(r.status, JSON.stringify(r.body)).toBe(200);
+    expect(r.body.data.actualizadas.map((f) => f.id)).toEqual([factId]);
+
+    const fila = await one('SELECT * FROM invoices WHERE id = $1', [factId]);
+    expect(Number(fila.total)).toBeCloseTo(100, 2); // el total NO se movió
+    expect(Number(fila.base_imponible)).toBeCloseTo(82.64, 2); // 100 / 1.21
+    expect(Number(fila.iva_importe)).toBeCloseTo(17.36, 2);
+    expect(fila.iva_incluido).toBe(true);
+  });
+
+  it('reescala las líneas (items) en proporción y borra el pdf_path viejo al igualar', async () => {
+    const convId = await venta();
+    const itemsIniciales = [
+      { descripcion: 'Máster', cantidad: 1, precio_unitario: 70, subtotal: 70 },
+      { descripcion: 'Apostilla', cantidad: 1, precio_unitario: 30, subtotal: 30 },
+    ];
+    const factId = await factura(convId, {
+      ivaPct: 0, baseImponible: 100, total: 100, items: itemsIniciales, pdfPath: '/tmp/factura-vieja.pdf',
+    });
+
+    const r = await request.post(`/api/invoices/by-conversion/${convId}/igualar-iva`).set(como(ADMIN))
+      .send({ ivaPct: 21, ivaIncluido: false });
+    expect(r.status, JSON.stringify(r.body)).toBe(200);
+
+    const fila = await one('SELECT * FROM invoices WHERE id = $1', [factId]);
+    expect(Number(fila.total)).toBeCloseTo(121, 2);
+    expect(fila.pdf_path).toBeNull();
+
+    const nuevosItems = Array.isArray(fila.items) ? fila.items : JSON.parse(fila.items);
+    const sumaSubtotales = nuevosItems.reduce((acc, it) => acc + Number(it.subtotal), 0);
+    expect(sumaSubtotales).toBeCloseTo(121, 2); // las líneas siguen sumando el total nuevo
+    expect(Number(nuevosItems[0].subtotal) / Number(nuevosItems[1].subtotal)).toBeCloseTo(70 / 30, 1); // misma proporción
   });
 });
 
