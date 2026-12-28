@@ -43,6 +43,7 @@ router.post('/:id/estado', puede('matriculas.cambiar_estado'), ctrl.setEstado);
 // Mover a otro campus (CRM#1213): la venta, sus cobros, la matrícula y su
 // historial. Vista previa, sin tocar nada; POST, confirma.
 router.get('/:id/mover-campus/vista-previa', puede('matriculas.mover_campus'), moverCtrl.vistaPrevia);
+router.get('/:id/mover-campus/cursos-destino', puede('matriculas.mover_campus'), moverCtrl.cursosDestino);
 router.post('/:id/mover-campus', puede('matriculas.mover_campus'), moverCtrl.mover);
 router.get('/:id/movimientos-campus', puede('matriculas.view'), moverCtrl.movimientos);
 router.post('/:id/doc/:tipo', puede('matriculas.edit'), uploadDocMiddleware, ctrl.uploadDoc);

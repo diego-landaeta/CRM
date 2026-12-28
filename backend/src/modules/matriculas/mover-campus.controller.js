@@ -16,6 +16,16 @@ export async function vistaPrevia(req, res, next) {
   } catch (err) { next(err); }
 }
 
+/** El catálogo del campus de destino, para elegir el curso equivalente (CRM#1213, punto 4 de Diego). */
+export async function cursosDestino(req, res, next) {
+  try {
+    const campusDestinoId = parseInt(req.query.campus_destino_id, 10);
+    if (!campusDestinoId) throw new AppError('Falta campus_destino_id', 400, 'VALIDATION_ERROR');
+    const data = await service.cursosDelCampus(campusDestinoId);
+    res.json({ success: true, data });
+  } catch (err) { next(err); }
+}
+
 export async function mover(req, res, next) {
   try {
     const matriculaId = parseInt(req.params.id, 10);
@@ -26,7 +36,8 @@ export async function mover(req, res, next) {
       matriculaId,
       campusDestinoId: parsed.data.campus_destino_id,
       motivo: parsed.data.motivo,
-      abonarFactura: parsed.data.abonar_factura,
+      abonarFacturaIds: parsed.data.abonar_facturas,
+      productoDestinoId: parsed.data.producto_destino_id,
       userId: req.user?.userId ?? null,
       campusPermitidos,
     });

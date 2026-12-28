@@ -1,5 +1,5 @@
 -- ============================================================
--- 395 · Mover una matrícula y su venta a otro campus, sin SQL (CRM#1213)
+-- 399 · Mover una matrícula y su venta a otro campus, sin SQL (CRM#1213)
 -- ============================================================
 -- Diego: «hoy lo hace soporte por SSH en producción, con copia previa y sin
 -- que quede rastro en el CRM». Una matrícula metida en el campus equivocado
@@ -46,9 +46,10 @@ CREATE TABLE IF NOT EXISTS matriculas_movimientos_campus (
   campus_origen_id   INTEGER     NOT NULL REFERENCES projects(id),
   campus_destino_id  INTEGER     NOT NULL REFERENCES projects(id),
   motivo             TEXT        NOT NULL,
-  -- El abono de la factura que había emitida en origen, si lo hubo (NULL: no
-  -- había factura emitida, o no se pidió abonarla en este movimiento).
-  abono_factura_id   INTEGER     REFERENCES invoices(id) ON DELETE SET NULL,
+  -- Qué pasó con cada factura emitida que se pidió abonar (puede haber más de
+  -- una: una venta a plazos tiene una factura por cuota cobrada). Array de
+  -- { factura_id, abono_id, error? }. [] si no había ninguna o no se pidió abonar ninguna.
+  abonos_resultado   JSONB       NOT NULL DEFAULT '[]'::jsonb,
   -- Qué pasó con Moodle: { accion: 'sin_moodle' | 'movida_sola' | 'tarea' | 'error', tarea_id?, error? }.
   moodle_resultado   JSONB,
   user_id            INTEGER     REFERENCES users(id) ON DELETE SET NULL,

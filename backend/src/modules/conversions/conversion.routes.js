@@ -93,6 +93,7 @@ router.delete('/:id/baja', puede('conversions.baja_alumno'), bajaCtrl.remove);
 // Mover a otro campus (CRM#1213): la venta y su matrícula asociada, juntas.
 // Si la venta no tiene matrícula, 404 (SIN_MATRICULA).
 router.get('/:id/mover-campus/vista-previa', puede('matriculas.mover_campus'), moverCtrl.vistaPrevia);
+router.get('/:id/mover-campus/cursos-destino', puede('matriculas.mover_campus'), moverCtrl.cursosDestino);
 router.post('/:id/mover-campus', puede('matriculas.mover_campus'), moverCtrl.mover);
 router.get('/:id/movimientos-campus', puede('conversions.view'), moverCtrl.movimientos);
 
