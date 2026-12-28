@@ -6,7 +6,7 @@ import { createTask } from '../tasks/tasks.model.js';
 import { logger } from '../../shared/utils/logger.js';
 
 /*
-  MOVER UNA MATRÍCULA Y SU VENTA A OTRO CAMPUS (CRM-ISEIE#845, gemela de CRM#1213).
+  MOVER UNA MATRÍCULA Y SU VENTA A OTRO CAMPUS (CRM#1213 / CRM-ISEIE#845).
 
   Hoy lo hacía soporte por SSH, con copia previa y sin rastro en el CRM.
 
@@ -29,6 +29,12 @@ import { logger } from '../../shared/utils/logger.js';
   cobro automático de cuotas es la excepción: si está encendido, BLOQUEA el
   movimiento entero (COBRO_AUTOMATICO_ACTIVO) hasta que se pare a mano en los
   links de pago — mover-campus no lo apaga por su cuenta.
+
+  EL CURSO DE LA VENTA (producto_contratado_id) SIGUE SIENDO EL DEL CATÁLOGO
+  DE ORIGEN, a propósito: products.project_id no se toca con mover-campus.
+  Si quien mueve pasa `producto_destino_id` (un curso del catálogo de
+  destino, visto con `cursosDelCampus`), la venta pasa a apuntar a ese; si no
+  lo pasa, se queda apuntando al de origen (solo queda avisado en la ficha).
 
   LO QUE VA DESPUÉS, FUERA de la transacción, y por qué: el abono de las
   facturas emitidas que se pidan (puede haber más de una) y Moodle son llamadas que ya tienen su propia
@@ -67,9 +73,16 @@ async function matriculaMoodleVigente(conversionId) {
   return m || null;
 }
 
+/** El catálogo (activo) de un campus, para elegir el curso equivalente al mover de campus (CRM#1213, punto 4 de Diego). */
+export async function cursosDelCampus(projectId) {
+  const { rows } = await query(
+    `SELECT id, nombre FROM products WHERE project_id = $1 AND active = true ORDER BY nombre`, [projectId]);
+  return rows;
+}
+
 const SIN_TABLA_COBRO_AUTO = '42P01';
 
-/** Lo que cuelga de la venta y que «Mover a otro campus» NO mueve: solo se avisa (CRM-ISEIE#845, punto 3 de Diego). */
+/** Lo que cuelga de la venta y que «Mover a otro campus» NO mueve: solo se avisa (CRM#1213, punto 3 de Diego). */
 async function avisosDeLaVenta(conversionId) {
   const { rows: [lp] } = await query(
     `SELECT COUNT(*)::int AS n, COALESCE(SUM(importe), 0) AS importe
@@ -122,7 +135,7 @@ export async function vistaPrevia({ matriculaId, campusPermitidos = null }) {
 
   if (m.conversion_id) {
     const { rows: [c] } = await query(
-      `SELECT id, project_id, importe_total, producto_contratado FROM conversions WHERE id = $1`, [m.conversion_id]);
+      `SELECT id, project_id, importe_total, producto_contratado, producto_contratado_id FROM conversions WHERE id = $1`, [m.conversion_id]);
     venta = c || null;
     const { rows: [cu] } = await query(
       `SELECT COUNT(*)::int AS total, COUNT(*) FILTER (WHERE fecha_cobro IS NULL)::int AS pendientes
@@ -199,13 +212,13 @@ async function resolverMoodle({ conversionId, campusDestinoId, matricula, userId
  * `campusPermitidos`: null = ve todo el CRM (superadmin/soporte); si no, la
  * lista de sus campus — el destino tiene que estar en ella.
  */
-export async function mover({ matriculaId, campusDestinoId, motivo, userId, campusPermitidos = null, abonarFacturaIds = [] }) {
+export async function mover({ matriculaId, campusDestinoId, motivo, userId, campusPermitidos = null, abonarFacturaIds = [], productoDestinoId = null }) {
   if (campusPermitidos && !campusPermitidos.map(Number).includes(Number(campusDestinoId))) {
     throw new AppError('No tienes acceso a ese campus', 403, 'FORBIDDEN');
   }
 
   const client = await getClient();
-  let matricula; let conversionId; let campusOrigenId; let movimiento;
+  let matricula; let conversionId; let campusOrigenId; let movimiento; let productoNuevo = null;
   try {
     await client.query('BEGIN');
     const { rows: [m] } = await client.query(
@@ -241,9 +254,20 @@ export async function mover({ matriculaId, campusDestinoId, motivo, userId, camp
       }
     }
 
+    if (conversionId && productoDestinoId) {
+      const { rows: [p] } = await client.query(
+        `SELECT id, nombre FROM products WHERE id = $1 AND project_id = $2 AND active = true`,
+        [productoDestinoId, campusDestinoId]);
+      if (!p) throw new AppError('Ese curso no existe en el catálogo del campus de destino', 400, 'PRODUCTO_DESTINO_INVALIDO');
+      productoNuevo = p;
+    }
+
     if (conversionId) {
       const { rowCount } = await client.query(
-        `UPDATE conversions SET project_id = $2, updated_at = NOW() WHERE id = $1`, [conversionId, campusDestinoId]);
+        productoNuevo
+          ? `UPDATE conversions SET project_id = $2, producto_contratado_id = $3, producto_contratado = $4, updated_at = NOW() WHERE id = $1`
+          : `UPDATE conversions SET project_id = $2, updated_at = NOW() WHERE id = $1`,
+        productoNuevo ? [conversionId, campusDestinoId, productoNuevo.id, productoNuevo.nombre] : [conversionId, campusDestinoId]);
       if (!rowCount) throw new AppError('Venta no encontrada', 404, 'CONVERSION_NOT_FOUND');
     }
 
@@ -307,6 +331,7 @@ export async function mover({ matriculaId, campusDestinoId, motivo, userId, camp
     matricula,
     movimiento: { ...movimiento, abonos_resultado: abonosResultado, moodle_resultado: moodleResultado },
     abonos: abonosResultado,
+    producto_actualizado: productoNuevo ? { id: productoNuevo.id, nombre: productoNuevo.nombre } : null,
   };
 }
 

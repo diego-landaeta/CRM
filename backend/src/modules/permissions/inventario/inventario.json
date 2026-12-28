@@ -4331,6 +4331,28 @@
   "puertas": []
  },
  {
+  "id": "GET /api/conversions/:id/mover-campus/cursos-destino",
+  "tipo": "ruta",
+  "modulo": "conversions",
+  "metodo": "GET",
+  "ruta": "/api/conversions/:id/mover-campus/cursos-destino",
+  "relativa": "GET /:id/mover-campus/cursos-destino",
+  "controlador": "cursosDestino",
+  "publica": false,
+  "guardias": [
+   {
+    "tipo": "token"
+   },
+   {
+    "tipo": "puede",
+    "claves": [
+     "matriculas.mover_campus"
+    ]
+   }
+  ],
+  "puertas": []
+ },
+ {
   "id": "POST /api/conversions/:id/mover-campus",
   "tipo": "ruta",
   "modulo": "conversions",
@@ -12640,6 +12662,28 @@
   "ruta": "/api/matriculas/:id/mover-campus/vista-previa",
   "relativa": "GET /:id/mover-campus/vista-previa",
   "controlador": "vistaPrevia",
+  "publica": false,
+  "guardias": [
+   {
+    "tipo": "token"
+   },
+   {
+    "tipo": "puede",
+    "claves": [
+     "matriculas.mover_campus"
+    ]
+   }
+  ],
+  "puertas": []
+ },
+ {
+  "id": "GET /api/matriculas/:id/mover-campus/cursos-destino",
+  "tipo": "ruta",
+  "modulo": "matriculas",
+  "metodo": "GET",
+  "ruta": "/api/matriculas/:id/mover-campus/cursos-destino",
+  "relativa": "GET /:id/mover-campus/cursos-destino",
+  "controlador": "cursosDestino",
   "publica": false,
   "guardias": [
    {
