@@ -24,7 +24,7 @@ vi.mock('@/shared/hooks/useToast', () => ({ toast: api.toast }));
 vi.mock('@/contexts/AuthContext', async () => {
   const { resolverPermisos } = await import('../../../backend/src/modules/permissions/resolver.js');
   const mapa = (u) => (u ? resolverPermisos({ role: u.role, roles_extra: u.roles_extra || [], excepciones: {} }).mapa : null);
-  return { useAuth: () => ({ user: api.user, permissions: mapa(api.user) }) };
+  return { useAuth: () => ({ user: api.user, permissions: api.sinPermisosAun ? null : mapa(api.user) }) };
 });
 vi.mock('@/contexts/ProjectContext', () => ({
   useProjectContext: () => ({ activeProject: { id: 1, nombre: 'Psiko' }, activeIssuerId: null }),
@@ -57,6 +57,7 @@ const enLaFicha = () => render(
 beforeEach(() => {
   vi.clearAllMocks();
   api.user = { role: 'tutor' };
+  api.sinPermisosAun = false;
   api.mias.mockResolvedValue({ success: true, data: { consultas: [fila()], plazoHoras: 24 } });
   api.panel.mockResolvedValue({ success: true, data: { consultas: [fila({ tutor: null, tutor_id: null })], plazoHoras: 24 } });
   api.ver.mockResolvedValue({ success: true, data: detalle() });
@@ -90,6 +91,17 @@ describe('Consultas (#188) · la lista', () => {
     expect(api.panel).not.toHaveBeenCalled();
     expect(screen.getByText(/Cerca del plazo/)).toBeTruthy();
     expect(screen.queryByRole('button', { name: /Leer el campus ahora/ })).toBeNull();
+  });
+
+  it('los permisos llegan después de montar: la tutora ve su bandeja, no la de administración', async () => {
+    api.sinPermisosAun = true;
+    const pantalla = () => <MemoryRouter><ConsultasPage /></MemoryRouter>;
+    const { rerender } = render(pantalla());
+    api.sinPermisosAun = false;
+    rerender(pantalla());
+    expect(await screen.findByText('Alumna Uno')).toBeTruthy();
+    expect(api.mias).toHaveBeenCalled();
+    expect(api.panel).not.toHaveBeenCalled();
   });
 
   it('#1207: cada consulta con el plazo de su campus, no con el de la lista', async () => {
