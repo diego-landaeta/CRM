@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useMemo, useState } from 'react';
+import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import {
   LinkSimple, Copy, CheckCircle, MagnifyingGlass, ArrowSquareOut, WhatsappLogo, EnvelopeSimple, WarningCircle, CaretDown, CaretRight, ChatText,
   Ticket,
@@ -584,17 +584,28 @@ export default function CrearLinkAsistente({
   */
   const [yaTiene, setYaTiene] = useState<VentaExistente | null>(null);
   const [fichaParecida, setFichaParecida] = useState<FichaParecida[] | null>(null);
+  // Venta repetida y ficha parecida pueden salir seguidas, en cualquier orden:
+  // se acumulan los dos permisos, no se pisa el que ya se dio (#1430).
+  const forzadoRef = useRef<{ forzar?: boolean; forzarFichaParecida?: boolean }>({});
 
-  async function enviar({ forzar = false, forzarFichaParecida = false, aLaVenta = null }: { forzar?: boolean; forzarFichaParecida?: boolean; aLaVenta?: number | null } = {}) {
+   async function enviar({ forzar = false, forzarFichaParecida = false, aLaVenta = null }: { forzar?: boolean; forzarFichaParecida?: boolean; aLaVenta?: number | null } = {}) {
     if (motivos.length || !curso || !projectId) return;
+    if (forzar || forzarFichaParecida) {
+      forzadoRef.current = {
+        ...forzadoRef.current,
+        ...(forzar ? { forzar: true } : {}),
+        ...(forzarFichaParecida ? { forzarFichaParecida: true } : {}),
+      };
+    }
+    const todo = forzadoRef.current;
     setEnviando(true);
     setError(null);
     const leadId = prospecto?.lead.id;
     try {
       const r = await crearLink({
         ...(aLaVenta ? { leadId, conversionId: aLaVenta } : venta ? { leadId, conversionId: venta.id } : leadId ? { leadId } : { projectId }),
-        ...(forzar ? { forzar: true } : {}),
-        ...(forzarFichaParecida ? { forzar_ficha_parecida: true } : {}),
+        ...(!aLaVenta && todo.forzar ? { forzar: true } : {}),
+        ...(!aLaVenta && todo.forzarFichaParecida ? { forzar_ficha_parecida: true } : {}),
         productId: curso.id, importe: total,
         // El precio y el descuento, para que el servidor rehaga la cuenta y los guarde.
         ...(conDescuento ? { precio_original: n, descuento_tipo: descTipo, descuento_valor: dv } : {}),
@@ -607,13 +618,14 @@ export default function CrearLinkAsistente({
         // Sin la factura automática encendida, no va.
         ...(envioFactura.cuerpo() ? { envio_factura: envioFactura.cuerpo() } : {}),
       });
-      if (r.data) { setYaTiene(null); setFichaParecida(null); setHecho(r.data); onCreado?.(r.data); } else setError('El servidor no ha devuelto el link. Mira la lista de links antes de crear otro.');
+      if (r.data) { setYaTiene(null); setFichaParecida(null); forzadoRef.current = {}; setHecho(r.data); onCreado?.(r.data); } else setError('El servidor no ha devuelto el link. Mira la lista de links antes de crear otro.');
     } catch (e) {
-      const ya = !forzar && !aLaVenta ? ventaYaExistente(e) : null;
-      if (ya) { setYaTiene(ya); return; }
+      const ya = !aLaVenta ? ventaYaExistente(e) : null;
+      if (ya) { setFichaParecida(null); setYaTiene(ya); return; }
       // Ficha parecida con venta o cobro (#1021/#1430): mismo aviso que en Ventas.
-      const fichas = !forzarFichaParecida && !aLaVenta ? fichaParecidaDeError(e) : null;
-      if (fichas) { setFichaParecida(fichas); return; }
+      const fichas = !aLaVenta ? fichaParecidaDeError(e) : null;
+      if (fichas) { setYaTiene(null); setFichaParecida(fichas); return; }
+      // Otro error: se cierran los dos avisos para que el mensaje se vea.
       setYaTiene(null); setFichaParecida(null); setError(`No se ha creado el link. ${errorDe(e)}`);
     } finally { setEnviando(false); }
   }
@@ -1085,7 +1097,7 @@ export default function CrearLinkAsistente({
       </div>
       <VentaYaExisteAviso
         venta={yaTiene}
-        onCancelar={() => setYaTiene(null)}
+        onCancelar={() => { forzadoRef.current = {}; setYaTiene(null); }}
         onCrearIgualmente={() => enviar({ forzar: true })}
         onApuntarCobro={async (v) => {
           if (enCuotas) throw new Error('En cuotas, ve a esa venta y usa «Generar plan de pago»: una venta ya tiene su plan.');
@@ -1094,7 +1106,7 @@ export default function CrearLinkAsistente({
       />
       <FichaParecidaAviso
         fichas={fichaParecida}
-        onCancelar={() => setFichaParecida(null)}
+        onCancelar={() => { forzadoRef.current = {}; setFichaParecida(null); }}
         onCrearIgualmente={() => enviar({ forzarFichaParecida: true })}
       />
       {correoAbierto && lead && hecho?.url && (
