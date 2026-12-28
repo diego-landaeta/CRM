@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, within } from '@testing-library/react';
+import { ConfirmProvider } from '@/shared/components/ui/useConfirm';
 
 /*
   CRM#1450 (gemela CRM-ISEIE#1061, Diego 07/12/2026): la cola de facturación va
@@ -33,7 +34,7 @@ describe('#1450 · la cola por la hora del cargo en Stripe', () => {
       { ...base, payment_id: 11, cliente: 'Alumna Siete', hora: '07:00', es_el_siguiente: true },
       { ...base, payment_id: 10, cliente: 'Alumna Once', hora: '11:00', es_el_siguiente: false },
     ];
-    render(<FacturacionAlDiaCard projectId={9} />);
+    render(<ConfirmProvider><FacturacionAlDiaCard projectId={9} /></ConfirmProvider>);
     const fila = (await screen.findByText('Alumna Siete')).closest('tr')!;
     expect(within(fila).getByText('07:00')).toHaveAttribute('title', 'Hora del cargo en Stripe (hora de España)');
     // El día del cobro, también en Latinoamérica (antes salía el 04: medianoche UTC).
@@ -49,7 +50,7 @@ describe('#1450 · la cola por la hora del cargo en Stripe', () => {
         se_adelanta: { payment_id: 10, texto } },
       { ...base, payment_id: 10, cliente: 'Alumna Once', hora: '11:00', es_el_siguiente: false },
     ];
-    render(<FacturacionAlDiaCard projectId={9} />);
+    render(<ConfirmProvider><FacturacionAlDiaCard projectId={9} /></ConfirmProvider>);
     const fila = (await screen.findByText('Alumna Siete')).closest('tr')!;
     expect(within(fila).getByText('Va antes: en Stripe es anterior')).toHaveAttribute('title', texto);
     const nota = screen.getByTestId('avisos-orden-cola');
@@ -61,7 +62,7 @@ describe('#1450 · la cola por la hora del cargo en Stripe', () => {
     const texto = 'Cuando llegó, ya estaba emitida la factura 0339, de un cobro posterior. Una factura emitida no se renumera: este cobro sale con el número siguiente.';
     cola = [{ ...base, payment_id: 12, cliente: 'Alumna Tarde', hora: '09:15', es_el_siguiente: true,
       factura_posterior: { numero: '0339', texto } }];
-    render(<FacturacionAlDiaCard projectId={9} />);
+    render(<ConfirmProvider><FacturacionAlDiaCard projectId={9} /></ConfirmProvider>);
     expect(await screen.findByText('Llegó tarde: la 0339 ya salió')).toBeTruthy();
     expect(screen.getByTestId('avisos-orden-cola')).toHaveTextContent('no se renumera');
   });
@@ -69,7 +70,7 @@ describe('#1450 · la cola por la hora del cargo en Stripe', () => {
   it('con más de tres avisos, la nota enseña tres y cuenta el resto', async () => {
     cola = [1, 2, 3, 4, 5].map((i) => ({ ...base, payment_id: i, cliente: `Alumna ${i}`, hora: '10:00', es_el_siguiente: i === 1,
       se_adelanta: { payment_id: 99, texto: 'va primero.' } }));
-    render(<FacturacionAlDiaCard projectId={9} />);
+    render(<ConfirmProvider><FacturacionAlDiaCard projectId={9} /></ConfirmProvider>);
     const nota = await screen.findByTestId('avisos-orden-cola');
     expect(within(nota).getAllByRole('listitem')).toHaveLength(3);
     expect(nota).toHaveTextContent('Y 2 más');

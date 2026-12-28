@@ -1,6 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
+import { ConfirmProvider } from '@/shared/components/ui/useConfirm';
 
 /**
  * CRM#1341 · Lo que no se puede hacer por permisos: el botón sale apagado y
@@ -91,14 +92,14 @@ describe('en las pantallas', () => {
       return { success: true, data: [] };
     });
     const sinBorrar = textoFaltaPermiso('conversions.delete', { 'conversions.delete': 'Borrar conversiones' }, 'borrar ventas');
-    const { unmount } = render(<ConversionsTab lead={{ id: 3, nombre: 'Ana' }} projectId={1} canManage porQueNoBorrar={sinBorrar} />);
+    const { unmount } = render(<ConfirmProvider><ConversionsTab lead={{ id: 3, nombre: 'Ana' }} projectId={1} canManage porQueNoBorrar={sinBorrar} /></ConfirmProvider>);
     const borrar = await screen.findByTestId('borrar-venta-no-permitido');
     expect(borrar.title).toContain('«Borrar conversiones»');
     expect(screen.getByRole('button', { name: /Editar/ }).getAttribute('aria-disabled')).toBeNull();
     unmount();
 
-    render(<ConversionsTab lead={{ id: 3, nombre: 'Ana' }} projectId={1} canManage={false}
-      porQueNo="Es una venta de otra gestora: la gestiona ella o un admin de su campus. Si hay que cambiar algo, pídeselo." />);
+    render(<ConfirmProvider><ConversionsTab lead={{ id: 3, nombre: 'Ana' }} projectId={1} canManage={false}
+      porQueNo="Es una venta de otra gestora: la gestiona ella o un admin de su campus. Si hay que cambiar algo, pídeselo." /></ConfirmProvider>);
     const editar = await screen.findByTestId('editar-venta-no-permitido');
     expect(editar.title).toMatch(/^Es una venta de otra gestora/);
     fireEvent.click(editar);

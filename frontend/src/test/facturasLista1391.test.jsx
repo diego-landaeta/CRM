@@ -2,6 +2,7 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { render, screen, act, cleanup, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
+import { ConfirmProvider } from '@/shared/components/ui/useConfirm';
 
 /**
  * #1391 · Facturas, la lista. La misma prueba en el 360 y en ISEIE:
@@ -68,7 +69,7 @@ beforeEach(() => {
 });
 
 const pintar = async () => {
-  render(<MemoryRouter><InvoicesPage /></MemoryRouter>);
+  render(<ConfirmProvider><MemoryRouter><InvoicesPage /></MemoryRouter></ConfirmProvider>);
   await esperar(); await esperar();
   expect(screen.getByText('Jorge Pérez')).toBeTruthy();
 };
@@ -150,7 +151,7 @@ describe('#1391 · Facturas, la lista', () => {
       }
       return Promise.resolve({ success: true, data: [] });
     });
-    render(<MemoryRouter><InvoicesPage /></MemoryRouter>);
+    render(<ConfirmProvider><MemoryRouter><InvoicesPage /></MemoryRouter></ConfirmProvider>);
     await esperar(); await esperar();
     expect(screen.getByText('No se han podido cargar las facturas')).toBeTruthy();
     expect(screen.queryByText('Sin facturas todavía')).toBeNull();
@@ -169,7 +170,7 @@ describe('#1391 · Facturas, la lista', () => {
       }
       return Promise.resolve({ success: true, data: [] });
     });
-    render(<MemoryRouter><InvoicesPage /></MemoryRouter>);
+    render(<ConfirmProvider><MemoryRouter><InvoicesPage /></MemoryRouter></ConfirmProvider>);
     await esperar(); await esperar();
     expect(screen.getByText('Jorge Pérez')).toBeTruthy();
   });

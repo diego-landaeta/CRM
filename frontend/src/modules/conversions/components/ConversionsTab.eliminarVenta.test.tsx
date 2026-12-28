@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { render, screen, fireEvent, waitFor, cleanup, within } from '@testing-library/react';
+import { ConfirmProvider } from '@/shared/components/ui/useConfirm';
 
 /*
   CRM#1234 (gemela CRM-ISEIE#862) · Una venta con facturas sin anular (o con
@@ -48,7 +49,7 @@ beforeEach(() => {
 });
 
 async function pedirBorrado() {
-  render(<ConversionsTab lead={{ id: 9 }} projectId={2} canManage />);
+  render(<ConfirmProvider><ConversionsTab lead={{ id: 9 }} projectId={2} canManage /></ConfirmProvider>);
   fireEvent.click(await screen.findByTitle('Eliminar', {}, { timeout: 5000 }));
   const dialogo = await screen.findByRole('dialog');
   fireEvent.click(within(dialogo).getByRole('button', { name: /Eliminar/ }));
@@ -57,7 +58,7 @@ async function pedirBorrado() {
 
 describe('«Eliminar compra» con facturas (CRM#1234)', () => {
   it('el diálogo avisa de que con facturas sin anular no se podrá', async () => {
-    render(<ConversionsTab lead={{ id: 9 }} projectId={2} canManage />);
+    render(<ConfirmProvider><ConversionsTab lead={{ id: 9 }} projectId={2} canManage /></ConfirmProvider>);
     fireEvent.click(await screen.findByTitle('Eliminar', {}, { timeout: 5000 }));
     expect((await screen.findByRole('dialog')).textContent).toMatch(/facturas sin anular/);
   });

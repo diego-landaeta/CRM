@@ -1,6 +1,7 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { render, screen, cleanup } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
+import { ConfirmProvider } from '@/shared/components/ui/useConfirm';
 
 /**
  * #1390 · «Ventas sin formación» es de quien ve las ventas del equipo
@@ -60,7 +61,7 @@ describe('#1413 · si el servidor no responde', () => {
     const { default: VentasSinFormacionPage } = await import('@/modules/sales/pages/VentasSinFormacionPage');
     h.permisos.add('ventas.view_equipo');
     get.mockImplementation(caido);
-    render(<MemoryRouter><VentasSinFormacionPage /></MemoryRouter>);
+    render(<ConfirmProvider><MemoryRouter><VentasSinFormacionPage /></MemoryRouter></ConfirmProvider>);
     expect(await screen.findByText('No se han podido cargar las ventas sin formación')).toBeTruthy();
     expect(screen.queryByText(/Todas las ventas cobradas tienen su formación/)).toBeNull();
     expect(screen.getByRole('button', { name: 'Reintentar' })).toBeTruthy();

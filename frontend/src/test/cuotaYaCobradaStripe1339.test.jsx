@@ -2,6 +2,7 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { render, screen, fireEvent, cleanup, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
+import { ConfirmProvider } from '@/shared/components/ui/useConfirm';
 import '@testing-library/jest-dom/vitest';
 
 /*
@@ -22,7 +23,7 @@ import InstallmentsDialog from '@/modules/conversions/components/InstallmentsDia
 const conversion = { id: 547, importe_total: 600, importe_pagado: 450, metodo_pago: 'fraccionado' };
 const cuota = (extra = {}) => ({ id: 40, numero: 4, importe_previsto: 150, fecha_vencimiento: '2026-11-25', fecha_cobro: null, ...extra });
 const abrir = async () => {
-  render(<MemoryRouter><InstallmentsDialog conversion={conversion} onClose={vi.fn()} onSaved={vi.fn()} /></MemoryRouter>);
+  render(<ConfirmProvider><MemoryRouter><InstallmentsDialog conversion={conversion} onClose={vi.fn()} onSaved={vi.fn()} /></MemoryRouter></ConfirmProvider>);
   return screen.findByRole('button', { name: 'Marcar pagada' });
 };
 

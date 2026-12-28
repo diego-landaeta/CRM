@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { render, screen, waitFor, fireEvent, within } from '@testing-library/react';
+import { ConfirmProvider } from '@/shared/components/ui/useConfirm';
 
 /**
  * CRM#1253 · Integraciones › Campus (Moodle): el campus ya no acepta el token del CRM.
@@ -49,7 +50,7 @@ beforeEach(() => {
 afterEach(() => { window.history.pushState({}, '', '/'); });
 
 async function tarjetaMoodle() {
-  render(<IntegrationsPage />);
+  render(<ConfirmProvider><IntegrationsPage /></ConfirmProvider>);
   const titulo = await screen.findByText('Campus (Moodle)');
   await waitFor(() => expect(api.get).toHaveBeenCalledWith('/integrations/moodle?projectId=3'));
   return titulo.closest('.rounded-lg');

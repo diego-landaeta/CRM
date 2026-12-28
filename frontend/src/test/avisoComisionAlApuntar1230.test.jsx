@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, fireEvent, waitFor } from '@testing-library/react';
+import { ConfirmProvider } from '@/shared/components/ui/useConfirm';
 
 /*
   CRM#1230 (gemela CRM-ISEIE#858) · revisión de Diego (28/11). Apuntar un cobro
@@ -36,7 +37,7 @@ const advertencia = () => toastMock.mock.calls.map(([t]) => t).filter((t) => t.t
 
 async function registrar(respuesta) {
   addPaymentMock.mockResolvedValue(respuesta);
-  const { container } = render(<PaymentDialog open onClose={vi.fn()} conversion={venta} onPaid={vi.fn()} />);
+  const { container } = render(<ConfirmProvider><PaymentDialog open onClose={vi.fn()} conversion={venta} onPaid={vi.fn()} /></ConfirmProvider>);
   fireEvent.change(container.querySelector('input[type="number"]'), { target: { value: '100' } });
   fireEvent.submit(container.querySelector('form'));
   await waitFor(() => expect(addPaymentMock).toHaveBeenCalled());
