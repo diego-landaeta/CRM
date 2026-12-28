@@ -2,6 +2,7 @@ import {
   tareasActivas, facturasColaboradorActivas, linksPagoActivos, proyectosIAActivos,
   pluginMoodleActivo, formacionesMoodleActivas, cobroAutomaticoActivo, seguimientoLinksActivo,
   recordatorioWhatsappActivo, redactorasMoodleActivo, origenEnProduccion, encendibleDesdePantalla,
+  certifexPanelActivo,
 } from '../../shared/config/soloEnPruebas.js';
 import { valorEnPantalla } from '../../shared/config/modulosPantalla.js';
 import { monitaskActivo } from '../monitask/interruptor.js';
@@ -118,6 +119,13 @@ export const MODULOS = [
     clave: 'REDACTORAS_MOODLE_EN_PRODUCCION', grupo: 'pruebas', tipo: 'pruebas', pantallasAlCompilar: true, titulo: 'Redactoras en Moodle',
     frase: 'En la ficha de la tutora redactora y en su «Mi campus», si su cuenta de cada campus está lista y con qué rol. Solo lee del Moodle.',
     encendido: redactorasMoodleActivo,
+  },
+  {
+    // #1278: antes VITE_CERTIFEX_PANEL del frontal, al compilar. Ahora lo dice
+    // el servidor; el frontal lo lee de `/auth/me` (`funciones.certifex_panel`).
+    clave: 'CERTIFEX_PANEL', grupo: 'pruebas', tipo: 'pruebas', pantallasAlCompilar: true, titulo: 'Panel de Certifex',
+    frase: 'Matrículas → Certificaciones y Diplomas, y el buscador (Ctrl+K). Apagado, esas pantallas no aparecen.',
+    encendido: certifexPanelActivo,
   },
 
   // ── Stripe ─────────────────────────────────────────────────────────────────

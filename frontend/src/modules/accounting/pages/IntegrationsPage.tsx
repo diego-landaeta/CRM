@@ -15,6 +15,8 @@ import RolesDeTutoraMoodle from '../components/RolesDeTutoraMoodle';
 import MonitaskCard from '@/modules/monitask/components/MonitaskCard';
 import GoogleCredencialCard from '../components/GoogleCredencialCard';
 import GoogleAdsCard from '../components/GoogleAdsCard';
+import ZadarmaCard from '@/modules/zadarma/components/ZadarmaCard';
+import RitmoDeLlamadasMoodle from '../components/RitmoDeLlamadasMoodle';
 import { toast } from '@/shared/hooks/useToast';
 import usePermission from '@/shared/hooks/usePermission';
 import { SOLO_EN_PRUEBAS } from '@/shared/lib/soloEnPruebas';
@@ -163,7 +165,7 @@ export default function IntegrationsPage() {
     if (campusId && campusId !== pid && switchProject) switchProject(campusId);
   };
   useEffect(() => {
-    if (!marcada || (marcada !== 'monitask' && !pid)) return undefined;
+    if (!marcada || (!['monitask', 'zadarma'].includes(marcada) && !pid)) return undefined;
     const t = setTimeout(() => document.getElementById(`integracion-${marcada}`)?.scrollIntoView?.({ behavior: 'smooth', block: 'start' }), 150);
     return () => clearTimeout(t);
   }, [marcada, pid]);
@@ -231,6 +233,11 @@ export default function IntegrationsPage() {
       <div id="integracion-monitask" className={anillo('monitask')}>
         <MonitaskCard />
       </div>
+      {/* El ritmo de las llamadas a los Moodle (CRM#1244): de todo el CRM. Con «Todos» o una
+          empresa arriba sale aquí; con un campus elegido, debajo de su tarjeta Moodle. */}
+      {vistaGeneral && <div id="integracion-moodle-ritmo"><RitmoDeLlamadasMoodle /></div>}
+      {/* Zadarma (la centralita): por empresa, como Monitask (Diego, 23/12). */}
+      <div id="integracion-zadarma" className={anillo('zadarma')}><ZadarmaCard issuerId={activeIssuerId} projectId={pid} /></div>
 
       {vistaGeneral ? null : !pid ? (
         <div className="bg-card border border-border rounded-lg p-8 text-center text-muted-foreground">
@@ -259,6 +266,7 @@ export default function IntegrationsPage() {
           <div id="integracion-moodle" data-testid="integracion-moodle" className={anillo('moodle', irAMoodle)}>
             <MoodleCard projectId={pid} />
           </div>
+          <div id="integracion-moodle-ritmo"><RitmoDeLlamadasMoodle /></div>
           {/* Google Analytics 4 y Search Console del campus (CRM#1099): la cuenta de
               servicio y la propiedad, donde las leen sus módulos. */}
           <div id="integracion-ga4" className={anillo('ga4')}><GoogleCredencialCard key={`ga4-${pid}`} projectId={pid} servicio="ga4" /></div>
@@ -266,6 +274,7 @@ export default function IntegrationsPage() {
           {/* Google Ads del campus (PR #1145): ID de cliente, MCC y «Conectar con Google»;
               debajo, la app de Google del CRM (#1273), a quien tiene `google_ads.app`. */}
           <div id="integracion-google-ads" className={anillo('google-ads')}><GoogleAdsCard key={`gads-${pid}`} projectId={pid} /></div>
+          {/* La centralita (#137): llamar desde el CRM y el registro de llamadas. */}
         </div>
       )}
     </div>
