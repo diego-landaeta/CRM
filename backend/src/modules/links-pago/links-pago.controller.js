@@ -326,6 +326,10 @@ export async function crear(req, res, next) {
     */
     let ventaDelLink = null;
     if (ventaAlCrear.llevaVentaAlCrear({ ...destino, modalidad: b.modalidad, moneda: reglas.moneda })) {
+      await ventaAlCrear.fichaParecidaDelLink({
+        projectId: destino.projectId, leadId: destino.leadId, productId: prod.id,
+        forzarFichaParecida: b.forzar_ficha_parecida === true, requestUser: req.user,
+      });
       ventaDelLink = await ventaAlCrear.ventaParaElLink({
         projectId: destino.projectId, leadId: destino.leadId, productId: prod.id, importe: b.importe,
         modalidad: b.modalidad, forzar: b.forzar === true, reusar: b.codigos_promo !== true,
@@ -363,6 +367,7 @@ export async function crear(req, res, next) {
     if (ventaDelLink.crear) {
       venta = await ventaAlCrear.crearVentaDelLink(link.id, {
         userId: Number(req.user.userId), role: req.user.role, forzar: b.forzar === true,
+        forzarFichaParecida: b.forzar_ficha_parecida === true,
       });
     } else {
       await ventaAlCrear.anotarVentaUsada(link.id, ventaDelLink.conversionId, req.user.userId);

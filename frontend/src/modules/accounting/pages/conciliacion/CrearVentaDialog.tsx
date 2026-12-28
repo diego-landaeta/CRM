@@ -7,6 +7,7 @@ import { useModalAccesible } from '@/shared/hooks/useDialogA11y';
 import { toast } from '@/shared/hooks/useToast';
 import { formatCurrency, formatDate } from '@/shared/lib/format';
 import VentaYaExisteAviso, { ventaYaExistente, type VentaExistente } from '@/modules/conversions/components/VentaYaExisteAviso';
+import FichaParecidaAviso, { fichaParecidaDeError, type FichaParecida } from '@/modules/leads/components/FichaParecidaAviso';
 import type { CargoSinEnlazar } from './tipos';
 
 /*
@@ -44,7 +45,8 @@ export default function CrearVentaDialog({ cargo, onClose, onHecho }: Props) {
   const [enviando, setEnviando] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [repetida, setRepetida] = useState<VentaExistente | null>(null);
-  useModalAccesible(ref, { open: !repetida, onClose, bloqueado: enviando });
+  const [fichaParecida, setFichaParecida] = useState<FichaParecida[] | null>(null);
+  useModalAccesible(ref, { open: !repetida && !fichaParecida, onClose, bloqueado: enviando });
 
   useEffect(() => {
     let vivo = true;
@@ -58,7 +60,7 @@ export default function CrearVentaDialog({ cargo, onClose, onHecho }: Props) {
   const totalMal = !(totalNum > 0) || totalNum + 0.005 < Number(cargo.importe);
   const listo = Boolean(productoId && vendedoraId && !totalMal && (cargo.ficha || nombre.trim()));
 
-  async function crear(forzar = false) {
+  async function crear(opciones: { forzar?: boolean; forzarFichaParecida?: boolean } = {}) {
     setEnviando(true); setError(null);
     try {
       await client.post(`/stripe-payments/${cargo.id}/crear-venta`, {
@@ -66,13 +68,17 @@ export default function CrearVentaDialog({ cargo, onClose, onHecho }: Props) {
         vendedoraId: Number(vendedoraId),
         importeTotal: totalNum,
         ...(cargo.ficha ? {} : { nombre: nombre.trim(), email: email.trim() || null }),
-        ...(forzar ? { forzar: true } : {}),
+        ...(opciones.forzar ? { forzar: true } : {}),
+        ...(opciones.forzarFichaParecida ? { forzar_ficha_parecida: true } : {}),
       });
       toast({ title: 'Venta creada', description: `Con el cobro de ${formatCurrency(cargo.importe)} del cargo de Stripe ya enlazado.` });
       onHecho();
     } catch (e: unknown) {
       const existente = ventaYaExistente(e);
       if (existente) { setRepetida(existente); return; }
+      // Ficha parecida con venta o cobro (#1021/#1430): mismo aviso que en Ventas.
+      const fichas = fichaParecidaDeError(e);
+      if (fichas) { setFichaParecida(fichas); return; }
       const err = e as { data?: { error?: string }; message?: string };
       setError(err?.data?.error || err?.message || 'No se pudo crear la venta');
     } finally { setEnviando(false); }
@@ -89,9 +95,19 @@ export default function CrearVentaDialog({ cargo, onClose, onHecho }: Props) {
       <VentaYaExisteAviso
         venta={repetida}
         onCancelar={() => setRepetida(null)}
-        onCrearIgualmente={async () => { setRepetida(null); await crear(true); }}
+        onCrearIgualmente={async () => { setRepetida(null); await crear({ forzar: true }); }}
         onApuntarCobro={apuntarEnLaQueExiste}
         onCobroApuntado={onHecho}
+      />
+    );
+  }
+
+  if (fichaParecida) {
+    return (
+      <FichaParecidaAviso
+        fichas={fichaParecida}
+        onCancelar={() => setFichaParecida(null)}
+        onCrearIgualmente={() => crear({ forzarFichaParecida: true })}
       />
     );
   }

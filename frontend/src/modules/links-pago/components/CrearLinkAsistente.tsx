@@ -21,6 +21,7 @@ import {
 } from '../api/linksPago.api';
 import { useWhatsappConectado, enviarPorWhatsapp, copiarMensaje } from './EnviarLink';
 import VentaYaExisteAviso, { ventaYaExistente, type VentaExistente } from '@/modules/conversions/components/VentaYaExisteAviso';
+import FichaParecidaAviso, { fichaParecidaDeError, type FichaParecida } from '@/modules/leads/components/FichaParecidaAviso';
 // «Enviar factura automáticamente: Sí / No» y «Enviar a este correo» (#764, 24/11):
 // pasa a la venta que nazca al pagarlo (o a la venta elegida).
 import EnvioFacturaCampos, { SIN_CORREO_LINK } from '@/modules/factura-automatica/components/EnvioFacturaCampos';
@@ -582,8 +583,9 @@ export default function CrearLinkAsistente({
     venta a mano: atar el link a esa venta, o crear otra igualmente (`forzar`).
   */
   const [yaTiene, setYaTiene] = useState<VentaExistente | null>(null);
+  const [fichaParecida, setFichaParecida] = useState<FichaParecida[] | null>(null);
 
-  async function enviar({ forzar = false, aLaVenta = null }: { forzar?: boolean; aLaVenta?: number | null } = {}) {
+  async function enviar({ forzar = false, forzarFichaParecida = false, aLaVenta = null }: { forzar?: boolean; forzarFichaParecida?: boolean; aLaVenta?: number | null } = {}) {
     if (motivos.length || !curso || !projectId) return;
     setEnviando(true);
     setError(null);
@@ -592,6 +594,7 @@ export default function CrearLinkAsistente({
       const r = await crearLink({
         ...(aLaVenta ? { leadId, conversionId: aLaVenta } : venta ? { leadId, conversionId: venta.id } : leadId ? { leadId } : { projectId }),
         ...(forzar ? { forzar: true } : {}),
+        ...(forzarFichaParecida ? { forzar_ficha_parecida: true } : {}),
         productId: curso.id, importe: total,
         // El precio y el descuento, para que el servidor rehaga la cuenta y los guarde.
         ...(conDescuento ? { precio_original: n, descuento_tipo: descTipo, descuento_valor: dv } : {}),
@@ -604,11 +607,14 @@ export default function CrearLinkAsistente({
         // Sin la factura automática encendida, no va.
         ...(envioFactura.cuerpo() ? { envio_factura: envioFactura.cuerpo() } : {}),
       });
-      if (r.data) { setYaTiene(null); setHecho(r.data); onCreado?.(r.data); } else setError('El servidor no ha devuelto el link. Mira la lista de links antes de crear otro.');
+      if (r.data) { setYaTiene(null); setFichaParecida(null); setHecho(r.data); onCreado?.(r.data); } else setError('El servidor no ha devuelto el link. Mira la lista de links antes de crear otro.');
     } catch (e) {
       const ya = !forzar && !aLaVenta ? ventaYaExistente(e) : null;
-      if (ya) setYaTiene(ya);
-      else { setYaTiene(null); setError(`No se ha creado el link. ${errorDe(e)}`); }
+      if (ya) { setYaTiene(ya); return; }
+      // Ficha parecida con venta o cobro (#1021/#1430): mismo aviso que en Ventas.
+      const fichas = !forzarFichaParecida && !aLaVenta ? fichaParecidaDeError(e) : null;
+      if (fichas) { setFichaParecida(fichas); return; }
+      setYaTiene(null); setFichaParecida(null); setError(`No se ha creado el link. ${errorDe(e)}`);
     } finally { setEnviando(false); }
   }
 
@@ -1085,6 +1091,11 @@ export default function CrearLinkAsistente({
           if (enCuotas) throw new Error('En cuotas, ve a esa venta y usa «Generar plan de pago»: una venta ya tiene su plan.');
           await enviar({ aLaVenta: v.id });
         }}
+      />
+      <FichaParecidaAviso
+        fichas={fichaParecida}
+        onCancelar={() => setFichaParecida(null)}
+        onCrearIgualmente={() => enviar({ forzarFichaParecida: true })}
       />
       {correoAbierto && lead && hecho?.url && (
         <Suspense fallback={null}>
