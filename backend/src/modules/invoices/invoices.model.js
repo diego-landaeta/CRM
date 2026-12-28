@@ -692,7 +692,8 @@ export async function anularEmitida(id, { motivo, userId }) {
  */
 export async function findAllByConversion(conversionId) {
   const { rows } = await query(
-    `SELECT id, codigo, tipo, estado, fecha_emision, total, moneda, total_divisa
+    `SELECT id, codigo, tipo, estado, fecha_emision, total, moneda, total_divisa,
+            iva_pct, iva_incluido, base_imponible, sent_at, anulada_at
        FROM invoices
       WHERE conversion_id = $1
       ORDER BY fecha_emision, id`,
@@ -1162,6 +1163,113 @@ export async function eliminarEmitidaPorError(id, { motivo, userId, ip = null, d
       [userId, devolverACola ? 'factura.devolver_a_cola' : 'factura.eliminar_por_error', JSON.stringify(detalles), ip]);
     await client.query('COMMIT');
     return devolverACola ? { ...inv, factura_automatica_en_pausa: enPausa } : inv;
+  } catch (e) {
+    await client.query('ROLLBACK');
+    throw e;
+  } finally {
+    client.release();
+  }
+}
+
+/**
+ * IGUALAR EL IVA DE LAS FACTURAS DE UNA VENTA (CRM#1432): cuando no todas
+ * llevan el mismo tratamiento (p.ej. una exenta y otra al 21%, el síntoma que
+ * motivó este ticket), pone en TODAS las que aún NO se enviaron el mismo
+ * iva_pct/iva_incluido. La base imponible no cambia (son los mismos
+ * conceptos): solo se recalcula el IVA y el total. Las ya enviadas (mismo
+ * guardia que `motivoParaNoEliminarPorError`) no se tocan y se devuelven
+ * aparte, para que la pantalla diga por qué.
+ *
+ * Deja el apunte en `user_activity_log` (`factura.igualar_iva`), que el
+ * Registro ya enseña, igual que `eliminarEmitidaPorError`.
+ */
+export async function igualarIvaFacturas({ conversionId, ivaPct, ivaIncluido, userId, role, ip = null }) {
+  const client = await getClient();
+  try {
+    await client.query('BEGIN');
+    const { rows: facturas } = await client.query(
+      `SELECT * FROM invoices WHERE conversion_id = $1 AND tipo = 'normal' AND estado <> 'cancelada' AND anulada_at IS NULL FOR UPDATE`,
+      [conversionId]);
+    const actualizadas = [];
+    const noActualizables = [];
+    for (const f of facturas) {
+      if (f.sent_at || f.estado === 'enviada') {
+        noActualizables.push({ id: f.id, codigo: f.codigo, motivo: 'Ya se envió al cliente.' });
+        continue;
+      }
+      // Mismo alcance que «Corregir y abonar» (molinangel, 15/12): quien lleva
+      // un equipo no corrige ninguna factura, ni la suya ni la de su equipo.
+      if (!(await esFacturaQueGestiona(userId, role, f.id))) {
+        noActualizables.push({ id: f.id, codigo: f.codigo, motivo: 'No tienes permiso para corregir esta factura.' });
+        continue;
+      }
+      // Factura en otra moneda (molinangel, 15/12): el total_divisa no se
+      // reescala aquí; se deja fuera para no desajustar el PDF.
+      if (f.moneda && f.moneda !== 'EUR') {
+        noActualizables.push({ id: f.id, codigo: f.codigo, motivo: 'Está en otra moneda.' });
+        continue;
+      }
+      // Ya tiene un abono (molinangel, 15/12): cambiarle el total la descuadraría.
+      const { rows: abonoRows } = await client.query(
+        `SELECT 1 FROM invoices WHERE rectifica_id = $1 AND estado <> 'cancelada' LIMIT 1`, [f.id]);
+      if (abonoRows.length) {
+        noActualizables.push({ id: f.id, codigo: f.codigo, motivo: 'Ya tiene un abono.' });
+        continue;
+      }
+      const totalAnterior = Number(f.total) || 0;
+      // Con un cobro ya enlazado —o pagada a mano, o con fecha de pago
+      // (molinangel, 15/12)— ese dinero ya entró por ese total exacto: no se
+      // mueve pase lo que pase, se recalcula la base hacia atrás (Diego,
+      // decisión del 10/12, punto 3). Sin cobro, manda el tratamiento elegido:
+      // con IVA incluido el total tampoco se mueve; sin incluido, la base se
+      // mantiene y el IVA se suma encima (como antes). Antes siempre sumaba el
+      // IVA encima de la base aunque "Con IVA incluido" estuviera marcado
+      // (molinangel, 24/12).
+      const tieneCobro = !!(f.payment_id || f.estado === 'pagada' || f.fecha_pago);
+      let base; let ivaImporte; let total;
+      if (tieneCobro || ivaIncluido) {
+        total = totalAnterior;
+        base = ivaPct > 0 ? Number((total / (1 + ivaPct / 100)).toFixed(2)) : total;
+        ivaImporte = Number((total - base).toFixed(2));
+      } else {
+        base = Number(f.base_imponible) || 0;
+        ivaImporte = ivaPct > 0 ? Number((base * ivaPct / 100).toFixed(2)) : 0;
+        total = Number((base + ivaImporte).toFixed(2));
+      }
+      const leyendaIva = ivaPct === 0 ? 'Operación exenta de IVA conforme a la normativa aplicable.' : null;
+      // Las líneas (items) del PDF también deben cuadrar con el nuevo total: se
+      // reescalan en la misma proporción, igual que hace createRectificativa con
+      // los abonos (molinangel, 24/12: las líneas quedaban con el IVA viejo).
+      const factorItems = totalAnterior > 0.005 ? total / totalAnterior : 1;
+      const itemsOrig = Array.isArray(f.items) ? f.items : JSON.parse(f.items || '[]');
+      const items = itemsOrig.map((it) => {
+        const subAnterior = (it.subtotal != null && it.subtotal !== '')
+          ? Number(it.subtotal)
+          : Number(it.precio_unitario || 0) * (Number(it.cantidad) || 1);
+        return {
+          ...it,
+          precio_unitario: Number((Number(it.precio_unitario || 0) * factorItems).toFixed(2)),
+          subtotal: Number((subAnterior * factorItems).toFixed(2)),
+        };
+      });
+      const { rows } = await client.query(
+        `UPDATE invoices SET iva_pct = $2, iva_incluido = $3, iva_importe = $4, total = $5, leyenda_iva = $6,
+            base_imponible = $7, items = $8::jsonb, pdf_path = NULL, updated_at = NOW()
+          WHERE id = $1 RETURNING id, codigo`,
+        [f.id, ivaPct, ivaIncluido, ivaImporte, total, leyendaIva, base, JSON.stringify(items)]);
+      actualizadas.push(rows[0]);
+    }
+    if (actualizadas.length) {
+      await client.query(
+        `INSERT INTO user_activity_log (user_id, action, details, ip_address)
+         VALUES ($1, $2, $3::jsonb, $4)`,
+        [userId, 'factura.igualar_iva', JSON.stringify({
+          conversion_id: conversionId, iva_pct_nuevo: ivaPct, iva_incluido_nuevo: ivaIncluido,
+          facturas_actualizadas: actualizadas, facturas_no_actualizables: noActualizables,
+        }), ip]);
+    }
+    await client.query('COMMIT');
+    return { actualizadas, noActualizables };
   } catch (e) {
     await client.query('ROLLBACK');
     throw e;
@@ -1939,7 +2047,11 @@ export async function emitirFacturaDePago(conversionId, { paymentId, importe, sa
     }
   }
 
-  // Servicios académicos: exentos de IVA. La factura sale sin IVA (base = monto).
+  // Decisión de dirección (Diego, 10/12): el IVA de cada factura lo pone a
+  // mano el equipo (con IVA si el alumno es de España, exenta si es de
+  // fuera). `emitirFacturaDePago` NO debe leer iva_exento/iva_pct de la
+  // venta — ese campo vale 21 por defecto y no refleja lo decidido en cada
+  // factura. Queda exactamente como en staging.
   const ivaPct = 0;
   const base = monto;
   const ivaImporte = 0;
@@ -1978,15 +2090,15 @@ export async function emitirFacturaDePago(conversionId, { paymentId, importe, sa
     // Con adicionales (la apostilla, CRM#1298) el cobro sale desglosado en sus
     // líneas; el IVA, uno solo para toda la factura, como siempre.
     items: await lineasDeLaFactura({ conversionId, monto: base, conceptoFormacion: concepto, paymentId }),
-    baseImponible: base,
+     baseImponible: base,
     ivaPct,
     ivaImporte,
-    ivaIncluido: false,
+    ivaIncluido: !!conv.iva_incluido,
     total: monto,
     notas: foreignStripePayment
       ? `Cobro internacional: ${originalAmount.toFixed(2)} ${originalCurrency}. Importe neto liquidado por Stripe: ${monto.toFixed(2)} EUR.`
       : null,
-    leyendaIva: 'Operación exenta de IVA conforme a la normativa aplicable.',
+    leyendaIva: ivaPct === 0 ? 'Operación exenta de IVA conforme a la normativa aplicable.' : null,
     // Método REAL del pago (el que eligió el usuario al cobrar). 'fraccionado' es
     // el PLAN de la venta, no un método: si el pago no trae método, cae a Tarjeta.
     metodoPago: (metodoPago && METODOS_PAGO_VALIDOS.includes(metodoPago)) ? metodoPago
