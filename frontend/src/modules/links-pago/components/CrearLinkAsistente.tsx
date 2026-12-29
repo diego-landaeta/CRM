@@ -588,7 +588,7 @@ export default function CrearLinkAsistente({
   // se acumulan los dos permisos, no se pisa el que ya se dio (#1430).
   const forzadoRef = useRef<{ forzar?: boolean; forzarFichaParecida?: boolean }>({});
 
-   async function enviar({ forzar = false, forzarFichaParecida = false, aLaVenta = null }: { forzar?: boolean; forzarFichaParecida?: boolean; aLaVenta?: number | null } = {}) {
+  async function enviar({ forzar = false, forzarFichaParecida = false, aLaVenta = null }: { forzar?: boolean; forzarFichaParecida?: boolean; aLaVenta?: number | null } = {}) {
     if (motivos.length || !curso || !projectId) return;
     if (forzar || forzarFichaParecida) {
       forzadoRef.current = {
@@ -596,6 +596,12 @@ export default function CrearLinkAsistente({
         ...(forzar ? { forzar: true } : {}),
         ...(forzarFichaParecida ? { forzarFichaParecida: true } : {}),
       };
+    } else if (!aLaVenta) {
+      // El botón principal llama a enviar() sin opciones: es un intento
+      // nuevo, no hereda el permiso que se dio para otros datos (revisión de
+      // molinangel, 28/12). `aLaVenta` no es un reintento del mismo alta:
+      // es «apuntar el cobro en esa venta», no toca el permiso.
+      forzadoRef.current = {};
     }
     const todo = forzadoRef.current;
     setEnviando(true);
