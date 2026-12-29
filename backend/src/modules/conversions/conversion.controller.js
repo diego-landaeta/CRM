@@ -177,7 +177,10 @@ export async function filas(req, res, next) {
     const r = await conversionModel.filasDelPeriodo({
       ...(await proyectosDelAmbito(req)), from, to, responsableId,
       producto: req.query.producto ? String(req.query.producto) : null,
-      compartidas: leerCompartidas(req.query.compartidas), page, limit,
+      compartidas: leerCompartidas(req.query.compartidas),
+      // CRM#1433: ventas con más cobrado que su total, para revisarlas.
+      cobradoDeMas: req.query.cobradoDeMas === 'true' ? 'true' : null,
+      page, limit,
     });
     res.json({ success: true, data: r.filas,
       pagination: { total: r.total, page, limit, totalPages: Math.max(1, Math.ceil(r.total / limit)) } });
@@ -226,6 +229,24 @@ export async function addPayment(req, res, next) {
   } catch (err) { next(err); }
 }
 
+const movePaymentSchema = z.object({
+  comentario: z.string().trim().min(3, 'Di por qué se mueve este cobro: es obligatorio.').max(500),
+});
+
+export async function movePayment(req, res, next) {
+  try {
+    const paymentId = parseInt(req.params.paymentId);
+    const destinoId = parseInt(req.params.destinoId);
+    if (isNaN(paymentId) || isNaN(destinoId)) throw new AppError('ID invalido', 400, 'INVALID_ID');
+    const parsed = movePaymentSchema.safeParse(req.body || {});
+    if (!parsed.success) throw new AppError(parsed.error.errors[0].message, 400, 'VALIDATION_ERROR');
+    const result = await conversionService.movePayment(paymentId, destinoId, {
+      comentario: parsed.data.comentario, userId: req.user?.userId ?? null, ip: req.ip || null,
+    });
+    res.json({ success: true, data: result });
+  } catch (err) { next(err); }
+}
+
 export async function removePayment(req, res, next) {
   try {
     const paymentId = parseInt(req.params.paymentId);
@@ -242,6 +263,34 @@ export async function removePayment(req, res, next) {
       }
     }
     const result = await conversionService.removePayment(paymentId, { userId: req.user?.userId ?? null, ip: req.ip || null });
+    res.json({ success: true, data: result });
+  } catch (err) { next(err); }
+}
+
+const refundExcessSchema = z.object({
+  comentario: z.string().trim().max(500).optional().nullable(),
+});
+
+export async function refundExcess(req, res, next) {
+  try {
+    const paymentId = parseInt(req.params.paymentId);
+    if (isNaN(paymentId)) throw new AppError('ID no válido', 400, 'INVALID_ID');
+    const parsed = refundExcessSchema.safeParse(req.body || {});
+    if (!parsed.success) throw new AppError(parsed.error.errors[0].message, 400, 'VALIDATION_ERROR');
+    // Misma regla de alcance que «Eliminar pago»: un gestor solo devuelve
+    // cobros de sus propios clientes.
+    const alcance = await alcanceComercial(req.user);
+    if (alcance) {
+      const { getPaymentOwnership } = await import('./conversion.model.js');
+      const own = await getPaymentOwnership(paymentId);
+      if (!own) throw new AppError('Pago no encontrado', 404, 'PAYMENT_NOT_FOUND');
+      if (!enElAlcance(alcance, own.responsable_id)) {
+        throw new AppError('Solo puedes devolver cobros de tus propios clientes', 403, 'FORBIDDEN_PAYMENT');
+      }
+    }
+    const result = await conversionService.refundExcess(paymentId, {
+      userId: req.user?.userId ?? null, ip: req.ip || null, comentario: parsed.data.comentario || null,
+    });
     res.json({ success: true, data: result });
   } catch (err) { next(err); }
 }

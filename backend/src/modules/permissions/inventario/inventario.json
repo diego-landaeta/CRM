@@ -3825,6 +3825,50 @@
   "puertas": []
  },
  {
+  "id": "PATCH /api/conversions/payments/:paymentId/mover/:destinoId",
+  "tipo": "ruta",
+  "modulo": "conversions",
+  "metodo": "PATCH",
+  "ruta": "/api/conversions/payments/:paymentId/mover/:destinoId",
+  "relativa": "PATCH /payments/:paymentId/mover/:destinoId",
+  "controlador": "movePayment",
+  "publica": false,
+  "guardias": [
+   {
+    "tipo": "token"
+   },
+   {
+    "tipo": "puede",
+    "claves": [
+     "conversions.cobros"
+    ]
+   }
+  ],
+  "puertas": []
+ },
+ {
+  "id": "PATCH /api/conversions/payments/:paymentId/devolver-exceso",
+  "tipo": "ruta",
+  "modulo": "conversions",
+  "metodo": "PATCH",
+  "ruta": "/api/conversions/payments/:paymentId/devolver-exceso",
+  "relativa": "PATCH /payments/:paymentId/devolver-exceso",
+  "controlador": "refundExcess",
+  "publica": false,
+  "guardias": [
+   {
+    "tipo": "token"
+   },
+   {
+    "tipo": "puede",
+    "claves": [
+     "conversions.cobros"
+    ]
+   }
+  ],
+  "puertas": []
+ },
+ {
   "id": "GET /api/conversions/:id/installments",
   "tipo": "ruta",
   "modulo": "conversions",
