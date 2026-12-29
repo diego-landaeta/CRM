@@ -237,6 +237,17 @@ describe('POST /api/auth/refresh', () => {
     await request.post('/api/auth/logout').set('Cookie', nueva).set('Authorization', `Bearer ${rotada.body.data.accessToken}`);
     const res = await request.post('/api/auth/refresh').set('Cookie', nueva);
     expect(res.status).toBe(401);
+    // El que se acababa de cambiar tampoco abre otra sesión.
+    expect((await request.post('/api/auth/refresh').set('Cookie', refreshCookie)).status).toBe(401);
+  });
+
+  it('cerrar sesión aquí no cierra la de otro equipo', async () => {
+    const otra = await request.post('/api/auth/login').send({ email: TEST_USER.email, password: TEST_USER.password });
+    const suya = otra.headers['set-cookie'].find((c) => c.startsWith('refreshToken='));
+    const rotada = await request.post('/api/auth/refresh').set('Cookie', refreshCookie);
+    const nueva = rotada.headers['set-cookie'].find((c) => c.startsWith('refreshToken='));
+    await request.post('/api/auth/logout').set('Cookie', nueva).set('Authorization', `Bearer ${rotada.body.data.accessToken}`);
+    expect((await request.post('/api/auth/refresh').set('Cookie', suya)).status).toBe(200);
   });
 
   it('falla sin cookie', async () => {
