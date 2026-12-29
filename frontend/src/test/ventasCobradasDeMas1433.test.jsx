@@ -72,8 +72,9 @@ describe('CRM#1433 · un solo pago de más: el aviso trae las 3 acciones', () =>
     fireEvent.click(within(aviso).getByRole('button', { name: 'Unir a otra venta' }));
     const opcion = await screen.findByText('Otro curso');
     fireEvent.click(opcion.closest('label').querySelector('input[type="radio"]'));
+    fireEvent.change(await screen.findByPlaceholderText(/se apuntó el cobro/), { target: { value: 'QA: se apuntó en la venta anterior por error' } });
     fireEvent.click(screen.getByRole('button', { name: 'Mover el cobro' }));
-    await waitFor(() => expect(client.patch).toHaveBeenCalledWith('/conversions/payments/9/mover/42', {}));
+    await waitFor(() => expect(client.patch).toHaveBeenCalledWith('/conversions/payments/9/mover/42', { comentario: 'QA: se apuntó en la venta anterior por error' }));
   });
 
   it('devolver: confirma y reduce (o borra) solo lo que sobra, sin borrar el pago entero', async () => {

@@ -506,24 +506,33 @@ export async function unpayInstallment(instId, { userId = null, ip = null } = {}
   return { ...resto, aviso: avisoComisionPagada(comisionPagada) };
 }
 
-export async function movePayment(paymentId, destinoConversionId) {
-  const result = await conversionModel.movePayment(paymentId, destinoConversionId);
+export async function movePayment(paymentId, destinoConversionId, { comentario = null, userId = null, ip = null } = {}) {
+  const result = await conversionModel.movePayment(paymentId, destinoConversionId, { comentario, userId, ip });
   if (result.error === 'NOT_FOUND') throw new AppError('Pago no encontrado', 404, 'PAYMENT_NOT_FOUND');
   if (result.error === 'SAME_CONVERSION') throw new AppError('Ese cobro ya es de esta venta', 400, 'SAME_CONVERSION');
-  if (result.error === 'PAYMENT_HAS_INVOICE') {
-    throw new AppError(
-      `Ese cobro tiene la factura ${result.factura}. Anúlala o emite una rectificativa antes de moverlo.`,
-      409, 'PAYMENT_HAS_INVOICE');
-  }
   if (result.error === 'DESTINO_NOT_FOUND') throw new AppError('Esa venta destino no existe', 404, 'CONVERSION_NOT_FOUND');
+  if (result.error === 'DISTINTO_CAMPUS') throw new AppError('Las dos ventas tienen que ser del mismo campus', 400, 'DISTINTO_CAMPUS');
+  if (result.error === 'PAYMENT_IS_ADICIONAL') throw new AppError('Ese cobro es de un adicional de la venta: no se puede mover', 400, 'PAYMENT_IS_ADICIONAL');
+  if (result.error === 'PAYMENT_HAS_REFUND') throw new AppError('Ese cobro ya tiene una devolución apuntada: no se puede mover', 400, 'PAYMENT_HAS_REFUND');
   if (result.error === 'OVERPAY') throw new AppError('El importe excede el pendiente de la venta destino', 400, 'OVERPAY');
-  commissionModel.recalculateCommission(result.origenId).catch(err =>
-    logger.warn({ err: err.message, conversionId: result.origenId }, 'recalculateCommission failed (non-blocking)')
-  );
-  commissionModel.recalculateCommission(result.destinoId).catch(err =>
-    logger.warn({ err: err.message, conversionId: result.destinoId }, 'recalculateCommission failed (non-blocking)')
-  );
-  return { message: 'Cobro movido', origenId: result.origenId, destinoId: result.destinoId };
+  // La comisión ya PAGADA no se reescribe (igual que al borrar o apuntar un
+  // cobro), y se avisa de cada venta por separado si hace falta (revisión de
+  // molinangel, 28/12: faltaba `conservarPagada` aquí).
+  let avisoOrigen = null;
+  let avisoDestino = null;
+  try {
+    avisoOrigen = avisoComisionPagadaAlApuntar(
+      await commissionModel.recalculateCommission(result.origenId, { conservarPagada: true }));
+  } catch (err) {
+    logger.warn({ err: err.message, conversionId: result.origenId }, 'recalculateCommission failed (non-blocking)');
+  }
+  try {
+    avisoDestino = avisoComisionPagadaAlApuntar(
+      await commissionModel.recalculateCommission(result.destinoId, { conservarPagada: true }));
+  } catch (err) {
+    logger.warn({ err: err.message, conversionId: result.destinoId }, 'recalculateCommission failed (non-blocking)');
+  }
+  return { message: 'Cobro movido', origenId: result.origenId, destinoId: result.destinoId, aviso: avisoOrigen || avisoDestino };
 }
 
 // «Devolver» reduce el pago al importe que corresponde (revisión de

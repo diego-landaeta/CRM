@@ -1136,67 +1136,95 @@ export async function deletePayment(paymentId, { userId = null, ip = null } = {}
  * emitida (mismo motivo que `deletePayment`), y la cuota que tuviera en la
  * venta de origen vuelve a pendiente: ese cobro ya no es suyo.
  */
-export async function movePayment(paymentId, destinoConversionId) {
+export async function movePayment(paymentId, destinoConversionId, { comentario = null, userId = null, ip = null } = {}) {
   const client = await getClient();
   try {
     await client.query('BEGIN');
-
     const { rows: [pago] } = await client.query(
-      `SELECT id, conversion_id, importe FROM conversion_payments WHERE id = $1 FOR UPDATE`,
+      `SELECT cp.id, cp.conversion_id, cp.importe, cp.origen, c.project_id, c.lead_id
+         FROM conversion_payments cp JOIN conversions c ON c.id = cp.conversion_id
+        WHERE cp.id = $1 FOR UPDATE`,
       [paymentId]
     );
-    if (!pago) {
-      await client.query('ROLLBACK');
-      return { error: 'NOT_FOUND' };
-    }
-    if (pago.conversion_id === Number(destinoConversionId)) {
-      await client.query('ROLLBACK');
-      return { error: 'SAME_CONVERSION' };
-    }
-
-    const { rows: fact } = await client.query(
-      `SELECT codigo FROM invoices
-        WHERE payment_id = $1 AND tipo <> 'proforma' AND estado <> 'cancelada'
-        LIMIT 1`,
+    if (!pago) { await client.query('ROLLBACK'); return { error: 'NOT_FOUND' }; }
+    if (pago.conversion_id === Number(destinoConversionId)) { await client.query('ROLLBACK'); return { error: 'SAME_CONVERSION' }; }
+    // Un cobro de un adicional (CRM#1298) apunta a una línea de la venta de
+    // origen por origen_ref: moverlo dejaría a la vieja pidiéndolo de nuevo
+    // y a la nueva sin nada que lo explique (revisión de molinangel).
+    if (pago.origen === 'adicional') { await client.query('ROLLBACK'); return { error: 'PAYMENT_IS_ADICIONAL' }; }
+    // Una devolución ya registrada de este cobro: la venta vieja se queda
+    // restando un dinero que ya no tiene y la nueva lo contaría entero
+    // (revisión de molinangel).
+    const { rows: devolucionYa } = await client.query(
+      `SELECT 1 FROM conversion_refunds WHERE payment_id = $1 LIMIT 1`,
       [paymentId]
     );
-    if (fact[0]) {
-      await client.query('ROLLBACK');
-      return { error: 'PAYMENT_HAS_INVOICE', factura: fact[0].codigo };
-    }
-
+    if (devolucionYa[0]) { await client.query('ROLLBACK'); return { error: 'PAYMENT_HAS_REFUND' }; }
+    // Factura con número (incluida una proforma numerada: es serie fiscal,
+    // revisión de Diego del 28/11) o comisión de tutor ya pagada: misma regla
+    // que para borrar el cobro (antes esto solo miraba `tipo <> 'proforma'`,
+    // revisión de molinangel del 14/12 y del 28/12).
+    await negarSiTieneFactura(client, paymentId);
     const { rows: [destino] } = await client.query(
-      `SELECT c.id, c.importe_total, ${COBRADO_DE('c')} AS cobrado
-         FROM conversions c WHERE c.id = $1 FOR UPDATE`,
+      `SELECT c.id, c.importe_total, c.project_id, c.lead_id, ${COBRADO_DE('c')} AS cobrado FROM conversions c WHERE c.id = $1 FOR UPDATE`,
       [destinoConversionId]
     );
-    if (!destino) {
-      await client.query('ROLLBACK');
-      return { error: 'DESTINO_NOT_FOUND' };
-    }
+    if (!destino) { await client.query('ROLLBACK'); return { error: 'DESTINO_NOT_FOUND' }; }
+    // Mismo campus siempre (revisión de Diego, 14/12): otra empresa, otra serie de facturas.
+    if (destino.project_id !== pago.project_id) { await client.query('ROLLBACK'); return { error: 'DISTINTO_CAMPUS' }; }
     const nuevoTotalDestino = Number(destino.cobrado) + Number(pago.importe);
-    if (nuevoTotalDestino > Number(destino.importe_total)) {
-      await client.query('ROLLBACK');
-      return { error: 'OVERPAY' };
-    }
-
-    // La cuota de la venta de origen vuelve a pendiente: ese cobro ya no es suya.
+    // Margen de 0,005€: sin él, sumar decimales puede dar un OVERPAY falso
+    // (revisión de molinangel).
+    if (nuevoTotalDestino > Number(destino.importe_total) + 0.005) { await client.query('ROLLBACK'); return { error: 'OVERPAY' }; }
     await client.query(
-      `UPDATE conversion_installments
-          SET fecha_cobro = NULL, importe_cobrado = NULL, metodo = NULL,
-              payment_id = NULL, updated_at = NOW()
-        WHERE payment_id = $1`,
+      `UPDATE conversion_installments SET fecha_cobro = NULL, importe_cobrado = NULL, metodo = NULL, payment_id = NULL, updated_at = NOW() WHERE payment_id = $1`,
       [paymentId]
     );
-
+    await client.query(`UPDATE conversion_payments SET conversion_id = $2 WHERE id = $1`, [paymentId, destinoConversionId]);
+    // El cargo original (Stripe, PayPal o del extracto del banco) se quedaba
+    // apuntando a la venta vieja (revisión de Diego, 14/12).
+    await client.query(`UPDATE stripe_payments SET conversion_id = $2 WHERE conversion_payment_id = $1`, [paymentId, destinoConversionId]);
+    await client.query(`UPDATE paypal_payments SET conversion_id = $2 WHERE conversion_payment_id = $1`, [paymentId, destinoConversionId]);
+    await client.query(`UPDATE movimientos_banco SET conversion_id = $2 WHERE conversion_payment_id = $1`, [paymentId, destinoConversionId]);
+    // Si el cobro esperaba su factura en la cola de la facturación pausada,
+    // esa fila seguía apuntando a la venta vieja (revisión de molinangel).
     await client.query(
-      `UPDATE conversion_payments SET conversion_id = $2 WHERE id = $1`,
+      `UPDATE facturacion_cola_pausa SET conversion_id = $2 WHERE payment_id = $1 AND procesado_at IS NULL`,
       [paymentId, destinoConversionId]
     );
-
+    // Comisiones de tutor PENDIENTES de este cobro: eran del curso/tutor de la
+    // venta vieja y ya no valen para la nueva. Se borran (no se marcan
+    // "revertida": con el mismo tutor el índice único impediría crear la
+    // correcta en la próxima reconciliación — revisión de molinangel). Las ya
+    // pagadas bloquean arriba.
+    await client.query(
+      `DELETE FROM tutor_commissions WHERE payment_id = $1 AND estado = 'pendiente'`,
+      [paymentId]
+    );
     await recalcularCobrado(client, pago.conversion_id);
     await recalcularCobrado(client, destinoConversionId);
-
+    // La cuota de la venta destino que este cobro cubre seguía "pendiente"
+    // hasta que se reconciliaba (revisión de molinangel).
+    await saldarCuotas(client, destinoConversionId);
+    // Rastro del movimiento: quién, de qué venta a cuál y por qué (revisión de
+    // Diego, 14/12 y 28/12 — es dinero, no puede quedar sin rastro). En las dos
+    // fichas si son alumnos distintos.
+    if (userId) {
+      await client.query(
+        `INSERT INTO user_activity_log (user_id, action, details, ip_address) VALUES ($1, 'cobro_movido', $2::jsonb, $3)`,
+        [userId, JSON.stringify({
+          payment_id: Number(paymentId), importe: Number(pago.importe),
+          origen_conversion_id: pago.conversion_id, destino_conversion_id: Number(destinoConversionId), comentario,
+        }), ip]
+      );
+      const nota = `Cobro de ${Number(pago.importe).toFixed(2)}€ movido ${pago.lead_id === destino.lead_id ? 'a otra venta del mismo alumno' : 'a la venta de otro alumno'}. Motivo: ${comentario}`;
+      for (const leadId of new Set([pago.lead_id, destino.lead_id].filter(Boolean))) {
+        await client.query(
+          `INSERT INTO lead_interactions (lead_id, tipo, nota, created_by, fecha) VALUES ($1, 'nota', $2, $3, NOW())`,
+          [leadId, nota, userId]
+        );
+      }
+    }
     await client.query('COMMIT');
     return { origenId: pago.conversion_id, destinoId: Number(destinoConversionId) };
   } catch (err) {

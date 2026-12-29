@@ -229,12 +229,20 @@ export async function addPayment(req, res, next) {
   } catch (err) { next(err); }
 }
 
+const movePaymentSchema = z.object({
+  comentario: z.string().trim().min(3, 'Di por qué se mueve este cobro: es obligatorio.').max(500),
+});
+
 export async function movePayment(req, res, next) {
   try {
     const paymentId = parseInt(req.params.paymentId);
     const destinoId = parseInt(req.params.destinoId);
     if (isNaN(paymentId) || isNaN(destinoId)) throw new AppError('ID invalido', 400, 'INVALID_ID');
-    const result = await conversionService.movePayment(paymentId, destinoId);
+    const parsed = movePaymentSchema.safeParse(req.body || {});
+    if (!parsed.success) throw new AppError(parsed.error.errors[0].message, 400, 'VALIDATION_ERROR');
+    const result = await conversionService.movePayment(paymentId, destinoId, {
+      comentario: parsed.data.comentario, userId: req.user?.userId ?? null, ip: req.ip || null,
+    });
     res.json({ success: true, data: result });
   } catch (err) { next(err); }
 }

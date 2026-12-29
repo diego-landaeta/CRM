@@ -33,12 +33,14 @@ export default function MoverCobroDialog({ open, pago, leadId, origenId, onClose
   const [ventas, setVentas] = useState<Conversion[] | null>(null);
   const [cargando, setCargando] = useState(false);
   const [destinoId, setDestinoId] = useState<number | null>(null);
+  const [comentario, setComentario] = useState('');
   const [moviendo, setMoviendo] = useState(false);
 
   useEffect(() => {
     if (!open) return;
     setVentas(null);
     setDestinoId(null);
+    setComentario('');
     setCargando(true);
     conversionsApi.byLead(leadId)
       .then((r) => setVentas((r?.success ? r.data : []).filter((v) => v.id !== origenId)))
@@ -48,11 +50,13 @@ export default function MoverCobroDialog({ open, pago, leadId, origenId, onClose
 
   if (!open || !pago) return null;
 
+  const comentarioValido = comentario.trim().length >= 3;
+
   async function mover() {
-    if (!destinoId) return;
+    if (!destinoId || !comentarioValido) return;
     setMoviendo(true);
     try {
-      await conversionsApi.movePayment(pago!.id, destinoId);
+      await conversionsApi.movePayment(pago!.id, destinoId, comentario.trim());
       toast({ title: 'Cobro movido', description: formatCurrency(pago!.importe) });
       onMovido();
     } catch (err: any) {
@@ -61,7 +65,6 @@ export default function MoverCobroDialog({ open, pago, leadId, origenId, onClose
       setMoviendo(false);
     }
   }
-
   return (
     <Portal>
       <div role="dialog" aria-modal="true" aria-labelledby="mover-cobro-titulo"
@@ -109,11 +112,28 @@ export default function MoverCobroDialog({ open, pago, leadId, origenId, onClose
             </div>
           )}
 
+          {destinoId && (
+            <div>
+              <label className="text-xs font-semibold text-muted-foreground mb-1.5 block">
+                Por qué se mueve (obligatorio, queda en auditoría)
+              </label>
+              <textarea
+                value={comentario}
+                onChange={(e) => setComentario(e.target.value)}
+                rows={2}
+                placeholder="Ej: se apuntó el cobro en la venta anterior del mismo alumno por error."
+                className="w-full px-3 py-2 rounded-md border border-border bg-card text-sm resize-none"
+                minLength={3}
+                required
+              />
+            </div>
+          )}
+
           <div className="flex justify-end gap-2">
             <button type="button" onClick={onClose} className="h-9 px-4 rounded-md border border-border text-sm font-semibold hover:bg-muted">
               Cancelar
             </button>
-            <button type="button" onClick={mover} disabled={!destinoId || moviendo}
+            <button type="button" onClick={mover} disabled={!destinoId || !comentarioValido || moviendo}
               className="h-9 px-4 rounded-md bg-primary text-primary-foreground text-sm font-semibold hover:bg-primary/90 disabled:opacity-50">
               {moviendo ? 'Moviendo…' : 'Mover el cobro'}
             </button>

@@ -200,9 +200,9 @@ export const conversionsApi = {
   // aviso: la comisión de la gestora ya estaba pagada y no se ha rebajado (CRM#1230).
   removePayment: (paymentId: number): Promise<ApiResponse<{ message: string; aviso?: string | null }>> =>
     client.delete(`/conversions/payments/${paymentId}`),
-  // CRM#1433/CRM-ISEIE#1024: mover un cobro a otra venta (se apuntó en la equivocada).
-  movePayment: (paymentId: number, destinoConversionId: number): Promise<ApiResponse<{ origenId: number; destinoId: number }>> =>
-    client.patch(`/conversions/payments/${paymentId}/mover/${destinoConversionId}`, {}),
+  // CRM#1433/CRM-ISEIE#1024: mover un cobro a otra venta (se apuntó en la equivocada). Comentario obligatorio (revisión de Diego/molinangel, 14/12).
+  movePayment: (paymentId: number, destinoConversionId: number, comentario: string): Promise<ApiResponse<{ origenId: number; destinoId: number; aviso?: string | null }>> =>
+    client.patch(`/conversions/payments/${paymentId}/mover/${destinoConversionId}`, { comentario }),
   // «Devolver» reduce el pago al importe que corresponde en vez de borrarlo entero (revisión de molinangel, CRM#1433).
   refundExcess: (paymentId: number, comentario?: string): Promise<ApiResponse<{ message: string; devuelto: number; importeFinal: number; borrado: boolean; aviso?: string | null }>> =>
     client.patch(`/conversions/payments/${paymentId}/devolver-exceso`, comentario ? { comentario } : {}),
