@@ -9,7 +9,7 @@ import { saldarCuotas, cargosStripeSueltos, notaDeDiferencia } from './saldar-cu
 import { activa as matriculaMoodleActiva } from '../matricula-moodle/matricula-moodle.config.js';
 import { comoLista, SIN_PRUEBAS } from '../../shared/utils/ambito.js';
 import { CLASE_FACTURA, FACTURA_REAL } from '../invoices/clase.sql.js';
-import { antesDeBorrarCobro, COLUMNAS_DEL_BLOQUEO, conBloqueoDelCobro, negarSiLaVentaNoSeBorra, cobroOcupado } from './cobro-facturado.js';
+import { antesDeBorrarCobro, negarSiTieneFactura, COLUMNAS_DEL_BLOQUEO, conBloqueoDelCobro, negarSiLaVentaNoSeBorra, cobroOcupado } from './cobro-facturado.js';
 // Una gestora o varias (las de un equipo comercial, 09/11/2026).
 import { comoIds } from '../../shared/utils/roles.js';
 
@@ -1202,6 +1202,66 @@ export async function movePayment(paymentId, destinoConversionId) {
   } catch (err) {
     await client.query('ROLLBACK');
     throw err;
+  } finally {
+    client.release();
+  }
+}
+
+/**
+ * Devolver lo que sobra de un cobro de más (revisión de molinangel, CRM#1433):
+ * «Devolver» borraba el pago ENTERO aunque solo una parte fuera de más. Ahora
+ * reduce el pago al importe que corresponde (lo que le falta a la venta por
+ * cobrar más lo que ya tenía este pago, sin pasarse del propio pago), y solo
+ * lo borra entero cuando el pago es ÍNTEGRAMENTE excedente. Misma regla de
+ * factura/comisión que `deletePayment` (`antesDeBorrarCobro`).
+ */
+export async function refundExcess(paymentId, { userId = null, ip = null, comentario = null } = {}) {
+  const client = await getClient();
+  try {
+    await client.query('BEGIN');
+    const { rows: [pago] } = await client.query(
+      `SELECT cp.id, cp.conversion_id, cp.importe, c.importe_total, ${COBRADO_DE('c')} AS cobrado
+         FROM conversion_payments cp JOIN conversions c ON c.id = cp.conversion_id
+        WHERE cp.id = $1 FOR UPDATE`,
+      [paymentId]
+    );
+    if (!pago) { await client.query('ROLLBACK'); return { error: 'NOT_FOUND' }; }
+    const cobradoDeMas = Math.max(Number(pago.cobrado) - Number(pago.importe_total), 0);
+    if (cobradoDeMas < 0.005) { await client.query('ROLLBACK'); return { error: 'NOT_OVERPAID' }; }
+    const exceso = Math.min(cobradoDeMas, Number(pago.importe));
+    const nuevoImporte = Number(pago.importe) - exceso;
+
+    if (nuevoImporte < 0.005) {
+      const { comisionPagada } = await antesDeBorrarCobro(client, {
+        paymentId, conversionId: pago.conversion_id, accion: 'devolver_exceso', userId, ip,
+      });
+      await client.query(
+        `UPDATE conversion_installments SET fecha_cobro = NULL, importe_cobrado = NULL, metodo = NULL, payment_id = NULL, updated_at = NOW() WHERE payment_id = $1`,
+        [paymentId]
+      );
+      await client.query(`DELETE FROM conversion_payments WHERE id = $1`, [paymentId]);
+      await recalcularCobrado(client, pago.conversion_id);
+      await client.query('COMMIT');
+      return { conversionId: pago.conversion_id, devuelto: exceso, importeFinal: 0, borrado: true, comisionPagada };
+    }
+
+    await negarSiTieneFactura(client, paymentId);
+    await client.query(`UPDATE conversion_payments SET importe = $2 WHERE id = $1`, [paymentId, nuevoImporte]);
+    await recalcularCobrado(client, pago.conversion_id);
+    if (userId) {
+      await client.query(
+        `INSERT INTO user_activity_log (user_id, action, details, ip_address) VALUES ($1, 'cobro_reducido_devolucion', $2::jsonb, $3)`,
+        [userId, JSON.stringify({
+          payment_id: Number(paymentId), conversion_id: pago.conversion_id,
+          importe_anterior: Number(pago.importe), importe_nuevo: nuevoImporte, devuelto: exceso, comentario,
+        }), ip]
+      );
+    }
+    await client.query('COMMIT');
+    return { conversionId: pago.conversion_id, devuelto: exceso, importeFinal: nuevoImporte, borrado: false };
+  } catch (err) {
+    await client.query('ROLLBACK');
+    throw cobroOcupado(err) || err;
   } finally {
     client.release();
   }

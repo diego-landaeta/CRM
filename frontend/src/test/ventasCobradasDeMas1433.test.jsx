@@ -76,12 +76,13 @@ describe('CRM#1433 · un solo pago de más: el aviso trae las 3 acciones', () =>
     await waitFor(() => expect(client.patch).toHaveBeenCalledWith('/conversions/payments/9/mover/42', {}));
   });
 
-  it('devolver: confirma y borra el pago', async () => {
+  it('devolver: confirma y reduce (o borra) solo lo que sobra, sin borrar el pago entero', async () => {
     abrir();
     const aviso = await screen.findByRole('alert');
     fireEvent.click(within(aviso).getByRole('button', { name: 'Devolver' }));
     expect(window.confirm).toHaveBeenCalled();
-    await waitFor(() => expect(client.delete).toHaveBeenCalledWith('/conversions/payments/9'));
+    await waitFor(() => expect(client.patch).toHaveBeenCalledWith('/conversions/payments/9/devolver-exceso', {}));
+    expect(client.delete).not.toHaveBeenCalled();
   });
 });
 

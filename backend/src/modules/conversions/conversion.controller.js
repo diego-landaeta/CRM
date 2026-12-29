@@ -259,6 +259,34 @@ export async function removePayment(req, res, next) {
   } catch (err) { next(err); }
 }
 
+const refundExcessSchema = z.object({
+  comentario: z.string().trim().max(500).optional().nullable(),
+});
+
+export async function refundExcess(req, res, next) {
+  try {
+    const paymentId = parseInt(req.params.paymentId);
+    if (isNaN(paymentId)) throw new AppError('ID no válido', 400, 'INVALID_ID');
+    const parsed = refundExcessSchema.safeParse(req.body || {});
+    if (!parsed.success) throw new AppError(parsed.error.errors[0].message, 400, 'VALIDATION_ERROR');
+    // Misma regla de alcance que «Eliminar pago»: un gestor solo devuelve
+    // cobros de sus propios clientes.
+    const alcance = await alcanceComercial(req.user);
+    if (alcance) {
+      const { getPaymentOwnership } = await import('./conversion.model.js');
+      const own = await getPaymentOwnership(paymentId);
+      if (!own) throw new AppError('Pago no encontrado', 404, 'PAYMENT_NOT_FOUND');
+      if (!enElAlcance(alcance, own.responsable_id)) {
+        throw new AppError('Solo puedes devolver cobros de tus propios clientes', 403, 'FORBIDDEN_PAYMENT');
+      }
+    }
+    const result = await conversionService.refundExcess(paymentId, {
+      userId: req.user?.userId ?? null, ip: req.ip || null, comentario: parsed.data.comentario || null,
+    });
+    res.json({ success: true, data: result });
+  } catch (err) { next(err); }
+}
+
 const DELETE_REASONS = ['duplicada', 'error_carga', 'anulacion_cliente', 'otro'];
 
 export async function remove(req, res, next) {

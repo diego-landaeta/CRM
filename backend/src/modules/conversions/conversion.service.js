@@ -526,6 +526,21 @@ export async function movePayment(paymentId, destinoConversionId) {
   return { message: 'Cobro movido', origenId: result.origenId, destinoId: result.destinoId };
 }
 
+// «Devolver» reduce el pago al importe que corresponde (revisión de
+// molinangel, CRM#1433): antes borraba el cobro entero aunque solo una parte
+// fuera de más.
+export async function refundExcess(paymentId, { userId = null, ip = null, comentario = null } = {}) {
+  const result = await conversionModel.refundExcess(paymentId, { userId, ip, comentario });
+  if (result.error === 'NOT_FOUND') throw new AppError('Pago no encontrado', 404, 'PAYMENT_NOT_FOUND');
+  if (result.error === 'NOT_OVERPAID') throw new AppError('Esta venta no tiene cobrado de más', 400, 'NOT_OVERPAID');
+  await recalcularComisionTrasBorrar(result.conversionId);
+  return {
+    message: result.borrado ? 'Pago eliminado' : 'Cobro reducido al importe que corresponde',
+    devuelto: result.devuelto, importeFinal: result.importeFinal, borrado: result.borrado,
+    aviso: result.borrado ? avisoComisionPagada(result.comisionPagada) : null,
+  };
+}
+
 export async function remove(id, { reason, motivo, userId } = {}) {
   const existing = await conversionModel.findById(id);
   if (!existing) throw new AppError('Conversión no encontrada', 404, 'CONVERSION_NOT_FOUND');

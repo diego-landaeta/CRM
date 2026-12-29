@@ -21,6 +21,7 @@ import ApostillasBloque from '@/modules/apostillas/components/ApostillasBloque';
 import VerRecorrido from '@/shared/components/ui/VerRecorrido';
 import DocumentoCuota from '../components/DocumentoCuota';
 import { conversionsApi, type DocumentoDeCuota } from '@/modules/conversions/api/conversions.api';
+import { motivoParaNoBorrar } from '@/modules/conversions/api/cobroBloqueo';
 // Las 3 salidas de un cobro de más (CRM#1433/CRM-ISEIE#1024): corregir, unir, devolver.
 import MoverCobroDialog from '@/modules/conversions/components/MoverCobroDialog';
 // Links de pago (#680): solo en pruebas; la tarjeta se esconde sola en /crm.
@@ -66,6 +67,8 @@ type Pago = {
   factura_id?: number | null; factura_codigo?: string | null; factura_estado?: string | null;
   /** «No se envía automáticamente: la envía la gestora» (#764, 24/11). */
   factura_envio_nota?: string | null;
+  /** Por qué no se puede mover/quitar este cobro, o null si se puede (revisión de molinangel). */
+  cobro_bloqueo?: string | null;
 };
 type Venta = {
   id: number; lead_id: number; producto_contratado: string;
@@ -154,7 +157,8 @@ export default function SaleDetailPage() {
     }
   }
 
-  // Devolver un cobro de más (CRM#1433/CRM-ISEIE#1024): mismo borrado que ya existía, con confirmación.
+  // Quitar un pago entero (botón «Quitar» de la tabla, revisión de molinangel: el
+  // de más fuera lo borra, nunca un pago que corresponde).
   async function quitarPago(pg: Pago) {
     if (!window.confirm(`¿Quitar el pago de ${fmt(pg.importe)} del ${fecha(pg.fecha)}? No se puede deshacer.`)) return;
     setQuitandoPago(pg.id);
@@ -164,6 +168,29 @@ export default function SaleDetailPage() {
       setRecarga((n) => n + 1);
     } catch (err: any) {
       toast({ title: 'No se pudo quitar', description: err?.data?.error || err?.message, variant: 'destructive' });
+    } finally {
+      setQuitandoPago(null);
+    }
+  }
+
+  // Devolver solo lo que sobra de un cobro de más (CRM#1433, revisión de
+  // molinangel): antes «Devolver» borraba el pago entero aunque solo una parte
+  // fuera de más; ahora lo reduce al importe que corresponde.
+  async function devolverExceso(pg: Pago) {
+    if (!window.confirm(`¿Devolver lo que sobra de este pago (${fmt(pg.importe)})? No se puede deshacer.`)) return;
+    setQuitandoPago(pg.id);
+    try {
+      const res = await conversionsApi.refundExcess(pg.id);
+      const d = res.data;
+      toast({
+        title: d.borrado ? 'Pago eliminado' : 'Cobro reducido',
+        description: d.borrado
+          ? `Se devolvió todo: ${fmt(d.devuelto)}`
+          : `Se devolvieron ${fmt(d.devuelto)} · queda ${fmt(d.importeFinal)}`,
+      });
+      setRecarga((n) => n + 1);
+    } catch (err: any) {
+      toast({ title: 'No se pudo devolver', description: err?.data?.error || err?.message, variant: 'destructive' });
     } finally {
       setQuitandoPago(null);
     }
@@ -297,9 +324,9 @@ export default function SaleDetailPage() {
                     className="h-8 px-3 rounded-md border border-warning/50 bg-card text-xs font-semibold hover:bg-muted">
                     Unir a otra venta
                   </button>
-                  <button type="button" onClick={() => quitarPago(pagos[0])} disabled={quitandoPago === pagos[0].id}
+                  <button type="button" onClick={() => devolverExceso(pagos[0])} disabled={quitandoPago === pagos[0].id}
                     className="h-8 px-3 rounded-md border border-warning/50 bg-card text-xs font-semibold hover:bg-muted disabled:opacity-50">
-                    {quitandoPago === pagos[0].id ? 'Quitando…' : 'Devolver'}
+                    {quitandoPago === pagos[0].id ? 'Devolviendo…' : 'Devolver'}
                   </button>
                 </>
               )}
@@ -518,8 +545,10 @@ export default function SaleDetailPage() {
               </thead>
               <tbody>
                 {pagos.map((pg) => {
-                  // Con factura emitida no se puede mover ni quitar (mismo motivo que al borrar un pago).
-                  const bloqueadoPorFactura = !!pg.factura_codigo;
+                  // Con factura (incl. proforma numerada) o comisión ya pagada no se puede
+                  // mover ni quitar (revisión de molinangel: usar el motivo real del
+                  // servidor, no solo si hay factura).
+                  const bloqueadoPorFactura = !!motivoParaNoBorrar(pg);
                   return (
                   <tr key={pg.id} className="border-b border-border/50 last:border-0">
                     <td className="py-2 text-muted-foreground whitespace-nowrap">{fecha(pg.fecha)}</td>
@@ -540,7 +569,7 @@ export default function SaleDetailPage() {
                     {can('conversions.cobros') && (
                       <td className="py-2 pl-4 whitespace-nowrap">
                         <span className="flex items-center gap-2"
-                          title={bloqueadoPorFactura ? `Tiene la factura ${pg.factura_codigo}: anúlala antes de mover o quitar este cobro.` : ''}>
+                          title={motivoParaNoBorrar(pg) || ''}>
                           <button type="button" onClick={() => setMoverPago(pg)} disabled={bloqueadoPorFactura}
                             className="text-[11px] font-semibold text-primary hover:underline disabled:opacity-40 disabled:no-underline disabled:cursor-not-allowed">
                             Unir a otra venta

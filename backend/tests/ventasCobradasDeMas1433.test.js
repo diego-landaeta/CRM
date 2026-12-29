@@ -143,3 +143,81 @@ describe('PATCH /api/conversions/payments/:paymentId/mover/:destinoId', () => {
     expect(res.status).toBe(404);
   });
 });
+
+// Revisión de molinangel (PR #1509): «Devolver» borraba el pago entero aunque
+// solo una parte fuera de más. Ahora reduce el pago al importe que corresponde.
+describe('PATCH /api/conversions/payments/:paymentId/devolver-exceso', () => {
+  it('con un solo pago parcialmente de más, lo reduce en vez de borrarlo', async () => {
+    const ventaId = await crearVenta({ total: 500, pagado: 650 });
+    const { rows: [pago] } = await pool.query(
+      `SELECT id FROM conversion_payments WHERE conversion_id = $1`,
+      [ventaId]
+    );
+
+    const res = await request.patch(`/api/conversions/payments/${pago.id}/devolver-exceso`)
+      .set('Authorization', `Bearer ${adminToken}`);
+
+    expect(res.status).toBe(200);
+    expect(res.body.data.borrado).toBe(false);
+    expect(Number(res.body.data.devuelto)).toBe(150);
+    expect(Number(res.body.data.importeFinal)).toBe(500);
+
+    const { rows: [tras] } = await pool.query(
+      `SELECT importe FROM conversion_payments WHERE id = $1`,
+      [pago.id]
+    );
+    expect(Number(tras.importe)).toBe(500);
+
+    const ventaRes = await request.get(`/api/conversions/${ventaId}`).set('Authorization', `Bearer ${adminToken}`);
+    expect(Number(ventaRes.body.data.importe_pagado)).toBe(500);
+  });
+
+  it('con un pago íntegramente de más (venta ya saldada con otro pago), lo borra entero', async () => {
+    const ventaId = await crearVenta({ total: 500, pagado: 500 });
+    await pool.query(
+      `INSERT INTO conversion_payments (conversion_id, importe, fecha, metodo) VALUES ($1, 150, CURRENT_DATE, 'transferencia')`,
+      [ventaId]
+    );
+    await pool.query(
+      `UPDATE conversions SET importe_pagado = (SELECT COALESCE(SUM(importe), 0) FROM conversion_payments WHERE conversion_id = $1) WHERE id = $1`,
+      [ventaId]
+    );
+    const { rows: [pago] } = await pool.query(
+      `SELECT id FROM conversion_payments WHERE conversion_id = $1 AND importe = 150`,
+      [ventaId]
+    );
+
+    const res = await request.patch(`/api/conversions/payments/${pago.id}/devolver-exceso`)
+      .set('Authorization', `Bearer ${adminToken}`);
+
+    expect(res.status).toBe(200);
+    expect(res.body.data.borrado).toBe(true);
+    expect(Number(res.body.data.devuelto)).toBe(150);
+
+    const { rows: quedan } = await pool.query(
+      `SELECT id FROM conversion_payments WHERE id = $1`,
+      [pago.id]
+    );
+    expect(quedan.length).toBe(0);
+  });
+
+  it('responde 400 si la venta no tiene cobrado de más', async () => {
+    const ventaId = await crearVenta({ total: 500, pagado: 500 });
+    const { rows: [pago] } = await pool.query(
+      `SELECT id FROM conversion_payments WHERE conversion_id = $1`,
+      [ventaId]
+    );
+
+    const res = await request.patch(`/api/conversions/payments/${pago.id}/devolver-exceso`)
+      .set('Authorization', `Bearer ${adminToken}`);
+
+    expect(res.status).toBe(400);
+    expect(res.body.error?.code || res.body.code).toBe('NOT_OVERPAID');
+  });
+
+  it('responde 404 si el cobro no existe', async () => {
+    const res = await request.patch(`/api/conversions/payments/999999999/devolver-exceso`)
+      .set('Authorization', `Bearer ${adminToken}`);
+    expect(res.status).toBe(404);
+  });
+});

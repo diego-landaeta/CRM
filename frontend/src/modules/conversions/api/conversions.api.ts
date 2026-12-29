@@ -203,6 +203,9 @@ export const conversionsApi = {
   // CRM#1433/CRM-ISEIE#1024: mover un cobro a otra venta (se apuntó en la equivocada).
   movePayment: (paymentId: number, destinoConversionId: number): Promise<ApiResponse<{ origenId: number; destinoId: number }>> =>
     client.patch(`/conversions/payments/${paymentId}/mover/${destinoConversionId}`, {}),
+  // «Devolver» reduce el pago al importe que corresponde en vez de borrarlo entero (revisión de molinangel, CRM#1433).
+  refundExcess: (paymentId: number, comentario?: string): Promise<ApiResponse<{ message: string; devuelto: number; importeFinal: number; borrado: boolean; aviso?: string | null }>> =>
+    client.patch(`/conversions/payments/${paymentId}/devolver-exceso`, comentario ? { comentario } : {}),
   generateInstallments: (
     id: number,
     data: {
