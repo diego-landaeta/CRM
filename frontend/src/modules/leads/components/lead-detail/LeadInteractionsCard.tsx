@@ -54,7 +54,7 @@ export default function LeadInteractionsCard({ interacciones, onOpen }: { intera
                     <span className="text-[11px] font-medium text-muted-foreground">{inter.tipo}</span>
                     <span className="text-[11px] text-muted-foreground">&bull; {inter.fecha ? new Date(inter.fecha).toLocaleString('es-ES') : ''}</span>
                   </div>
-                  <p className="text-[13px]">{inter.nota || <span className="text-muted-foreground italic">Sin nota</span>}</p>
+                  <p className="text-[13px] break-words">{inter.nota || <span className="text-muted-foreground italic">Sin nota</span>}</p>
                   {inter.created_by_nombre && <p className="text-[11px] text-muted-foreground mt-1">Por {inter.created_by_nombre}</p>}
                 </div>
               </div>

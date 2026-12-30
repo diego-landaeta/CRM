@@ -19,8 +19,8 @@ export default function LeadTimelineCard({ timeline }: { timeline: TimelineEvent
               className="w-[10px] h-[10px] rounded-full border-2 bg-card flex-shrink-0 mt-1.5 z-10"
               style={{ borderColor: event.color }}
             />
-            <div>
-              <p className="text-[13px] font-medium">{event.action}</p>
+            <div className="min-w-0">
+              <p className="text-[13px] font-medium break-words">{event.action}</p>
               <p className="text-[11px] text-muted-foreground mt-0.5">{event.date} &bull; {event.source}</p>
             </div>
           </div>
