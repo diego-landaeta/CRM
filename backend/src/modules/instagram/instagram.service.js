@@ -380,6 +380,11 @@ export async function activar(cuenta, active) {
 export async function guardarRegla(cuenta, datos, userId) {
   const keyword = normalizar(datos.keyword);
   if (!keyword) throw new AppError('La palabra clave tiene que llevar letras o números', 400, 'VALIDATION_ERROR');
+  // Sin id es una palabra NUEVA: si ya estaba, guardarla pisaría sin avisar el mensaje de la otra.
+  const igual = (await model.reglas(cuenta.id)).find((r) => r.keyword === keyword);
+  if (igual && Number(igual.id) !== datos.id) {
+    throw new AppError(`La palabra «${keyword}» ya está puesta. Edítala con el lápiz.`, 409, 'DUPLICATE');
+  }
   const regla = await model.guardarRegla(cuenta.id, { ...datos, keyword }, userId);
   return { ...regla, cuenta_apagada: await apagarSinPalabras(cuenta) };
 }

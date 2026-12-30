@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { ArrowSquareOut, InstagramLogo, PaperPlaneRight, PencilSimple, Plus, Trash, Warning } from '@phosphor-icons/react';
 import { useCampusDeLaPantalla } from '@/shared/hooks/useCampusDeLaPantalla';
@@ -39,15 +39,19 @@ export default function InstagramPage() {
   const [estado, setEstado] = useState<EstadoInstagram | null>(null);
   const [error, setError] = useState<string | null>(null);
 
+  const pedida = useRef(0);
+
   const cargar = useCallback(async () => {
+    const esta = ++pedida.current; // si se cambia de campus a media carga, la respuesta vieja se tira
     if (!campus.id || !puede) return;
     try {
       const r = await instagramApi.listar(campus.id);
+      if (esta !== pedida.current) return;
       setEstado(r.data ?? null);
       setError(null);
-    } catch (e) { setError(mensajeDe(e)); }
+    } catch (e) { if (esta === pedida.current) setError(mensajeDe(e)); }
   }, [campus.id, puede]);
-  useEffect(() => { setEstado(null); cargar(); }, [cargar]);
+  useEffect(() => { setEstado(null); setError(null); cargar(); }, [cargar]);
 
   if (!puede) return <p className="p-6 text-sm text-muted-foreground">Conectar Instagram es cosa de administración.</p>;
   return (
@@ -62,6 +66,7 @@ export default function InstagramPage() {
           No se ha podido cargar Instagram: {error} <button type="button" onClick={cargar} className="underline">Reintentar</button>
         </p>
       )}
+      {campus.id && !estado && !error && <p role="status" className="text-sm text-muted-foreground">Cargando Instagram…</p>}
       {campus.id && estado && (
         <>
           {estado.cuentas.map((c) => <Cuenta key={c.id} cuenta={c} deSerie={estado.textos_de_serie} recargar={cargar} />)}
@@ -105,6 +110,7 @@ function Cuenta({ cuenta, deSerie, recargar }: {
   cuenta: CuentaInstagram; deSerie: EstadoInstagram['textos_de_serie']; recargar: () => void;
 }) {
   const [regla, setRegla] = useState<Regla | null>(null);
+  const [guardando, setGuardando] = useState(false);
   const [quitar, setQuitar] = useState<Regla | null>(null);
   const [bienvenida, setBienvenida] = useState(cuenta.welcome_message || deSerie.welcome_message);
   const [saluda, setSaluda] = useState(!!cuenta.welcome_enabled);
@@ -168,7 +174,10 @@ function Cuenta({ cuenta, deSerie, recargar }: {
         {regla && (
           <form className="space-y-2 rounded-md border border-border p-3" onSubmit={async (e) => {
             e.preventDefault();
+            if (guardando) return;
+            setGuardando(true);
             if (await cambiarPalabras(() => instagramApi.guardarRegla(cuenta.id, regla), 'Palabra guardada')) setRegla(null);
+            setGuardando(false);
           }}>
             <div className="grid gap-2 sm:grid-cols-2">
               <label className="text-xs font-medium">Palabra
@@ -188,7 +197,7 @@ function Cuenta({ cuenta, deSerie, recargar }: {
             </label>
             <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={regla.active} onChange={(e) => setRegla({ ...regla, active: e.target.checked })} /> Encendida</label>
             <div className="flex gap-2">
-              <button type="submit" className={PRIMARIO} disabled={!regla.keyword.trim() || !regla.private_message.trim()}>Guardar palabra</button>
+              <button type="submit" className={PRIMARIO} disabled={guardando || !regla.keyword.trim() || !regla.private_message.trim()}>Guardar palabra</button>
               <button type="button" className={BOTON} onClick={() => setRegla(null)}>Cancelar</button>
             </div>
           </form>

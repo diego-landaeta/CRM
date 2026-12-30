@@ -428,6 +428,15 @@ describe('si no se puede crear el prospecto', () => {
 });
 
 describe('lo menor', () => {
+  it('añadir una palabra que ya está no pisa la otra; editarla con su id, sí', async () => {
+    const [regla] = await q('SELECT id FROM ig_keyword_rules WHERE ig_account_id = $1', [cuenta]);
+    const r = await api('put', `/accounts/${cuenta}/rules`).send({ keyword: 'INFO', private_message: 'Otro' });
+    expect(r.status).toBe(409);
+    expect(r.body.error).toContain('ya está puesta');
+    const e = await api('put', `/accounts/${cuenta}/rules`).send({ id: Number(regla.id), keyword: 'info', private_message: 'Cambiado' });
+    expect(e.status).toBe(200);
+    expect(await q('SELECT private_message FROM ig_keyword_rules WHERE ig_account_id = $1', [cuenta])).toEqual([{ private_message: 'Cambiado' }]);
+  });
   it('lee todas las páginas de comentarios, y no relee la publicación si no hay nuevos', async () => {
     const ahora = new Date(Date.now() + 1000).toISOString();
     meta.comentarios = Array.from({ length: 120 }, (_, i) => ({ id: `pg${i}-${MARCA}`, text: i === 119 ? 'info' : 'qué bonito', timestamp: ahora, username: `u${i}` }));
