@@ -58,7 +58,13 @@ describe('#1453 · Monitask, una cuenta por sociedad', () => {
     put.mockResolvedValue(estado([UNO, DOS]));
     pintar();
     const b = await screen.findByTestId('monitask-conexion-2');
-    fireEvent.change(within(b).getByLabelText('Client ID de Sociedad B'), { target: { value: 'app-b' } });
+    // Al pintarse, un efecto pone el Client ID guardado: en una máquina lenta llegaba
+    // después de escribir y lo borraba, con lo que «Guardar» seguía apagado.
+    const id = within(b).getByLabelText('Client ID de Sociedad B') as HTMLInputElement;
+    await waitFor(() => {
+      fireEvent.change(id, { target: { value: 'app-b' } });
+      expect(id.value).toBe('app-b');
+    });
     fireEvent.change(within(b).getByLabelText('Client Secret de Sociedad B'), { target: { value: 'secreto-b-123' } });
     fireEvent.click(within(b).getByText('Guardar'));
     await waitFor(() => expect(put).toHaveBeenCalled());
