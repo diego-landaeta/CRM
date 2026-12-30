@@ -105,7 +105,7 @@ async function responder(url) {
 
 const conRouter = (el, ruta = '/') => <MemoryRouter initialEntries={[ruta]}>{el}</MemoryRouter>;
 const PANTALLAS = {
-  manual: { pintar: () => conRouter(<ManualPage />, '/manual'), cargada: 'Manual del CRM.' },
+  manual: { pintar: () => conRouter(<ManualPage />, '/manual'), cargada: 'Manual del CRM' },
   'whatsapp-ayuda': { pintar: () => conRouter(<AyudaPage />, '/whatsapp/ayuda'), cargada: 'Cómo se usa el WhatsApp del CRM' },
   // Con una pregunta hecha: la respuesta y de dónde sale (se preparan en `antes`).
   preguntar: { pintar: () => conRouter(<PreguntarPage />, '/informes/preguntar'), cargada: 'De dónde sale', antes: preguntarAlgo },
@@ -199,7 +199,8 @@ describe('el Manual, «Cómo se usa» de WhatsApp y las de IA, en el modelo (#94
     expect(r.pasos.length).toBeLessThanOrEqual(8);
     const codigo = r.pantalla.map((f) => fs.readFileSync(path.join(SRC, f), 'utf8')).join('\n');
     expect(codigo).toMatch(new RegExp(`<VerRecorrido id="${id}"`));
-    expect(codigo).toContain('[&_[data-recorrido]]:scroll-mt-40');
+    // La pieza <Pantalla> del rediseño ya lleva ese margen dentro.
+    expect(codigo).toMatch(/\[&_\[data-recorrido\]\]:scroll-mt-40|<Pantalla[\s>]/);
   });
 
   it('el botón «Recorrido» de la cabecera ofrece el de cada pantalla', () => {

@@ -8,13 +8,14 @@ import Select from '@/shared/components/ui/Select';
 import client from '@/shared/api/client';
 import { useProjectContext } from '@/contexts/ProjectContext';
 import { useEscapeKey } from '@/shared/hooks/useDialogA11y';
-import { uploadProductImage, deleteProductImage, getProductImageUrl } from '../api/products.api';
+import { getProduct, uploadProductImage, deleteProductImage, getProductImageUrl } from '../api/products.api';
 import { toast } from '@/shared/hooks/useToast';
 import { avisoDeLoQueFalta, numerosMalEscritos, type Falta } from '@/shared/lib/loQueFalta';
 import CascadaDeCategorias from '@/modules/product-categories/components/CascadaDeCategorias';
 import Field from '@/shared/components/ui/Field';
 import FilaCampos from '@/shared/components/ui/FilaCampos';
 import { inputClass } from '@/shared/lib/ui';
+import { textoDeSeccion } from '@/shared/lib/entidadesHtml';
 
 // Los campos que pueden fallar al validar, con el nombre que se ve en
 // pantalla: el aviso dice EN QUÉ campo está el problema (#106).
@@ -41,11 +42,29 @@ function faltaDelEsquema(campo: string, mensaje: string): Falta {
     : { title: `Revisa «${etiqueta}»`, description: mensaje, que: `${EN_LA_LISTA[mensaje] || mensaje.toLowerCase()} en «${etiqueta}»` };
 }
 
-export default function ProductFormDialog({ open, onClose, product, onSubmit }) {
+export default function ProductFormDialog({ open, onClose, product: fila, onSubmit }) {
   useEscapeKey(onClose, open);
   const { activeProject } = useProjectContext();
   const productoLabel = activeProject?.producto_label || 'Producto';
-  const isEdit = !!product;
+  const isEdit = !!fila;
+  // Lo que llega es la fila de la LISTA: sin las secciones y con la descripción
+  // cortada a 280 letras. Editando con ella, guardar las borraba (#234). Se pide
+  // la ficha entera, y hasta tenerla no hay formulario ni «Guardar cambios».
+  const [ficha, setFicha] = useState<any>(null);
+  const [fallo, setFallo] = useState<string | null>(null);
+  const [intento, setIntento] = useState(0);
+  const campusDeLaFila = fila?.project_id ?? activeProject?.id;
+  const product = isEdit && ficha?.id === fila.id ? ficha : null;
+  useEffect(() => {
+    if (!open || !fila?.id || !campusDeLaFila) return undefined;
+    let cancelado = false;
+    setFallo(null);
+    getProduct(fila.id, campusDeLaFila)
+      .then((p) => { if (!cancelado) setFicha(p); })
+      .catch((e: any) => { if (!cancelado) setFallo(e?.message || 'sin respuesta'); });
+    // Al cerrar se olvida: la próxima vez se vuelve a pedir, ya con lo guardado.
+    return () => { cancelado = true; setFicha(null); };
+  }, [open, fila?.id, campusDeLaFila, intento]);
   const [categories, setCategories] = useState([]);
   const [categoriaSel, setCategoriaSel] = useState('');
   const [subcategoriaSel, setSubcategoriaSel] = useState('');
@@ -67,7 +86,7 @@ export default function ProductFormDialog({ open, onClose, product, onSubmit }) 
     handleSubmit,
     reset,
     control,
-    formState: { errors, isSubmitting },
+    formState: { errors, isSubmitting, dirtyFields },
   } = useForm({
     resolver: zodResolver(productSchema),
     defaultValues: {
@@ -125,10 +144,11 @@ export default function ProductFormDialog({ open, onClose, product, onSubmit }) 
         dirigido_a_texto: product.dirigido_a_texto || '',
         para_que_te_prepara_texto: product.para_que_te_prepara_texto || '',
         por_que_estudiar_texto: product.por_que_estudiar_texto || '',
-        modulos_texto: product.modulos_texto || '',
+        // Como se leen en la ficha (#234): sin entidades ni etiquetas de la web.
+        modulos_texto: textoDeSeccion(product.modulos_texto || ''),
         metodologia_texto: product.metodologia_texto || '',
         faqs_texto: product.faqs_texto || '',
-        profesores_texto: product.profesores_texto || '',
+        profesores_texto: textoDeSeccion(product.profesores_texto || ''),
       } : {
         nombre: '', descripcion: '', precio: '', moneda: 'EUR', stripe_link: '', sku: '', duracion: '', url_info: '',
         horas: '', num_modulos: '', modalidad: '', fecha_inicio_texto: '',
@@ -220,6 +240,14 @@ export default function ProductFormDialog({ open, onClose, product, onSubmit }) 
     };
     // Normalizar vacios a null
     ['stripe_link', 'sku', 'duracion', 'url_info'].forEach(k => { if (!payload[k]) payload[k] = null; });
+    // Al editar, solo lo que se ha tocado: lo demás se queda como está guardado (#234).
+    if (isEdit) {
+      for (const k of Object.keys(payload)) {
+        const tocado = k in data ? !!dirtyFields[k] : payload[k] !== (k === 'sin_desarrollar' ? !!product[k] : product[k] ?? null);
+        if (!tocado) delete payload[k];
+      }
+      if (!Object.keys(payload).length) { toast({ title: 'No hay cambios que guardar' }); onClose(); return; }
+    }
     // Si el servidor lo rechaza, quien guarda ya lo ha dicho en un aviso: el
     // formulario se queda abierto y el error no se escapa (QA de la #1411, ronda 8).
     try { await onSubmit(payload); } catch { return; }
@@ -229,7 +257,7 @@ export default function ProductFormDialog({ open, onClose, product, onSubmit }) 
   return (
     <Portal>
     <div role="dialog" aria-label={isEdit ? `Editar ${productoLabel}` : `Nuevo ${productoLabel}`} className="fixed inset-0 !m-0 z-[70] flex items-center justify-center sm:p-4">
-      <div className="fixed inset-0 !m-0 bg-black/50 backdrop-blur-sm" onClick={onClose} />
+      <div className="fixed inset-0 !m-0 bg-black/40" onClick={onClose} />
       <div className="relative bg-card rounded-lg border border-border w-full max-w-2xl mx-4 p-4 sm:p-6 overflow-y-auto max-h-[90vh]">
         <div className="flex items-center justify-between mb-4">
           <div>
@@ -241,6 +269,20 @@ export default function ProductFormDialog({ open, onClose, product, onSubmit }) 
           </button>
         </div>
 
+        {isEdit && !product ? (
+          <div className="py-6 text-sm">
+            {fallo ? (
+              <div role="alert">
+                <p className="font-semibold">No se pudo cargar el {productoLabel.toLowerCase()}</p>
+                <p className="mt-1 text-muted-foreground">Sin sus datos no se puede editar ({fallo}).</p>
+              </div>
+            ) : <p role="status" className="text-muted-foreground">Cargando los datos…</p>}
+            <div className="flex justify-end gap-2 pt-4">
+              <button type="button" onClick={onClose} className="h-9 px-4 rounded-md border border-border bg-card text-sm font-semibold hover:bg-muted">Cancelar</button>
+              {fallo && <button type="button" onClick={() => setIntento((n) => n + 1)} className="h-9 px-4 rounded-md bg-primary text-primary-foreground text-sm font-semibold hover:bg-primary/90">Reintentar</button>}
+            </div>
+          </div>
+        ) : (
         <form onSubmit={handleSubmit(handleFormSubmit, (errs, evento) => {
           const faltan = numerosMalEscritos(evento?.target).concat(Object.entries(errs)
             .filter(([, e]: [string, any]) => typeof e?.message === 'string')
@@ -254,7 +296,7 @@ export default function ProductFormDialog({ open, onClose, product, onSubmit }) 
               <input autoComplete="off" id="producto-nombre" {...register('nombre')} placeholder={`Nombre del ${productoLabel.toLowerCase()}`} className={inputClass} />
             </Field>
             <Field label="SKU / código" htmlFor="producto-sku" error={errors.sku?.message}>
-              <input autoComplete="off" id="producto-sku" {...register('sku')} placeholder="opcional" className={inputClass} />
+              <input autoComplete="off" id="producto-sku" {...register('sku')} placeholder="Opcional" className={inputClass} />
             </Field>
           </FilaCampos>
 
@@ -393,8 +435,8 @@ export default function ProductFormDialog({ open, onClose, product, onSubmit }) 
                   )}
                 />
               </Field>
-              <Field label="Duración" htmlFor="producto-duracion" hint="ej: 8 sesiones">
-                <input autoComplete="off" id="producto-duracion" {...register('duracion')} placeholder="opcional" className={inputClass} />
+              <Field label="Duración" htmlFor="producto-duracion" hint="Ej: 8 sesiones">
+                <input autoComplete="off" id="producto-duracion" {...register('duracion')} placeholder="Opcional" className={inputClass} />
               </Field>
             </FilaCampos>
             <Field label="URL de información / landing" htmlFor="producto-url-info" error={errors.url_info?.message}>
@@ -410,15 +452,15 @@ export default function ProductFormDialog({ open, onClose, product, onSubmit }) 
 
           {/* === Datos del programa (importados del scraper / WC) === */}
           <div className="p-3 bg-muted/20 rounded-md border border-border space-y-3">
-            <div className="text-tabla uppercase text-muted-foreground">
+            <div className="text-tabla text-muted-foreground">
               Datos del programa <span className="font-normal normal-case opacity-70">(importados de WP/WC, editables)</span>
             </div>
             <FilaCampos columnas={4}>
               <Field label="Horas" htmlFor="producto-horas">
-                <input autoComplete="off" id="producto-horas" {...register('horas')} placeholder="ej: 1500 horas" className={inputClass} />
+                <input autoComplete="off" id="producto-horas" {...register('horas')} placeholder="Ej: 1500 horas" className={inputClass} />
               </Field>
               <Field label="Nº módulos" htmlFor="producto-num-modulos" error={errors.num_modulos?.message}>
-                <input autoComplete="off" id="producto-num-modulos" {...register('num_modulos')} type="number" min="0" placeholder="ej: 10" className={inputClass} />
+                <input autoComplete="off" id="producto-num-modulos" {...register('num_modulos')} type="number" min="0" placeholder="Ej: 10" className={inputClass} />
               </Field>
               <Field label="Modalidad" htmlFor="producto-modalidad">
                 <input autoComplete="off" id="producto-modalidad" {...register('modalidad')} placeholder="Online, Presencial..." className={inputClass} />
@@ -431,12 +473,12 @@ export default function ProductFormDialog({ open, onClose, product, onSubmit }) 
 
           {/* === Convocatoria: plazas y cierre (#86) === */}
           <div className="p-3 bg-muted/20 rounded-md border border-border space-y-3">
-            <div className="text-tabla uppercase text-muted-foreground">
+            <div className="text-tabla text-muted-foreground">
               Convocatoria <span className="font-normal normal-case opacity-70">(las plazas salen en las plantillas del proceso comercial)</span>
             </div>
             <FilaCampos columnas={3}>
               <Field label="Plazas de la convocatoria" htmlFor="producto-plazas-totales" error={errors.plazas_totales?.message}>
-                <input autoComplete="off" id="producto-plazas-totales" {...register('plazas_totales')} type="number" min="0" placeholder="en blanco: sin cuenta de plazas" className={inputClass} />
+                <input autoComplete="off" id="producto-plazas-totales" {...register('plazas_totales')} type="number" min="0" placeholder="En blanco: sin cuenta de plazas" className={inputClass} />
               </Field>
               <Field label="Ya ocupadas antes del CRM" htmlFor="producto-plazas-ocupadas-previas" error={errors.plazas_ocupadas_previas?.message}>
                 <input autoComplete="off" id="producto-plazas-ocupadas-previas" {...register('plazas_ocupadas_previas')} type="number" min="0" placeholder="0" className={inputClass} />
@@ -484,7 +526,7 @@ export default function ProductFormDialog({ open, onClose, product, onSubmit }) 
                 </Field>
                 <Field label="Plazo para desarrollarlo (días)" htmlFor="producto-plazo-desarrollo">
                   <input autoComplete="off" id="producto-plazo-desarrollo" value={plazoDias} onChange={(e) => setPlazoDias(e.target.value)}
-                    type="number" min="1" max="365" placeholder="en blanco: el de serie" className={inputClass} />
+                    type="number" min="1" max="365" placeholder="En blanco: el de serie" className={inputClass} />
                 </Field>
               </FilaCampos>
             )}
@@ -492,7 +534,7 @@ export default function ProductFormDialog({ open, onClose, product, onSubmit }) 
 
           {/* === Secciones extraídas (texto) === */}
           <div className="p-3 bg-muted/20 rounded-md border border-border space-y-3">
-            <div className="text-tabla uppercase text-muted-foreground">
+            <div className="text-tabla text-muted-foreground">
               Contenido del programa <span className="font-normal normal-case opacity-70">(extraído del HTML público — se usa para diplomados/recibos)</span>
             </div>
             {[
@@ -511,7 +553,7 @@ export default function ProductFormDialog({ open, onClose, product, onSubmit }) 
                 <summary className="cursor-pointer px-3 py-2 text-sm font-medium hover:bg-muted/40 flex items-center justify-between">
                   <span>{f.label}</span>
                   <span className="text-secundario text-muted-foreground">
-                    {(product?.[f.name]?.length || 0) > 0 ? `${product[f.name].length} chars` : 'vacío'}
+                    {(product?.[f.name]?.length || 0) > 0 ? `${product[f.name].length} chars` : 'Vacío'}
                   </span>
                 </summary>
                 <div className="px-3 pb-3">
@@ -528,12 +570,13 @@ export default function ProductFormDialog({ open, onClose, product, onSubmit }) 
           </div>
 
           <div className="flex justify-end gap-2 pt-2">
-            <button type="button" onClick={onClose} className="h-9 px-4 rounded-md border border-border bg-card text-sm font-semibold hover:bg-muted">Cancelar</button>
-            <button type="submit" disabled={isSubmitting} className="h-9 px-4 rounded-md bg-primary text-primary-foreground text-sm font-semibold hover:bg-primary/90 shadow disabled:opacity-50">
+            <button type="button" onClick={onClose} className="h-8 px-4 rounded-md border border-border bg-card text-sm font-semibold hover:bg-muted">Cancelar</button>
+            <button type="submit" disabled={isSubmitting} className="h-8 px-4 rounded-md bg-primary text-primary-foreground text-sm font-semibold hover:bg-primary/90 shadow disabled:opacity-50">
               {isSubmitting ? 'Guardando...' : isEdit ? 'Guardar cambios' : `Crear ${productoLabel.toLowerCase()}`}
             </button>
           </div>
         </form>
+        )}
       </div>
     </div>
     </Portal>
