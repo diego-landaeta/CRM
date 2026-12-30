@@ -43,7 +43,9 @@ describe('Producto (#106)', () => {
     const campos = [...container.querySelectorAll('input:not([type=file]):not([type=checkbox]), textarea')];
     expect(campos.length).toBeGreaterThan(15);
     for (const c of campos) {
-      expect(c.className).toMatch(/bg-muted\/50/);
+      // La clase común de campo (shared/lib/ui.ts); con el rediseño (#1441) es bg-card y la
+      // esquina de los controles (`rounded-md`, 7 px desde la pasada 2).
+      expect(c.className).toMatch(/\brounded-md\b.*bg-card|bg-card.*\brounded-md\b/);
       // Con su etiqueta enlazada (o, en las de contenido, su aria-label).
       expect(c.labels?.length > 0 || Boolean(c.getAttribute('aria-label')), c.outerHTML.slice(0, 80)).toBe(true);
     }
@@ -89,6 +91,16 @@ describe('Producto (#106)', () => {
     await waitFor(() => expect(onSubmit).toHaveBeenCalled());
     expect(onSubmit.mock.calls[0][0].stripe_link).toBe('https://buy.stripe.com/test_1');
     expect(onSubmit.mock.calls[0][0]).not.toHaveProperty('payment_links');
+  });
+
+  it('las plazas y los módulos en blanco se mandan en blanco, no como 0 (#234)', async () => {
+    const onSubmit = vi.fn().mockResolvedValue(undefined);
+    const { container } = await abrir(onSubmit);
+    fireEvent.change(screen.getByLabelText(/^Nombre/), { target: { value: 'Máster TCC' } });
+    fireEvent.change(screen.getByLabelText('Profesorado'), { target: { value: 'Lucía Prado' } });
+    await enviar(container);
+    await waitFor(() => expect(onSubmit).toHaveBeenCalled());
+    expect(onSubmit.mock.calls[0][0]).toMatchObject({ profesores_texto: 'Lucía Prado', num_modulos: '', plazas_totales: '', plazas_ocupadas_previas: '' });
   });
 
   it('sin nombre y con un número mal: los dos en el mismo aviso', async () => {
