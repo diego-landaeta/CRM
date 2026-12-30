@@ -5,7 +5,7 @@
 > y de las comprobaciones a mano apuntadas en `inventario/manuales.js`. Una prueba
 > falla si el código cambia y esto no.
 
-1177 rutas en 83 módulos, y 38 acciones con condición dentro de una ruta.
+1182 rutas en 84 módulos, y 38 acciones con condición dentro de una ruta.
 Ningún guardia sin clasificar.
 
 **Cómo leerlo.** «Qué la protegía» es lo que había en el código antes de #423 (congelado en `inventario/antes-423.json`): `roleGuard` dejaba pasar
@@ -1210,6 +1210,16 @@ alcance —qué campus, qué prospectos— no cambia quién entra y va al final.
 | getDetail | `GET /api/reports-ia/detail/:id` | sesión | superadmin, admin, gestor, soporte, project_manager | `reports_ia.view` |
 | generate | `POST /api/reports-ia/:projectId/generate` | sesión · roleGuard(admin, superadmin, soporte) +superadmin +soporte por el atajo | superadmin, admin, soporte | `reports_ia.generar` |
 | exportPdf | `POST /api/reports-ia/:id/export-pdf` | sesión · roleGuard(admin, superadmin, soporte) +superadmin +soporte por el atajo | superadmin, admin, soporte | `reports_ia.generar` |
+
+## revision-formularios
+
+| Acción | Método y ruta | Qué la protegía | Quién podía | Permiso |
+|---|---|---|---|---|
+| (anónima) | `GET /api/revision-formularios/` | (no existía) | (ruta nueva) | `forms.edit` |
+| (anónima) | `POST /api/revision-formularios/revisar` | (no existía) | (ruta nueva) | `forms.edit` |
+| (anónima) | `POST /api/revision-formularios/exclusiones` | (no existía) | (ruta nueva) | `forms.edit` |
+| (anónima) | `DELETE /api/revision-formularios/exclusiones/:id` | (no existía) | (ruta nueva) | `forms.edit` |
+| (anónima) | `PUT /api/revision-formularios/cruce` | (no existía) | (ruta nueva) | `forms.edit` |
 
 ## sales
 
