@@ -5,7 +5,7 @@
 > y de las comprobaciones a mano apuntadas en `inventario/manuales.js`. Una prueba
 > falla si el código cambia y esto no.
 
-1173 rutas en 83 módulos, y 38 acciones con condición dentro de una ruta.
+1181 rutas en 84 módulos, y 38 acciones con condición dentro de una ruta.
 Ningún guardia sin clasificar.
 
 **Cómo leerlo.** «Qué la protegía» es lo que había en el código antes de #423 (congelado en `inventario/antes-423.json`): `roleGuard` dejaba pasar
@@ -661,6 +661,19 @@ alcance —qué campus, qué prospectos— no cambia quién entra y va al final.
 | informe | `GET /api/informe-mensual/` | (no existía) | (ruta nueva) | `reports.informe_mensual` |
 | excel | `GET /api/informe-mensual/excel` | (no existía) | (ruta nueva) | `reports.informe_mensual` |
 | zip | `GET /api/informe-mensual/zip` | (no existía) | (ruta nueva) | `reports.informe_mensual` |
+
+## instagram
+
+| Acción | Método y ruta | Qué la protegía | Quién podía | Permiso |
+|---|---|---|---|---|
+| (anónima) | `GET /api/instagram/accounts` | (no existía) | (ruta nueva) | `meta_ads.edit` |
+| (anónima) | `POST /api/instagram/accounts` | (no existía) | (ruta nueva) | `meta_ads.edit` |
+| (anónima) | `PATCH /api/instagram/accounts/:id/active` | (no existía) | (ruta nueva) | `meta_ads.edit` |
+| (anónima) | `PUT /api/instagram/accounts/:id/texts` | (no existía) | (ruta nueva) | `meta_ads.edit` |
+| (anónima) | `PUT /api/instagram/accounts/:id/rules` | (no existía) | (ruta nueva) | `meta_ads.edit` |
+| (anónima) | `DELETE /api/instagram/accounts/:id/rules/:reglaId` | (no existía) | (ruta nueva) | `meta_ads.edit` |
+| (anónima) | `POST /api/instagram/accounts/:id/try` | (no existía) | (ruta nueva) | `meta_ads.edit` |
+| (anónima) | `GET /api/instagram/accounts/:id/conversations` | (no existía) | (ruta nueva) | `meta_ads.edit` |
 
 ## installation
 
