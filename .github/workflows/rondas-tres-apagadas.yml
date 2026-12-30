@@ -12,7 +12,7 @@ jobs:
       - uses: actions/checkout@v4
         with: { path: nuevo }
       - uses: actions/checkout@v4
-        with: { path: hoy, ref: 0911532de891e24396dcdcf1be573e095817b2f0 }
+        with: { path: hoy, ref: a83a491716fddfb6879b75d0c822bfbf2ec13b25 }
       - uses: actions/setup-node@v4
         with: { node-version: '24' }
       - run: |
@@ -41,7 +41,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: actions/checkout@v4
-        with: { path: hoy, ref: 0911532de891e24396dcdcf1be573e095817b2f0 }
+        with: { path: hoy, ref: a83a491716fddfb6879b75d0c822bfbf2ec13b25 }
       - uses: actions/setup-node@v4
         with: { node-version: '24' }
       - uses: actions/download-artifact@v4
