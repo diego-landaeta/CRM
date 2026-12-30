@@ -299,7 +299,7 @@ export default function GoogleAdsPage() {
             {datos.campanas.length === 0 ? (
               <p className="px-4 py-3 text-sm text-muted-foreground lg:px-6">No hay campañas con gasto ni activas en el periodo.</p>
             ) : (
-              <div className="overflow-x-auto border-t border-border [&_td:first-child]:pl-4 [&_th:first-child]:pl-4 lg:[&_td:first-child]:pl-6 lg:[&_th:first-child]:pl-6 [&_td:last-child]:pr-4 [&_th:last-child]:pr-4 lg:[&_td:last-child]:pr-6 lg:[&_th:last-child]:pr-6">
+              <div className="relative overflow-x-auto border-t border-border [&_td:first-child]:pl-4 [&_th:first-child]:pl-4 lg:[&_td:first-child]:pl-6 lg:[&_th:first-child]:pl-6 [&_td:last-child]:pr-4 [&_th:last-child]:pr-4 lg:[&_td:last-child]:pr-6 lg:[&_th:last-child]:pr-6">
                 <Tabla envolver={false} className="whitespace-nowrap">
                   <thead>
                     <tr>
