@@ -25,6 +25,7 @@ import comprasMetaModule from './modules/compras-meta/index.js';
 import googleAnalyticsModule from './modules/google-analytics/index.js';
 import searchConsoleModule from './modules/search-console/index.js';
 import googleAdsModule from './modules/google-ads/index.js';
+import campanasControlModule from './modules/campanas-control/index.js';
 import accountingModule from './modules/accounting/index.js';
 import expensesModule from './modules/expenses/index.js';
 import integrationsModule from './modules/integrations/index.js';
@@ -388,6 +389,8 @@ const ALL_MODULES = [
   { name: 'search-console', mod: searchConsoleModule },
   // Google Ads (CRM#54): campañas y gasto, con el coste por venta.
   { name: 'google-ads', mod: googleAdsModule },
+  // Pausar y activar campañas de Meta y de Google Ads. Apagado hasta que se enciende por campus.
+  { name: 'campanas-control', mod: campanasControlModule },
   { name: 'accounting', mod: accountingModule },
   // Egresos, su propio modulo e igual que en CRM-ISEIE (#227). Va DESPUES de
   // `accounting`: su alias /api/accounting/expenses cuelga de ese prefijo.

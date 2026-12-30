@@ -16,6 +16,9 @@ import { hoyEnMadrid } from '@/shared/lib/fechas';
 import EntreFechas from '@/shared/components/ui/EntreFechas';
 import { Fila, Tabla, Td, Th } from '@/shared/components/ui/Tabla';
 import { Button } from '@/shared/components/ui/button';
+import { useControlCampanas } from '@/modules/campanas-control/hooks/useControlCampanas';
+import BotonEstadoCampana from '@/modules/campanas-control/components/BotonEstadoCampana';
+import ControlCampanasPanel from '@/modules/campanas-control/components/ControlCampanasPanel';
 
 /** Lo que se pide a la vez para el rango: cada uno puede fallar por su cuenta. */
 type Bloque = 'dashboard' | 'campaigns' | 'roi' | 'products';
@@ -70,6 +73,8 @@ export default function MetaAdsPage() {
   // asistente que acaba en 403.
   const soloVer = !can('meta_ads.edit');
   // La app de Meta es de todo el CRM (#1209): solo quien tiene además `meta_ads.app`.
+  // Pausar y activar: apagado hasta que se enciende en el campus.
+  const controlCampanas = useControlCampanas(projectId, 'meta');
   const veLaApp = !soloVer && can('meta_ads.app');
   const [accounts, setAccounts] = useState<MetaAccount[]>([]);
   // ID de la cuenta filtrada en la UI. null = "Todas" (agrega cross-cuentas, default).
@@ -455,6 +460,7 @@ export default function MetaAdsPage() {
                       currency={currency}
                       dateFrom={dateFrom}
                       dateTo={dateTo}
+                      onCambiada={controlCampanas.activo ? () => { loadData(); controlCampanas.cargar(); } : undefined}
                       onAssociate={soloVer ? undefined : () => setAssociateOpen(c)}
                       onAssociateAdSet={soloVer ? undefined : (a) => setAssociateAdSetOpen(a)}
                     />
@@ -489,6 +495,9 @@ export default function MetaAdsPage() {
 
         {tab === 'config' && !soloVer && (
           <div className="space-y-4 px-4 py-4 lg:px-6">
+            {controlCampanas.puede && (
+              <div className="mb-5 border-b border-border pb-5"><ControlCampanasPanel projectId={projectId} plataforma="meta" estado={controlCampanas} /></div>
+            )}
             <Suspense fallback={<div className="h-40 bg-muted/40 rounded animate-pulse" />}>
               {veLaApp && <MetaAppCard />}
               <MetaSettingsPanel
@@ -559,8 +568,8 @@ function DailyChart({ daily, currency }: { daily: MetaDashboard['daily']; curren
 // Fila Campaña: expandible → muestra AdSets debajo (carga lazy).
 // Tabla 3 niveles: Campaign → AdSet → Ad. Click en chevron toggle.
 
-function CampaignRow({ c, projectId, currency, dateFrom, dateTo, onAssociate, onAssociateAdSet }:
-  { c: MetaCampaign; projectId: number; currency: string; dateFrom: string; dateTo: string; onAssociate?: () => void; onAssociateAdSet?: (a: MetaAdSet) => void }) {
+function CampaignRow({ c, projectId, currency, dateFrom, dateTo, onCambiada, onAssociate, onAssociateAdSet }:
+  { c: MetaCampaign; projectId: number; currency: string; dateFrom: string; dateTo: string; onCambiada?: () => void; onAssociate?: () => void; onAssociateAdSet?: (a: MetaAdSet) => void }) {
   const [open, setOpen] = useState(false);
   const [adsets, setAdSets] = useState<MetaAdSet[] | null>(null);
   const [loading, setLoading] = useState(false);
@@ -604,6 +613,11 @@ function CampaignRow({ c, projectId, currency, dateFrom, dateTo, onAssociate, on
           <span className={`inline-flex items-center whitespace-nowrap rounded-full px-2 py-px text-xs font-medium ${STATUS_TONE[c.effective_status || c.status || ''] || 'bg-muted text-muted-foreground'}`}>
             {estadoMeta(c.effective_status || c.status)}
           </span>
+          {onCambiada && (
+            <div className="mt-1">
+              <BotonEstadoCampana projectId={projectId} plataforma="meta" campana={{ campaign_id: c.campaign_id, nombre: c.nombre, estado: c.status }} onCambiada={onCambiada} />
+            </div>
+          )}
         </Td>
         <Td numero className="py-1.5 font-semibold">{fmtMoney(c.total_spend, currency)}</Td>
         <Td numero className="py-1.5">{fmtNum(c.total_impressions)}</Td>
