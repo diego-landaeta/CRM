@@ -410,10 +410,12 @@ function FormBuzon({ buzon, onCancelar, onGuardado }: {
       if (smtpPuerto.trim()) d.smtp_puerto = Number(smtpPuerto);
       if (smtpUsuario.trim()) d.smtp_usuario = smtpUsuario.trim();
       if (smtpClave) d.smtp_clave = smtpClave;
-      d.copiar_en_enviados = copiarEnEnviados;
     } else if (cambio && buzon?.smtp_configurado) {
       d.quitar_smtp = true;
     }
+    // «Copiar en Enviados» (molinangel 28/12) es independiente del SMTP: usa la
+    // lectura IMAP, no hace falta mandar por este buzón para tenerla.
+    d.copiar_en_enviados = copiarEnEnviados;
     return d;
   }
 
@@ -582,13 +584,14 @@ function FormBuzon({ buzon, onCancelar, onGuardado }: {
                     className={`${CAMPO} font-mono`} />
                 </label>
               )}
-              <label className="flex items-center gap-1.5 text-xs cursor-pointer">
-                <input type="checkbox" checked={copiarEnEnviados} onChange={(e) => setCopiarEnEnviados(e.target.checked)} />
-                Guardar copia en «Enviados» al mandar por este buzón
-              </label>
             </div>
           )}
         </div>
+
+        <label className="flex items-center gap-1.5 text-xs cursor-pointer px-1">
+          <input type="checkbox" checked={copiarEnEnviados} onChange={(e) => setCopiarEnEnviados(e.target.checked)} />
+          Guardar copia en «Enviados» al mandar por este buzón (sale por aquí o por Brevo, da igual)
+        </label>
 
         {prueba && (
           <p role="status" className={`text-sm flex items-start gap-1.5 ${prueba.ok ? 'text-success' : 'text-destructive'}`}>

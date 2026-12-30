@@ -140,12 +140,25 @@ describe('el registro de credenciales ahora cubre Buzones (CRM#1274)', () => {
       project_id: null, smtp_mismo: true,
     });
     // Tocar SOLO `copiar_en_enviados` no anota: no es una credencial, no cambia
-    // ninguna conexión. Aquí se cambia de verdad el puerto del SMTP.
+    // ninguna conexión. Aquí se cambia de verdad el puerto del SMTP, con su
+    // contraseña (molinangel 28/12: «misma clave» ya no la salta).
     const r = await request.patch(`/api/correos/buzones/${creado.body.data.id}`).set(como(SUPER))
-      .send({ smtp_mismo: true, smtp_puerto: 587 });
+      .send({ smtp_puerto: 587, smtp_clave: CLAVE_BUENA });
     expect(r.status).toBe(200);
     const smtp = await historial({ servicio: 'correo_smtp', userId: SUPER.id });
     expect(smtp.find((f) => f.action === 'credencial.cambiar' && f.details.id === creado.body.data.id)).toBeTruthy();
+  });
+
+  it('cambiar SMTP: «misma clave» no salta la contraseña si cambia el puerto (molinangel 28/12)', async () => {
+    const direccion = `fact2b@${dom}`;
+    const creado = await conectar({
+      nombre: 'Facturación 2b', direccion, clave: CLAVE_BUENA, usuario: `imap@${dom}`,
+      project_id: null, smtp_mismo: true,
+    });
+    const r = await request.patch(`/api/correos/buzones/${creado.body.data.id}`).set(como(SUPER))
+      .send({ smtp_mismo: true, smtp_puerto: 587 });
+    expect(r.status).toBe(400);
+    expect(r.body.code).toBe('CLAVE_OBLIGATORIA');
   });
 
   it('quitar un buzón con SMTP anota el borrado de los dos', async () => {

@@ -520,8 +520,25 @@ describe('lo que decidió Diego (CRM#1058)', () => {
     expect(r.body.data.smtp_configurado).toBe(true);
     vi.resetModules();
     const salida = await import('../src/shared/services/correo-buzon.service.js');
-    expect(await salida.haySalidaPropia(SOP)).toBe(true);
-    expect(await salida.saleDelBuzon(SOP)).toBe(true);
+    // Molinangel 28/12: el buzón es de un campus (MIO), así que solo manda por
+    // él cuando se pregunta DESDE ese mismo campus.
+    expect(await salida.haySalidaPropia(SOP, MIO)).toBe(true);
+    expect(await salida.saleDelBuzon(SOP, MIO)).toBe(true);
+  });
+
+  it('4 · con SMTP (molinangel 28/12): un buzón de un campus no manda lo de otro campus ni lo general', async () => {
+    vi.stubEnv('SMTP_USER', ''); vi.stubEnv('SMTP_PASSWORD', '');
+    vi.stubEnv('IMAP_USER', ''); vi.stubEnv('IMAP_PASSWORD', '');
+    const direccion = `campus-x@${dom}`;
+    const r = await conectar(SUPER, {
+      nombre: 'Campus X', direccion, clave: CLAVE_BUENA, project_id: MIO, smtp_mismo: true,
+    });
+    expect(r.status).toBe(201);
+    vi.resetModules();
+    const salida = await import('../src/shared/services/correo-buzon.service.js');
+    expect(await salida.saleDelBuzon(direccion, MIO)).toBe(true);
+    expect(await salida.saleDelBuzon(direccion, AJENO)).toBe(false);
+    expect(await salida.saleDelBuzon(direccion, null)).toBe(false);
   });
 });
 

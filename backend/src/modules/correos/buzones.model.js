@@ -48,7 +48,7 @@ export async function uno(id) {
 export async function conexionCifrada(id) {
   const { rows } = await query(
     `SELECT id, direccion, project_id, cifrado, iv, auth_tag,
-            smtp_cifrado, smtp_iv, smtp_auth_tag, copiar_en_enviados
+            smtp_cifrado, smtp_iv, smtp_auth_tag, smtp_misma_clave, copiar_en_enviados
        FROM correo_buzones WHERE id = $1 AND activo`, [Number(id)]);
   return rows[0] || null;
 }
@@ -66,24 +66,24 @@ export async function porDireccion(direccion) {
   return rows[0] || null;
 }
 export async function crear({
-  nombre, direccion, projectId, empresaId, cifrado, smtpCifrado, copiarEnEnviados, userId,
+  nombre, direccion, projectId, empresaId, cifrado, smtpCifrado, smtpMismaClave, copiarEnEnviados, userId,
 }) {
   const { rows } = await query(
     `INSERT INTO correo_buzones
        (nombre, direccion, project_id, empresa_id, cifrado, iv, auth_tag,
-        smtp_cifrado, smtp_iv, smtp_auth_tag, copiar_en_enviados, created_by, updated_by)
-     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $12)
+        smtp_cifrado, smtp_iv, smtp_auth_tag, smtp_misma_clave, copiar_en_enviados, created_by, updated_by)
+     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $13)
      RETURNING id`,
     [nombre, direccion, projectId ?? null, empresaId ?? null,
       cifrado.cifrado, cifrado.iv, cifrado.auth_tag,
       smtpCifrado?.cifrado ?? null, smtpCifrado?.iv ?? null, smtpCifrado?.auth_tag ?? null,
-      Boolean(copiarEnEnviados), userId ?? null]);
+      Boolean(smtpMismaClave), copiarEnEnviados === undefined ? null : Boolean(copiarEnEnviados), userId ?? null]);
   return uno(rows[0].id);
 }
 
 /** Cambio parcial: solo lo que viene. `cifrado`/`smtpCifrado`, si cambió esa conexión. */
 export async function cambiar(id, {
-  nombre, direccion, projectId, empresaId, cifrado, smtpCifrado, quitarSmtp, copiarEnEnviados, userId,
+  nombre, direccion, projectId, empresaId, cifrado, smtpCifrado, smtpMismaClave, quitarSmtp, copiarEnEnviados, userId,
 }) {
   const sets = [];
   const par = [Number(id)];
@@ -96,19 +96,18 @@ export async function cambiar(id, {
     pon('cifrado', cifrado.cifrado);
     pon('iv', cifrado.iv);
     pon('auth_tag', cifrado.auth_tag);
-    // Con credenciales nuevas, el resultado de la última lectura ya no vale, y la
-    // siguiente lectura programada no espera (CRM#1261): si es la contraseña
-    // buena, el aviso se retira en ese pase.
     sets.push('ultimo_resultado = NULL', 'ultimo_error = NULL', 'proximo_intento_at = NULL');
   }
   if (smtpCifrado) {
     pon('smtp_cifrado', smtpCifrado.cifrado);
     pon('smtp_iv', smtpCifrado.iv);
     pon('smtp_auth_tag', smtpCifrado.auth_tag);
+    pon('smtp_misma_clave', Boolean(smtpMismaClave));
   } else if (quitarSmtp) {
     pon('smtp_cifrado', null);
     pon('smtp_iv', null);
     pon('smtp_auth_tag', null);
+    pon('smtp_misma_clave', false);
   }
   if (copiarEnEnviados !== undefined) pon('copiar_en_enviados', Boolean(copiarEnEnviados));
   pon('updated_by', userId ?? null);

@@ -168,10 +168,10 @@ async function sendEmail({ to, subject, htmlContent, textContent, tags = [], pro
   // Lo que se gana: sin `List-Unsubscribe`, sin `Feedback-ID`, sin enlaces
   // reescritos — las cabeceras que hacen que Gmail lo archive en Promociones.
   // Ver `correo-buzon.service.js`, que lo cuenta con las cabeceras delante.
-  if (await saleDelBuzon(remitente)) {
+  if (await saleDelBuzon(remitente, projectId)) {
     const r = await mandarDesdeBuzon({
       remitente, to, subject, htmlContent, textContent,
-      fromName: fromName || FROM_NAME, replyTo, attachment,
+      fromName: fromName || FROM_NAME, replyTo, attachment, projectId,
     });
     if (r.sent) {
       logger.info({ messageId: r.messageId, to: destinatarios, subject }, 'Correo enviado por el buzon');

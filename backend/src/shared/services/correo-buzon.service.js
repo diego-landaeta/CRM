@@ -71,13 +71,25 @@ function conexionDelEnv() {
  * SMTP propio, o la del `.env` si esa dirección es la suya (compatibilidad,
  * igual que antes de la #1032/#1274). `null` si no hay por dónde mandar.
  */
-async function conexionParaMandar(remitente) {
+async function conexionParaMandar(remitente, projectId = null) {
   const direccion = String(remitente || '').trim().toLowerCase();
   if (!direccion) return null;
-  const fila = await porDireccion(direccion);
-  if (fila?.smtp_cifrado) {
-    const c = descifrarConexion({ cifrado: fila.smtp_cifrado, iv: fila.smtp_iv, auth_tag: fila.smtp_auth_tag });
-    return { buzonId: fila.id, ...c };
+  try {
+    const fila = await porDireccion(direccion);
+    if (fila?.smtp_cifrado) {
+      // CRM#1575 (molinangel, 28/12): un buzón de un campus solo manda lo de ESE
+      // campus; uno general (sin campus) manda cualquier cosa.
+      const esDeOtroCampus = fila.project_id != null
+        && (projectId == null || Number(fila.project_id) !== Number(projectId));
+      if (!esDeOtroCampus) {
+        const c = descifrarConexion({ cifrado: fila.smtp_cifrado, iv: fila.smtp_iv, auth_tag: fila.smtp_auth_tag });
+        return { buzonId: fila.id, ...c };
+      }
+    }
+  } catch (err) {
+    // Un fallo mirando la base (o código desplegado antes que la migración) no
+    // puede tumbar el correo: se sigue como si este buzón no mandara nada.
+    logger.warn({ err: err.message, remitente: direccion }, 'Buzon: no se pudo mirar el SMTP propio, se sigue por Brevo');
   }
   const env = conexionDelEnv();
   if (env && env.usuario.toLowerCase() === direccion) return env;
@@ -85,13 +97,13 @@ async function conexionParaMandar(remitente) {
 }
 
 /** ¿Hay por dónde mandar ESTE correo? */
-export async function haySalidaPropia(remitente) {
-  return Boolean(await conexionParaMandar(remitente));
+export async function haySalidaPropia(remitente, projectId = null) {
+  return Boolean(await conexionParaMandar(remitente, projectId));
 }
 
 /** ¿Sale ESTE correo por el buzón? Lo mismo que `haySalidaPropia`, con el nombre que ya usa `brevo.service.js`. */
-export async function saleDelBuzon(remitente) {
-  return haySalidaPropia(remitente);
+export async function saleDelBuzon(remitente, projectId = null) {
+  return haySalidaPropia(remitente, projectId);
 }
 
 // Un transporte por buzón (o por el `.env`, con la clave `'env'`), reutilizado:
@@ -102,10 +114,15 @@ const transportes = new Map();
 function elTransporte(conexion) {
   const clave = conexion.buzonId ?? 'env';
   if (!transportes.has(clave)) {
+    const secure = Number(conexion.puerto) === 465;
     transportes.set(clave, nodemailer.createTransport({
       host: conexion.host,
       port: conexion.puerto,
-      secure: Number(conexion.puerto) === 465,
+      secure,
+      // CRM#1575 (molinangel, 28/12): en 587 (STARTTLS) exige que la mejora a
+      // TLS funcione antes de mandar el AUTH; si no, la contraseña viajaría en
+      // claro en vez de fallar la conexión.
+      requireTLS: !secure,
       auth: { user: conexion.usuario, pass: conexion.clave },
       pool: true,
       maxConnections: 2,
@@ -139,9 +156,9 @@ function comoAdjuntos(attachment) {
  * hacia alla, no tumbar el aviso.
  */
 export async function mandarDesdeBuzon({
-  remitente, to, subject, htmlContent, textContent, fromName, replyTo, attachment,
+  remitente, to, subject, htmlContent, textContent, fromName, replyTo, attachment, projectId = null,
 } = {}) {
-  const conexion = await conexionParaMandar(remitente);
+  const conexion = await conexionParaMandar(remitente, projectId);
   if (!conexion) return { sent: false, reason: 'SIN_BUZON' };
 
   const destinos = Array.isArray(to)

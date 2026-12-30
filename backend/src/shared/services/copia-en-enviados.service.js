@@ -50,10 +50,13 @@ async function conexionParaCopiar(remitente) {
   const direccion = String(remitente || '').trim().toLowerCase();
   if (direccion) {
     const fila = await porDireccion(direccion);
-    if (fila) {
-      if (!fila.copiar_en_enviados) return null;
+    // `false` explícito: no quiere copia. `true`: la quiere, con su conexión.
+    // NULL (sin decidir, el caso de todos los buzones de antes de esta tarea):
+    // se sigue como si no hubiera fila, el `.env` de siempre.
+    if (fila?.copiar_en_enviados === true) {
       return descifrarConexion({ cifrado: fila.cifrado, iv: fila.iv, auth_tag: fila.auth_tag });
     }
+    if (fila?.copiar_en_enviados === false) return null;
   }
   const usuario = process.env.IMAP_USER || '';
   const clave = process.env.IMAP_PASSWORD || '';

@@ -14,6 +14,7 @@ import { mandarDesdeBuzon, olvidarTransporte } from '../../shared/services/corre
 import { dejaPasar } from '../../shared/services/email-freno.service.js';
 import { anotar, ACCIONES } from '../credentials/credentials.registro.js';
 import * as lectura from './buzones.lectura.js';
+import { esc } from '../../shared/services/email-plantilla.service.js';
 
 /**
  * Los buzones de correo de la Bandeja (CRM#1032).
@@ -110,20 +111,24 @@ async function construirSmtpCifrado(d, claveImapVigente, antesSmtp = null) {
   const cambiaHost = Boolean(d.smtp_host) && antesSmtp
     && d.smtp_host.toLowerCase() !== String(antesSmtp.host || '').toLowerCase();
   const cambiaPuerto = d.smtp_puerto != null && antesSmtp && Number(d.smtp_puerto) !== Number(antesSmtp.puerto);
-  if ((cambiaHost || cambiaPuerto) && !d.smtp_mismo && !d.smtp_clave) {
+  // CRM#1575 (molinangel, 28/12): si cambia el servidor o el puerto, hace falta
+  // la contraseña de verdad — «misma clave» ya NO lo salta, porque la del IMAP
+  // nunca se comprobó contra ESE servidor nuevo.
+  if ((cambiaHost || cambiaPuerto) && !d.smtp_clave) {
     throw new AppError(
-      'Si cambias el servidor o el puerto de salida, escribe también la contraseña (o marca «misma clave»)',
+      'Si cambias el servidor o el puerto de salida, escribe también la contraseña de salida (no vale «misma clave»)',
       400,
       'CLAVE_OBLIGATORIA',
     );
   }
-  const clave = d.smtp_mismo ? claveImapVigente : (d.smtp_clave || antesSmtp?.clave);
+  const mismaClave = Boolean(d.smtp_mismo) && !d.smtp_clave;
+  const clave = d.smtp_clave || (d.smtp_mismo ? claveImapVigente : antesSmtp?.clave);
   if (!clave) return null;
   const host = d.smtp_host || antesSmtp?.host || 'smtp.hostinger.com';
   const puerto = d.smtp_puerto || antesSmtp?.puerto || 465;
   const usuario = d.smtp_usuario || antesSmtp?.usuario || d.usuario || d.direccion;
   await exigirDestino({ host, puerto }, 'smtp');
-  return cifrarConexion({ host, puerto, usuario, clave });
+  return { cifrado: cifrarConexion({ host, puerto, usuario, clave }), mismaClave };
 }
 
 /**
@@ -174,7 +179,8 @@ export async function crear(req, res, next) {
     try {
       b = await model.crear({
         nombre: d.nombre, direccion: d.direccion, projectId: d.project_id, empresaId: d.empresa_id,
-        cifrado, smtpCifrado, copiarEnEnviados: d.copiar_en_enviados, userId: req.user?.userId,
+        cifrado, smtpCifrado: smtpCifrado?.cifrado ?? null, smtpMismaClave: smtpCifrado?.mismaClave,
+        copiarEnEnviados: d.copiar_en_enviados, userId: req.user?.userId,
       });
     } catch (err) { throw siRepetido(err); }
     logger.info({ buzon: b.id, por: req.user?.userId }, 'Buzón de correo conectado');
@@ -222,18 +228,30 @@ export async function cambiar(req, res, next) {
         clave: d.clave || antes.clave,
       });
     }
+    let smtpMismaClave;
     if (tocaSmtp) {
       const claveImapVigente = d.clave || antes.clave;
       const antesSmtp = fila?.smtp_cifrado
         ? descifrarConexion({ cifrado: fila.smtp_cifrado, iv: fila.smtp_iv, auth_tag: fila.smtp_auth_tag })
         : null;
-      smtpCifrado = await construirSmtpCifrado(d, claveImapVigente, antesSmtp);
+      const r = await construirSmtpCifrado(d, claveImapVigente, antesSmtp);
+      smtpCifrado = r?.cifrado ?? null;
+      smtpMismaClave = r?.mismaClave;
+    } else if (tocaConexion && fila?.smtp_cifrado && fila.smtp_misma_clave) {
+      // CRM#1575 (molinangel, 28/12): el SMTP reusaba la clave del IMAP; si esa
+      // clave cambia aquí, el SMTP se queda con la vieja y deja de mandar en
+      // silencio hasta que alguien lo note en el registro. Se refresca con ella.
+      const antesSmtp = descifrarConexion({ cifrado: fila.smtp_cifrado, iv: fila.smtp_iv, auth_tag: fila.smtp_auth_tag });
+      smtpCifrado = cifrarConexion({
+        host: antesSmtp.host, puerto: antesSmtp.puerto, usuario: antesSmtp.usuario, clave: d.clave || antes.clave,
+      });
+      smtpMismaClave = true;
     }
     let b;
     try {
       b = await model.cambiar(actual.id, {
         nombre: d.nombre, direccion: d.direccion, projectId: d.project_id, empresaId: d.empresa_id,
-        cifrado, smtpCifrado, quitarSmtp: d.quitar_smtp === true,
+        cifrado, smtpCifrado, smtpMismaClave, quitarSmtp: d.quitar_smtp === true,
         copiarEnEnviados: d.copiar_en_enviados, userId: req.user?.userId,
       });
     } catch (err) { throw siRepetido(err); }
@@ -333,9 +351,10 @@ export async function probarEnvio(req, res, next) {
       remitente: b.direccion,
       to: para,
       subject: 'Prueba de envío · 360 CRM',
-      htmlContent: `<p>Esto es una prueba del buzón <strong>${b.nombre}</strong> (${b.direccion}). `
+      htmlContent: `<p>Esto es una prueba del buzón <strong>${esc(b.nombre)}</strong> (${esc(b.direccion)}). `
         + 'Si te llega, el servidor de salida está bien.</p>',
       textContent: `Prueba del buzón ${b.nombre} (${b.direccion}). Si te llega, el servidor de salida está bien.`,
+      projectId: b.project_id,
     });
     await anotar(req, ACCIONES.PROBAR, { servicio: 'correo_smtp', projectId: b.project_id, id: b.id });
     res.json({ success: true, data: r });

@@ -22,11 +22,14 @@ ALTER TABLE correo_buzones
   ADD COLUMN IF NOT EXISTS smtp_cifrado TEXT,
   ADD COLUMN IF NOT EXISTS smtp_iv VARCHAR(64),
   ADD COLUMN IF NOT EXISTS smtp_auth_tag VARCHAR(64),
-  ADD COLUMN IF NOT EXISTS copiar_en_enviados BOOLEAN NOT NULL DEFAULT false;
+  ADD COLUMN IF NOT EXISTS smtp_misma_clave BOOLEAN NOT NULL DEFAULT false,
+  ADD COLUMN IF NOT EXISTS copiar_en_enviados BOOLEAN;
 
 COMMENT ON COLUMN correo_buzones.smtp_cifrado IS
   'JSON {host, puerto, usuario, clave} del servidor de SALIDA, cifrado con ENCRYPTION_KEY. NULL: este buzón no manda, sigue por Brevo/.env. Nunca sale por la API.';
+COMMENT ON COLUMN correo_buzones.smtp_misma_clave IS
+  'Si el SMTP reusa la contraseña del IMAP (checkbox «misma clave»): al cambiar la del IMAP, el SMTP se refresca con ella (CRM#1575, revisión molinangel 28/12).';
 COMMENT ON COLUMN correo_buzones.copiar_en_enviados IS
-  'Si se guarda copia en la carpeta Enviados (IMAP APPEND, con la conexión de lectura) al mandar un correo firmado por este buzón, salga por donde salga.';
-
+  'Si se guarda copia en la carpeta Enviados al mandar por este buzón. NULL: sin decidir todavía, se comporta como antes de esta tarea (el .env). true/false: decisión explícita.';
+  
 COMMIT;
