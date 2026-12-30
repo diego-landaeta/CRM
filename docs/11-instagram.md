@@ -36,7 +36,9 @@ Pantalla: **Publicidad › Instagram** (`/instagram`, permiso `meta_ads.edit`). 
 - **Sin palabra clave no se contesta.** Por privado también escriben alumnos. La bienvenida es una opción de cada cuenta y nace apagada.
 - **Los mensajes seguidos se contestan juntos**, cuando la persona lleva `debounce_seconds` sin escribir. El turno queda en `ig_conversations.reply_due_at`, así que un reinicio no lo pierde. «Busca» lleva todo lo que escribió en el último día.
 - **Si contesta el equipo, es una pausa**, no el final. Si la persona ya había recibido la pregunta, lo siguiente que diga crea su prospecto igual, sin que el bot le escriba.
-- **Quien vuelve:** pasada la pausa, un comentario con la palabra o un mensaje que sea solo la palabra lo empieza de nuevo. No se crea otra ficha; se avisa a su gestora (`instagram_vuelve`). Durante la pausa, un comentario va a su historial, con aviso y sin respuesta del bot.
+- **Quien vuelve:** pasada la pausa, un comentario con la palabra o un mensaje que sea solo la palabra lo empieza de nuevo. No se crea otra ficha; se avisa a su gestora (`instagram_vuelve`). Durante la pausa, un comentario va a su historial, con aviso y sin respuesta del bot. Si pasada la pausa escribe otra cosa, tampoco se le contesta: se avisa a su gestora, una vez al día.
+- **La pregunta caduca a los 7 días.** Si no la contestó y escribe meses después, su mensaje no se toma por «lo que busca».
+- Los avisos van a la gestora de la ficha si sigue activa y en el campus; si no, a quien puede llevar la cuenta. Al fusionar fichas, la conversación pasa a la que se queda.
 - **Un mensaje no se envía dos veces.** Un aviso se procesa una vez y se da por atendido antes de escribir. Si Instagram rechaza el envío, queda en la conversación y no se repite.
 - **El alta del prospecto sí se reintenta**, al minuto y a los 5 minutos: no se duplica. Si falla las tres veces, se avisa a quien puede llevar la cuenta (`instagram_sin_prospecto`) y se ve en la pantalla.
 - Los comentarios se leen de las 100 últimas publicaciones, hasta 1.000 por publicación, y solo de las que tienen comentarios nuevos.

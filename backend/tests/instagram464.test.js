@@ -15,6 +15,7 @@ const { default: app } = await import('../src/app.js');
 const { query } = await import('../src/shared/config/db.js');
 const svc = await import('../src/modules/instagram/instagram.service.js');
 const { buscarRegla, decidirMensaje, trocear } = await import('../src/modules/instagram/instagram.flow.js');
+const { mergeLeads } = await import('../src/modules/leads/lead.model.js');
 const { instagramActivo } = await import('../src/shared/config/soloEnPruebas.js');
 
 const q = async (sql, p) => (await query(sql, p)).rows;
@@ -272,6 +273,58 @@ describe('quien vuelve', () => {
     expect(await avisosA('instagram_vuelve')).toHaveLength(antes + 1);
     const notas = await q('SELECT nota FROM lead_interactions WHERE lead_id = $1', [lead]);
     expect(notas.some((x) => x.nota === 'Comentario en Instagram: info please')).toBe(true);
+  });
+});
+
+describe('a quién le llega y qué ficha es', () => {
+  const entregada = async (igsid) => {
+    await dm(igsid, 'info'); await dm(igsid, 'El máster');
+    await pasaLaPausa(igsid);
+    enviados = [];
+    return (await conv(igsid)).lead_id;
+  };
+  it('pasada la pausa, si escribe otra cosa no se le contesta y se avisa a su gestora una vez', async () => {
+    await entregada('p-otra');
+    const antes = (await avisosA('instagram_vuelve')).length;
+    await dm('p-otra', '¿Sigue abierta la matrícula?'); await dm('p-otra', '¿Hola?');
+    expect(enviados).toEqual([]);
+    const avisos = await avisosA('instagram_vuelve');
+    expect(avisos).toHaveLength(antes + 1);
+    expect(avisos.at(-1)).toMatchObject({ target_user_ids: [gestora] });
+    expect(avisos.at(-1).message).toContain('¿Sigue abierta la matrícula?');
+  });
+  it.each([
+    ['de baja', () => q('UPDATE users SET active = false WHERE id = $1', [gestora]), () => q('UPDATE users SET active = true WHERE id = $1', [gestora])],
+    ['fuera del campus', () => q('UPDATE user_projects SET active = false WHERE user_id = $1', [gestora]), () => q('UPDATE user_projects SET active = true WHERE user_id = $1', [gestora])],
+  ])('con su gestora %s, el aviso va a quien lleva la cuenta', async (_, quitar, poner) => {
+    await entregada('p-baja');
+    try {
+      await quitar();
+      await dm('p-baja', '¿Hola?');
+      const { target_user_ids: para } = (await avisosA('instagram_vuelve')).at(-1);
+      expect(para).toContain(admin);
+      expect(para).not.toContain(gestora);
+    } finally { await poner(); }
+  });
+  it('al fusionar fichas, la conversación pasa a la que se queda', async () => {
+    const pierde = await entregada('p-fus');
+    const [{ id: gana }] = await q('INSERT INTO leads (project_id, nombre, responsable_id) VALUES ($1, $2, $3) RETURNING id', [campus, 'Ficha Buena', gestora]);
+    await mergeLeads({ winnerId: gana, loserId: pierde, userId: admin });
+    expect((await conv('p-fus')).lead_id).toBe(gana);
+    await dm('p-fus', '¿Hola?');
+    expect((await avisosA('instagram_vuelve')).at(-1).link_path).toBe(`/prospectos/${gana}`);
+    const notas = await q('SELECT nota FROM lead_interactions WHERE lead_id = $1', [gana]);
+    expect(notas.some((x) => x.nota === 'Instagram: ¿Hola?')).toBe(true);
+  });
+  it('una pregunta sin contestar caduca a los 7 días', async () => {
+    const hace = (dias) => q(`UPDATE ig_conversations SET last_outgoing_at = NOW() - make_interval(days => $2) WHERE ig_account_id = $1`, [cuenta, dias]);
+    await dm('p-cad', 'info'); await hace(8);
+    await dm('p-cad', 'No me abre el campus');
+    expect(enviados).toHaveLength(1);
+    expect(await conv('p-cad')).toMatchObject({ step: 'nuevo', lead_id: null });
+    await dm('p-cad', 'info'); await hace(6);
+    await dm('p-cad', 'El máster');
+    expect((await conv('p-cad')).lead_id).toBeTruthy();
   });
 });
 

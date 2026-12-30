@@ -162,8 +162,10 @@ export async function atender(convId) {
   if (!pendientes.length || !cuenta?.active) return void await model.atendido(conv.id, hasta);
 
   const reglas = await model.reglas(cuenta.id);
+  // Una pregunta de hace días ya no se está contestando: lo que escriba es otra cosa.
+  const paso = conv.step === 'preguntado' && conv.caducada ? (conv.lead_id ? 'entregado' : 'nuevo') : conv.step;
   const d = decidirMensaje({
-    paso: conv.step, pausada: conv.pausada, textos: pendientes.map((p) => p.text), reglas, config: cuenta,
+    paso, pausada: conv.pausada, textos: pendientes.map((p) => p.text), reglas, config: cuenta,
   });
   const token = unpackToken(cuenta.access_token_cifrado);
 
@@ -183,6 +185,9 @@ export async function atender(convId) {
   if (d.paso !== conv.step) await model.cambiarPaso(conv.id, conv.step, d.paso);
   if (d.entregar) await model.pausar(conv.id, cuenta.human_pause_hours ?? 24, 'handoff');
   await model.atendido(conv.id, hasta);
+  if (d.avisar && conv.lead_id && !(await model.yaAvisada(conv.id))) {
+    await avisarDeQueVuelve(cuenta, conv, `Escribe: ${pendientes.map((p) => p.text).join(' / ')}`, { escribe: String(conv.id) });
+  }
   if (d.respuesta) await decir(conv, d.respuesta, (t) => ig.enviarMensaje(token, cuenta.ig_user_id, conv.igsid, t));
 }
 
@@ -239,14 +244,14 @@ async function entregar(cuenta, conv, texto) {
 }
 
 /** Ya tenía ficha: no se crea otra, se avisa a quien la lleva. */
-async function avisarDeQueVuelve(cuenta, conv, detalle) {
+async function avisarDeQueVuelve(cuenta, conv, detalle, extra = {}) {
   const responsable = await model.responsableDe(conv.lead_id);
   await avisar(responsable ? [responsable] : (await quienPuedeReconectar(cuenta.project_id)).map((u) => u.id), {
     type: 'instagram_vuelve',
     title: `Instagram: ${quien(conv)} vuelve a escribir`,
     message: detalle.slice(0, 1000),
     link_path: `/prospectos/${conv.lead_id}`,
-    metadata: { project_id: cuenta.project_id, lead_id: conv.lead_id },
+    metadata: { project_id: cuenta.project_id, lead_id: conv.lead_id, ...extra },
   });
 }
 

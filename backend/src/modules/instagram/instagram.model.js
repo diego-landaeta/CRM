@@ -125,7 +125,16 @@ export const buscarConversacion = (accountId, igsid, username) => uno(
 export const ponerProspecto = (id, leadId, userId) => query(
   `UPDATE ig_conversations SET lead_id = $2, assigned_user_id = $3 WHERE id = $1`, [id, leadId, userId]);
 
-export const responsableDe = async (leadId) => (await uno('SELECT responsable_id FROM leads WHERE id = $1', [leadId]))?.responsable_id ?? null;
+/** Su gestora, si sigue activa y en ese campus. Las fichas cerradas no se reparten al dar de baja a alguien. */
+export const responsableDe = async (leadId) => (await uno(
+  `SELECT u.id FROM leads l JOIN users u ON u.id = l.responsable_id AND u.active
+     JOIN user_projects up ON up.user_id = u.id AND up.project_id = l.project_id AND up.active
+    WHERE l.id = $1 LIMIT 1`, [leadId]))?.id ?? null;
+
+/** ¿Ya se avisó hoy de que esta persona había escrito? Un aviso al día, no uno por mensaje. */
+export const yaAvisada = async (convId) => !!(await uno(
+  `SELECT 1 FROM admin_notifications WHERE type = 'instagram_vuelve' AND metadata->>'escribe' = $1::text
+     AND created_at > NOW() - INTERVAL '24 hours' LIMIT 1`, [convId]));
 
 export const apuntarOrigen = (leadId, igsid, accountId) => query(
   `UPDATE lead_utms SET igsid = $2, ig_account_id = $3 WHERE lead_id = $1`, [leadId, igsid, accountId]);
@@ -151,7 +160,8 @@ export const guardarEntrante = async (convId, text, mid, espera) => !!(await uno
  */
 export const cogerPendiente = (id) => uno(
   `UPDATE ig_conversations SET reply_due_at = NOW() + INTERVAL '5 minutes' WHERE id = $1 AND reply_due_at <= NOW()
-   RETURNING *, (paused_until IS NOT NULL AND paused_until > NOW()) AS pausada`, [id]);
+   RETURNING *, (paused_until IS NOT NULL AND paused_until > NOW()) AS pausada,
+     (COALESCE(last_outgoing_at, created_at) < NOW() - INTERVAL '7 days') AS caducada`, [id]);
 
 export const sinAtender = (conv) => todos(
   `SELECT id, text FROM ig_messages WHERE conversation_id = $1 AND role = 'user' AND id > $2 ORDER BY id`,

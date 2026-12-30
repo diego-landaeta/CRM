@@ -250,7 +250,7 @@ function Probar({ cuenta }: { cuenta: CuentaInstagram }) {
       if (data.publica) nuevas.push({ de: 'crm', texto: `(en público) ${data.publica}` });
       if (data.respuesta) nuevas.push({ de: 'crm', texto: data.respuesta });
       if (data.entregar) nuevas.push({ de: 'nota', texto: 'Aquí entraría como prospecto y se avisaría a quien le toque.' });
-      if (!data.respuesta) nuevas.push({ de: 'nota', texto: 'No contesta.' });
+      if (!data.respuesta) nuevas.push({ de: 'nota', texto: data.avisar ? 'No contesta: ya la lleva el equipo. Si nadie le ha escrito en un día, se avisa a su gestora.' : 'No contesta.' });
       setLineas((l) => [...l, ...nuevas]);
       setPaso(data.paso);
       setTexto('');

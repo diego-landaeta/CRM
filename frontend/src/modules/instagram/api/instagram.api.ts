@@ -28,7 +28,7 @@ export interface EstadoInstagram {
   textos_de_serie: { welcome_message: string; handoff_message: string };
   cuentas: CuentaInstagram[];
 }
-export interface Prueba { respuesta: string | null; publica?: string | null; paso: Paso; entregar: boolean }
+export interface Prueba { respuesta: string | null; publica?: string | null; paso: Paso; entregar: boolean; avisar?: boolean }
 export interface Conversacion {
   id: number; username: string | null; nombre: string | null; step: Paso; lead_id: number | null;
   last_incoming_at: string | null; ultimo: string | null; ultimo_de: 'user' | 'assistant' | 'human' | null; ultimo_error: string | null;

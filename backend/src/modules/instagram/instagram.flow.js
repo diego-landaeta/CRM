@@ -2,7 +2,7 @@
  * QUÉ SE CONTESTA (épica #464). Solo decide: no toca la base ni llama a Meta,
  * así el chat de prueba de la pantalla y el de verdad hacen exactamente lo mismo.
  *
- * El recorrido, sin IA:
+ * El recorrido, sin IA (una pregunta sin contestar caduca a los 7 días: `atender`):
  *   nuevo       → palabra clave: su mensaje · otra cosa: nada (o la bienvenida, si está encendida)
  *   preguntado  → lo que conteste es lo que busca: prospecto y paso al equipo
  *   entregado   → callado: lo lleva una persona. Pasada la pausa, la palabra clave lo empieza de nuevo
@@ -42,10 +42,10 @@ export function sinPalabraSola(textos, reglas) {
 
 /**
  * Los mensajes privados que ha escrito seguidos, juntos. → { respuesta, paso, entregar }
- * `respuesta: null` = no se le escribe nada.
+ * `respuesta: null` = no se le escribe nada. `avisar` = que lo mire su gestora.
  */
 export function decidirMensaje({ paso, pausada = false, textos, reglas, config }) {
-  const nada = { respuesta: null, paso, entregar: false };
+  const nada = { respuesta: null, paso, entregar: false, avisar: false };
   const delPrivado = (reglas || []).filter((r) => r.active !== false && r.applies_to !== 'comment');
   const dicho = sinPalabraSola(textos, delPrivado);
 
@@ -62,7 +62,7 @@ export function decidirMensaje({ paso, pausada = false, textos, reglas, config }
   if (paso === 'entregado') {
     // Vuelve a empezar solo si manda la palabra sola: «más info del pago» es de su charla con el equipo.
     const vuelve = regla && dicho.length < textos.length;
-    return vuelve ? { respuesta: regla.private_message, paso: 'preguntado', entregar: false } : nada;
+    return vuelve ? { respuesta: regla.private_message, paso: 'preguntado', entregar: false } : { ...nada, avisar: true };
   }
   const respuesta = regla?.private_message
     || (config?.welcome_enabled ? config.welcome_message || TEXTOS_DE_SERIE.welcome_message : null);
