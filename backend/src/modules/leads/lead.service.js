@@ -16,6 +16,7 @@ import { deducirFormacion } from './formacion-deducida.js';
 import { planificarPasosDeLead, ajustarPaso } from '../proceso/proceso.model.js';
 import { cruzarConPulsacion } from '../widget/widget.pulsaciones.js';
 import { avisarGestoraDelLeadNuevo } from './aviso-gestora.js';
+import { alEntrarProspecto } from '../automatizaciones/automatizaciones.service.js';
 import { avanzarPorContacto } from '../../shared/services/estado-prospecto.service.js';
 import { soloLoSuyo, ROLES_DE_TUTOR, esRolDeGestora } from '../../shared/utils/roles.js';
 
@@ -360,6 +361,8 @@ async function _createLeadCore(project, leadData) {
   // La campana y el correo salen de `aviso-gestora.js`, el mismo sitio que usan
   // el webhook de formularios y el de token (que hasta el 18/11 no avisaban).
   avisarGestoraDelLeadNuevo({ lead, proyecto: project, canal: canalDetectado });
+  // Y las reglas propias del campus, si tiene alguna puesta (CRM#1714).
+  alEntrarProspecto(lead.id);
 
   // Disparar email sequences con trigger lead_created (async)
   triggerSequences('lead_created', lead.id, project.id);

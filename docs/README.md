@@ -110,6 +110,17 @@ Las dudas que los alumnos escriben en el campus (mensajería privada de Moodle) 
 
 Los **correos al tutor** respetan el freno `NO_ESCRIBIR_A_TUTORES` (`backend/src/shared/config/frenoTutores.js`): con él puesto no sale ninguno y se apunta en el registro. Desde el 11/11 (#211, PR de seguimiento de la #688) se quita sin tocar código: **`CORREOS_A_TUTORES=1`** en el `.env` y reiniciar; sin la variable, o con otro valor, sigue puesto. Con el freno, a un tutor tampoco le llega el código para cambiar su correo en «Mi perfil»: la pantalla le dice que lo pida a administración. El código de ese cambio se guarda como HMAC con **`CODIGO_CORREO_SECRET`** (si falta, con `JWT_SECRET`). Los avisos de la **campana** sí llegan. El aviso de fuera de plazo va a los super admin y a los admin de ese campus; la reasignación es manual, desde la consulta.
 
+## Respuesta automática propia, en vez de Make (CRM#1714 · gemela CRM-ISEIE#1331)
+
+Pantalla: **Email**, encima de las secuencias (permisos `automatizaciones.view` y `.edit`, de serie solo admin). Módulo `automatizaciones`, migración 408. Sin reglas, el CRM hace lo de siempre.
+
+- **Qué hace:** cuando entra un prospecto por Make, por el webhook del campus, por un formulario o por un webhook con token, le contesta con una plantilla. Uno creado a mano no dispara nada.
+- **Modos:** apagada (así nace), ensayo (apunta lo que haría, sin enviar) y encendida. «Probar» lo enseña con los últimos 20 prospectos, sin enviar ni apuntar.
+- **Condiciones:** país de la web, origen, formación y gestora. Contesta una sola regla: la que tiene más condiciones y, a igualdad, la más antigua.
+- **Para que no salgan dos:** encender pide confirmar que Make ya no contesta en ese campus; no se enciende si una secuencia contesta al momento; una vez por prospecto; y la misma persona por la misma formación, una vez cada 24 h.
+- **Reintentos:** a 1, 5 y 15 minutos (`jobs/automatizacionesScheduler.js`; se apaga con `AUTOMATIZACIONES_DISABLED=1`). Si falla del todo, avisa en la campana a quien la encendió.
+- **Límite:** se mira la regla 3 segundos después del alta. Si el servidor se reinicia justo ahí, ese prospecto se queda sin respuesta.
+
 ## Asignación de leads por actividad (#513 · gemela CRM-ISEIE#284, 27/10/2026)
 
 Pedida por Carlos y definida con Diego. Pantalla: **Conexión › Asignación de leads** (super admin y admin; permisos `webhooks_salientes.*`). El paso a paso y su estado están en la issue #513.
