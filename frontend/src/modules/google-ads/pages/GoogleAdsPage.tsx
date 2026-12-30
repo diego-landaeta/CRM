@@ -407,7 +407,9 @@ export default function GoogleAdsPage() {
               Ventas y cobrado son los del CRM (con algún cobro, sin mensualidades), de los prospectos que entraron en el periodo; las «conversiones» de Google no cuentan.
             </p>
           </section>
-          {projectId && <ControlCampanasPanel projectId={projectId} plataforma="google" estado={controlCampanas} />}
+          {projectId && controlCampanas.puede && (
+            <div className="border-b border-border px-4 py-4 lg:px-6"><ControlCampanasPanel projectId={projectId} plataforma="google" estado={controlCampanas} /></div>
+          )}
         </>
       ) : null}
     </Pantalla>
