@@ -501,7 +501,7 @@ export default function ClientsPage() {
       <BarraFiltros
         busqueda={search}
         onBusqueda={setSearch}
-        placeholder="Buscar por nombre, email o teléfono"
+        placeholder="Buscar por nombre, email, teléfono o ID de ficha"
         desplegables={[]}
         hayFiltros={hasActiveFilters}
         onLimpiar={clearAllFilters}

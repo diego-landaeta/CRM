@@ -41,9 +41,13 @@ async function descifrarCampo(row, campo) {
   const plano = row[campo];
   if (!plano) return plano || '';
   const { encrypted, iv, authTag } = encrypt(plano);
-  query(
-    `UPDATE wc_credentials SET ${campo} = '', ${campo}_encrypted = $2, ${campo}_iv = $3, ${campo}_auth_tag = $4 WHERE project_id = $1`,
-    [row.project_id, encrypted, iv, authTag]
+  // Solo si la columna en claro sigue siendo exactamente la que se acaba de leer:
+  // si entre el SELECT y este UPDATE alguien guardó una clave nueva (upsertCreds),
+  // no la pisamos con la vieja (condición de carrera, mismo hallazgo de Diego que
+  // en CRM-ISEIE#844 — aquí faltaban el `await` y el guard del WHERE).
+  await query(
+    `UPDATE wc_credentials SET ${campo} = '', ${campo}_encrypted = $2, ${campo}_iv = $3, ${campo}_auth_tag = $4 WHERE project_id = $1 AND ${campo} = $5`,
+    [row.project_id, encrypted, iv, authTag, plano]
   ).catch((err) => logger.error({ err, projectId: row.project_id, campo }, 'No se pudo migrar a cifrado un secreto de WooCommerce'));
   return plano;
 }
@@ -77,6 +81,13 @@ export async function registrarPrueba(projectId, { ok, message }) {
 }
 
 export async function upsertCreds(projectId, data) {
+  // Si la fila ya existe y todavía tiene algún secreto sin cifrar (de antes del
+  // #1212), forzamos aquí la migración perezosa (lee y cifra) ANTES de construir
+  // el UPSERT: si no, cuando el body no trae un secreto nuevo, el UPDATE de abajo
+  // vacía la columna en claro sin que nadie la haya cifrado antes, y el secreto
+  // se pierde del todo (mismo hallazgo de Diego que en CRM-ISEIE#844).
+  await getCreds(projectId);
+
   // El secreto solo se cifra si llega uno nuevo; si no, se deja el que ya había (igual que antes con '').
   const secretoNuevo = data.consumer_secret ? encrypt(data.consumer_secret) : null;
   const appPasswordNuevo = data.wp_app_password ? encrypt(data.wp_app_password) : null;
@@ -133,6 +144,12 @@ export async function upsertCreds(projectId, data) {
                THEN EXCLUDED.field_mapping
              ELSE wc_credentials.field_mapping
            END,
+           -- Al guardar credenciales (posiblemente nuevas) el resultado de la
+           -- última «Probar conexión» queda obsoleto: si no se limpia, la pantalla
+           -- sigue enseñando "conexión válida" con datos que nadie probó (revisión, #1212).
+           last_test_status = NULL,
+           last_test_message = NULL,
+           last_test_at = NULL,
            updated_at = NOW()
      RETURNING *`,
     [
@@ -327,7 +344,8 @@ export async function upsertProductFromWc({ projectId, wcId, data }) {
     modulos_texto:            data.modulos_texto ?? null,
     metodologia_texto:        data.metodologia_texto ?? null,
     faqs_texto:               data.faqs_texto ?? null,
-    profesores_texto:         data.profesores_texto ?? null,
+    // Se pinta como texto (#234): sin entidades venga de la web o de un campo del mapeo.
+    profesores_texto:         decodificarEntidades(data.profesores_texto) ?? null,
     otras_secciones:          data.otras_secciones ? JSON.stringify(data.otras_secciones) : null,
     source_type:        data.source_type ?? null,
     source_id:          numeroOSiNo(data.source_id),

@@ -336,7 +336,8 @@ export const SECCIONES = [
           a('gestionar', 'Gestionar colaboraciones', 'Dar de alta tutores, asignarles cursos, calcular sus comisiones y ver las fichas de los de sus campus.', ADMIN),
           a('avisar', 'Avisar de comisiones', 'Ver el aviso de comisiones y mandarlo al tutor.', TODOS),
           a('liquidar', 'Liquidar comisiones', 'Pagar o revertir las comisiones de un tutor (mueve dinero).', ADMIN, { requiere: ['tutores.gestionar'] }),
-          a('ajustes', 'Ajustes de comisiones', 'Cambiar los porcentajes y reglas de las comisiones.', ADMIN, { requiere: ['tutores.gestionar'] }),
+          // CRM#1251: también el remitente de «Avisar al tutor» de cada empresa de sus campus.
+          a('ajustes', 'Ajustes de comisiones', 'Cambiar los porcentajes y reglas de las comisiones, y el buzón de facturación y el nombre con los que sale «Avisar al tutor» en cada empresa de sus campus (con correo de prueba).', ADMIN, { requiere: ['tutores.gestionar'] }),
           a('contrasena', 'Contraseña de un tutor', 'Ponerle contraseña nueva a un tutor de sus campus.', ADMIN, { requiere: ['tutores.gestionar'] }),
           a('cambiar_correo', 'Correo de un tutor', 'Cambiar el correo de un tutor (es el de su factura).', NADIE, { requiere: ['tutores.gestionar'] }),
           // CRM#1426: en su ficha, sus cursos de Moodle con su rol. Solo lee, pero cada curso es
@@ -496,6 +497,7 @@ export const SECCIONES = [
         // facturas. Solo admin y superadmin (Manuel, 05/10): es actividad de personas.
         clave: 'monitask', nombre: 'Monitask', acciones: [
           a('view', 'Ver la actividad de Monitask', 'Horas, % de actividad, proyectos y tareas de cada persona, y el cotejo con las horas de sus facturas (de sus empresas).', ADMIN),
+          a('capturas', 'Ver las capturas de Monitask', 'Las capturas de pantalla del día de cada persona (de sus empresas). El CRM no las guarda.', ADMIN, { requiere: ['monitask.view'] }),
           a('configurar', 'Configurar Monitask', 'Conectar la cuenta de Monitask, sincronizar y emparejar sus personas con las del CRM.', ADMIN, { independiente: true }),
         ],
       },
@@ -635,6 +637,9 @@ export const SECCIONES = [
           // exige además el permiso de la pantalla que hace lo mismo.
           a('escribir_prospectos', 'Cambiar prospectos desde Claude', 'Desde Claude conectado por MCP: poner la formación de interés, mover el paso o el próximo contacto, reasignar y unir duplicados de los prospectos de sus campus, con nota en la ficha. No crea ni borra prospectos.', NADIE,
             { nunca: ['tutor', 'colaborador', 'tutor_redactor'], requiere: ['mcp.usar', 'leads.edit'] }),
+          // Tarea 2059 (28/12/2026): asociar un cobro de Stripe a su alumno. Ningún rol lo trae.
+          a('asociar_cobros', 'Asociar cobros desde Claude', 'Desde Claude conectado por MCP: asociar un cobro de Stripe a su alumno y marcar la cuota como pagada, y deshacerlo. No emite facturas, no reembolsa y no crea ventas.', NADIE,
+            { nunca: ['tutor', 'colaborador', 'tutor_redactor'], requiere: ['mcp.usar', 'stripe.edit'] }),
           a('seguridad', 'Ajustar la seguridad del MCP', 'El código al conectar, la caducidad de las URLs, las alertas y a quién llegan, el máximo de filas y los límites de Moodle, para todo el CRM.', NADIE),
         ],
       },
@@ -809,7 +814,7 @@ export const SECCIONES = [
         // el super admin.
         clave: 'avisos_sistema', nombre: 'Avisos del sistema', acciones: [
           a('view', 'Ver los avisos del sistema', 'A quién llegan los avisos de soporte y suscripciones, la lista blanca de pruebas, y de dónde sale cada valor.', NADIE),
-          a('edit', 'Cambiar los avisos del sistema', 'A quién llegan los avisos de soporte y suscripciones, y la lista blanca de pruebas, sin tocar el servidor.', NADIE, { requiere: ['avisos_sistema.view'] }),
+          a('edit', 'Cambiar los avisos del sistema', 'A quién llegan los avisos de soporte y suscripciones, la lista blanca de pruebas, y si sale el resumen semanal de tutores, sin tocar el servidor.', NADIE, { requiere: ['avisos_sistema.view'] }),
         ],
       },
     ],

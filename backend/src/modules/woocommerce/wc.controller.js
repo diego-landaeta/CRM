@@ -52,11 +52,17 @@ function pid(req) {
 /**
  * Las credenciales como las ve la pantalla: ningún secreto sale. Antes solo se tapaba
  * consumer_secret y la contraseña de aplicación de WordPress, el token y el secreto
- * del aviso viajaban en claro (#14).
+ * del aviso viajaban en claro (#14). Las columnas *_encrypted/_iv/_auth_tag (el
+ * cifrado en sí) tampoco tienen que salir nunca a la pantalla (revisión, #1212).
  */
 function enmascarar(c) {
   const tapa = (v) => (v ? '****' : v);
-  return { ...c, consumer_secret: '****', wp_app_password: tapa(c.wp_app_password), wp_query_token: tapa(c.wp_query_token), webhook_secret: tapa(c.webhook_secret) };
+  const {
+    consumer_secret_encrypted, consumer_secret_iv, consumer_secret_auth_tag,
+    wp_app_password_encrypted, wp_app_password_iv, wp_app_password_auth_tag,
+    ...limpio
+  } = c;
+  return { ...limpio, consumer_secret: '****', wp_app_password: tapa(c.wp_app_password), wp_query_token: tapa(c.wp_query_token), webhook_secret: tapa(c.webhook_secret) };
 }
 
 export const getCreds = async (req, res, next) => {
