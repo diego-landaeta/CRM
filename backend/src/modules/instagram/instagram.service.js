@@ -249,7 +249,7 @@ async function avisarDeQueVuelve(cuenta, conv, detalle, extra = {}) {
   await avisar(responsable ? [responsable] : (await quienPuedeReconectar(cuenta.project_id)).map((u) => u.id), {
     type: 'instagram_vuelve',
     title: `Instagram: ${quien(conv)} vuelve a escribir`,
-    message: detalle.slice(0, 1000),
+    message: `${detalle.slice(0, 900)} · Contéstale desde Instagram${conv.username ? ` (@${conv.username})` : ''}.`,
     link_path: `/prospectos/${conv.lead_id}`,
     metadata: { project_id: cuenta.project_id, lead_id: conv.lead_id, ...extra },
   });
