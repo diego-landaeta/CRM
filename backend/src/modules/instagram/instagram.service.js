@@ -349,7 +349,14 @@ export async function vuelta() {
 // ── La pantalla ─────────────────────────────────────────────────────────────
 
 export async function conectar({ projectId, token, userId }) {
-  const { igUserId, username } = await ig.quienSoy(token);
+  let igUserId; let username;
+  try {
+    ({ igUserId, username } = await ig.quienSoy(token));
+  } catch (err) {
+    logger.warn({ err: err.message, projectId }, 'Instagram: token rechazado al conectar');
+    if (err.statusCode === 502) throw err; // no contesta: no es culpa del token
+    throw new AppError('Instagram no acepta ese token. Genera otro en la app de Meta y pégalo entero.', 400, 'INSTAGRAM_ERROR');
+  }
   if (!igUserId) throw new AppError('Instagram no dice de qué cuenta es ese token', 400, 'INSTAGRAM_ERROR');
   let webhookError = null;
   try { await ig.suscribir(token, igUserId); } catch (err) { webhookError = err.message.slice(0, 500); }

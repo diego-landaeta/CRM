@@ -18,7 +18,7 @@ Pantalla: **Publicidad › Instagram** (`/instagram`, permiso `meta_ads.edit`). 
 ## Ponerlo en marcha
 
 1. Migración `403` (como `postgres`; las tablas de la `284` tienen que estar).
-2. En el `.env`: `IG_WEBHOOK_VERIFY_TOKEN` y `IG_APP_SECRET`. En producción, además, `INSTAGRAM_EN_PRODUCCION=1`: enciende el servidor (la tarea y las respuestas), pero **no hace aparecer la entrada del menú**, que solo sale en /testeo y en local. Para eso hay que quitar `SOLO_EN_PRUEBAS` de «Instagram» en `Sidebar.jsx` y desplegar; mientras, se entra por `/instagram`.
+2. En el `.env`: `IG_WEBHOOK_VERIFY_TOKEN` y `IG_APP_SECRET`. En producción, además, `INSTAGRAM_EN_PRODUCCION=1`: enciende el servidor (la tarea y las respuestas), pero **no hace aparecer la entrada del menú**, que solo sale en /testeo y en local. Para eso hay que quitar `SOLO_EN_PRUEBAS` de «Instagram» en `Sidebar.jsx`, añadir `/instagram` a `betaConfig.ts` y desplegar; mientras, se entra por `/instagram`.
 3. En Meta, la app con el producto Instagram («API con inicio de sesión de Instagram»), la dirección `…/api/instagram/webhook` con esa misma frase, y los campos `messages` y `comments`.
 4. Añadir cada cuenta de Instagram a la app, generar su token y pegarlo en la pantalla.
 5. Encender la renovación de tokens (Meta Ads › Configuración › App de Meta): duran 60 días.

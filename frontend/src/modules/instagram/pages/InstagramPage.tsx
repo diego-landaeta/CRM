@@ -5,6 +5,7 @@ import { useCampusDeLaPantalla } from '@/shared/hooks/useCampusDeLaPantalla';
 import ElegirCampus from '@/shared/components/ui/ElegirCampus';
 import ConfirmDialog from '@/shared/components/ui/ConfirmDialog';
 import AvisoEnPruebas from '@/shared/components/ui/EnPruebas';
+import PageHeader from '@/shared/components/ui/PageHeader';
 import VerRecorrido from '@/shared/components/ui/VerRecorrido';
 import usePermission from '@/shared/hooks/usePermission';
 import { toast } from '@/shared/hooks/useToast';
@@ -51,6 +52,7 @@ export default function InstagramPage() {
   if (!puede) return <p className="p-6 text-sm text-muted-foreground">Conectar Instagram es cosa de administración.</p>;
   return (
     <div className="space-y-4 pb-8">
+      <PageHeader title="Instagram" subtitle="Palabras clave en comentarios y mensajes" />
       <ElegirCampus campus={campus} que="su Instagram" />
       <AvisoEnPruebas que="Instagram" />
       <VerRecorrido id="instagram" />
@@ -122,7 +124,7 @@ function Cuenta({ cuenta, deSerie, recargar }: {
 
   return (
     <section aria-label={nombre} className="space-y-4">
-      <div className={`${TARJETA} flex flex-wrap items-center justify-between gap-3 space-y-0`}>
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-border bg-card p-4">
         <div className="flex items-center gap-3">
           <InstagramLogo size={24} weight="duotone" className="text-primary" aria-hidden />
           <div>
@@ -284,12 +286,20 @@ function Probar({ cuenta }: { cuenta: CuentaInstagram }) {
 function Conversaciones({ cuentaId }: { cuentaId: number }) {
   const [filas, setFilas] = useState<Conversacion[] | null>(null);
   const [error, setError] = useState<string | null>(null);
-  useEffect(() => {
-    instagramApi.conversaciones(cuentaId).then((r) => setFilas(r.data ?? [])).catch((e) => setError(mensajeDe(e)));
+  const cargar = useCallback(async () => {
+    try {
+      const r = await instagramApi.conversaciones(cuentaId);
+      setFilas(r.data ?? []);
+      setError(null);
+    } catch (e) { setError(mensajeDe(e)); }
   }, [cuentaId]);
+  useEffect(() => { cargar(); }, [cargar]);
   return (
     <div className={TARJETA} data-recorrido="instagram-conversaciones">
-      <h3 className="text-sm font-semibold">Últimas conversaciones</h3>
+      <div className="flex items-center justify-between">
+        <h3 className="text-sm font-semibold">Últimas conversaciones</h3>
+        <button type="button" className="text-xs text-primary hover:underline" onClick={cargar}>Actualizar</button>
+      </div>
       {error && <p role="alert" className="text-sm text-destructive">No se han podido cargar: {error}</p>}
       {filas?.length === 0 && <p className="text-sm text-muted-foreground">Todavía no ha escrito nadie.</p>}
       <ul className="divide-y divide-border">
