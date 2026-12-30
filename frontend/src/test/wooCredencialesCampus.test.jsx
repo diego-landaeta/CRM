@@ -2,6 +2,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 
+
 /**
  * WooCommerce · guardar las credenciales. Desde el repaso de seguridad del
  * 03/11 (#218) la ruta pide el campus en la dirección (`?projectId=`), que es
