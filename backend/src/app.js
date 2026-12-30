@@ -21,6 +21,7 @@ import tutoresModule from './modules/tutores/index.js';
 import consultasModule from './modules/consultas/index.js';
 import notificationsModule from './modules/notifications/index.js';
 import metaAdsModule from './modules/meta-ads/index.js';
+import comprasMetaModule from './modules/compras-meta/index.js';
 import googleAnalyticsModule from './modules/google-analytics/index.js';
 import searchConsoleModule from './modules/search-console/index.js';
 import googleAdsModule from './modules/google-ads/index.js';
@@ -118,6 +119,7 @@ import { startZadarmaAsignarScheduler } from './jobs/zadarmaAsignarScheduler.js'
 import { startStripeSinAsociarCorreo } from './jobs/stripeSinAsociarCorreo.js';
 import { startStripeDisputasScheduler } from './jobs/stripeDisputasScheduler.js';
 import { startImpagoScheduler } from './jobs/impagoScheduler.js';
+import { startComprasMetaScheduler } from './jobs/comprasMetaScheduler.js';
 import { startDocumentOrphanScheduler } from './jobs/documentOrphanScheduler.js';
 import { startGoogleAdsTokenScheduler } from './jobs/googleAdsTokenScheduler.js';
 import { startMetaAdsSyncScheduler } from './jobs/metaAdsSyncScheduler.js';
@@ -371,6 +373,8 @@ const ALL_MODULES = [
   { name: 'consultas', mod: consultasModule },
   { name: 'notifications', mod: notificationsModule },
   { name: 'meta-ads', mod: metaAdsModule },
+  // Las compras cobradas, a Meta (API de conversiones). Apagado hasta que se enciende por campus.
+  { name: 'compras-meta', mod: comprasMetaModule },
   // Google Analytics 4 (CRM#55): lo que pasa antes del lead.
   { name: 'google-analytics', mod: googleAnalyticsModule },
   { name: 'search-console', mod: searchConsoleModule },
@@ -630,6 +634,7 @@ if (process.env.NODE_ENV !== 'test') {
     // Disputas de Stripe (#396): traerlas de cada cuenta y avisar a los admins. Solo con STRIPE_DISPUTAS_ACTIVO=1.
     startStripeDisputasScheduler();
     startImpagoScheduler();
+    startComprasMetaScheduler();
     startDocumentOrphanScheduler();
     startGoogleAdsTokenScheduler();
     startMetaAdsSyncScheduler();
