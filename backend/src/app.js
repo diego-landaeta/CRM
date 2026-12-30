@@ -69,6 +69,7 @@ import permissionsModule from './modules/permissions/index.js';
 import connectorsModule from './modules/connectors/index.js';
 import webhooksSalientesModule from './modules/webhooks-salientes/index.js';
 import asignacionModule from './modules/asignacion/index.js';
+import automatizacionesModule from './modules/automatizaciones/index.js';
 import { registrarActividad } from './shared/middleware/registrarActividad.js';
 import { senalDeLaPeticion } from './shared/services/moodle.limitador.js';
 import makeModule from './modules/make/index.js';
@@ -169,6 +170,7 @@ import { startDiplomaConfirmacionScheduler } from './jobs/diplomaConfirmacionSch
 import { startMatriculaMoodleScheduler } from './jobs/matriculaMoodleScheduler.js';
 import { startWebhooksSalientesScheduler } from './jobs/webhooksSalientesScheduler.js';
 import { startAsignacionScheduler } from './jobs/asignacionScheduler.js';
+import { startAutomatizacionesScheduler } from './jobs/automatizacionesScheduler.js';
 import { startNovedadesScheduler } from './jobs/novedadesScheduler.js';
 import { startTasksDailySummaryScheduler } from './jobs/tasksDailySummaryJob.js';
 import { startTareasResumenScheduler } from './jobs/tareasResumenJob.js';
@@ -429,6 +431,8 @@ const ALL_MODULES = [
   { name: 'webhooks-salientes', mod: webhooksSalientesModule },
   // Conexión → «Asignación de leads» por actividad (CRM#513, 27/10/2026). Migración 230.
   { name: 'asignacion', mod: asignacionModule },
+  // Automatizaciones propias, en vez de Make (CRM#1714). Migración 408.
+  { name: 'automatizaciones', mod: automatizacionesModule },
   { name: 'make', mod: makeModule },
   { name: 'messages', mod: messagesModule },
   { name: 'registro', mod: registroModule },
@@ -689,6 +693,7 @@ if (process.env.NODE_ENV !== 'test') {
     startCorreoEntranteScheduler();
     startWebhooksSalientesScheduler();
     startAsignacionScheduler();
+    startAutomatizacionesScheduler();
     startTasksDailySummaryScheduler();
     // El resumen de la tarde y los correos de cambio de estado (26/10/2026).
     startTareasResumenScheduler();
