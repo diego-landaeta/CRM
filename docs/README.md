@@ -110,6 +110,17 @@ Las dudas que los alumnos escriben en el campus (mensajería privada de Moodle) 
 
 Los **correos al tutor** respetan el freno `NO_ESCRIBIR_A_TUTORES` (`backend/src/shared/config/frenoTutores.js`): con él puesto no sale ninguno y se apunta en el registro. Desde el 11/11 (#211, PR de seguimiento de la #688) se quita sin tocar código: **`CORREOS_A_TUTORES=1`** en el `.env` y reiniciar; sin la variable, o con otro valor, sigue puesto. Con el freno, a un tutor tampoco le llega el código para cambiar su correo en «Mi perfil»: la pantalla le dice que lo pida a administración. El código de ese cambio se guarda como HMAC con **`CODIGO_CORREO_SECRET`** (si falta, con `JWT_SECRET`). Los avisos de la **campana** sí llegan. El aviso de fuera de plazo va a los super admin y a los admin de ese campus; la reasignación es manual, desde la consulta.
 
+## Revisión diaria de los formularios de las webs
+
+Para no perder ningún prospecto: cada día, desde las 7:00 de Madrid, el CRM mira si algo no ha entrado y manda **un correo solo si hay algo nuevo**. Módulo `revision-formularios`, `jobs/revisionFormulariosJob.js`, migración 409. Apagada de serie: se enciende en Módulos y tareas programadas (`REVISION_FORMULARIOS_ACTIVA`); los destinatarios, en Avisos del sistema (vacío: los super admin); lo demás, al pie de **Conexión › Webhooks › Prospectos** (permiso `forms.edit`).
+
+- **Qué mira:** en cada webhook activo, envíos con error que no entraron después (ni en un reintento ni a mano); webhooks más de 24 h en modo escucha, y el envío que se quedó de muestra tras esa espera; altas del mismo correo en el mismo campus en 15 minutos; y el cruce con la web.
+- **Lo que no se ha podido mirar también se avisa**, incluida una pasada anterior que no se completó. Un día sin envíos no es un fallo.
+- **Sin repetir:** se guarda hasta dónde se avisó de cada cosa, y solo si el correo salió. Si no sale, se reintenta a la media hora. Errores y dobles se miran 7 días atrás.
+- **No avisar de:** una página, un formulario de la web (por su nombre) o un webhook entero. En el formato avanzado de Elementor no llega la página: se excluye por el nombre del formulario. No afecta a los dobles.
+- **Cruce con la web:** el CRM pregunta con una petición firmada (HMAC-SHA256, 5 minutos, un solo uso) y la web contesta el recuento y las huellas de los correos de las últimas 48 h, sin datos personales. El complemento de WordPress, con sus instrucciones, está en `docs/ejemplos/crm-revision-formularios.php`; **no está puesto en ninguna web**.
+- **En el correo:** campus, desde cuándo y cuántas. Nunca datos de alumnos ni el texto del error.
+
 ## Asignación de leads por actividad (#513 · gemela CRM-ISEIE#284, 27/10/2026)
 
 Pedida por Carlos y definida con Diego. Pantalla: **Conexión › Asignación de leads** (super admin y admin; permisos `webhooks_salientes.*`). El paso a paso y su estado están en la issue #513.
