@@ -72,6 +72,7 @@ import connectorsModule from './modules/connectors/index.js';
 import webhooksSalientesModule from './modules/webhooks-salientes/index.js';
 import asignacionModule from './modules/asignacion/index.js';
 import automatizacionesModule from './modules/automatizaciones/index.js';
+import revisionFormulariosModule from './modules/revision-formularios/index.js';
 import { registrarActividad } from './shared/middleware/registrarActividad.js';
 import { senalDeLaPeticion } from './shared/services/moodle.limitador.js';
 import makeModule from './modules/make/index.js';
@@ -174,6 +175,7 @@ import { startMatriculaMoodleScheduler } from './jobs/matriculaMoodleScheduler.j
 import { startWebhooksSalientesScheduler } from './jobs/webhooksSalientesScheduler.js';
 import { startAsignacionScheduler } from './jobs/asignacionScheduler.js';
 import { startAutomatizacionesScheduler } from './jobs/automatizacionesScheduler.js';
+import { startRevisionFormulariosJob } from './jobs/revisionFormulariosJob.js';
 import { startNovedadesScheduler } from './jobs/novedadesScheduler.js';
 import { startTasksDailySummaryScheduler } from './jobs/tasksDailySummaryJob.js';
 import { startTareasResumenScheduler } from './jobs/tareasResumenJob.js';
@@ -440,6 +442,8 @@ const ALL_MODULES = [
   { name: 'asignacion', mod: asignacionModule },
   // Automatizaciones propias, en vez de Make (CRM#1714). Migración 408.
   { name: 'automatizaciones', mod: automatizacionesModule },
+  // La revisión diaria de los formularios de las webs. Migración 409.
+  { name: 'revision-formularios', mod: revisionFormulariosModule },
   { name: 'make', mod: makeModule },
   { name: 'messages', mod: messagesModule },
   { name: 'registro', mod: registroModule },
@@ -702,6 +706,8 @@ if (process.env.NODE_ENV !== 'test') {
     startWebhooksSalientesScheduler();
     startAsignacionScheduler();
     startAutomatizacionesScheduler();
+    // La revisión diaria de los formularios (apagada: REVISION_FORMULARIOS_ACTIVA).
+    startRevisionFormulariosJob();
     startTasksDailySummaryScheduler();
     // El resumen de la tarde y los correos de cambio de estado (26/10/2026).
     startTareasResumenScheduler();
