@@ -11,7 +11,7 @@ import { sendPasswordResetEmail } from '../../shared/services/brevo.service.js';
 import { logger } from '../../shared/utils/logger.js';
 import { buildPermissionsMap, resolveUserView } from '../permissions/permissions.service.js';
 import { alcanceDeLider } from '../../shared/utils/roles.js';
-import { contenidoMoodleActivo, linksPagoActivos, pluginMoodleActivo, seguimientoLinksActivo, suspensionesMoodleActivas } from '../../shared/config/soloEnPruebas.js';
+import { contenidoMoodleActivo, linksPagoActivos, pluginMoodleActivo, seguimientoLinksActivo, suspensionesMoodleActivas, certifexPanelActivo } from '../../shared/config/soloEnPruebas.js';
 import { monitaskActivo } from '../monitask/interruptor.js';
 
 function getClientIp(req) {
@@ -101,7 +101,7 @@ export async function logout(req, res, next) {
     await authService.logout(refreshToken, userId, ip);
     clearRefreshCookie(res);
 
-    res.json({ success: true, data: { message: 'Sesion cerrada' } });
+    res.json({ success: true, data: { message: 'Sesión cerrada' } });
   } catch (err) {
     next(err);
   }
@@ -193,6 +193,9 @@ export async function me(req, res, next) {
             // Subir contenido a los módulos de Moodle (tutoras redactoras, plugin 1.19.0):
             // CONTENIDO_MOODLE_EN_PRODUCCION y, como todo lo que escribe en Moodle, el plugin.
             contenido_moodle: contenidoMoodleActivo() && pluginMoodleActivo(),
+            // El panel de Certifex (#1278): Matrículas → Certificaciones y Diplomas,
+            // y el buscador (Ctrl+K). Antes VITE_CERTIFEX_PANEL del frontal, al compilar.
+            certifex_panel: certifexPanelActivo(),
           },
         },
         permissions,
@@ -355,7 +358,7 @@ export async function forgotPassword(req, res, next) {
     res.json({
       success: true,
       data: {
-        message: 'Si ese correo tiene una cuenta activa, le llegara un enlace para poner una contrasena nueva.',
+        message: 'Si ese correo tiene una cuenta activa, le llegará un enlace para poner una contraseña nueva.',
       },
     });
   } catch (err) {

@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef } from 'react';
+import { useState, useEffect, useRef, useMemo } from 'react';
 import { NavLink, useNavigate, useLocation } from 'react-router-dom';
 import {
   CalendarCheck,
@@ -66,7 +66,7 @@ import {
   // que una de sus filas, deja de ordenar y pasa a confundir.
   Flask, House, Funnel, Books, ChalkboardTeacher, Bank, Shuffle, ChartPieSlice, EnvelopeSimple, LinkSimple,
   Bell, Sliders, MoneyWavy,
-  UploadSimple,
+  UploadSimple, Desktop,
 } from '@phosphor-icons/react';
 import { linksPagoEncendidos } from '@/shared/lib/linksPago';
 import { funcionEncendida } from '@/shared/lib/funcionesDelServidor';
@@ -86,7 +86,12 @@ import { toast } from '@/shared/hooks/useToast';
 import { isBetaAllowed } from '@/shared/config/betaConfig';
 import { VERSION_APP, ETIQUETA_VERSION } from '@/shared/config/version';
 import { moduloApagado } from '@/shared/lib/modulos';
-import { CERTIFEX_PANEL } from '@/shared/lib/certifexPanel';
+// #1278, segunda mitad: el menú ya se puede reconstruir con el valor real del
+// servidor (`construirNavSections`, más abajo). CERTIFEX_PANEL (el de
+// compilar) se queda como valor de serie para las funciones de aquí que no
+// viven dentro de un componente (permisos de ruta, «Mi vista», etiquetas):
+// esas no cambian hoy, no son pantalla.
+import { CERTIFEX_PANEL_AL_COMPILAR as CERTIFEX_PANEL, useCertifexPanel } from '@/shared/lib/certifexPanel';
 import { SOLO_EN_PRUEBAS } from '@/shared/lib/soloEnPruebas';
 import { PANTALLAS_IA } from '@/shared/lib/pantallasIA';
 // Lo del #44 (proyectos IA) solo en pruebas: apagado, un proyecto IA ve el menú de siempre.
@@ -100,6 +105,7 @@ import { reagruparMenu } from './bloquesDelMenu';
 
 const ProjectSettingsDialog = lazy(() => import('@/modules/settings/components/ProjectSettingsDialog'));
 const NotificationsBell = lazy(() => import('./NotificationsBell'));
+const BotonTelefono = lazy(() => import('@/modules/zadarma/components/BotonTelefono'));
 const IS_REDESIGN_NAV_ENABLED = import.meta.env.DEV
   || (import.meta.env.BASE_URL || '').startsWith('/testeo/')
   || (import.meta.env.BASE_URL || '').startsWith('/testeo2/');
@@ -137,7 +143,8 @@ export const ROLES_DE_DISENO = ['superadmin', 'admin', 'soporte'];
   bloques de uso (#534, parte 3, `bloquesDelMenu.js`): ahí se dice adónde va cada
   una, y aquí sigue todo lo que decide quién la ve.
 */
-export const SECCIONES_DE_ANTES = [
+export function construirSecciones(certifexPanel = CERTIFEX_PANEL) {
+  return [
   {
     label: 'Testeo',
     icon: Flask,
@@ -223,6 +230,8 @@ export const SECCIONES_DE_ANTES = [
           // la deja tocar el suyo. Estaba solo para administradores, asi que la
           // pantalla existia pero ninguna gestora podia llegar a ella.
           { label: 'Conexión', to: '/whatsapp/conexion', detail: 'Enlazar tu número', icon: QrCode, permiso: 'whatsapp.usar' },
+          // La app de Windows para conectar el WhatsApp (CRM#1572): bajarla y ver cómo va.
+          { label: 'App de escritorio', to: '/whatsapp/app-escritorio', detail: 'Conecta tu WhatsApp', icon: Desktop, permiso: 'whatsapp.usar' },
           // La guia, en el menu y no escondida: si hay que preguntar donde esta,
           // ya se ha perdido a quien tenia que leerla.
           { label: 'Cómo se usa', to: '/whatsapp/ayuda', detail: 'La guía, paso a paso', icon: BookOpen },
@@ -262,7 +271,7 @@ export const SECCIONES_DE_ANTES = [
       // cuando el SERVIDOR lo tiene encendido (MONITASK_ACTIVO → `/auth/me` →
       // `funciones.monitask`), también en /crm. Antes iba detrás de SOLO_EN_PRUEBAS
       // y en producción no salía nunca, aunque se encendiera.
-      { label: 'Actividad', to: '/equipo/actividad', detail: 'Horas de Monitask y cotejo', icon: ChartBar, roles: ['superadmin', 'admin'], statusTag: 'Pruebas', permiso: 'monitask.view', funcion: 'monitask' },
+      { label: 'Actividad', to: '/equipo/actividad', detail: 'Horas de Monitask y cotejo', icon: ChartBar, roles: ['superadmin', 'admin'], permiso: 'monitask.view', funcion: 'monitask' },
     ],
   },
   {
@@ -452,7 +461,7 @@ export const SECCIONES_DE_ANTES = [
       // `oPermiso`), y para emitir, quien tenga `diplomas.emit` (Diego, 22/10/2026:
       // «que Dayana pueda emitir»). Se enciende por configuración, como
       // Certificaciones (VITE_CERTIFEX_PANEL).
-      ...(CERTIFEX_PANEL ? [{ label: 'Diplomas', to: '/clientes/matriculas/diplomas', detail: 'Solicitudes y enviados', icon: Certificate, roles: ['superadmin', 'admin'], permiso: ['diplomas.view', 'diplomas.emit'], oPermiso: ['diplomas.view', 'diplomas.emit'] }] : []),
+      ...(certifexPanel ? [{ label: 'Diplomas', to: '/clientes/matriculas/diplomas', detail: 'Solicitudes y enviados', icon: Certificate, roles: ['superadmin', 'admin'], permiso: ['diplomas.view', 'diplomas.emit'], oPermiso: ['diplomas.view', 'diplomas.emit'] }] : []),
     ],
   },
   // Conexión (MCP de Claude). Diego: «estará en el menú en la sección de
@@ -469,6 +478,7 @@ export const SECCIONES_DE_ANTES = [
     icon: PlugsConnected,
     items: [
       { label: 'MCP', to: '/conexion/mcp', detail: 'Consultar desde Claude', icon: Robot, accesoMcp: true },
+      { label: 'Lectura de mensajes con IA', to: '/conexion/lectura-mensajes', detail: 'WhatsApp, una empresa por Claude', icon: Robot, roles: ['superadmin', 'admin'], permiso: 'connectors.view' },
       // #335: los cursos, alumnos y recursos de los Moodle de cada campus. En el menú,
       // «Moodle › Cursos y alumnos» (apartado Moodle, Diego 25/11: `bloquesDelMenu.js`).
       { label: 'Moodle', to: '/conexion/moodle', detail: 'Cursos y alumnos de cada campus', icon: GraduationCap, roles: ['superadmin', 'admin'], permiso: 'moodle.view' },
@@ -545,7 +555,12 @@ export const SECCIONES_DE_ANTES = [
       { label: 'Manual del CRM', to: '/manual', detail: 'Cómo se usa cada cosa', icon: BookOpen },
     ],
   },
-];
+  ];
+}
+// Versión «tal como se sabe al compilar»: la siguen usando las funciones de
+// aquí que no viven dentro de un componente (permisos de ruta, «Mi vista»,
+// etiquetas) — #1278 no cambia ésas, solo lo que se pinta.
+export const SECCIONES_DE_ANTES = construirSecciones();
 
 // El menú por bloques de uso (#534, parte 3). Los iconos de los bloques nuevos;
 // los que conservan su nombre (Finanzas, Análisis...) conservan el suyo.
@@ -558,13 +573,20 @@ export function anclaDelBloque(label) {
   return `menu-${String(label).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '')}`;
 }
 
-export const NAV_SECTIONS = reagruparMenu(SECCIONES_DE_ANTES, {
+const BLOQUES_DEL_MENU = {
   Hoy: { icon: House },
   Comercial: { icon: UsersThree },
   'Captación y publicidad': { icon: Funnel },
   Académico: { icon: ChalkboardTeacher },
   Configuración: { icon: SlidersHorizontal },
-});
+};
+
+/** La versión en vivo (#1278): se le pasa el valor real del servidor. */
+export function construirNavSections(certifexPanel = CERTIFEX_PANEL) {
+  return reagruparMenu(construirSecciones(certifexPanel), BLOQUES_DEL_MENU);
+}
+
+export const NAV_SECTIONS = reagruparMenu(SECCIONES_DE_ANTES, BLOQUES_DEL_MENU);
 
 /**
  * Cuál de las entradas está encendida. Gana la más concreta (#131).
@@ -1331,6 +1353,8 @@ function useEsPC() {
 export default function Sidebar({ onNavigate, collapsed = false, onToggleCollapsed }) {
   const navigate = useNavigate();
   const { user, logout, view } = useAuth();
+  // El valor real del servidor (#1278): esto sí es lo que se pinta.
+  const certifexPanel = useCertifexPanel();
   // Lo que se ha quitado del menú en «Mi vista» y lo que quita el rol (#1420).
   const escondidas = view?.rutas_escondidas;
   const { activeProject, switchProject, projects, activeIssuer, switchIssuer } = useProjectContext();
@@ -1369,10 +1393,12 @@ export default function Sidebar({ onNavigate, collapsed = false, onToggleCollaps
   // de la ruta activa. El resto cerradas para reducir ruido visual.
   const location = useLocation();
   const SECTIONS_KEY = 'crm-sidebar-sections-v1';
+  // El menú con el valor real del servidor (#1278): esto sí es lo que se pinta.
+  const navSections = useMemo(() => construirNavSections(certifexPanel), [certifexPanel]);
   const [openSections, setOpenSections] = useState(() => {
     function autoOpen() {
       const out = {};
-      for (const s of NAV_SECTIONS) {
+      for (const s of navSections) {
         const has = s.items.some((it) => {
           if (location.pathname === it.to) return true;
           if (it.children?.some((c) => location.pathname === c.to || location.pathname.startsWith((c.to || '') + '/'))) return true;
@@ -1403,7 +1429,7 @@ export default function Sidebar({ onNavigate, collapsed = false, onToggleCollaps
       }
       return next;
     });
-  }, [location.pathname]);
+  }, [location.pathname, navSections]);
   function toggleSection(label) {
     setOpenSections((prev) => {
       const next = { ...prev, [label]: !prev[label] };
@@ -1712,6 +1738,11 @@ export default function Sidebar({ onNavigate, collapsed = false, onToggleCollaps
         </div>
       )}
 
+      {/* Llamar desde el CRM (Zadarma): solo lo ve quien tiene extensión. */}
+      <Suspense fallback={null}>
+        <BotonTelefono enMenu plegado={collapsed} onAbrir={onNavigate} />
+      </Suspense>
+
       {configOpen && activeProject && (
         <Suspense fallback={null}>
           <ProjectSettingsDialog
@@ -1726,7 +1757,7 @@ export default function Sidebar({ onNavigate, collapsed = false, onToggleCollaps
         'flex-1 overflow-y-auto min-h-0 sidebar-scroll',
         collapsed ? 'space-y-1.5 -mr-1 pr-1' : 'space-y-3 -mr-2 pr-2'
       )}>
-        {NAV_SECTIONS.map((section, sIdx) => {
+        {navSections.map((section, sIdx) => {
           // Filtrar items que el usuario puede ver
           // Una seccion entera puede no aplicar a un tipo de proyecto (en IA no hay
           // campañas, ni catalogo, ni tutores).

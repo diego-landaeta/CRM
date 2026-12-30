@@ -15,7 +15,31 @@ vi.mock('@/contexts/ProjectContext', () => ({
 vi.mock('@/shared/hooks/usePermission', () => ({ default: () => ({ can: () => true }) }));
 vi.mock('@/shared/hooks/useToast', () => ({ toast: vi.fn() }));
 vi.mock('@/shared/components/ui/VerRecorrido', () => ({ default: () => null }));
-vi.mock('@/shared/api/client', () => ({ default: { get: vi.fn().mockResolvedValue({ success: true, data: [] }) } }));
+// El panel «Ajustes» (#1202) pide /facturacion-ajustes con forma propia; el
+// resto de endpoints de esta prueba siguen con el genérico data: [].
+vi.mock('@/shared/api/client', () => ({
+  default: {
+    get: vi.fn((url) => {
+      if (String(url) === '/facturacion-ajustes') {
+        return Promise.resolve({
+          success: true,
+          data: {
+            global: {
+              dias: { valor: 7, origen: 'serie' },
+              enviarPdf: { valor: true, origen: 'serie' },
+              auditoriaEstado: { valor: 'apagada', origen: 'serie' },
+              auditoriaCorreos: { valor: [], origen: 'serie' },
+              auditoriaDesde: { valor: null, origen: 'serie' },
+              actualizado: null,
+            },
+            campus: [],
+          },
+        });
+      }
+      return Promise.resolve({ success: true, data: [] });
+    }),
+  },
+}));
 vi.mock('@/modules/factura-automatica/components/PorEnviar', () => ({ default: () => null }));
 vi.mock('@/modules/factura-automatica/api/facturaAutomatica.api', () => ({
   facturaAutomaticaApi: {

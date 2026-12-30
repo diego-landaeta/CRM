@@ -7,6 +7,7 @@ import { RECORRIDOS_NOVEDADES, type IdRecorridoNovedades } from '@/shared/lib/re
 // Los de las novedades del 18/11, segunda tanda (#928), en su propio fichero.
 import { RECORRIDOS_NOVEDADES_B, type IdRecorridoNovedadesB } from '@/shared/lib/recorridosNovedadesB';
 import { RECORRIDOS_NOVEDADES_301, type IdRecorridoNovedades301 } from '@/shared/lib/recorridosNovedades301';
+import { RECORRIDOS_NOVEDADES_3137, type IdRecorridoNovedades3137 } from '@/shared/lib/recorridosNovedades3137';
 // Los del día a día de una gestora (#941, tanda C: Clientes, ficha y cola), en su propio fichero.
 import { RECORRIDOS_GESTORA, type IdRecorridoGestora } from '@/shared/lib/recorridosGestora';
 // Los del día a día, segunda tanda (#941, tanda D: Seguimiento y Conexión de WhatsApp; Consultas va en `recorridosNovedades301.ts`).
@@ -19,6 +20,10 @@ import { RECORRIDOS_GESTORA_D, type IdRecorridoGestoraD } from '@/shared/lib/rec
 import { RECORRIDOS_GESTORA_E, type IdRecorridoGestoraE } from '@/shared/lib/recorridosGestoraE';
 // Captación y publicidad (#941, tanda H: Email, Formularios, Widget web, Meta Ads y Google Analytics), en su propio fichero.
 import { RECORRIDOS_GESTORA_F, type IdRecorridoGestoraF } from '@/shared/lib/recorridosGestoraF';
+// El bloque Académico (#941, tanda I: Productos, Cursos pendientes, WooCommerce, Productos por categoría, Árbol de categorías y Sin tutor), en su propio fichero.
+import { RECORRIDOS_GESTORA_G, type IdRecorridoGestoraG } from '@/shared/lib/recorridosGestoraG';
+// Las del menú que no estaban en la lista (#941, tanda J: Historial de tareas, Configurar tablero, Reportes, PayPal y banco y Novedades), en su propio fichero.
+import { RECORRIDOS_GESTORA_H, type IdRecorridoGestoraH } from '@/shared/lib/recorridosGestoraH';
 // Links de pago y cuotas, los principales (CRM#1012), en su propio fichero.
 import { RECORRIDOS_LINKS, type IdRecorridoLinks } from '@/shared/lib/recorridosLinksYCuotas';
 import { RECORRIDOS_CUENTA_MOODLE, type IdRecorridoCuentaMoodle } from '@/shared/lib/recorridosCuentaMoodle';
@@ -31,6 +36,8 @@ import { RECORRIDOS_SOPORTE, type IdRecorridoSoporte } from '@/shared/lib/recorr
 import { RECORRIDOS_ACADEMICO, type IdRecorridoAcademico } from '@/shared/lib/recorridosAcademico';
 // Qué documento lleva cada cuota de la venta (CRM#1338), en su propio fichero.
 import { RECORRIDOS_CUOTAS_Y_FACTURAS, type IdRecorridoCuotasYFacturas } from '@/shared/lib/recorridosCuotasYFacturas';
+// Diplomas: revisar el temario, aprobar y emitir (CRM#1340), en su propio fichero.
+import { RECORRIDOS_DIPLOMAS, type IdRecorridoDiplomas } from '@/shared/lib/recorridosDiplomas';
 
 /**
  * LOS RECORRIDOS DE STRIPE Y DE LOS COBROS (Diego, 18/11: «deben haber tutorial
@@ -81,18 +88,22 @@ export type IdRecorridoCobros =
   | IdRecorridoNovedades
   | IdRecorridoNovedadesB
   | IdRecorridoNovedades301
+  | IdRecorridoNovedades3137
   | IdRecorridoGestora
   | IdRecorridoGestoraB
   | IdRecorridoGestoraC
   | IdRecorridoGestoraD
   | IdRecorridoGestoraE
   | IdRecorridoGestoraF
+  | IdRecorridoGestoraG
+  | IdRecorridoGestoraH
   | IdRecorridoLinks
   | IdRecorridoApostillas
   | IdRecorridoSoporte
   | IdRecorridoAcademico
   | IdRecorridoCuotasYFacturas
   | IdRecorridoCuentaMoodle
+  | IdRecorridoDiplomas
   | IdRecorridoImpagos
   | IdRecorridoSubirCampus;
 
@@ -546,6 +557,10 @@ export const RECORRIDOS_COBROS: Record<IdRecorridoCobros, RecorridoCobros> = {
   ...RECORRIDOS_GESTORA_E,
   // ─── 9 · Captación y publicidad (#941, tanda H): `recorridosGestoraF.ts` ───
   ...RECORRIDOS_GESTORA_F,
+  // ─── 9 · El bloque Académico (#941, tanda I): `recorridosGestoraG.ts` ───
+  ...RECORRIDOS_GESTORA_G,
+  // ─── 9 · Las del menú que no estaban en la lista (#941, tanda J): `recorridosGestoraH.ts` ───
+  ...RECORRIDOS_GESTORA_H,
   // ─── 10 · Links de pago y cuotas (CRM#1012): `recorridosLinksYCuotas.ts` ───
   ...RECORRIDOS_LINKS,
   // ─── 11 · Apostillas de La Haya (CRM#1298): `recorridosApostillas.ts` ───
@@ -558,9 +573,13 @@ export const RECORRIDOS_COBROS: Record<IdRecorridoCobros, RecorridoCobros> = {
   ...RECORRIDOS_CUOTAS_Y_FACTURAS,
   // ─── 14 · Cuenta de Moodle en la ficha de Usuarios (CRM#1263): `recorridosCuentaMoodle.ts` ───
   ...RECORRIDOS_CUENTA_MOODLE,
-  // ─── 15 · Impagos y suspensiones (CRM#1439): `recorridosImpagos.ts` ───
+  // ─── 15 · Diplomas: revisar el temario, aprobar y emitir (CRM#1340): `recorridosDiplomas.ts` ───
+  ...RECORRIDOS_DIPLOMAS,
+  // ─── 16 · Impagos y suspensiones (CRM#1439): `recorridosImpagos.ts` ───
   ...RECORRIDOS_IMPAGOS,
   // ─── 16 · Subir al campus, para las tutoras redactoras (Diego, 14/12): `recorridosSubirCampus.ts` ───
   ...RECORRIDOS_SUBIR_CAMPUS,
+  // Los de la 3.1.37 (app de WhatsApp, Claude, teléfono, envío de enlaces y prioridades de la IA).
+  ...RECORRIDOS_NOVEDADES_3137,
 };
 

@@ -40,7 +40,7 @@ const TODOS_LOS_BLOQUES = DASHBOARD_WIDGETS_CATALOG.map((w) => w.id);
 export const SIDEBAR_ITEMS_CATALOG = [
   { id: 'dashboard',         label: 'Dashboard',            rutas: ['/'] },
   { id: 'leads',             label: 'Prospectos',           rutas: ['/prospectos', '/prospectos/cola', '/prospectos/seguimiento', '/prospectos/proceso', '/prospectos/convocatorias'] },
-  { id: 'whatsapp',          label: 'WhatsApp',             rutas: ['/whatsapp/chat', '/whatsapp/plantillas', '/whatsapp/banco', '/whatsapp/actividad', '/whatsapp/conexion', '/whatsapp/ayuda'] },
+  { id: 'whatsapp',          label: 'WhatsApp',             rutas: ['/whatsapp/chat', '/whatsapp/plantillas', '/whatsapp/banco', '/whatsapp/actividad', '/whatsapp/conexion', '/whatsapp/app-escritorio', '/whatsapp/ayuda'] },
   { id: 'clients',           label: 'Clientes',             rutas: ['/clientes'] },
   { id: 'matriculas',        label: 'Solicitud de admisión', rutas: ['/clientes/matriculas'] },
   { id: 'email_sequences',   label: 'Email (correos automáticos)', rutas: ['/secuencias-email'] },

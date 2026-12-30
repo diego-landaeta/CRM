@@ -150,6 +150,12 @@ export const TIPOS = {
     clase: ACCION, etiqueta: 'Caída en Google', agrupa: false,
     descripcion: 'Los lunes, si los clics o las impresiones de una web caen más del umbral contra la semana anterior',
   },
+  // El seguimiento de WhatsApp (CRM#1572): cada mañana, a quién contestar y a
+  // quién volver a escribir. Uno al día por persona, solo si hay algo.
+  whatsapp_seguimiento: {
+    clase: ACCION, etiqueta: 'Seguimientos de WhatsApp', agrupa: true,
+    descripcion: 'Cada mañana, los chats con prospectos que esperan respuesta o piden volver a escribir',
+  },
   task_asignada: {
     clase: ACCION, etiqueta: 'Tarea asignada', agrupa: false,
     descripcion: 'Cuando te asignan una tarea del equipo',
@@ -324,6 +330,13 @@ export const TIPOS = {
     clase: ACCION, etiqueta: 'Matrícula en Moodle para revisar', agrupa: false,
     descripcion: 'La matrícula automática de un alumno se quedó a medias o sin hacer y hay que mirarla',
   },
+  // CRM#1429: a la tutora del curso, cuando la matrícula automática mete a alguien en él.
+  // Solo lo cuenta (como «Alumna nueva en un curso pendiente»). Uno por tutora y día con
+  // todos los nuevos de ese día, no uno por alumno (matricula-moodle.tutoras.js).
+  matricula_alumno_nuevo: {
+    clase: AVISO, etiqueta: 'Matrícula nueva en tu curso', agrupa: false,
+    descripcion: 'El CRM matricula solo a alguien en uno de tus cursos de Moodle; un aviso al día con todos los nuevos',
+  },
   // #471: la renovación diaria de un token de Meta Ads o de Instagram ha fallado,
   // o el token caduca en menos de 7 días. Hay que volver a conectar la cuenta.
   // Una vez por fallo y una por fecha de caducidad (jobs/metaTokensScheduler.js).
@@ -365,6 +378,10 @@ export const TIPOS = {
   stripe_cobro_cancelado: {
     clase: ACCION, etiqueta: 'Cobro automático cancelado en Stripe', agrupa: false,
     descripcion: 'Stripe ya no cobrará solas unas cuotas de una venta: siguen pendientes y hay que mandar un link',
+  },
+  llamada_perdida: {
+    clase: ACCION, etiqueta: 'Llamada perdida', agrupa: false,
+    descripcion: 'Un prospecto tuyo ha llamado por teléfono y nadie lo ha cogido',
   },
   link_pago_sin_pagar: {
     clase: ACCION, etiqueta: 'Link de pago sin pagar con la venta pendiente', agrupa: false,

@@ -188,8 +188,9 @@ describe('lo que faltaba de Comercial, en el modelo (#941, tanda G)', () => {
     expect(recorridosDeLaRuta('/prospectos/revision-duplicados')).toEqual(['revision-duplicados']);
     expect(recorridosDeLaRuta('/prospectos/duplicados')).toEqual(['buscar-duplicados']);
     expect(recorridosDeLaRuta('/clientes/matriculas')).toEqual(['solicitud-admision']);
-    // Certificaciones y Diplomas son de Certifex: no se les ofrece el del listado.
-    expect(recorridosDeLaRuta('/clientes/matriculas/diplomas')).toEqual([]);
+    // Certificaciones y Diplomas son de Certifex: no se les ofrece el del listado. Diplomas
+    // tiene el suyo desde la #1340 (revisar el temario antes de emitir).
+    expect(recorridosDeLaRuta('/clientes/matriculas/diplomas')).toEqual(['diplomas']);
   });
 
   it('sin crear convocatorias no se explica «Nueva»; sin editar prospectos, no «Fusionar»', () => {

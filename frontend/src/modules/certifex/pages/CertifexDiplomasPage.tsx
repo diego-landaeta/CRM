@@ -25,14 +25,20 @@ import { centroDelProyecto } from '../lib/centroDelProyecto';
 import {
   diplomasApi, emisionesApi,
   type CambiosSolicitud, type CampusCertifex, type CatalogoDelCampus, type ConexionCertifex, type CursoCertifex, type Diploma, type FiltroAviso,
-  type PestanaDiplomas, type ProgramaDelCrm, type ProgramaOficial, type RespuestaAvisosLote, type ResultadoAprobarEmitir, type ResumenDiplomas, type Solicitud, type Terminado,
+  type OmitidoPorCertifex, type PestanaDiplomas, type ProgramaDelCrm, type ProgramaOficial, type RespuestaAvisosLote, type ResultadoAprobarEmitir, type ResumenDiplomas, type Solicitud, type Terminado,
 } from '../api/certifex.api';
 import {
   Avance, AvisoCasiListo, AvisoDireccionPublica, avisoSinTerminar, Buscador, EnElCrmEtiqueta, Entregas, Etiqueta, FIRMA_EN_DIPLOMA, PON_EL_DNI, Pestana, TITULO_SIN_DNI, tieneDni,
 } from '../components/piezas';
 import EnviosBrevo, { fechaHoraMadrid } from '../components/EnviosBrevo';
-import { contarFuera, errorDeTanda, motivoSinEnviar, TANDA_ENVIO_LOTE, textoFuera, textoMotivos, TOPE_ENVIO_LOTE } from '../components/envioEnLote';
+import {
+  contarFuera, errorDeTanda, motivoSinEnviar, resumenDelEnvio, TANDA_ENVIO_LOTE, textoFuera, textoMotivos, textoYaLoTenian, TOPE_ENVIO_LOTE, YA_LO_TENIA, yaLoTenia,
+} from '../components/envioEnLote';
 import { dia, EtiquetaDiploma, leerConfirmacion, textoRecordatorios } from '@/modules/diploma-confirmacion/components/EstadoDelDiploma';
+import VerRecorrido from '@/shared/components/ui/VerRecorrido';
+import {
+  CasillaTemarioRevisado, REVISAR_EL_TEMARIO, TemarioQueSeImprime, temarioValidado, textoSinTemario, TITULO_REVISAR_TEMARIO,
+} from '../components/temarioRevisado';
 
 /**
  * Certifex · Diplomas (#272): lo que los alumnos piden desde Moodle y los diplomas ya
@@ -46,7 +52,10 @@ import { dia, EtiquetaDiploma, leerConfirmacion, textoRecordatorios } from '@/mo
  *  2. El DNI (o NIE o pasaporte) se pone aquí («Sin DNI · Poner») y es OBLIGATORIO (Diego,
  *     20/10): sin él, «Aprobar y emitir» y «Emitir» no se pueden pulsar, y el servidor
  *     tampoco lo aprueba ni lo emite. La firma del alumno no va (FIRMA_EN_DIPLOMA).
- *  3. «Aprobar y emitir»: visto bueno y diploma, en un paso. NO avisa al alumno.
+ *  3. «Aprobar y emitir»: visto bueno y diploma, en un paso. NO avisa al alumno. Antes, el
+ *     temario que se imprimirá tiene que estar revisado (#1340): sin elegir la formación ni
+ *     escribir el programa en «Editar», el botón dice «Revisar el temario» y lleva ahí; al
+ *     emitir, se ve la formación con sus módulos y hay que marcar «He revisado el temario».
  *  4. El diploma queda «pendiente de aviso»: se ve el PDF y, si está bien, «Enviar
  *     diploma al alumno». Solo entonces sale el correo, y solo si una persona lo aprueba.
  *  5. Un nombre mal escrito se CORRIGE (mismo número, queda registrado); revocar es para
@@ -179,7 +188,8 @@ type Dialogo =
   | null
   // `sinDni`: las que se quedaron fuera por no tener DNI (se dice en la confirmación).
   // `esperando`: las que se quedaron fuera por esperar al alumno (#1135, `esperaAlAlumno`).
-  | { tipo: 'aprobarEmitir'; ids: number[]; sinDni?: number; esperando?: FueraPorConfirmacion }
+  // `sinTemario` (#1340): las que se quedaron fuera por no tener el temario revisado.
+  | { tipo: 'aprobarEmitir'; ids: number[]; sinDni?: number; esperando?: FueraPorConfirmacion; sinTemario?: number }
   | { tipo: 'emitir'; ids: number[]; sinDni?: number }
   | { tipo: 'rechazar'; ids: number[] }
   // `lote` (#1201): «Enviar al alumno (n)» de Emitidos; `omitidos`, lo que se quedó fuera y por qué.
@@ -550,8 +560,9 @@ function Casilla({ id, etiqueta, marcada, alCambiar }: { id: string; etiqueta: s
   return <input id={id} type="checkbox" aria-label={etiqueta} checked={marcada} onChange={alCambiar} className="h-4 w-4 accent-[hsl(var(--primary))]" />;
 }
 
-const Th = ({ children, className }: { children?: React.ReactNode; className?: string }) => (
-  <th className={cn('px-2 py-2 text-left font-medium', className)}>{children}</th>
+/** Lo demás (`data-recorrido`, #1340) pasa tal cual a la celda. */
+const Th = ({ children, className, ...resto }: React.ThHTMLAttributes<HTMLTableCellElement> & { 'data-recorrido'?: string }) => (
+  <th className={cn('px-2 py-2 text-left font-medium', className)} {...resto}>{children}</th>
 );
 
 function Esqueleto() {
@@ -736,6 +747,9 @@ export default function CertifexDiplomasPage({ soloLectura = false, soloEmitir =
   const [elegidas, setElegidas] = useState<Set<string>>(new Set());
   const [elegidasAviso, setElegidasAviso] = useState<Set<string>>(new Set());
   const [dialogo, setDialogo] = useState<Dialogo>(null);
+  // #1340: «He revisado el temario», en el diálogo de emitir. Cada vez que se abre, sin marcar.
+  const [temarioRevisado, setTemarioRevisado] = useState(false);
+  useEffect(() => { setTemarioRevisado(false); }, [dialogo]);
   const [trabajando, setTrabajando] = useState(false);
   const [lote, setLote] = useState<{ hechas: number; total: number } | null>(null);
   const [fallos, setFallos] = useState<Fallo[]>([]);
@@ -743,6 +757,8 @@ export default function CertifexDiplomasPage({ soloLectura = false, soloEmitir =
   const [hechos, setHechos] = useState<{ quien: string; nexpediente: string }[]>([]);
   // Emitidos sin programa del CRM (con lo de Moodle): no es un fallo, pero se dice.
   const [notas, setNotas] = useState<Fallo[]>([]);
+  // #1611: lo que Certifex no volvió a mandar porque el alumno ya lo tenía: no es un fallo, se dice aparte.
+  const [yaLoTenian, setYaLoTenian] = useState<Fallo[]>([]);
   const [correoApagado, setCorreoApagado] = useState(false);
   const [exportando, setExportando] = useState(false);
   const [visor, setVisor] = useState<{ d: Pick<Diploma, 'nexpediente' | 'alumno' | 'titulacion' | 'centro' | 'aviso' | 'diplomaUrl' | 'imprenta'>; enviable: boolean } | null>(null);
@@ -1004,6 +1020,11 @@ export default function CertifexDiplomasPage({ soloLectura = false, soloEmitir =
     }
     return { noSeEmitiran, sinTemario };
   };
+  /** #1340: las filas de un lote a emitir, para enseñar su temario (Pendientes y Aprobados sin diploma). */
+  const filasDe = (ids: number[]) => {
+    const porId = new Map([...solicitudes, ...despues.sinEmitir].map((c) => [c.matriculaId, c]));
+    return ids.map((id) => porId.get(id)).filter((c): c is Solicitud => !!c);
+  };
   const nombreDe = (exp: string | null) => {
     const d = diplomas.find((x) => x.nexpediente === exp) ?? despues.porAvisar.find((c) => c.nexpediente === exp)?.diploma;
     return d ? `${d.alumno} (${exp})` : exp ?? 'Diploma';
@@ -1029,6 +1050,9 @@ export default function CertifexDiplomasPage({ soloLectura = false, soloEmitir =
   const elegidasEmitibles = elegidasPendientes.filter((c) => !esperaAlAlumno(c));
   const elegidasConDni = elegidasEmitibles.filter(tieneDni).map((c) => c.matriculaId);
   const elegidasSinDni = elegidasEmitibles.length - elegidasConDni.length;
+  // #1340: con DNI, pero sin el temario revisado, tampoco: se quedan fuera, y se dice.
+  const elegidasListas = elegidasEmitibles.filter((c) => tieneDni(c) && temarioValidado(c)).map((c) => c.matriculaId);
+  const elegidasSinTemario = elegidasConDni.length - elegidasListas.length;
   const sinEmitirConDni = despues.sinEmitir.filter(tieneDni);
   const sinEmitirSinDni = despues.sinEmitir.length - sinEmitirConDni.length;
   const conFechas = pestana !== 'terminados';
@@ -1050,6 +1074,7 @@ export default function CertifexDiplomasPage({ soloLectura = false, soloEmitir =
     setFallos([]);
     setHechos([]);
     setNotas([]);
+    setYaLoTenian([]);
     try { await fn(); } catch (e) { toast({ title: titulo, description: (e as Error).message, variant: 'destructive' }); }
     finally { setTrabajando(false); setLote(null); recargar(); }
   }
@@ -1065,6 +1090,7 @@ export default function CertifexDiplomasPage({ soloLectura = false, soloEmitir =
     setFallos([]);
     setHechos([]);
     setNotas([]);
+    setYaLoTenian([]);
     try {
       await fn();
       setDialogo(null);
@@ -1120,20 +1146,31 @@ export default function CertifexDiplomasPage({ soloLectura = false, soloEmitir =
     toast({ title: `${n} ${n === 1 ? 'solicitud rechazada' : 'solicitudes rechazadas'}`, description: 'El alumno no recibe nada hasta que apruebes el aviso de rechazo.' });
   });
 
-  const enviarAvisos = (exps: string[]) => ejecutar(async () => {
+  /**
+   * «Enviar al alumno» / «Reenviar» de uno (o de los de «Por avisar»). #1611: sin `reenviar`,
+   * Certifex no manda lo que el alumno ya tenía y lo devuelve con `omitido`; eso se dice aparte
+   * («ya se le había enviado»), no como fallo.
+   */
+  const enviarAvisos = (exps: string[], reenviar = false) => ejecutar(async () => {
     setLote({ hechas: 0, total: exps.length });
     let activo = true;
     const res = await enTandas(exps, TANDA_AVISOS, async (l) => {
-      const r = await diplomasApi.avisos(l);
-      if (!r.data.correoActivo) activo = false;
+      const r = await diplomasApi.avisos(l, { reenviar });
+      // Si Certifex no aprobó ninguno (todos los tenían ya), no hay correo apagado que avisar.
+      if (!r.data.correoActivo && r.data.resultados.some((x) => !yaLoTenia(x.omitido))) activo = false;
       return r.data.resultados;
     }, (h) => setLote({ hechas: h, total: exps.length }));
-    const enviados = res.filter((r) => r.resultado === 'enviado').length;
+    const ya = res.filter((r) => yaLoTenia(r.omitido));
+    const resto = res.filter((r) => !yaLoTenia(r.omitido));
+    const enviados = resto.filter((r) => r.resultado === 'enviado').length;
+    const malos = resto.filter((r) => r.resultado !== 'enviado' && r.resultado !== 'correo_apagado')
+      .map((r) => ({ quien: nombreDe(r.nexpediente), error: r.error ?? (r.resultado ? `Aviso aprobado, pero ${ROTULO_AVISO[r.resultado]}` : 'Error') }));
     setCorreoApagado(!activo);
-    setFallos(res.filter((r) => r.resultado !== 'enviado' && r.resultado !== 'correo_apagado')
-      .map((r) => ({ quien: nombreDe(r.nexpediente), error: r.error ?? (r.resultado ? `Aviso aprobado, pero ${ROTULO_AVISO[r.resultado]}` : 'Error') })));
+    setFallos(malos);
+    setYaLoTenian(ya.map((r) => ({ quien: nombreDe(r.nexpediente), error: YA_LO_TENIA[r.omitido!] })));
+    const resumen = resumenDelEnvio({ enviados, yaLoTenian: ya.map((r) => r.omitido!), sinEnviar: malos.length });
     toast(activo
-      ? { title: `${enviados} ${enviados === 1 ? 'diploma enviado' : 'diplomas enviados'} al alumno` }
+      ? { title: resumen.title, description: resumen.description, variant: resumen.destructive ? 'destructive' : undefined }
       : { title: 'Aprobado, pero el correo está apagado', description: 'No ha salido ningún correo: el servidor de Certifex tiene el envío apagado.', variant: 'destructive' });
   }, 'No se pudo enviar');
 
@@ -1147,6 +1184,8 @@ export default function CertifexDiplomasPage({ soloLectura = false, soloEmitir =
     setLote({ hechas: 0, total: exps.length });
     const res: RespuestaAvisosLote['resultados'] = [];
     const fuera: Fallo[] = [];
+    // #1611: lo que el alumno ya tenía (lo dijo Certifex, o el lote lo vio antes): va aparte.
+    const ya: { quien: string; motivo: OmitidoPorCertifex }[] = [];
     let apagado = false;
     let hechas = 0;
     while (hechas < exps.length && !apagado) {
@@ -1154,7 +1193,10 @@ export default function CertifexDiplomasPage({ soloLectura = false, soloEmitir =
       try {
         const r = (await diplomasApi.avisosLote(tanda)).data;
         res.push(...r.resultados);
-        fuera.push(...r.omitidos.map((o) => ({ quien: nombreDe(o.nexpediente), error: o.error })));
+        for (const o of r.omitidos) {
+          if (yaLoTenia(o.motivo)) ya.push({ quien: nombreDe(o.nexpediente), motivo: o.motivo });
+          else fuera.push({ quien: nombreDe(o.nexpediente), error: o.error });
+        }
         if (r.correoActivo === false) apagado = true;
       } catch (e) {
         // Sin respuesta clara, «puede que algunos se hayan enviado» (`errorDeTanda`). Al acabar,
@@ -1175,13 +1217,11 @@ export default function CertifexDiplomasPage({ soloLectura = false, soloEmitir =
     ];
     setCorreoApagado(apagado);
     setFallos(malos);
+    setYaLoTenian(ya.map((y) => ({ quien: y.quien, error: YA_LO_TENIA[y.motivo] })));
+    const resumen = resumenDelEnvio({ enviados, yaLoTenian: ya.map((y) => y.motivo), sinEnviar: cuantos(malos) });
     toast(apagado
       ? { title: 'Aprobado, pero el correo está apagado', description: `No ha salido ningún correo: el servidor de Certifex tiene el envío apagado.${sinIntentar ? ` ${sinIntentar} no se han intentado.` : ''}`, variant: 'destructive' }
-      : {
-        title: `${enviados} ${enviados === 1 ? 'diploma enviado' : 'diplomas enviados'} al alumno`,
-        description: malos.length ? `${cuantos(malos)} sin enviar: el motivo, en pantalla.` : undefined,
-        variant: enviados ? undefined : 'destructive',
-      });
+      : { title: resumen.title, description: resumen.description, variant: resumen.destructive ? 'destructive' : undefined });
   }, 'No se pudo enviar');
 
   const avisarRechazo = (ids: number[]) => ejecutar(async () => {
@@ -1419,7 +1459,7 @@ export default function CertifexDiplomasPage({ soloLectura = false, soloEmitir =
   const enviablesDeMas = enviables.length > TOPE_ENVIO_LOTE;
 
   return (
-    <div className="space-y-5 pb-24">
+    <div className="space-y-5 pb-24 [&_[data-recorrido]]:scroll-mt-40">
       <div className="flex flex-wrap items-center justify-between gap-2 text-sm text-muted-foreground">
         <span className="inline-flex flex-wrap items-center gap-2">
           {conexion?.conectado
@@ -1435,6 +1475,8 @@ export default function CertifexDiplomasPage({ soloLectura = false, soloEmitir =
           )}
         </span>
         <div className="flex flex-wrap gap-2">
+          {/* #1340: el recorrido de Diplomas, con el paso de revisar el temario. */}
+          <VerRecorrido id="diplomas" compacto />
           {!soloLectura && (
             <Button size="sm" onClick={() => setCreandoNuevo(true)} disabled={!conexion?.conectado || !campus?.length}>
               <Plus size={13} weight="bold" className="mr-1.5" /> Nuevo diploma
@@ -1529,9 +1571,25 @@ export default function CertifexDiplomasPage({ soloLectura = false, soloEmitir =
         </div>
       )}
 
+      {/* #1611: Certifex no volvió a mandar lo que el alumno ya tenía. No es un fallo: se dice aparte. */}
+      {yaLoTenian.length > 0 && (
+        <div role="status" data-envio="ya-lo-tenian" className="rounded-lg border border-info/30 bg-info-soft px-4 py-3 text-sm">
+          <div className="mb-1.5 flex items-center justify-between gap-2">
+            <span className="font-medium text-info-soft-foreground">{textoYaLoTenian(yaLoTenian.length)}</span>
+            <button type="button" className="text-xs text-muted-foreground hover:text-foreground" onClick={() => setYaLoTenian([])}>Cerrar</button>
+          </div>
+          <ul className="space-y-1">
+            {yaLoTenian.slice(0, 12).map((f, i) => (
+              <li key={i} className="text-xs"><span className="font-medium">{f.quien}:</span> <span className="text-muted-foreground">{f.error}</span></li>
+            ))}
+          </ul>
+          {yaLoTenian.length > 12 && <p className="mt-1 text-xs text-muted-foreground">y {yaLoTenian.length - 12} más.</p>}
+        </div>
+      )}
+
       <Card padding="none">
         {/* Pestañas y filtros */}
-        <CardSection className="flex flex-wrap items-center gap-2">
+        <CardSection className="flex flex-wrap items-center gap-2" data-recorrido="diplomas-pestanas">
           {PESTANAS.filter((p) => p.clave !== 'revertidos' || !sinRevertidos || pestana === 'revertidos').map((p) => (
             <Pestana key={p.clave} activa={pestana === p.clave} cuenta={contar(p.clave)} onClick={() => irA(p.clave)}>{p.rotulo}</Pestana>
           ))}
@@ -1741,11 +1799,11 @@ export default function CertifexDiplomasPage({ soloLectura = false, soloEmitir =
                     <tr className="border-b border-border">
                       {!soloLectura && <th className="w-10 px-4 py-2 text-left"><Casilla id="diplomas-elegir-todas" etiqueta="Elegir toda la página" marcada={todas} alCambiar={() => setElegidas(todas ? new Set() : new Set(filasClave))} /></th>}
                       <Th className={soloLectura ? 'pl-4' : undefined}>Nombre para el diploma</Th>
-                      <Th>Formación · programa a imprimir</Th>
+                      <Th data-recorrido="diplomas-temario">Formación · programa a imprimir</Th>
                       <Th>Solicitado</Th>
                       <Th className="text-right">Nota · avance</Th>
                       <Th className={soloLectura ? 'pr-4' : undefined}>En el CRM</Th>
-                      {!soloLectura && <Th className={cn('pr-4 text-right', ACCIONES_TH)}>Acciones</Th>}
+                      {!soloLectura && <Th data-recorrido="diplomas-aprobar" className={cn('pr-4 text-right', ACCIONES_TH)}>Acciones</Th>}
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-border">
@@ -1803,6 +1861,13 @@ export default function CertifexDiplomasPage({ soloLectura = false, soloEmitir =
                                       )}
                                     </span>
                                   </div>
+                                ) : !temarioValidado(c) ? (
+                                  // #1340: sin el temario revisado no se aprueba: primero, a «Editar».
+                                  <Button size="sm" variant="secondary" disabled={trabajando} title={TITULO_REVISAR_TEMARIO}
+                                    data-temario="sin-revisar"
+                                    onClick={() => setEditando(c)} aria-label={`${REVISAR_EL_TEMARIO} de ${nombre(c.matriculaId)}`}>
+                                    <BookOpenText size={14} className="mr-1.5" /> {REVISAR_EL_TEMARIO}
+                                  </Button>
                                 ) : (
                                   <Button size="sm" disabled={trabajando || !tieneDni(c)} title={tieneDni(c) ? undefined : TITULO_SIN_DNI}
                                     aria-describedby={tieneDni(c) ? undefined : `diplomas-sin-dni-${k}`}
@@ -2036,11 +2101,19 @@ export default function CertifexDiplomasPage({ soloLectura = false, soloEmitir =
                     {textoFueraPorConfirmacion(fueraPorConfirmacion)}
                   </span>
                 )}
-                <Button size="sm" disabled={trabajando || elegidasConDni.length === 0}
-                  title={elegidasConDni.length > 0 ? undefined : elegidasSinDni > 0 ? TITULO_SIN_DNI : 'Esperan al alumno: se podrán emitir cuando conteste o venza el plazo.'}
-                  onClick={() => setDialogo({ tipo: 'aprobarEmitir', ids: elegidasConDni, sinDni: elegidasSinDni, esperando: fueraPorConfirmacion })}>
+                {/* #1340: sin el temario revisado tampoco, y se dice. */}
+                {elegidasSinTemario > 0 && (
+                  <span className="self-center text-xs font-medium text-muted-foreground" role="status" data-fuera="sin-temario">
+                    {textoSinTemario(elegidasSinTemario)}
+                  </span>
+                )}
+                <Button size="sm" disabled={trabajando || elegidasListas.length === 0}
+                  title={elegidasListas.length > 0 ? undefined
+                    : elegidasSinTemario > 0 ? TITULO_REVISAR_TEMARIO
+                      : elegidasSinDni > 0 ? TITULO_SIN_DNI : 'Esperan al alumno: se podrán emitir cuando conteste o venza el plazo.'}
+                  onClick={() => setDialogo({ tipo: 'aprobarEmitir', ids: elegidasListas, sinDni: elegidasSinDni, esperando: fueraPorConfirmacion, sinTemario: elegidasSinTemario })}>
                   <SealCheck size={14} className="mr-1.5" />
-                  {trabajando && lote ? `Emitiendo ${lote.hechas} de ${lote.total}…` : `Aprobar y emitir (${elegidasConDni.length})`}
+                  {trabajando && lote ? `Emitiendo ${lote.hechas} de ${lote.total}…` : `Aprobar y emitir (${elegidasListas.length})`}
                 </Button>
               </>
             )}
@@ -2120,6 +2193,11 @@ export default function CertifexDiplomasPage({ soloLectura = false, soloEmitir =
                 {textoFueraPorConfirmacion({ alumno: 0, sinPasar: dialogo.esperando.sinPasar })}. Pasa sus datos antes de emitir.
               </strong>
             )}
+            {dialogo?.tipo === 'aprobarEmitir' && !!dialogo.sinTemario && (
+              <strong className="mt-2 block text-foreground" data-fuera="sin-temario">
+                {textoSinTemario(dialogo.sinTemario)}. Revísalo y emítelo después.
+              </strong>
+            )}
             {/* #624, prevención: lo que saldría «Con lo de Moodle», dicho antes y con «Editar» a mano. */}
             {(dialogo?.tipo === 'aprobarEmitir' || dialogo?.tipo === 'emitir') && (() => {
               const { noSeEmitiran, sinTemario: moodle } = avisosDeTemario(dialogo.ids);
@@ -2182,11 +2260,19 @@ export default function CertifexDiplomasPage({ soloLectura = false, soloEmitir =
                 </>
               );
             })()}
+            {/* #1340: lo que se imprimirá, a la vista, y «He revisado el temario» para poder emitir. */}
+            {(dialogo?.tipo === 'aprobarEmitir' || dialogo?.tipo === 'emitir') && (
+              <>
+                <TemarioQueSeImprime filas={filasDe(dialogo.ids)} nombre={nombre} esDeMoodle={esDeMoodle} />
+                <CasillaTemarioRevisado marcada={temarioRevisado} alCambiar={setTemarioRevisado} />
+              </>
+            )}
           </>
         }
         confirmLabel="Emitir"
         tone="warning"
         loading={trabajando}
+        confirmDisabled={!temarioRevisado}
         onCancel={() => setDialogo(null)}
         onConfirm={() => {
           const d = dialogo;
@@ -2220,7 +2306,7 @@ export default function CertifexDiplomasPage({ soloLectura = false, soloEmitir =
         onConfirm={() => {
           const d = dialogo;
           setDialogo(null);
-          if (d?.tipo === 'avisos') void (d.lote ? enviarEnLote(d.exps) : enviarAvisos(d.exps));
+          if (d?.tipo === 'avisos') void (d.lote ? enviarEnLote(d.exps) : enviarAvisos(d.exps, d.reenvio));
         }}
       />
       <ConfirmDialog
@@ -2330,6 +2416,7 @@ export default function CertifexDiplomasPage({ soloLectura = false, soloEmitir =
         <DialogoEditar
           c={editando}
           puedeSincronizar={administra}
+          pedirTemario
           alCambiarFirma={() => { firmaCambiada.current = true; }}
           alCerrar={() => {
             setEditando(null);
@@ -2753,8 +2840,13 @@ const espacios = (t: string) => t.replace(/\s+/g, ' ').trim();
  * prevención), donde puede no haber solicitud: entonces el nombre no se toca aquí (es el de la
  * solicitud, que vive en Certifex; sin ella sale el de Moodle) y no bloquea guardar el resto.
  */
-export function DialogoEditar({ c, alCerrar, alGuardar, alCambiarFirma, puedeSincronizar = true }: {
+export function DialogoEditar({ c, alCerrar, alGuardar, alCambiarFirma, puedeSincronizar = true, pedirTemario = false }: {
   c: Solicitud; alCerrar: () => void; alGuardar: (fila: Solicitud) => void;
+  /**
+   * #1340 (desde Diplomas): si el temario no está revisado, se dice arriba qué hacer para
+   * poder aprobar, con «Es esta formación» para dar por buena la que el CRM encontró sola.
+   */
+  pedirTemario?: boolean;
   /**
    * «Sincronizar módulos con el producto» escribe en el catálogo: es de administración.
    * Quien solo emite (22/10/2026) revisa y edita el programa, pero no toca el catálogo.
@@ -2983,6 +3075,29 @@ export function DialogoEditar({ c, alCerrar, alGuardar, alCambiarFirma, puedeSin
               {errorCorreo && <span className="mt-0.5 block text-xs text-destructive">{errorCorreo}</span>}
             </label>
             </>)}
+
+            {/* #1340: sin el temario revisado no se puede aprobar. Se dice qué hacer. */}
+            {pedirTemario && !temarioValidado(c) && (
+              <div role="note" data-temario="sin-revisar" className="rounded-md border border-warning/40 bg-warning-soft px-3 py-2 text-sm text-warning-soft-foreground">
+                <p className="flex items-start gap-1.5 font-semibold">
+                  <BookOpenText size={16} className="mt-0.5 flex-none" aria-hidden="true" /> Revisa el temario antes de aprobar
+                </p>
+                <p className="mt-1 text-xs">
+                  Mira la formación y los módulos de «Programa a imprimir»: es lo que saldrá en el diploma.
+                  {producto || tocado
+                    ? ' Cuando estén bien, pulsa «Guardar»: con eso queda revisado.'
+                    : automatico?.formacion
+                      ? ' Si la formación es la buena, pulsa «Es esta formación»; si no, elige la vendida o escribe los módulos. Después, «Guardar».'
+                      : ' Elige la formación vendida o escribe los módulos. Después, «Guardar».'}
+                </p>
+                {automatico?.formacion && !producto && !tocado && (
+                  <Button type="button" size="sm" variant="outline" className="mt-2" disabled={!catalogo}
+                    onClick={() => elegirFormacion(String(automatico.formacion!.id))}>
+                    <CheckCircle size={14} className="mr-1.5" /> Es esta formación: {automatico.formacion.nombre}
+                  </Button>
+                )}
+              </div>
+            )}
 
             {conTitulo && (
             <label className="block text-sm">
