@@ -58,8 +58,8 @@ function pid(req) {
 function enmascarar(c) {
   const tapa = (v) => (v ? '****' : v);
   const {
-    consumer_secret_encrypted, consumer_secret_iv, consumer_secret_auth_tag,
-    wp_app_password_encrypted, wp_app_password_iv, wp_app_password_auth_tag,
+    consumer_secret_encrypted: _consumer_secret_encrypted, consumer_secret_iv: _consumer_secret_iv, consumer_secret_auth_tag: _consumer_secret_auth_tag,
+    wp_app_password_encrypted: _wp_app_password_encrypted, wp_app_password_iv: _wp_app_password_iv, wp_app_password_auth_tag: _wp_app_password_auth_tag,
     ...limpio
   } = c;
   return { ...limpio, consumer_secret: '****', wp_app_password: tapa(c.wp_app_password), wp_query_token: tapa(c.wp_query_token), webhook_secret: tapa(c.webhook_secret) };
