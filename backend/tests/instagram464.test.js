@@ -428,6 +428,10 @@ describe('si no se puede crear el prospecto', () => {
 });
 
 describe('lo menor', () => {
+  it('a quien solo ha dicho la palabra ya se le conoce por su usuario', async () => {
+    await dm('NOM', 'info');
+    expect(await conv('NOM')).toMatchObject({ step: 'preguntado', lead_id: null, username: 'lucia_p' });
+  });
   it('añadir una palabra que ya está no pisa la otra; editarla con su id, sí', async () => {
     const [regla] = await q('SELECT id FROM ig_keyword_rules WHERE ig_account_id = $1', [cuenta]);
     const r = await api('put', `/accounts/${cuenta}/rules`).send({ keyword: 'INFO', private_message: 'Otro' });

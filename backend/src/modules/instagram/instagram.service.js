@@ -168,12 +168,13 @@ export async function atender(convId) {
     paso, pausada: conv.pausada, textos: pendientes.map((p) => p.text), reglas, config: cuenta,
   });
   const token = unpackToken(cuenta.access_token_cifrado);
+  // Desde el primer mensaje: sin su nombre, en la lista no se sabe a quién buscar en Instagram.
+  if (!conv.username || (d.entregar && !conv.nombre)) conv = await ponerPerfil(conv, token);
 
   if (d.entregar) {
     const busca = sinPalabraSola(await model.dichoHoy(conv.id), reglas).join(' / ')
       || pendientes.map((p) => p.text).join(' / ');
     try {
-      if (!conv.nombre) conv = await ponerPerfil(conv, token);
       await entregar(cuenta, conv, busca);
     } catch (err) {
       // Sin prospecto no se le dice «te paso con el equipo».
