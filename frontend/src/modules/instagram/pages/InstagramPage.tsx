@@ -153,10 +153,10 @@ function Cuenta({ cuenta, deSerie, recargar }: {
         <ul className="divide-y divide-border">
           {cuenta.reglas.map((r) => (
             <li key={r.id} className="flex items-start justify-between gap-3 py-2">
-              <div className="min-w-0 text-sm">
+              <div className="min-w-0 flex-1 text-sm">
                 <p><strong className="uppercase">{r.keyword}</strong> <span className="text-xs text-muted-foreground">{DONDE[r.applies_to]}{r.active ? '' : ' · apagada'}</span></p>
-                <p className="whitespace-pre-wrap text-muted-foreground">{r.private_message}</p>
-                {r.public_reply && <p className="text-xs text-muted-foreground">En público: {r.public_reply}</p>}
+                <p className="whitespace-pre-wrap break-words text-muted-foreground">{r.private_message}</p>
+                {r.public_reply && <p className="break-words text-xs text-muted-foreground">En público: {r.public_reply}</p>}
               </div>
               <div className="flex gap-1">
                 <button type="button" className={BOTON} aria-label={`Editar ${r.keyword}`} onClick={() => setRegla({ ...r })}><PencilSimple size={14} /></button>
@@ -269,7 +269,7 @@ function Probar({ cuenta }: { cuenta: CuentaInstagram }) {
         {lineas.length === 0 && <p className="text-muted-foreground">Escribe «info» como si comentaras en un post.</p>}
         {lineas.map((l, i) => l.de === 'nota'
           ? <p key={i} className="text-center text-xs text-muted-foreground">{l.texto}</p>
-          : <p key={i} className={`w-fit max-w-[85%] whitespace-pre-wrap rounded-lg px-3 py-1.5 ${l.de === 'crm' ? 'ml-auto bg-primary text-primary-foreground' : 'border border-border bg-card'}`}>{l.texto}</p>)}
+          : <p key={i} className={`w-fit max-w-[85%] whitespace-pre-wrap break-words rounded-lg px-3 py-1.5 ${l.de === 'crm' ? 'ml-auto bg-primary text-primary-foreground' : 'border border-border bg-card'}`}>{l.texto}</p>)}
       </div>
       <form className="flex gap-2" onSubmit={(e) => { e.preventDefault(); enviar(); }}>
         <select aria-label="Dónde escribe" className="rounded-md border border-border bg-background px-2 text-sm" value={donde} onChange={(e) => setDonde(e.target.value as 'comment' | 'dm')}>
