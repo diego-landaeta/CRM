@@ -233,7 +233,8 @@ describe('Conexión, Mis preferencias y Claves y variables, en el modelo (#941, 
     expect(r.pasos.length).toBeLessThanOrEqual(8);
     const codigo = r.pantalla.map((f) => fs.readFileSync(path.join(SRC, f), 'utf8')).join('\n');
     expect(codigo).toMatch(new RegExp(`<VerRecorrido id="${id}"`));
-    expect(codigo).toContain('[&_[data-recorrido]]:scroll-mt-40');
+    // La pieza <Pantalla> del rediseño ya lleva ese margen dentro.
+    expect(codigo).toMatch(/\[&_\[data-recorrido\]\]:scroll-mt-40|<Pantalla[\s>]/);
   });
 
   it('el botón «Recorrido» de la cabecera ofrece el de cada pantalla', () => {
