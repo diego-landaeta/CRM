@@ -2,7 +2,7 @@
 
 Primera versión, **sin IA**. Alguien comenta o escribe una palabra clave («INFO»), recibe su mensaje por privado, dice qué busca y entra como prospecto del campus con su gestora avisada. Desde ahí contesta una persona.
 
-Pantalla: **Publicidad › Instagram** (`/instagram`, permiso `meta_ads.edit`). Código: `backend/src/modules/instagram/`, tarea `jobs/instagramScheduler.js`, migración `403`.
+Pantalla: **Anuncios › Instagram** (`/instagram`, permiso `meta_ads.edit`). Código: `backend/src/modules/instagram/`, tarea `jobs/instagramScheduler.js`, migración `403`.
 
 ## Qué cubre de la épica
 

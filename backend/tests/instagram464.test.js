@@ -411,6 +411,30 @@ describe('si no se puede crear el prospecto', () => {
     expect(c).toMatchObject({ step: 'entregado', lead_error: null, lead_attempts: 0, reply_due_at: null });
     expect(c.lead_id).toBeTruthy();
   });
+  it('si sigue escribiendo, no gasta los reintentos', async () => {
+    await dm('p-alta3', 'info');
+    await campusActivo(false);
+    for (const t of ['El máster', '¿Hola?', '¿Hay alguien?', '??']) await dm('p-alta3', t);
+    expect((await conv('p-alta3')).lead_attempts).toBe(1);
+    expect(await avisosA('instagram_sin_prospecto')).toHaveLength(0);
+    await campusActivo(true);
+    await vencer();
+    expect(await conv('p-alta3')).toMatchObject({ step: 'entregado', lead_error: null });
+  });
+  it('si falla al apuntar el origen, el reintento lo guarda sin avisar de que «vuelve»', async () => {
+    await q(`ALTER TABLE lead_utms ADD CONSTRAINT prueba464 CHECK (igsid IS DISTINCT FROM 'p-origen') NOT VALID`);
+    try {
+      await dm('p-origen', 'info');
+      await dm('p-origen', 'El máster');
+      expect(await conv('p-origen')).toMatchObject({ step: 'preguntado', lead_id: null, lead_attempts: 1 });
+    } finally { await q('ALTER TABLE lead_utms DROP CONSTRAINT prueba464'); }
+    const antes = (await avisosA('instagram_vuelve')).length;
+    await vencer();
+    const c = await conv('p-origen');
+    expect(c.step).toBe('entregado');
+    expect(await q('SELECT igsid FROM lead_utms WHERE lead_id = $1', [c.lead_id])).toEqual([{ igsid: 'p-origen' }]);
+    expect(await avisosA('instagram_vuelve')).toHaveLength(antes);
+  });
   it('a la tercera se avisa a quien lleva la cuenta, una vez, y se ve en la pantalla', async () => {
     await dm('p-alta2', 'info');
     await campusActivo(false);
@@ -469,6 +493,12 @@ describe('qué se contesta', () => {
   it('repetir INFO no cuenta como respuesta', () => {
     expect(decidirMensaje({ paso: 'preguntado', textos: ['info'], reglas, config: {} })).toMatchObject({ respuesta: 'A', entregar: false });
     expect(decidirMensaje({ paso: 'preguntado', textos: ['info del máster'], reglas, config: {} }).entregar).toBe(true);
+  });
+  it('una palabra de «solo comentarios» por privado tampoco es una respuesta', () => {
+    const soloComentarios = [{ keyword: 'info', applies_to: 'comment', private_message: 'A' }];
+    expect(decidirMensaje({ paso: 'preguntado', textos: ['INFO'], reglas: soloComentarios, config: {} })).toMatchObject({ respuesta: 'A', entregar: false });
+    expect(decidirMensaje({ paso: 'nuevo', textos: ['INFO'], reglas: soloComentarios, config: {} }).respuesta).toBeNull();
+    expect(decidirMensaje({ paso: 'entregado', textos: ['INFO'], reglas: soloComentarios, config: {} })).toMatchObject({ respuesta: null, avisar: true });
   });
   it('trocea a 1.000 bytes sin partir letras', () => {
     const texto = `${'ñandú 😊 '.repeat(200)}${'é'.repeat(700)}`;

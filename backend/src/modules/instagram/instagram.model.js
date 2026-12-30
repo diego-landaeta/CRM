@@ -149,7 +149,10 @@ export const guardarEntrante = async (convId, text, mid, espera) => !!(await uno
      INSERT INTO ig_messages (conversation_id, role, text, mid) VALUES ($1, 'user', $2, $3)
      ON CONFLICT DO NOTHING RETURNING id)
    UPDATE ig_conversations v SET last_incoming_at = NOW(), updated_at = NOW(),
-          reply_due_at = CASE WHEN $4::int IS NULL THEN v.reply_due_at ELSE NOW() + make_interval(secs => $4::int) END,
+          reply_due_at = CASE WHEN $4::int IS NULL THEN v.reply_due_at 
+                              -- Con el alta fallando se espera al reintento, por mucho que escriba.
+                              WHEN v.lead_attempts > 0 THEN GREATEST(v.reply_due_at, NOW() + make_interval(secs => $4::int))
+                              ELSE NOW() + make_interval(secs => $4::int) END,
           handled_up_to = CASE WHEN $4::int IS NULL THEN m.id ELSE v.handled_up_to END
      FROM m WHERE v.id = $1 RETURNING v.id`, [convId, text, mid, espera]));
 

@@ -240,8 +240,9 @@ async function entregar(cuenta, conv, texto) {
     custom_fields: usuario ? { instagram: usuario } : null,
     idempotency_key: `ig-${cuenta.id}-${conv.igsid}`,
   });
-  await model.ponerProspecto(conv.id, r.lead_id, r.responsable_id);
+  // El origen, antes: si falla, el reintento repite todo (el alta devuelve la misma ficha).
   await model.apuntarOrigen(r.lead_id, conv.igsid, cuenta.id);
+  await model.ponerProspecto(conv.id, r.lead_id, r.responsable_id);
 }
 
 /** Ya tenía ficha: no se crea otra, se avisa a quien la lleva. */

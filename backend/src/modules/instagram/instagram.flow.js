@@ -46,8 +46,10 @@ export function sinPalabraSola(textos, reglas) {
  */
 export function decidirMensaje({ paso, pausada = false, textos, reglas, config }) {
   const nada = { respuesta: null, paso, entregar: false, avisar: false };
-  const delPrivado = (reglas || []).filter((r) => r.active !== false && r.applies_to !== 'comment');
-  const dicho = sinPalabraSola(textos, delPrivado);
+  const activas = (reglas || []).filter((r) => r.active !== false);
+  const delPrivado = activas.filter((r) => r.applies_to !== 'comment');
+  // Una palabra de «solo comentarios», repetida por privado, tampoco dice qué busca.
+  const dicho = sinPalabraSola(textos, activas);
 
   // La lleva una persona: el bot no escribe. Pero si estaba diciendo qué busca, es un
   // prospecto igual, y se crea sin mandarle nada.
@@ -56,12 +58,12 @@ export function decidirMensaje({ paso, pausada = false, textos, reglas, config }
   const regla = buscarRegla(delPrivado, textos.join(' '), 'dm');
   if (paso === 'preguntado') {
     // «INFO» otra vez no es una respuesta a «qué buscas»: se le repite la pregunta.
-    if (!dicho.length) return { ...nada, respuesta: regla?.private_message || null };
+    if (!dicho.length) return { ...nada, respuesta: (regla || buscarRegla(activas, textos.join(' '), 'comment'))?.private_message || null };
     return { respuesta: config?.handoff_message || TEXTOS_DE_SERIE.handoff_message, paso: 'entregado', entregar: true };
   }
   if (paso === 'entregado') {
     // Vuelve a empezar solo si manda la palabra sola: «más info del pago» es de su charla con el equipo.
-    const vuelve = regla && dicho.length < textos.length;
+    const vuelve = regla && sinPalabraSola(textos, delPrivado).length < textos.length;
     return vuelve ? { respuesta: regla.private_message, paso: 'preguntado', entregar: false } : { ...nada, avisar: true };
   }
   const respuesta = regla?.private_message

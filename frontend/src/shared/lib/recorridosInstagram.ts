@@ -2,7 +2,7 @@ import type { RecorridoCobros } from '@/shared/lib/recorridosCobros';
 import { FINAL_RECORRIDO as FINAL, anclaje } from '@/shared/lib/recorridosComun';
 
 /**
- * EL RECORRIDO DE INSTAGRAM (épica #464): Publicidad › Instagram. El mismo modelo
+ * EL RECORRIDO DE INSTAGRAM (épica #464): Anuncios › Instagram. El mismo modelo
  * que `recorridosCobros.ts`, que es donde se registra. Solo importa TIPOS de allí
  * (sin ciclo de módulos). No se abre solo.
  */
