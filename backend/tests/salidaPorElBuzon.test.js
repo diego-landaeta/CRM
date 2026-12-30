@@ -21,17 +21,17 @@ import { comoTexto } from '../src/modules/tutores/avisarTutor.js';
  */
 
 describe('quien sale por el buzon', () => {
-  it('sin credenciales no sale nadie por ahi', () => {
-    // En las pruebas no hay SMTP_USER ni IMAP_USER. Lo importante es que eso NO
-    // sea un error: sin buzon configurado, todo sigue saliendo por Brevo igual
-    // que antes.
-    expect(haySalidaPropia()).toBe(false);
-    expect(saleDelBuzon('facturacion@cediaidsl.com')).toBe(false);
+  it('sin credenciales no sale nadie por ahi', async () => {
+    // En las pruebas no hay SMTP_USER ni IMAP_USER, ni buzones en la base. Lo
+    // importante es que eso NO sea un error: sin buzon configurado, todo sigue
+    // saliendo por Brevo igual que antes.
+    expect(await haySalidaPropia('facturacion@cediaidsl.com')).toBe(false);
+    expect(await saleDelBuzon('facturacion@cediaidsl.com')).toBe(false);
   });
 
-  it('un remitente vacio o raro nunca cuela', () => {
+  it('un remitente vacio o raro nunca cuela', async () => {
     for (const r of [null, undefined, '', '   ', 'otro@dominio.com']) {
-      expect(saleDelBuzon(r)).toBe(false);
+      expect(await saleDelBuzon(r)).toBe(false);
     }
   });
 });

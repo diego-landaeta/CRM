@@ -63,6 +63,10 @@ export interface Buzon {
   empresa_nombre: string | null;
   empresa_sin_correo: boolean | null;
   configurada: boolean;
+  /** Si tiene su propio servidor de salida (SMTP), para mandar firmado por él (CRM#1274). */
+  smtp_configurado: boolean;
+  /** Si se guarda copia en «Enviados» al mandar por este buzón (CRM#1274). */
+  copiar_en_enviados: boolean;
   ultima_lectura_at: string | null;
   ultimo_resultado: 'ok' | 'error' | null;
   ultimo_error: string | null;
@@ -88,6 +92,14 @@ export interface BuzonForm {
   puerto?: number;
   project_id?: number | null;
   empresa_id?: number | null;
+  // La salida (SMTP) de este buzón, opcional (CRM#1274).
+  smtp_mismo?: boolean;
+  smtp_host?: string;
+  smtp_puerto?: number;
+  smtp_usuario?: string;
+  smtp_clave?: string;
+  quitar_smtp?: boolean;
+  copiar_en_enviados?: boolean;
 }
 
 /** Si el buzón es de una empresa sin correo de facturación, se ofrece ponerlo. */
@@ -150,6 +162,14 @@ export const correosApi = {
   probarBuzon: (b: BuzonForm, id?: number | null) =>
     client.post(id ? `/correos/buzones/${id}/probar` : '/correos/buzones/probar', b) as Promise<{
       success: boolean; data: { ok: boolean; mensajes?: number; motivo?: string }; error?: string;
+    }>,
+
+  /** Manda un correo de prueba por el SMTP guardado, a quien lo pide. No guarda nada (CRM#1274). */
+  probarEnvio: (id: number) =>
+    client.post(`/correos/buzones/${id}/probar-envio`, {}) as Promise<{
+      success: boolean;
+      data: { sent: boolean; messageId?: string; reason?: string; details?: string };
+      error?: string;
     }>,
 
   /** Poner la dirección del buzón como correo de facturación de su empresa, si sigue vacío. */

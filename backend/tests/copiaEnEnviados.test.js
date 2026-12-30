@@ -15,11 +15,11 @@ import { hayBuzon, fechaRFC } from '../src/shared/services/copia-en-enviados.ser
  */
 
 describe('sin buzón configurado no se intenta nada', () => {
-  it('`hayBuzon` dice que no, y el envío sigue funcionando igual', () => {
-    // En las pruebas no hay IMAP_USER ni IMAP_PASSWORD. Lo importante es que
-    // eso NO sea un error: un CRM sin buzón configurado manda correos
-    // exactamente igual, solo que sin dejar copia.
-    expect(hayBuzon()).toBe(false);
+  it('`hayBuzon` dice que no, y el envío sigue funcionando igual', async () => {
+    // En las pruebas no hay IMAP_USER ni IMAP_PASSWORD, ni buzones en la base.
+    // Lo importante es que eso NO sea un error: un CRM sin buzón configurado
+    // manda correos exactamente igual, solo que sin dejar copia.
+    expect(await hayBuzon('nadie@ningun-dominio.test')).toBe(false);
   });
 });
 
