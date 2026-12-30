@@ -36,6 +36,7 @@ import { useAvanceMoodle } from '../hooks/useAvanceMoodle';
 import AvanceMoodleBloque from '../components/AvanceMoodle';
 import { useSuspensionesMoodle } from '../hooks/useSuspensionesMoodle';
 import SuspensionesMoodleBloque, { EtiquetaSuspendido } from '../components/SuspensionesMoodle';
+import SuspenderAlumno from '../components/SuspenderAlumno';
 // #1135: el diploma (datos pedidos, contestados o emitido).
 import DiplomaDelAlumno from '../components/DiplomaDelAlumno';
 import GenerarDiplomaDelCliente from '@/modules/certifex/components/GenerarDiplomaDelCliente';
@@ -353,6 +354,7 @@ export default function ClientDetailPage() {
               <div className="space-y-4">
                 {/* Arriba, si está suspendido y por qué (CRM#531); debajo, su avance (#532). */}
                 <SuspensionesMoodleBloque datos={suspensiones.datos} cargando={suspensiones.cargando} error={suspensiones.error} />
+                {lead?.id && <SuspenderAlumno leadId={lead.id} onCambio={avance.actualizar} />}
                 {avance.datos?.disponible !== false && (
                   <AvanceMoodleBloque
                     datos={avance.datos}
