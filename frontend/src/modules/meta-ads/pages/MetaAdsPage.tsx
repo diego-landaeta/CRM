@@ -11,6 +11,7 @@ import { toast } from '@/shared/hooks/useToast';
 import VerRecorrido from '@/shared/components/ui/VerRecorrido';
 import { ErrorDeCarga, datosDe, mensajeDe } from '../components/EstadoDeCarga';
 import { estadoMeta, objetivoMeta, optimizacionMeta } from '../lib/textosMeta';
+import ComprasMetaPanel from '@/modules/compras-meta/components/ComprasMetaPanel';
 import { hoyEnMadrid } from '@/shared/lib/fechas';
 import EntreFechas from '@/shared/components/ui/EntreFechas';
 import { Fila, Tabla, Td, Th } from '@/shared/components/ui/Tabla';
@@ -504,6 +505,7 @@ export default function MetaAdsPage() {
                 onDisconnect={handleDisconnect}
               />
             </Suspense>
+            {projectId && <ComprasMetaPanel key={projectId} projectId={projectId} />}
           </div>
         )}
       </div>
