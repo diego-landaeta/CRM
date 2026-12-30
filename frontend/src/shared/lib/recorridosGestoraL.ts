@@ -120,12 +120,12 @@ export const RECORRIDOS_GESTORA_L: Record<IdRecorridoGestoraL, RecorridoGestoraL
       {
         donde: anclaje('corregir-cabecera'),
         titulo: 'La tarea',
-        texto: 'Cuántos hay por corregir y calificados, y sobre cuánto es la nota. «Abrir en Moodle» la abre allí; la flecha vuelve a Mi campus.',
+        texto: 'Cuántos alumnos tiene y sobre cuánto es la nota. «Abrir en Moodle» la abre allí; la flecha vuelve a Mi campus.',
       },
       {
         donde: anclaje('corregir-filtros'),
         titulo: 'Pendientes, Calificadas o Todos',
-        texto: 'Con cuántos hay en cada uno. De entrada, los pendientes; si no queda ninguno, todos.',
+        texto: 'Con cuántos hay en cada uno. De entrada, los pendientes; si no queda ninguno, todos. Debajo, cuántas entregas llevas calificadas.',
       },
       {
         donde: anclaje('corregir-alumnos'),
@@ -233,7 +233,7 @@ export const RECORRIDOS_GESTORA_L: Record<IdRecorridoGestoraL, RecorridoGestoraL
         donde: anclaje('formaciones-cifras'),
         permiso: 'products.alumnos',
         titulo: 'Los alumnos',
-        texto: 'Los activos, con impago y de baja del campus. «Ordenar» pone primero las formaciones con más activos o con más impagos.',
+        texto: 'Los activos, con impago y de baja del campus. «Ordenar por», debajo, pone primero las formaciones con más activos o con más impagos.',
       },
       {
         donde: anclaje('formaciones-lista'),
@@ -275,7 +275,7 @@ export const RECORRIDOS_GESTORA_L: Record<IdRecorridoGestoraL, RecorridoGestoraL
       {
         donde: anclaje('producto-convocatoria'),
         titulo: 'Convocatoria',
-        texto: 'Las plazas libres y el cierre. Míralo antes de cada envío: las ocupadas salen de las ventas y en rojo avisa si está llena o cerrada.',
+        texto: 'Las plazas libres y el cierre. Míralo antes de cada envío: las ocupadas salen de las ventas y avisa si quedan pocas, está llena o cerrada.',
       },
       {
         donde: anclaje('producto-landing'),
