@@ -10,6 +10,9 @@ import { useCampusDeLaPantalla } from '@/shared/hooks/useCampusDeLaPantalla';
 import { useProjectContext } from '@/contexts/ProjectContext';
 import ElegirCampus from '@/shared/components/ui/ElegirCampus';
 import usePermission from '@/shared/hooks/usePermission';
+import { useControlCampanas } from '@/modules/campanas-control/hooks/useControlCampanas';
+import BotonEstadoCampana from '@/modules/campanas-control/components/BotonEstadoCampana';
+import ControlCampanasPanel from '@/modules/campanas-control/components/ControlCampanasPanel';
 import { toast } from '@/shared/hooks/useToast';
 import {
   googleAdsApi, type Campana, type Campanas, type Dia, type EstadoCampus, type Grupo,
@@ -70,6 +73,8 @@ export default function GoogleAdsPage() {
   const { projects } = useProjectContext() as { projects: Array<{ id: number; nombre: string }> };
   const { can } = usePermission();
   const puedeEditar = can('google_ads.edit');
+  // Pausar y activar: apagado hasta que se enciende en el campus.
+  const controlCampanas = useControlCampanas(projectId, 'google');
 
   const [desde, setDesde] = useState(hace(30));
   const [hasta, setHasta] = useState(hace(1));
@@ -294,7 +299,7 @@ export default function GoogleAdsPage() {
             {datos.campanas.length === 0 ? (
               <p className="px-4 py-3 text-sm text-muted-foreground lg:px-6">No hay campañas con gasto ni activas en el periodo.</p>
             ) : (
-              <div className="overflow-x-auto border-t border-border [&_td:first-child]:pl-4 [&_th:first-child]:pl-4 lg:[&_td:first-child]:pl-6 lg:[&_th:first-child]:pl-6 [&_td:last-child]:pr-4 [&_th:last-child]:pr-4 lg:[&_td:last-child]:pr-6 lg:[&_th:last-child]:pr-6">
+              <div className="relative overflow-x-auto border-t border-border [&_td:first-child]:pl-4 [&_th:first-child]:pl-4 lg:[&_td:first-child]:pl-6 lg:[&_th:first-child]:pl-6 [&_td:last-child]:pr-4 [&_th:last-child]:pr-4 lg:[&_td:last-child]:pr-6 lg:[&_th:last-child]:pr-6">
                 <Tabla envolver={false} className="whitespace-nowrap">
                   <thead>
                     <tr>
@@ -326,6 +331,10 @@ export default function GoogleAdsPage() {
                                 {c.estado && <span className={`inline-flex items-center whitespace-nowrap rounded-full px-2 py-px text-xs font-medium ${ESTADO[c.estado]?.clase || ''}`}>{ESTADO[c.estado]?.texto || c.estado}</span>}
                                 {c.tipo && <span>{TIPO[c.tipo] || c.tipo}</span>}
                                 {c.presupuesto_diario != null && <span>{dinero(c.presupuesto_diario)}/día</span>}
+                                {controlCampanas.activo && projectId && (
+                                  <BotonEstadoCampana projectId={projectId} plataforma="google" campana={c}
+                                    onCambiada={() => { setRecarga((n) => n + 1); controlCampanas.cargar(); }} />
+                                )}
                               </span>
                             </Td>
                             <Td numero>{dinero(c.coste)}</Td>
@@ -398,6 +407,9 @@ export default function GoogleAdsPage() {
               Ventas y cobrado son los del CRM (con algún cobro, sin mensualidades), de los prospectos que entraron en el periodo; las «conversiones» de Google no cuentan.
             </p>
           </section>
+          {projectId && controlCampanas.puede && (
+            <div className="border-b border-border px-4 py-4 lg:px-6"><ControlCampanasPanel projectId={projectId} plataforma="google" estado={controlCampanas} /></div>
+          )}
         </>
       ) : null}
     </Pantalla>
