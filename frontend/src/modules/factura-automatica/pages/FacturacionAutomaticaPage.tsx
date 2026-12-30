@@ -15,6 +15,7 @@ import VerRecorrido from '@/shared/components/ui/VerRecorrido';
 import { facturaAutomaticaApi, type Panel, type Formulario } from '../api/facturaAutomatica.api';
 import PorEnviar from '../components/PorEnviar';
 import { buttonVariants } from '@/shared/components/ui/button';
+import { cuantos } from '@/shared/lib/plural';
 
 /*
   FACTURACIÓN AUTOMÁTICA (#764) Y AUDITORÍA (#765), EN UN SITIO (24/11).
@@ -405,7 +406,7 @@ function AuditoriaFacturacion() {
               <p role="alert" className="rounded-md bg-destructive-soft text-destructive-soft-foreground px-3 py-2">
                 Facturación PAUSADA desde {cuando(estado.pausa.pausada_at)}: {estado.pausa.motivo}.
                 {' '}Se reanuda con «Marcar como solucionado» en el aviso de arriba.
-                {estado.cola?.cobros ? ` ${estado.cola.cobros} cobro(s) esperan en la cola de la pausa (${euros(estado.cola.importe)}).` : ''}
+                {estado.cola?.cobros ? ` ${cuantos(estado.cola.cobros, 'cobro espera', 'cobros esperan')} en la cola de la pausa (${euros(estado.cola.importe)}).` : ''}
               </p>
             ) : null}
             {u ? (
@@ -413,7 +414,7 @@ function AuditoriaFacturacion() {
                 <p>
                   Última vuelta: {cuando(u.termino)} ({u.origen}) ·{' '}
                   {u.limpia ? <span className="text-success font-semibold">limpia</span>
-                    : <span className="text-warning-soft-foreground font-semibold">{u.incidencias.length} incidencia(s)</span>}
+                    : <span className="text-warning-soft-foreground font-semibold">{cuantos(u.incidencias.length, 'incidencia', 'incidencias')}</span>}
                 </p>
                 <ListaDeIncidencias lista={u.incidencias || []} />
               </div>
@@ -424,7 +425,7 @@ function AuditoriaFacturacion() {
                   <h3 className="font-semibold mb-1">Vueltas</h3>
                   <ul className="space-y-0.5">
                     {historial.vueltas.map((v) => (
-                      <li key={v.id}>{cuando(v.termino)} · {v.limpia ? 'limpia' : `${v.incidencias} incidencia(s)`} · {v.origen}</li>
+                      <li key={v.id}>{cuando(v.termino)} · {v.limpia ? 'limpia' : cuantos(Number(v.incidencias), 'incidencia', 'incidencias')} · {v.origen}</li>
                     ))}
                   </ul>
                 </div>
@@ -470,7 +471,7 @@ function AuditoriaFacturacion() {
                 {sim.limpia
                   ? <span className="text-success font-semibold">Limpia, no pausaría nada.</span>
                   : <span className="text-warning-soft-foreground font-semibold">
-                    {sim.total} incidencia(s) — {Object.entries(TIPOS).map(([k, t]) => `${t}: ${sim.resumen[k] || 0}`).join(' · ')}.
+                    {cuantos(sim.total, 'incidencia', 'incidencias')} — {Object.entries(TIPOS).map(([k, t]) => `${t}: ${sim.resumen[k] || 0}`).join(' · ')}.
                     {sim.pausaria ? ' Encendida, pausaría la facturación.' : ' En modo aviso, solo avisaría.'}
                   </span>}
               </p>
