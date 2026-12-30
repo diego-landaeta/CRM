@@ -7,7 +7,9 @@ import { createFromExternalWebhook } from '../leads/lead.service.js';
 import { createInteraction } from '../leads/lead.model.js';
 import * as model from './instagram.model.js';
 import * as ig from './instagram.client.js';
-import { buscarRegla, decidirMensaje, normalizar, trocear } from './instagram.flow.js';
+import { notifyUsers } from '../notifications/notifications.service.js';
+import { quienPuedeReconectar } from '../../jobs/metaTokensScheduler.js';
+import { buscarRegla, decidirMensaje, normalizar, sinPalabraSola, trocear } from './instagram.flow.js';
 
 const DIA_MS = 24 * 60 * 60 * 1000;
 
@@ -83,13 +85,20 @@ export async function procesarAviso(id) {
   }
 }
 
-// En orden y de uno en uno: quien escribe tres mensajes seguidos no recibe tres respuestas.
+// En orden y de uno en uno: así dos avisos de la misma persona no se pisan.
 let cola = Promise.resolve();
-export function encolar(ids) {
-  for (const id of ids) {
-    cola = cola.then(() => procesarAviso(id)).catch((err) => logger.error({ err: err.message }, 'Instagram: cola'));
-  }
+function enFila(tarea) {
+  cola = cola.then(tarea).catch((err) => logger.error({ err: err.message }, 'Instagram: cola'));
   return cola;
+}
+export function encolar(ids) {
+  for (const id of ids) enFila(() => procesarAviso(id));
+  return cola;
+}
+
+/** Vuelve a mirar la conversación cuando le toque. Si el servidor se reinicia, lo hace la tarea de cada 5 minutos. */
+function programar(convId, segundos) {
+  setTimeout(() => enFila(() => atender(convId)), segundos * 1000 + 200).unref();
 }
 
 // ── Mensajes privados ───────────────────────────────────────────────────────
@@ -120,36 +129,90 @@ async function procesarMensaje(cuenta, m) {
     const conv = await model.abrirConversacion(cuenta, String(m.recipient.id));
     if (await model.esEcoNuestro(conv.id, msg.mid, texto)) return;
     await model.guardarHumano(conv.id, texto, msg.mid);
-    await model.pasarAPersona(conv.id, cuenta.human_pause_hours ?? 24, 'eco');
+    await model.pausar(conv.id, cuenta.human_pause_hours ?? 24, 'eco');
     return;
   }
 
-  let conv = await model.abrirConversacion(cuenta, String(m.sender.id));
-  if (!(await model.guardarEntrante(conv.id, texto, msg.mid))) return;
+  const conv = await model.abrirConversacion(cuenta, String(m.sender.id));
+  const espera = cuenta.active ? cuenta.debounce_seconds ?? 10 : null;
+  if (!(await model.guardarEntrante(conv.id, texto, msg.mid, espera))) return;
 
   // Ya es prospecto: lo que escribe va a su historial, conteste quien conteste.
-  if (conv.lead_id) await createInteraction(conv.lead_id, 'nota', `Instagram: ${texto}`.slice(0, 2000), null, null);
-  if (!cuenta.active) return;
+  if (conv.lead_id) await alHistorial(conv.lead_id, `Instagram: ${texto}`);
+  if (espera === 0) await atender(conv.id);
+  else if (espera) programar(conv.id, espera);
+}
 
-  const token = unpackToken(cuenta.access_token_cifrado);
+/** Una nota que no se puede guardar no deja a la persona sin respuesta. */
+async function alHistorial(leadId, nota) {
+  try {
+    await createInteraction(leadId, 'nota', nota.slice(0, 2000), null, null);
+  } catch (err) {
+    logger.warn({ err: err.message, leadId }, 'Instagram: sin apuntar en el historial');
+  }
+}
+
+/** Contesta de una vez a todo lo que ha escrito desde la última. */
+export async function atender(convId) {
+  let conv = await model.cogerPendiente(convId);
+  if (!conv) return; // escribió algo más: le toca después
+  const pendientes = await model.sinAtender(conv);
+  const hasta = pendientes.at(-1)?.id ?? conv.handled_up_to;
+  const cuenta = await model.cuentaConToken(conv.ig_account_id);
+  if (!pendientes.length || !cuenta?.active) return void await model.atendido(conv.id, hasta);
+
+  const reglas = await model.reglas(cuenta.id);
   const d = decidirMensaje({
-    paso: conv.step, pausada: conv.pausada, texto, reglas: await model.reglas(cuenta.id), config: cuenta,
+    paso: conv.step, pausada: conv.pausada, textos: pendientes.map((p) => p.text), reglas, config: cuenta,
   });
-  if (!d.respuesta) return;
-  if (d.paso !== conv.step && !(await model.cambiarPaso(conv.id, conv.step, d.paso))) return;
+  const token = unpackToken(cuenta.access_token_cifrado);
 
   if (d.entregar) {
+    const busca = sinPalabraSola(await model.dichoHoy(conv.id), reglas).join(' / ')
+      || pendientes.map((p) => p.text).join(' / ');
     try {
       if (!conv.nombre) conv = await ponerPerfil(conv, token);
-      await entregar(cuenta, conv, texto);
+      await entregar(cuenta, conv, busca);
     } catch (err) {
-      // Sin prospecto no se le dice «te paso con el equipo»: su próximo mensaje lo reintenta.
-      await model.cambiarPaso(conv.id, d.paso, conv.step);
-      throw err;
+      // Sin prospecto no se le dice «te paso con el equipo».
+      return void await reintentarAlta(cuenta, conv, busca, hasta, err);
     }
+    await model.altaCreada(conv.id);
   }
-  await decir(conv, d.respuesta, (t) => ig.enviarMensaje(token, cuenta.ig_user_id, conv.igsid, t));
+  // Se da por atendido ANTES de escribirle: si algo se corta, no recibe dos veces lo mismo.
+  if (d.paso !== conv.step) await model.cambiarPaso(conv.id, conv.step, d.paso);
+  if (d.entregar) await model.pausar(conv.id, cuenta.human_pause_hours ?? 24, 'handoff');
+  await model.atendido(conv.id, hasta);
+  if (d.respuesta) await decir(conv, d.respuesta, (t) => ig.enviarMensaje(token, cuenta.ig_user_id, conv.igsid, t));
 }
+
+// Segundos hasta cada reintento del alta. Después se avisa a quien lleva la cuenta.
+const REINTENTOS = [60, 300];
+
+async function reintentarAlta(cuenta, conv, busca, hasta, err) {
+  const error = err.message.slice(0, 500);
+  logger.warn({ err: error, convId: conv.id, intento: conv.lead_attempts + 1 }, 'Instagram: no se pudo crear el prospecto');
+  const espera = REINTENTOS[conv.lead_attempts];
+  if (espera) {
+    await model.altaFallida(conv.id, error, espera);
+    return programar(conv.id, espera);
+  }
+  // Se queda en «preguntado»: si vuelve a escribir, se intenta otra vez.
+  await model.atendido(conv.id, hasta);
+  await model.altaAbandonada(conv.id, error);
+  await avisar((await quienPuedeReconectar(cuenta.project_id)).map((u) => u.id), {
+    type: 'instagram_sin_prospecto',
+    title: `Instagram: ${quien(conv)} no ha entrado como prospecto`,
+    message: `Escribió a @${cuenta.username || cuenta.ig_user_id} y el CRM no ha podido crear su ficha. Contéstale desde Instagram y créala a mano. Busca: ${busca}`.slice(0, 1000),
+    link_path: '/instagram',
+    metadata: { project_id: cuenta.project_id, conversation_id: conv.id },
+  });
+}
+
+const quien = (conv) => conv.nombre || (conv.username ? `@${conv.username}` : 'una persona');
+
+/** `notifyUsers` sin destinatarios avisa a TODOS los admin, también de otros campus: sin nadie, no se llama. */
+const avisar = (ids, aviso) => (ids.length ? notifyUsers({ targetUserIds: ids, ...aviso }) : null);
 
 async function ponerPerfil(conv, token) {
   try {
@@ -162,7 +225,7 @@ async function ponerPerfil(conv, token) {
 
 /** Prospecto del campus con el reparto y el aviso de siempre (los hace `createFromExternalWebhook`). */
 async function entregar(cuenta, conv, texto) {
-  if (conv.lead_id) return;
+  if (conv.lead_id) return void await avisarDeQueVuelve(cuenta, conv, `Busca: ${texto}`);
   const usuario = conv.username ? `@${conv.username}` : null;
   const r = await createFromExternalWebhook(cuenta.project_id, {
     nombre: conv.nombre || usuario || 'Contacto de Instagram',
@@ -173,6 +236,18 @@ async function entregar(cuenta, conv, texto) {
   });
   await model.ponerProspecto(conv.id, r.lead_id, r.responsable_id);
   await model.apuntarOrigen(r.lead_id, conv.igsid, cuenta.id);
+}
+
+/** Ya tenía ficha: no se crea otra, se avisa a quien la lleva. */
+async function avisarDeQueVuelve(cuenta, conv, detalle) {
+  const responsable = await model.responsableDe(conv.lead_id);
+  await avisar(responsable ? [responsable] : (await quienPuedeReconectar(cuenta.project_id)).map((u) => u.id), {
+    type: 'instagram_vuelve',
+    title: `Instagram: ${quien(conv)} vuelve a escribir`,
+    message: detalle.slice(0, 1000),
+    link_path: `/prospectos/${conv.lead_id}`,
+    metadata: { project_id: cuenta.project_id, lead_id: conv.lead_id },
+  });
 }
 
 // ── Comentarios ─────────────────────────────────────────────────────────────
@@ -188,6 +263,16 @@ async function procesarComentario(cuenta, v) {
   });
   if (!nuevo || !regla) return;
 
+  // Si ya la lleva una persona, el bot no se mete: queda en su ficha y se avisa.
+  const ya = await model.buscarConversacion(cuenta.id, v.from?.id ? String(v.from.id) : null, username);
+  if (ya?.pausada) {
+    if (ya.lead_id) {
+      await alHistorial(ya.lead_id, `Comentario en Instagram: ${v.text}`);
+      await avisarDeQueVuelve(cuenta, ya, `Ha comentado en una publicación: ${v.text}`);
+    }
+    return;
+  }
+
   const token = unpackToken(cuenta.access_token_cifrado);
   const hecho = {};
   try {
@@ -198,7 +283,7 @@ async function procesarComentario(cuenta, v) {
     const conv = await model.abrirConversacion(cuenta, String(r.recipient_id || v.from?.id), username);
     const { id } = await model.prepararSaliente(conv.id, texto);
     await model.cerrarSaliente(id, conv.id, { mid: r.message_id || null });
-    await model.cambiarPaso(conv.id, 'nuevo', 'preguntado');
+    await model.preguntada(conv.id);
     if (regla.public_reply) {
       hecho.publicaId = (await ig.responderEnPublico(token, String(v.id), regla.public_reply)).id || null;
       hecho.publica = regla.public_reply;
@@ -215,6 +300,11 @@ async function procesarComentario(cuenta, v) {
  * las apps con «acceso avanzado» (su revisión); leer los de una cuenta propia no
  * lo pide. Cuando avise, esto no estorba: cada comentario se atiende una vez.
  */
+// Cuántos comentarios tenía cada publicación la última vez: si no ha cambiado, no se
+// vuelve a leer (una vez por hora sí, por si borraron uno y pusieron otro).
+const leidas = new Map();
+const HORA_MS = 60 * 60 * 1000;
+
 export async function repasarComentarios({ ahora = Date.now() } = {}) {
   let atendidos = 0;
   for (const cuenta of await model.cuentasActivas()) {
@@ -225,12 +315,16 @@ export async function repasarComentarios({ ahora = Date.now() } = {}) {
       const desde = Math.max(new Date(cuenta.activated_at || ahora).getTime(), ahora - 6 * DIA_MS);
       for (const media of await ig.ultimasPublicaciones(token, cuenta.ig_user_id)) {
         if (!media.comments_count) continue;
+        const clave = `${cuenta.id}:${media.id}`;
+        const antes = leidas.get(clave);
+        if (antes?.cuantos === media.comments_count && antes.hasta > ahora) continue;
         for (const c of await ig.comentariosDe(token, media.id)) {
           if (new Date(c.timestamp).getTime() < desde) continue;
           const fila = await model.guardarAviso(`comment:${c.id}`,
             { tipo: 'comment', cuenta: cuenta.ig_user_id, dato: { ...c, media: { id: media.id } } });
           if (fila) { await encolar([fila.id]); atendidos += 1; }
         }
+        leidas.set(clave, { cuantos: media.comments_count, hasta: ahora + HORA_MS });
       }
     } catch (err) {
       logger.warn({ err: err.message, cuentaId: cuenta.id }, 'Instagram: no se pudieron leer los comentarios');
@@ -242,7 +336,9 @@ export async function repasarComentarios({ ahora = Date.now() } = {}) {
 export async function vuelta() {
   const pendientes = await model.avisosSinCoger();
   await encolar(pendientes.map((a) => a.id));
-  return { recuperados: pendientes.length, ...(await repasarComentarios()) };
+  const porAtender = await model.porAtender();
+  for (const c of porAtender) await enFila(() => atender(c.id));
+  return { recuperados: pendientes.length + porAtender.length, ...(await repasarComentarios()) };
 }
 
 // ── La pantalla ─────────────────────────────────────────────────────────────
@@ -272,7 +368,20 @@ export async function activar(cuenta, active) {
 export async function guardarRegla(cuenta, datos, userId) {
   const keyword = normalizar(datos.keyword);
   if (!keyword) throw new AppError('La palabra clave tiene que llevar letras o números', 400, 'VALIDATION_ERROR');
-  return model.guardarRegla(cuenta.id, { ...datos, keyword }, userId);
+  const regla = await model.guardarRegla(cuenta.id, { ...datos, keyword }, userId);
+  return { ...regla, cuenta_apagada: await apagarSinPalabras(cuenta) };
+}
+
+export async function borrarRegla(cuenta, reglaId) {
+  await model.borrarRegla(cuenta.id, reglaId);
+  return { ok: true, cuenta_apagada: await apagarSinPalabras(cuenta) };
+}
+
+/** Sin ninguna palabra encendida no hay nada que contestar: se apaga y se dice. */
+async function apagarSinPalabras(cuenta) {
+  if (!cuenta.active || (await model.reglas(cuenta.id)).some((r) => r.active)) return false;
+  await model.activar(cuenta.id, false);
+  return true;
 }
 
 /** El chat de prueba: lo mismo que contestaría, sin enviar ni guardar nada. */
@@ -282,5 +391,5 @@ export async function probar(cuenta, { texto, paso, donde }) {
     const r = buscarRegla(reglas, texto, 'comment');
     return { respuesta: r?.private_message || null, publica: r?.public_reply || null, paso: r ? 'preguntado' : paso, entregar: false };
   }
-  return decidirMensaje({ paso, texto, reglas, config: cuenta });
+  return decidirMensaje({ paso, textos: [texto], reglas, config: cuenta });
 }

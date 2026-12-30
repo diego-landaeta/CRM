@@ -3,6 +3,7 @@
 // El token va en la cabecera, nunca en la dirección, y ni él ni el cuerpo se
 // registran. Un fallo es un AppError con lo que dijo Meta.
 import { AppError } from '../../shared/utils/AppError.js';
+import { logger } from '../../shared/utils/logger.js';
 
 const BASE = () => `https://graph.instagram.com/${process.env.IG_GRAPH_VERSION || 'v25.0'}`;
 const ESPERA_MS = 15_000;
@@ -59,12 +60,22 @@ export const responderEnPublico = (token, commentId, message) => llamar(`/${comm
 
 export const perfil = (token, igsid) => llamar(`/${igsid}`, { token, params: { fields: 'name,username' } });
 
-export async function ultimasPublicaciones(token, igUserId) {
-  return (await llamar(`/${igUserId}/media`, { token, params: { fields: 'id,comments_count', limit: '15' } })).data || [];
+/** Todas las páginas de una lista, de 50 en 50, con un tope. */
+async function paginas(camino, token, fields, tope) {
+  const out = [];
+  let after = null;
+  for (let i = 0; i < tope; i += 1) {
+    const d = await llamar(camino, { token, params: { fields, limit: '50', ...(after ? { after } : {}) } });
+    out.push(...(d.data || []));
+    after = d.paging?.next ? d.paging.cursors?.after : null;
+    if (!after) return out;
+  }
+  logger.warn({ camino, leidos: out.length }, 'Instagram: hay más de lo que se lee en una vuelta');
+  return out;
 }
 
-export async function comentariosDe(token, mediaId) {
-  return (await llamar(`/${mediaId}/comments`, {
-    token, params: { fields: 'id,text,timestamp,from,username', limit: '50' },
-  })).data || [];
-}
+/** Las 100 últimas publicaciones. */
+export const ultimasPublicaciones = (token, igUserId) => paginas(`/${igUserId}/media`, token, 'id,comments_count', 2);
+
+/** Hasta 1.000 comentarios de una publicación. */
+export const comentariosDe = (token, mediaId) => paginas(`/${mediaId}/comments`, token, 'id,text,timestamp,from,username', 20);

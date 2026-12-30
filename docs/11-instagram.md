@@ -10,15 +10,15 @@ Pantalla: **Publicidad › Instagram** (`/instagram`, permiso `meta_ads.edit`). 
 |---|---|
 | #466 webhook, firma, cola y sin duplicados | Hecho |
 | #467 conectar cuenta | Pegando el token que da Meta; sin OAuth. Para cuentas propias Meta no pide pantalla de inicio de sesión |
-| #468 procesar mensajes y crear el prospecto | Hecho con palabras clave; falta Claude |
-| #470 paso a una persona | Hecho: al decir qué busca, o si alguien contesta desde la app de Instagram |
+| #468 procesar mensajes y crear el prospecto | Hecho con palabras clave, juntando los mensajes seguidos (`debounce_seconds`, 10 de serie); falta Claude |
+| #470 paso a una persona | Hecho: al decir qué busca, o si alguien contesta desde la app de Instagram. El bot se calla `human_pause_hours` (24 de serie) |
 | #473 comentarios, público y privado | Hecho con palabras clave; falta Claude |
 | #469, #472 (cerebro con IA, contestar desde la ficha) | Sin hacer |
 
 ## Ponerlo en marcha
 
 1. Migración `403` (como `postgres`; las tablas de la `284` tienen que estar).
-2. En el `.env`: `IG_WEBHOOK_VERIFY_TOKEN` y `IG_APP_SECRET`. En producción, además, `INSTAGRAM_EN_PRODUCCION=1`.
+2. En el `.env`: `IG_WEBHOOK_VERIFY_TOKEN` y `IG_APP_SECRET`. En producción, además, `INSTAGRAM_EN_PRODUCCION=1`: enciende el servidor (la tarea y las respuestas), pero **no hace aparecer la entrada del menú**, que solo sale en /testeo y en local. Para eso hay que quitar `SOLO_EN_PRUEBAS` de «Instagram» en `Sidebar.jsx` y desplegar; mientras, se entra por `/instagram`.
 3. En Meta, la app con el producto Instagram («API con inicio de sesión de Instagram»), la dirección `…/api/instagram/webhook` con esa misma frase, y los campos `messages` y `comments`.
 4. Añadir cada cuenta de Instagram a la app, generar su token y pegarlo en la pantalla.
 5. Encender la renovación de tokens (Meta Ads › Configuración › App de Meta): duran 60 días.
@@ -33,6 +33,13 @@ Pantalla: **Publicidad › Instagram** (`/instagram`, permiso `meta_ads.edit`). 
 
 ## Decisiones
 
-- Un aviso se procesa **una vez**: si algo falla a mitad no se repite, para no escribir dos veces a nadie. El error queda en `webhook_events.error` y en la conversación.
+- **Sin palabra clave no se contesta.** Por privado también escriben alumnos. La bienvenida es una opción de cada cuenta y nace apagada.
+- **Los mensajes seguidos se contestan juntos**, cuando la persona lleva `debounce_seconds` sin escribir. El turno queda en `ig_conversations.reply_due_at`, así que un reinicio no lo pierde. «Busca» lleva todo lo que escribió en el último día.
+- **Si contesta el equipo, es una pausa**, no el final. Si la persona ya había recibido la pregunta, lo siguiente que diga crea su prospecto igual, sin que el bot le escriba.
+- **Quien vuelve:** pasada la pausa, un comentario con la palabra o un mensaje que sea solo la palabra lo empieza de nuevo. No se crea otra ficha; se avisa a su gestora (`instagram_vuelve`). Durante la pausa, un comentario va a su historial, con aviso y sin respuesta del bot.
+- **Un mensaje no se envía dos veces.** Un aviso se procesa una vez y se da por atendido antes de escribir. Si Instagram rechaza el envío, queda en la conversación y no se repite.
+- **El alta del prospecto sí se reintenta**, al minuto y a los 5 minutos: no se duplica. Si falla las tres veces, se avisa a quien puede llevar la cuenta (`instagram_sin_prospecto`) y se ve en la pantalla.
+- Los comentarios se leen de las 100 últimas publicaciones, hasta 1.000 por publicación, y solo de las que tienen comentarios nuevos.
+- Al quitar o apagar la última palabra, la cuenta se apaga y la pantalla lo dice.
 - Al encender una cuenta no se contesta a los comentarios anteriores.
 - Los textos de los mensajes son datos personales: cuánto se guardan sigue por decidir (#465).

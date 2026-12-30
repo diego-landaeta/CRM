@@ -73,8 +73,7 @@ export const guardarRegla = ruta(async (req) => {
 });
 export const borrarRegla = ruta(async (req) => {
   const c = await cuentaSuya(req);
-  await model.borrarRegla(c.id, Number(req.params.reglaId) || 0);
-  return { ok: true };
+  return svc.borrarRegla(c, Number(req.params.reglaId) || 0);
 });
 export const probar = ruta(async (req) => svc.probar(await cuentaSuya(req), leer(v.probarSchema, req.body)));
 export const conversaciones = ruta(async (req) => model.conversaciones((await cuentaSuya(req)).id));

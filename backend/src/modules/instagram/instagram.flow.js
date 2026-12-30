@@ -3,9 +3,9 @@
  * así el chat de prueba de la pantalla y el de verdad hacen exactamente lo mismo.
  *
  * El recorrido, sin IA:
- *   nuevo       → palabra clave: su mensaje · otra cosa: la bienvenida
+ *   nuevo       → palabra clave: su mensaje · otra cosa: nada (o la bienvenida, si está encendida)
  *   preguntado  → lo que conteste es lo que busca: prospecto y paso al equipo
- *   entregado   → callado: lo lleva una persona
+ *   entregado   → callado: lo lleva una persona. Pasada la pausa, la palabra clave lo empieza de nuevo
  */
 
 export const TEXTOS_DE_SERIE = Object.freeze({
@@ -34,22 +34,39 @@ export function buscarRegla(reglas, texto, donde) {
     }) || null;
 }
 
-/** Un mensaje privado. → { respuesta, paso, entregar } */
-export function decidirMensaje({ paso, pausada = false, texto, reglas, config }) {
-  const nada = { respuesta: null, paso, entregar: false };
-  if (pausada || paso === 'entregado') return nada;
+/** Lo que ha dicho de verdad: sin los mensajes que son solo la palabra clave. */
+export function sinPalabraSola(textos, reglas) {
+  const palabras = new Set((reglas || []).map((r) => normalizar(r.keyword)));
+  return textos.filter((t) => !palabras.has(normalizar(t)));
+}
 
-  const regla = buscarRegla(reglas, texto, 'dm');
+/**
+ * Los mensajes privados que ha escrito seguidos, juntos. → { respuesta, paso, entregar }
+ * `respuesta: null` = no se le escribe nada.
+ */
+export function decidirMensaje({ paso, pausada = false, textos, reglas, config }) {
+  const nada = { respuesta: null, paso, entregar: false };
+  const delPrivado = (reglas || []).filter((r) => r.active !== false && r.applies_to !== 'comment');
+  const dicho = sinPalabraSola(textos, delPrivado);
+
+  // La lleva una persona: el bot no escribe. Pero si estaba diciendo qué busca, es un
+  // prospecto igual, y se crea sin mandarle nada.
+  if (pausada) return paso === 'preguntado' && dicho.length ? { respuesta: null, paso: 'entregado', entregar: true } : nada;
+
+  const regla = buscarRegla(delPrivado, textos.join(' '), 'dm');
   if (paso === 'preguntado') {
     // «INFO» otra vez no es una respuesta a «qué buscas»: se le repite la pregunta.
-    if (regla && normalizar(texto) === normalizar(regla.keyword)) return { ...nada, respuesta: regla.private_message };
+    if (!dicho.length) return { ...nada, respuesta: regla?.private_message || null };
     return { respuesta: config?.handoff_message || TEXTOS_DE_SERIE.handoff_message, paso: 'entregado', entregar: true };
   }
-  return {
-    respuesta: regla?.private_message || config?.welcome_message || TEXTOS_DE_SERIE.welcome_message,
-    paso: 'preguntado',
-    entregar: false,
-  };
+  if (paso === 'entregado') {
+    // Vuelve a empezar solo si manda la palabra sola: «más info del pago» es de su charla con el equipo.
+    const vuelve = regla && dicho.length < textos.length;
+    return vuelve ? { respuesta: regla.private_message, paso: 'preguntado', entregar: false } : nada;
+  }
+  const respuesta = regla?.private_message
+    || (config?.welcome_enabled ? config.welcome_message || TEXTOS_DE_SERIE.welcome_message : null);
+  return respuesta ? { respuesta, paso: 'preguntado', entregar: false } : nada;
 }
 
 const MAX_BYTES = 1000;

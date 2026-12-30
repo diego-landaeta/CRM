@@ -5,6 +5,7 @@ import { useCampusDeLaPantalla } from '@/shared/hooks/useCampusDeLaPantalla';
 import ElegirCampus from '@/shared/components/ui/ElegirCampus';
 import ConfirmDialog from '@/shared/components/ui/ConfirmDialog';
 import AvisoEnPruebas from '@/shared/components/ui/EnPruebas';
+import VerRecorrido from '@/shared/components/ui/VerRecorrido';
 import usePermission from '@/shared/hooks/usePermission';
 import { toast } from '@/shared/hooks/useToast';
 import {
@@ -52,6 +53,7 @@ export default function InstagramPage() {
     <div className="space-y-4 pb-8">
       <ElegirCampus campus={campus} que="su Instagram" />
       <AvisoEnPruebas que="Instagram" />
+      <VerRecorrido id="instagram" />
       {!campus.id && <p className="text-sm text-muted-foreground">Elige un campus para ver su Instagram.</p>}
       {error && (
         <p role="alert" className="text-sm text-destructive">
@@ -81,7 +83,7 @@ function Conectar({ projectId, primera, hecho }: { projectId: number; primera: b
     } catch (e) { toast({ title: mensajeDe(e), variant: 'destructive' }); } finally { setEnviando(false); }
   };
   return (
-    <details open={primera} className={TARJETA}>
+    <details open={primera} className={TARJETA} data-recorrido="instagram-conectar">
       <summary className="cursor-pointer text-sm font-semibold">{primera ? 'Conectar el Instagram del campus' : 'Conectar otra cuenta o renovar su token'}</summary>
       <ol className="list-inside list-decimal space-y-1 text-sm text-muted-foreground">
         <li>Abre la app del CRM en <a className="text-primary hover:underline" href="https://developers.facebook.com/apps/" target="_blank" rel="noopener noreferrer">developers.facebook.com <ArrowSquareOut size={11} className="inline" /></a>.</li>
@@ -103,11 +105,19 @@ function Cuenta({ cuenta, deSerie, recargar }: {
   const [regla, setRegla] = useState<Regla | null>(null);
   const [quitar, setQuitar] = useState<Regla | null>(null);
   const [bienvenida, setBienvenida] = useState(cuenta.welcome_message || deSerie.welcome_message);
+  const [saluda, setSaluda] = useState(!!cuenta.welcome_enabled);
   const [paso, setPaso] = useState(cuenta.handoff_message || deSerie.handoff_message);
   const nombre = cuenta.username ? `@${cuenta.username}` : cuenta.ig_user_id;
 
   const hacer = async (fn: () => Promise<unknown>, bien: string) => {
     try { await fn(); toast({ title: bien }); recargar(); return true; } catch (e) { toast({ title: mensajeDe(e), variant: 'destructive' }); return false; }
+  };
+
+  const cambiarPalabras = async (fn: () => Promise<{ data?: { cuenta_apagada: boolean } }>, bien: string) => {
+    let apagada = false;
+    const ok = await hacer(async () => { apagada = !!(await fn()).data?.cuenta_apagada; }, bien);
+    if (apagada) toast({ title: `${nombre} se ha apagado`, description: 'No le queda ninguna palabra clave encendida.' });
+    return ok;
   };
 
   return (
@@ -120,7 +130,7 @@ function Cuenta({ cuenta, deSerie, recargar }: {
             <p className="text-xs text-muted-foreground">{cuenta.active ? 'Encendida: contesta sola' : 'Apagada: guarda lo que llega y no contesta'}</p>
           </div>
         </div>
-        <button type="button" className={cuenta.active ? BOTON : PRIMARIO}
+        <button type="button" data-recorrido="instagram-encender" className={cuenta.active ? BOTON : PRIMARIO}
           onClick={() => hacer(() => instagramApi.encender(cuenta.id, !cuenta.active), cuenta.active ? 'Apagada' : 'Encendida')}>
           {cuenta.active ? 'Apagar' : 'Encender'}
         </button>
@@ -132,7 +142,7 @@ function Cuenta({ cuenta, deSerie, recargar }: {
         )}
       </div>
 
-      <div className={TARJETA}>
+      <div className={TARJETA} data-recorrido="instagram-palabras">
         <div className="flex items-center justify-between gap-2">
           <h3 className="text-sm font-semibold">Palabras clave</h3>
           <button type="button" className={BOTON} onClick={() => setRegla({ ...REGLA_NUEVA })}><Plus size={14} /> Añadir</button>
@@ -156,7 +166,7 @@ function Cuenta({ cuenta, deSerie, recargar }: {
         {regla && (
           <form className="space-y-2 rounded-md border border-border p-3" onSubmit={async (e) => {
             e.preventDefault();
-            if (await hacer(() => instagramApi.guardarRegla(cuenta.id, regla), 'Palabra guardada')) setRegla(null);
+            if (await cambiarPalabras(() => instagramApi.guardarRegla(cuenta.id, regla), 'Palabra guardada')) setRegla(null);
           }}>
             <div className="grid gap-2 sm:grid-cols-2">
               <label className="text-xs font-medium">Palabra
@@ -184,16 +194,22 @@ function Cuenta({ cuenta, deSerie, recargar }: {
       </div>
 
       <div className="grid gap-4 lg:grid-cols-2">
-        <div className={TARJETA}>
+        <div className={TARJETA} data-recorrido="instagram-mensajes">
           <h3 className="text-sm font-semibold">Los otros dos mensajes</h3>
-          <label className="block text-xs font-medium">A quien escribe sin palabra clave
-            <textarea className={CAMPO} rows={3} maxLength={900} value={bienvenida} onChange={(e) => setBienvenida(e.target.value)} />
+          <label className="flex items-center gap-2 text-sm">
+            <input type="checkbox" checked={saluda} onChange={(e) => setSaluda(e.target.checked)} /> Contestar también a quien escribe sin palabra clave
           </label>
+          {saluda ? (
+            <label className="block text-xs font-medium">Bienvenida
+              <textarea className={CAMPO} rows={3} maxLength={900} value={bienvenida} onChange={(e) => setBienvenida(e.target.value)} />
+              <span className="font-normal text-muted-foreground">También la recibirá un alumno que escriba con una duda, y si contesta entrará como prospecto.</span>
+            </label>
+          ) : <p className="text-xs text-muted-foreground">Ahora no se les contesta: su mensaje os espera en Instagram.</p>}
           <label className="block text-xs font-medium">Cuando dice qué busca y pasa al equipo
             <textarea className={CAMPO} rows={3} maxLength={900} value={paso} onChange={(e) => setPaso(e.target.value)} />
           </label>
           <button type="button" className={PRIMARIO}
-            onClick={() => hacer(() => instagramApi.guardarTextos(cuenta.id, { welcome_message: bienvenida, handoff_message: paso }), 'Mensajes guardados')}>
+            onClick={() => hacer(() => instagramApi.guardarTextos(cuenta.id, { welcome_message: bienvenida, handoff_message: paso, welcome_enabled: saluda }), 'Mensajes guardados')}>
             Guardar mensajes
           </button>
         </div>
@@ -209,7 +225,7 @@ function Cuenta({ cuenta, deSerie, recargar }: {
         tone="destructive"
         onCancel={() => setQuitar(null)}
         onConfirm={async () => {
-          if (quitar?.id) await hacer(() => instagramApi.borrarRegla(cuenta.id, quitar.id as number), 'Palabra quitada');
+          if (quitar?.id) await cambiarPalabras(() => instagramApi.borrarRegla(cuenta.id, quitar.id as number), 'Palabra quitada');
           setQuitar(null);
         }}
       />
@@ -242,7 +258,7 @@ function Probar({ cuenta }: { cuenta: CuentaInstagram }) {
     } catch (e) { toast({ title: mensajeDe(e), variant: 'destructive' }); }
   };
   return (
-    <div className={TARJETA}>
+    <div className={TARJETA} data-recorrido="instagram-probar">
       <div className="flex items-center justify-between">
         <h3 className="text-sm font-semibold">Probar (no envía nada)</h3>
         <button type="button" className="text-xs text-primary hover:underline" onClick={() => { setLineas([]); setPaso('nuevo'); setDonde('comment'); }}>Empezar de nuevo</button>
@@ -272,7 +288,7 @@ function Conversaciones({ cuentaId }: { cuentaId: number }) {
     instagramApi.conversaciones(cuentaId).then((r) => setFilas(r.data ?? [])).catch((e) => setError(mensajeDe(e)));
   }, [cuentaId]);
   return (
-    <div className={TARJETA}>
+    <div className={TARJETA} data-recorrido="instagram-conversaciones">
       <h3 className="text-sm font-semibold">Últimas conversaciones</h3>
       {error && <p role="alert" className="text-sm text-destructive">No se han podido cargar: {error}</p>}
       {filas?.length === 0 && <p className="text-sm text-muted-foreground">Todavía no ha escrito nadie.</p>}
@@ -280,8 +296,9 @@ function Conversaciones({ cuentaId }: { cuentaId: number }) {
         {(filas || []).map((f) => (
           <li key={f.id} className="flex items-center justify-between gap-3 py-2 text-sm">
             <div className="min-w-0">
-              <p className="font-medium">{f.nombre || (f.username ? `@${f.username}` : 'Sin nombre')} <span className="text-xs font-normal text-muted-foreground">{PASO[f.step]}</span></p>
+              <p className="font-medium">{f.nombre || (f.username ? `@${f.username}` : 'Sin nombre')} <span className="text-xs font-normal text-muted-foreground">{f.step !== 'entregado' && f.paused_until && new Date(f.paused_until) > new Date() ? 'Le está contestando el equipo' : PASO[f.step]}</span></p>
               <p className="truncate text-muted-foreground">{f.ultimo}</p>
+              {f.lead_error && <p className="text-xs text-destructive">No se ha podido crear su ficha. Contéstale desde Instagram y créala a mano.</p>}
               {f.ultimo_error && <p className="text-xs text-destructive">No salió: {f.ultimo_error}</p>}
             </div>
             {f.lead_id && <Link className="shrink-0 text-xs text-primary hover:underline" to={`/prospectos/${f.lead_id}`}>Ver prospecto</Link>}

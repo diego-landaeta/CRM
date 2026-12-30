@@ -5,7 +5,8 @@ const todos = async (sql, p) => (await query(sql, p)).rows;
 
 // ── Cuentas (el token nunca sale de aquí hacia la pantalla) ─────────────────
 const CAMPOS = `a.id, a.project_id, a.ig_user_id, a.username, a.active, a.activated_at,
-  a.token_expires_at, a.token_error, a.webhook_error, c.welcome_message, c.handoff_message, c.human_pause_hours`;
+  a.token_expires_at, a.token_error, a.webhook_error, c.welcome_message, c.welcome_enabled, c.handoff_message,
+  c.human_pause_hours, c.debounce_seconds`;
 
 export const listarCuentas = (projectId) => todos(
   `SELECT ${CAMPOS} FROM ig_accounts a LEFT JOIN ig_bot_config c ON c.ig_account_id = a.id
@@ -17,6 +18,10 @@ export const cuenta = (id) => uno(
 export const cuentaDeMeta = (igUserId) => uno(
   `SELECT ${CAMPOS}, a.access_token_cifrado FROM ig_accounts a LEFT JOIN ig_bot_config c ON c.ig_account_id = a.id
     WHERE a.ig_user_id = $1`, [igUserId]);
+
+export const cuentaConToken = (id) => uno(
+  `SELECT ${CAMPOS}, a.access_token_cifrado FROM ig_accounts a LEFT JOIN ig_bot_config c ON c.ig_account_id = a.id
+    WHERE a.id = $1`, [id]);
 
 export const cuentasActivas = () => todos(
   `SELECT ${CAMPOS}, a.access_token_cifrado FROM ig_accounts a LEFT JOIN ig_bot_config c ON c.ig_account_id = a.id
@@ -43,11 +48,12 @@ export const activar = (id, active) => query(
           activated_at = CASE WHEN $2 AND NOT active THEN NOW() ELSE activated_at END
     WHERE id = $1`, [id, active]);
 
-export const guardarTextos = (id, { welcome_message, handoff_message }, userId) => query(
-  `INSERT INTO ig_bot_config (ig_account_id, welcome_message, handoff_message, updated_by) VALUES ($1, $2, $3, $4)
+export const guardarTextos = (id, { welcome_message, handoff_message, welcome_enabled }, userId) => query(
+  `INSERT INTO ig_bot_config (ig_account_id, welcome_message, handoff_message, updated_by, welcome_enabled) VALUES ($1, $2, $3, $4, $5)
    ON CONFLICT (ig_account_id) DO UPDATE SET welcome_message = EXCLUDED.welcome_message,
-     handoff_message = EXCLUDED.handoff_message, updated_by = EXCLUDED.updated_by, updated_at = NOW()`,
-  [id, welcome_message, handoff_message, userId]);
+     handoff_message = EXCLUDED.handoff_message, updated_by = EXCLUDED.updated_by,
+     welcome_enabled = EXCLUDED.welcome_enabled, updated_at = NOW()`,
+  [id, welcome_message, handoff_message, userId, welcome_enabled]);
 
 // ── Palabras clave ──────────────────────────────────────────────────────────
 export const reglas = (accountId) => todos(
@@ -101,24 +107,82 @@ export const ponerNombre = (id, { name, username }) => uno(
 export const cambiarPaso = async (id, de, a) => !!(await uno(
   `UPDATE ig_conversations SET step = $3, updated_at = NOW() WHERE id = $1 AND step = $2 RETURNING id`, [id, de, a]));
 
-/** Contestó una persona: la conversación es suya, y el bot no vuelve a saludar cuando acabe la pausa. */
-export const pasarAPersona = (id, horas, motivo) => query(
-  `UPDATE ig_conversations SET step = 'entregado', paused_until = NOW() + make_interval(hours => $2), pause_reason = $3, updated_at = NOW()
+/** La lleva una persona: el bot se calla `horas`. El paso no cambia; por él se sabe si falta el prospecto. */
+export const pausar = (id, horas, motivo) => query(
+  `UPDATE ig_conversations SET paused_until = GREATEST(paused_until, NOW() + make_interval(hours => $2)), pause_reason = $3, updated_at = NOW()
     WHERE id = $1`, [id, horas, motivo]);
+
+/** Se le acaba de preguntar qué busca (desde un comentario), viniera de donde viniera. */
+export const preguntada = (id) => query(
+  `UPDATE ig_conversations SET step = 'preguntado', updated_at = NOW() WHERE id = $1`, [id]);
+
+/** Sin crearla. Por su id o, si Meta no lo da al leer los comentarios, por su usuario. */
+export const buscarConversacion = (accountId, igsid, username) => uno(
+  `SELECT *, (paused_until IS NOT NULL AND paused_until > NOW()) AS pausada FROM ig_conversations
+    WHERE ig_account_id = $1 AND (igsid = $2 OR username = $3) ORDER BY (igsid = $2) DESC NULLS LAST LIMIT 1`,
+  [accountId, igsid, username]);
 
 export const ponerProspecto = (id, leadId, userId) => query(
   `UPDATE ig_conversations SET lead_id = $2, assigned_user_id = $3 WHERE id = $1`, [id, leadId, userId]);
 
+export const responsableDe = async (leadId) => (await uno('SELECT responsable_id FROM leads WHERE id = $1', [leadId]))?.responsable_id ?? null;
+
 export const apuntarOrigen = (leadId, igsid, accountId) => query(
   `UPDATE lead_utms SET igsid = $2, ig_account_id = $3 WHERE lead_id = $1`, [leadId, igsid, accountId]);
 
-export async function guardarEntrante(convId, text, mid) {
-  const m = await uno(
-    `INSERT INTO ig_messages (conversation_id, role, text, mid) VALUES ($1, 'user', $2, $3)
-     ON CONFLICT DO NOTHING RETURNING id`, [convId, text, mid]);
-  if (m) await query(`UPDATE ig_conversations SET last_incoming_at = NOW() WHERE id = $1`, [convId]);
-  return !!m;
-}
+/**
+ * Guarda lo que escribe y, en la misma orden, cuándo toca atenderlo: `espera`
+ * segundos después del ÚLTIMO mensaje. `espera: null` = la cuenta está apagada:
+ * se da por visto, para no contestarlo al encenderla. Falso si ya estaba.
+ */
+export const guardarEntrante = async (convId, text, mid, espera) => !!(await uno(
+  `WITH m AS (
+     INSERT INTO ig_messages (conversation_id, role, text, mid) VALUES ($1, 'user', $2, $3)
+     ON CONFLICT DO NOTHING RETURNING id)
+   UPDATE ig_conversations v SET last_incoming_at = NOW(), updated_at = NOW(),
+          reply_due_at = CASE WHEN $4::int IS NULL THEN v.reply_due_at ELSE NOW() + make_interval(secs => $4::int) END,
+          handled_up_to = CASE WHEN $4::int IS NULL THEN m.id ELSE v.handled_up_to END
+     FROM m WHERE v.id = $1 RETURNING v.id`, [convId, text, mid, espera]));
+
+// ── Lo que está por atender ─────────────────────────────────────────────────
+/**
+ * Coge la conversación si ya le toca. Le pone 5 minutos por delante en vez de
+ * vaciarla: si el servidor se cae a mitad, la tarea la vuelve a coger.
+ */
+export const cogerPendiente = (id) => uno(
+  `UPDATE ig_conversations SET reply_due_at = NOW() + INTERVAL '5 minutes' WHERE id = $1 AND reply_due_at <= NOW()
+   RETURNING *, (paused_until IS NOT NULL AND paused_until > NOW()) AS pausada`, [id]);
+
+export const sinAtender = (conv) => todos(
+  `SELECT id, text FROM ig_messages WHERE conversation_id = $1 AND role = 'user' AND id > $2 ORDER BY id`,
+  [conv.id, conv.handled_up_to]);
+
+/** Atendido hasta ese mensaje. Si mientras tanto llegó otro, su turno sigue en pie. */
+export const atendido = (id, hasta) => query(
+  `UPDATE ig_conversations SET handled_up_to = $2, lead_attempts = 0,
+          reply_due_at = CASE WHEN EXISTS (SELECT 1 FROM ig_messages WHERE conversation_id = $1 AND role = 'user' AND id > $2)
+                              THEN reply_due_at END
+    WHERE id = $1`, [id, hasta]);
+
+export const altaCreada = (id) => query('UPDATE ig_conversations SET lead_error = NULL WHERE id = $1', [id]);
+
+/** El alta falló: se apunta y se vuelve a intentar dentro de `segundos`. */
+export const altaFallida = (id, error, segundos) => query(
+  `UPDATE ig_conversations SET lead_attempts = lead_attempts + 1, lead_error = $2,
+          reply_due_at = NOW() + make_interval(secs => $3) WHERE id = $1`, [id, error, segundos]);
+
+export const altaAbandonada = (id, error) => query(
+  'UPDATE ig_conversations SET lead_error = $2 WHERE id = $1', [id, error]);
+
+/** Las que se quedaron sin atender (un reinicio). Más de 20 h: ya no se les puede escribir. */
+export const porAtender = () => todos(
+  `SELECT id FROM ig_conversations WHERE reply_due_at < NOW() AND reply_due_at > NOW() - INTERVAL '20 hours'
+    ORDER BY reply_due_at LIMIT 100`);
+
+/** Lo que ha escrito en el último día: de ahí sale «qué busca». */
+export const dichoHoy = async (id) => (await todos(
+  `SELECT text FROM ig_messages WHERE conversation_id = $1 AND role = 'user' AND created_at > NOW() - INTERVAL '24 hours'
+    ORDER BY id`, [id])).map((m) => m.text);
 
 export const prepararSaliente = (convId, text) => uno(
   `INSERT INTO ig_messages (conversation_id, role, text, status) VALUES ($1, 'assistant', $2, 'pendiente') RETURNING id`,
@@ -153,7 +217,8 @@ export const cerrarComentario = (commentId, { privada = null, publica = null, pu
 
 // ── Lo que enseña la pantalla ───────────────────────────────────────────────
 export const conversaciones = (accountId) => todos(
-  `SELECT v.id, v.username, v.nombre, v.step, v.lead_id, v.last_incoming_at, v.paused_until, m.text AS ultimo, m.role AS ultimo_de,
+  `SELECT v.id, v.username, v.nombre, v.step, v.lead_id, v.last_incoming_at, v.paused_until,
+          v.lead_error, m.text AS ultimo, m.role AS ultimo_de,
           m.error AS ultimo_error
      FROM ig_conversations v
      LEFT JOIN LATERAL (SELECT text, role, error FROM ig_messages WHERE conversation_id = v.id ORDER BY id DESC LIMIT 1) m ON true

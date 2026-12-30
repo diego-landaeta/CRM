@@ -20,6 +20,7 @@ export interface CuentaInstagram {
   token_error: string | null;
   webhook_error: string | null;
   welcome_message: string | null;
+  welcome_enabled: boolean | null;
   handoff_message: string | null;
   reglas: Regla[];
 }
@@ -31,6 +32,7 @@ export interface Prueba { respuesta: string | null; publica?: string | null; pas
 export interface Conversacion {
   id: number; username: string | null; nombre: string | null; step: Paso; lead_id: number | null;
   last_incoming_at: string | null; ultimo: string | null; ultimo_de: 'user' | 'assistant' | 'human' | null; ultimo_error: string | null;
+  paused_until: string | null; lead_error: string | null;
 }
 
 const base = '/instagram/accounts';
@@ -38,9 +40,9 @@ export const instagramApi = {
   listar: (projectId: number) => client.get<EstadoInstagram>(base, { params: { projectId } }),
   conectar: (projectId: number, token: string) => client.post(base, { project_id: projectId, access_token: token }),
   encender: (id: number, active: boolean) => client.patch(`${base}/${id}/active`, { active }),
-  guardarTextos: (id: number, t: { welcome_message: string; handoff_message: string }) => client.put(`${base}/${id}/texts`, t),
-  guardarRegla: (id: number, r: Regla) => client.put(`${base}/${id}/rules`, r),
-  borrarRegla: (id: number, reglaId: number) => client.delete(`${base}/${id}/rules/${reglaId}`),
+  guardarTextos: (id: number, t: { welcome_message: string; handoff_message: string; welcome_enabled: boolean }) => client.put(`${base}/${id}/texts`, t),
+  guardarRegla: (id: number, r: Regla) => client.put<{ cuenta_apagada: boolean }>(`${base}/${id}/rules`, r),
+  borrarRegla: (id: number, reglaId: number) => client.delete<{ cuenta_apagada: boolean }>(`${base}/${id}/rules/${reglaId}`),
   probar: (id: number, d: { texto: string; paso: Paso; donde: 'comment' | 'dm' }) => client.post<Prueba>(`${base}/${id}/try`, d),
   conversaciones: (id: number) => client.get<Conversacion[]>(`${base}/${id}/conversations`),
 };

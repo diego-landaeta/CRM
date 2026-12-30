@@ -7,14 +7,19 @@
 --
 -- QUÉ CREA
 --   · `ig_keyword_rules`: por cuenta, la palabra, dónde vale y qué se contesta.
---   · `ig_bot_config.welcome_message`: a quien escribe sin palabra clave.
+--   · `ig_bot_config.welcome_message`: a quien escribe sin palabra clave. Solo se
+--     manda con `welcome_enabled`, que nace apagado: por privado también escriben
+--     alumnos con sus dudas.
 --     (`handoff_message`, que ya existía, es lo que se dice al pasarlo al equipo.)
 --   · `ig_conversations.step`: por dónde va la conversación.
+--   · `ig_conversations.reply_due_at` y `handled_up_to`: los mensajes seguidos se
+--     contestan juntos (`debounce_seconds`) y un reinicio no los pierde.
+--   · `ig_conversations.lead_attempts` y `lead_error`: el alta que falla se reintenta.
 --   · `ig_accounts.activated_at`: no se contesta a comentarios anteriores.
 --   · `ig_accounts.webhook_error`: qué dijo Meta si no dejó suscribir los avisos.
 --
 -- Solo crea y añade. Se puede pasar dos veces.
--- Para deshacerlo: DROP TABLE ig_keyword_rules; y quitar las cuatro columnas.
+-- Para deshacerlo: DROP TABLE ig_keyword_rules; y quitar las columnas.
 
 BEGIN;
 
@@ -39,6 +44,7 @@ COMMENT ON TABLE ig_keyword_rules IS
   'Palabras clave de cada cuenta de Instagram y lo que se contesta (#473).';
 
 ALTER TABLE ig_bot_config ADD COLUMN IF NOT EXISTS welcome_message TEXT;
+ALTER TABLE ig_bot_config ADD COLUMN IF NOT EXISTS welcome_enabled BOOLEAN NOT NULL DEFAULT false;
 ALTER TABLE ig_accounts   ADD COLUMN IF NOT EXISTS activated_at TIMESTAMPTZ;
 ALTER TABLE ig_accounts   ADD COLUMN IF NOT EXISTS webhook_error TEXT;
 
@@ -48,6 +54,14 @@ ALTER TABLE ig_conversations ADD COLUMN IF NOT EXISTS step VARCHAR(12) NOT NULL 
 ALTER TABLE ig_conversations DROP CONSTRAINT IF EXISTS ig_conversations_step;
 ALTER TABLE ig_conversations ADD CONSTRAINT ig_conversations_step
   CHECK (step IN ('nuevo', 'preguntado', 'entregado'));
+
+-- Cuándo toca atender lo que ha escrito (NULL = nada pendiente) y hasta qué mensaje se atendió.
+ALTER TABLE ig_conversations ADD COLUMN IF NOT EXISTS reply_due_at TIMESTAMPTZ;
+ALTER TABLE ig_conversations ADD COLUMN IF NOT EXISTS handled_up_to BIGINT NOT NULL DEFAULT 0;
+ALTER TABLE ig_conversations ADD COLUMN IF NOT EXISTS lead_attempts INTEGER NOT NULL DEFAULT 0;
+ALTER TABLE ig_conversations ADD COLUMN IF NOT EXISTS lead_error TEXT;
+CREATE INDEX IF NOT EXISTS idx_ig_conversations_por_atender ON ig_conversations (reply_due_at)
+    WHERE reply_due_at IS NOT NULL;
 
 DO $$
 DECLARE r text;

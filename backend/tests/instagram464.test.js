@@ -43,8 +43,13 @@ function fetchFalso() {
       return resp(200, { recipient_id: b.recipient.id || meta.quienComenta, message_id: `mid-sale-${MARCA}-${n}` });
     }
     if (camino.endsWith('/replies') && method === 'POST') { publicos.push(JSON.parse(body).message); return resp(200, { id: 'r1' }); }
-    if (camino.endsWith('/media')) return resp(200, { data: [{ id: 'media1', comments_count: 2 }] });
-    if (camino === '/media1/comments') return resp(200, { data: meta.comentarios });
+    if (camino.endsWith('/media')) return resp(200, { data: [{ id: 'media1', comments_count: meta.comentarios.length }] });
+    if (camino === '/media1/comments') {
+      meta.lecturas += 1;
+      const desde = Number(u.searchParams.get('after') || 0);
+      const hay = meta.comentarios.length > desde + 50;
+      return resp(200, { data: meta.comentarios.slice(desde, desde + 50), paging: { cursors: { after: String(desde + 50) }, ...(hay ? { next: 'https://…' } : {}) } });
+    }
     return resp(200, { name: 'Lucía Prueba', username: 'lucia_p' });
   };
 }
@@ -64,6 +69,11 @@ const comentario = (id, text, from = { id: 'p-com', username: 'ana_c' }) => avis
   changes: [{ field: 'comments', value: { id, text, from, media: { id: 'media1' } } }],
 });
 const conv = async (igsid) => (await q('SELECT * FROM ig_conversations WHERE ig_account_id = $1 AND igsid = $2', [cuenta, igsid]))[0];
+const config = (cambio) => q(`UPDATE ig_bot_config SET ${cambio} WHERE ig_account_id = $1`, [cuenta]);
+const dormir = (ms) => new Promise((r) => { setTimeout(r, ms); });
+const pasaLaPausa = (igsid) => q(`UPDATE ig_conversations SET paused_until = NOW() - INTERVAL '1 minute' WHERE ig_account_id = $1 AND igsid = $2`, [cuenta, igsid]);
+const avisosA = (tipo) => q('SELECT * FROM admin_notifications WHERE type = $1 AND target_user_ids && $2::int[] ORDER BY id', [tipo, [admin, gestora]]);
+const eco = (a, text, mid = `mid-humano-${MARCA}-${++n}`) => avisar({ messaging: [{ sender: { id: IG }, recipient: { id: a }, message: { mid, text, is_echo: true } }] });
 const api = (m, ruta) => request(app)[m](`/api/instagram${ruta}`).set('Authorization', `Bearer ${sesion}`);
 
 beforeAll(async () => {
@@ -93,7 +103,7 @@ afterAll(async () => {
 
 beforeEach(async () => {
   enviados = []; publicos = [];
-  meta = { suscribir: resp(200, { success: true }), quienComenta: 'p-com', comentarios: [], fallaEnvio: false };
+  meta = { suscribir: resp(200, { success: true }), quienComenta: 'p-com', comentarios: [], lecturas: 0, fallaEnvio: false };
   fetchReal = globalThis.fetch;
   globalThis.fetch = fetchFalso();
   await q('DELETE FROM ig_accounts WHERE project_id = ANY($1::int[])', [[campus, otro]]);
@@ -103,6 +113,8 @@ beforeEach(async () => {
   cuenta = r.body.data.id;
   await api('put', `/accounts/${cuenta}/rules`).send({ keyword: 'Info', private_message: '¿Qué formación buscas?', public_reply: 'Te escribo por privado 💬' });
   await api('patch', `/accounts/${cuenta}/active`).send({ active: true });
+  // Sin esperar a que termine de escribir; el agrupado tiene sus pruebas.
+  await config('debounce_seconds = 0');
 });
 afterEach(() => { globalThis.fetch = fetchReal; });
 
@@ -175,7 +187,7 @@ describe('el recorrido', () => {
 
   it('el mismo aviso dos veces se atiende una', async () => {
     await comentario(`c2-${MARCA}`, 'info'); await comentario(`c2-${MARCA}`, 'info');
-    await dm('p-rep', 'hola', `mid-rep-${MARCA}`); await dm('p-rep', 'hola', `mid-rep-${MARCA}`);
+    await dm('p-rep', 'info', `mid-rep-${MARCA}`); await dm('p-rep', 'info', `mid-rep-${MARCA}`);
     expect(enviados).toHaveLength(2);
   });
 
@@ -185,15 +197,10 @@ describe('el recorrido', () => {
     expect(enviados).toEqual([]);
   });
 
-  it('el eco de lo nuestro no cambia nada; si contesta una persona, el bot se calla', async () => {
-    await dm('p-eco', 'hola');
-    const eco = (text, mid) => avisar({ messaging: [{ sender: { id: IG }, recipient: { id: 'p-eco' }, message: { mid, text, is_echo: true } }] });
-    await eco(enviados[0].message.text, `mid-otro-${MARCA}`);
-    expect((await conv('p-eco')).step).toBe('preguntado');
-    await eco('Hola, soy Marta', `mid-humano-${MARCA}`);
-    await dm('p-eco', 'Gracias, Marta');
-    expect(enviados).toHaveLength(1);
-    expect(await conv('p-eco')).toMatchObject({ step: 'entregado', pause_reason: 'eco', lead_id: null });
+  it('el eco de lo nuestro no cambia nada', async () => {
+    await dm('p-eco', 'info');
+    await eco('p-eco', enviados[0].message.text);
+    expect(await conv('p-eco')).toMatchObject({ step: 'preguntado', paused_until: null });
   });
 
   it('apagada, guarda lo que llega y no contesta', async () => {
@@ -224,6 +231,167 @@ describe('el recorrido', () => {
   });
 });
 
+describe('quien vuelve', () => {
+  const entregada = async (igsid) => {
+    await dm(igsid, 'info'); await dm(igsid, 'El máster de dislexia');
+    expect(await conv(igsid)).toMatchObject({ step: 'entregado', pause_reason: 'handoff' });
+    enviados = [];
+  };
+  it('comenta INFO pasada la pausa: se le pregunta, su respuesta se contesta y se avisa a su gestora, sin otra ficha', async () => {
+    await entregada('p-com');
+    const { lead_id: lead } = await conv('p-com');
+    await pasaLaPausa('p-com');
+    await comentario(`v1-${MARCA}`, 'INFO');
+    expect(await conv('p-com')).toMatchObject({ step: 'preguntado' });
+    const antes = (await avisosA('instagram_vuelve')).length;
+    await dm('p-com', 'Ahora el de TDAH');
+    expect(enviados).toHaveLength(2);
+    expect(await conv('p-com')).toMatchObject({ step: 'entregado', lead_id: lead });
+    const avisos = await avisosA('instagram_vuelve');
+    expect(avisos).toHaveLength(antes + 1);
+    expect(avisos.at(-1)).toMatchObject({ target_user_ids: [gestora], link_path: `/prospectos/${lead}` });
+    expect(avisos.at(-1).message).toContain('Ahora el de TDAH');
+    expect(await q('SELECT id FROM lead_utms WHERE igsid = $1 AND ig_account_id = $2', ['p-com', cuenta])).toHaveLength(1);
+  });
+  it('por privado, solo la palabra sola lo empieza de nuevo', async () => {
+    await entregada('p-dm2');
+    await dm('p-dm2', 'info');
+    expect(enviados).toEqual([]); // en la pausa la lleva una persona
+    await pasaLaPausa('p-dm2');
+    await dm('p-dm2', 'Quiero más info del pago');
+    expect(enviados).toEqual([]);
+    await dm('p-dm2', 'INFO');
+    expect(enviados).toHaveLength(1);
+  });
+  it('si comenta mientras la lleva una persona, el bot no escribe: a su ficha y aviso', async () => {
+    await entregada('p-com');
+    const { lead_id: lead } = await conv('p-com');
+    const antes = (await avisosA('instagram_vuelve')).length;
+    await comentario(`v2-${MARCA}`, 'info please');
+    expect([enviados, publicos]).toEqual([[], []]);
+    expect(await avisosA('instagram_vuelve')).toHaveLength(antes + 1);
+    const notas = await q('SELECT nota FROM lead_interactions WHERE lead_id = $1', [lead]);
+    expect(notas.some((x) => x.nota === 'Comentario en Instagram: info please')).toBe(true);
+  });
+});
+
+describe('si contesta el equipo desde Instagram', () => {
+  it('antes de la entrega: el bot calla, y al decir qué busca entra como prospecto', async () => {
+    await config('human_pause_hours = 5');
+    await dm('p-hum', 'info');
+    await eco('p-hum', 'Hola, soy Marta. ¿Qué te interesa?');
+    const c = await conv('p-hum');
+    expect(c).toMatchObject({ step: 'preguntado', pause_reason: 'eco', lead_id: null });
+    expect((new Date(c.paused_until) - Date.now()) / 3600000).toBeCloseTo(5, 1);
+    await dm('p-hum', 'El de dislexia');
+    expect(enviados).toHaveLength(1);
+    const despues = await conv('p-hum');
+    expect(despues).toMatchObject({ step: 'entregado', assigned_user_id: gestora });
+    const [lead] = await q('SELECT notas FROM leads WHERE id = $1', [despues.lead_id]);
+    expect(lead.notas).toContain('Busca: El de dislexia');
+  });
+  it('solo es una pausa: al acabar, la palabra clave vuelve a contestar', async () => {
+    await eco('p-pau', 'Hola, te escribo por tu matrícula');
+    await dm('p-pau', 'info');
+    expect(enviados).toEqual([]);
+    await pasaLaPausa('p-pau');
+    await dm('p-pau', 'info');
+    expect(enviados).toHaveLength(1);
+  });
+});
+
+describe('sin palabra clave', () => {
+  it('no se contesta ni se crea prospecto, por muchos mensajes que mande', async () => {
+    await dm('p-alu', 'No puedo entrar al campus'); await dm('p-alu', '¿Me ayudáis?');
+    expect(enviados).toEqual([]);
+    expect(await conv('p-alu')).toMatchObject({ step: 'nuevo', lead_id: null, reply_due_at: null });
+  });
+  it('con la bienvenida encendida, sí', async () => {
+    const r = await api('put', `/accounts/${cuenta}/texts`).send({ welcome_message: '¡Hola! ¿Qué buscas?', handoff_message: null, welcome_enabled: true });
+    expect(r.body.data).toMatchObject({ welcome_enabled: true });
+    await dm('p-bie', 'Hola');
+    expect(enviados.map((e) => e.message.text)).toEqual(['¡Hola! ¿Qué buscas?']);
+  });
+});
+
+describe('mensajes seguidos', () => {
+  it('se contestan juntos, una vez, y el prospecto lleva todo lo que dijo', async () => {
+    await dm('p-seg', 'info');
+    await config('debounce_seconds = 1');
+    await dm('p-seg', 'Hola'); await dm('p-seg', 'Quería info'); await dm('p-seg', 'del máster');
+    expect(enviados).toHaveLength(1);
+    await dormir(1500); await svc.encolar([]);
+    expect(enviados).toHaveLength(2);
+    const c = await conv('p-seg');
+    expect(c).toMatchObject({ step: 'entregado', reply_due_at: null });
+    const [lead] = await q('SELECT notas FROM leads WHERE id = $1', [c.lead_id]);
+    expect(lead.notas).toContain('Busca: Hola / Quería info / del máster');
+  });
+  it('si el servidor se reinicia mientras espera, lo atiende la tarea', async () => {
+    await config('debounce_seconds = 300');
+    await dm('p-rei', 'info');
+    expect(enviados).toEqual([]);
+    await q(`UPDATE ig_conversations SET reply_due_at = NOW() - INTERVAL '1 second' WHERE ig_account_id = $1`, [cuenta]);
+    await svc.vuelta(); await svc.vuelta();
+    expect(enviados).toHaveLength(1);
+  });
+});
+
+describe('si no se puede crear el prospecto', () => {
+  const vencer = async () => {
+    await q(`UPDATE ig_conversations SET reply_due_at = NOW() WHERE ig_account_id = $1 AND reply_due_at IS NOT NULL`, [cuenta]);
+    await svc.vuelta();
+  };
+  const campusActivo = (si) => q('UPDATE projects SET active = $2 WHERE id = $1', [campus, si]);
+  afterEach(() => campusActivo(true));
+
+  it('se reintenta solo, y al entrar se le contesta una vez', async () => {
+    await dm('p-alta', 'info');
+    await campusActivo(false);
+    await dm('p-alta', 'El máster');
+    expect(await conv('p-alta')).toMatchObject({ step: 'preguntado', lead_id: null, lead_attempts: 1 });
+    expect(enviados).toHaveLength(1);
+    await campusActivo(true);
+    await vencer(); await vencer();
+    expect(enviados).toHaveLength(2);
+    const c = await conv('p-alta');
+    expect(c).toMatchObject({ step: 'entregado', lead_error: null, lead_attempts: 0, reply_due_at: null });
+    expect(c.lead_id).toBeTruthy();
+  });
+  it('a la tercera se avisa a quien lleva la cuenta, una vez, y se ve en la pantalla', async () => {
+    await dm('p-alta2', 'info');
+    await campusActivo(false);
+    await dm('p-alta2', 'El máster');
+    await vencer(); await vencer(); await vencer();
+    const avisos = await avisosA('instagram_sin_prospecto');
+    expect(avisos).toHaveLength(1);
+    expect(avisos[0].target_user_ids).toContain(admin);
+    expect(avisos[0].target_user_ids).not.toContain(gestora);
+    expect(avisos[0].message).toContain('El máster');
+    const r = await api('get', `/accounts/${cuenta}/conversations`);
+    expect(r.body.data[0].lead_error).toBeTruthy();
+    expect(enviados).toHaveLength(1);
+  });
+});
+
+describe('lo menor', () => {
+  it('lee todas las páginas de comentarios, y no relee la publicación si no hay nuevos', async () => {
+    const ahora = new Date(Date.now() + 1000).toISOString();
+    meta.comentarios = Array.from({ length: 120 }, (_, i) => ({ id: `pg${i}-${MARCA}`, text: i === 119 ? 'info' : 'qué bonito', timestamp: ahora, username: `u${i}` }));
+    await svc.repasarComentarios();
+    expect(enviados.map((e) => e.recipient.comment_id)).toEqual([`pg119-${MARCA}`]);
+    expect(meta.lecturas).toBe(3);
+    await svc.repasarComentarios();
+    expect(meta.lecturas).toBe(3);
+  });
+  it('al quitar o apagar la última palabra, la cuenta se apaga y lo dice', async () => {
+    const [regla] = await q('SELECT id FROM ig_keyword_rules WHERE ig_account_id = $1', [cuenta]);
+    const r = await api('delete', `/accounts/${cuenta}/rules/${regla.id}`);
+    expect(r.body.data).toMatchObject({ cuenta_apagada: true });
+    expect((await q('SELECT active FROM ig_accounts WHERE id = $1', [cuenta]))[0].active).toBe(false);
+  });
+});
+
 describe('qué se contesta', () => {
   const reglas = [{ keyword: 'info', applies_to: 'both', private_message: 'A' }, { keyword: 'info dislexia', applies_to: 'comment', private_message: 'B' }];
   it('la palabra entera, sin tildes, y gana la más larga de ese sitio', () => {
@@ -233,8 +401,8 @@ describe('qué se contesta', () => {
     expect(buscarRegla(reglas, 'informática', 'dm')).toBeNull();
   });
   it('repetir INFO no cuenta como respuesta', () => {
-    expect(decidirMensaje({ paso: 'preguntado', texto: 'info', reglas, config: {} })).toMatchObject({ respuesta: 'A', entregar: false });
-    expect(decidirMensaje({ paso: 'preguntado', texto: 'info del máster', reglas, config: {} }).entregar).toBe(true);
+    expect(decidirMensaje({ paso: 'preguntado', textos: ['info'], reglas, config: {} })).toMatchObject({ respuesta: 'A', entregar: false });
+    expect(decidirMensaje({ paso: 'preguntado', textos: ['info del máster'], reglas, config: {} }).entregar).toBe(true);
   });
   it('trocea a 1.000 bytes sin partir letras', () => {
     const texto = `${'ñandú 😊 '.repeat(200)}${'é'.repeat(700)}`;
