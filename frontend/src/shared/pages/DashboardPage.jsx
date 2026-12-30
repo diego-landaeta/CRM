@@ -9,6 +9,7 @@ import ResumenDeAyerYHoy from '@/shared/components/dashboard/ResumenDeAyerYHoy';
 import ActividadDeHoy from '@/shared/components/dashboard/ActividadDeHoy';
 import { TarjetaActividad } from '@/modules/reports/components/ActividadPorComercial';
 import { ambitoComoObjeto } from '@/shared/lib/ambitoInforme';
+import PrioridadesEnHoy from '@/modules/proceso/components/PrioridadesEnHoy';
 import ParaHoyYManana from '@/shared/components/dashboard/ParaHoyYManana';
 import CifrasDeHoy from '@/shared/components/dashboard/CifrasDeHoy';
 import { BLOQUES_PLANOS } from '@/shared/components/ui/Seccion';
@@ -347,6 +348,9 @@ export default function DashboardPage({ vista = 'hoy' }) {
       <div className="px-4 pt-4 empty:hidden lg:px-6">
         <AvisoHuecosFacturas projectId={proyectoReal} />
       </div>
+
+      {/* A quién atender primero, según la IA (Diego, 29/12/2026). Sin orden de la IA no ocupa nada. */}
+      <PrioridadesEnHoy projectId={proyectoReal} projectIds={campusCsv} onAbrir={setDrawerLeadId} />
 
       {llevaEquipo ? (
         <>

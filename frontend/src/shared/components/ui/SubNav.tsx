@@ -1,4 +1,5 @@
-import { NavLink } from 'react-router-dom';
+import { useEffect, useRef } from 'react';
+import { NavLink, useLocation } from 'react-router-dom';
 import { cn } from '@/shared/lib/utils';
 import { useAuth } from '@/contexts/AuthContext';
 import usePermission from '@/shared/hooks/usePermission';
@@ -57,15 +58,29 @@ export function BarraDePestanas({ tabs, sectionLabel, sectionIcon: Icon, hueco }
   const { can } = usePermission();
   const { permissions } = useAuth() as { permissions?: Record<string, boolean> | null };
   const visibles = permissions ? tabs.filter((t) => rutaPermitida(t.to, can)) : tabs;
+  // En el móvil las pestañas deslizan: la elegida tiene que quedar a la vista al entrar.
+  // Se mueve solo la fila (no `scrollIntoView`, que también bajaría la página).
+  const barra = useRef<HTMLElement>(null);
+  const { pathname } = useLocation();
+  const cuantas = visibles.length;
+  useEffect(() => {
+    const fila = barra.current;
+    const activa = fila?.querySelector<HTMLElement>('[aria-current="page"]');
+    if (!fila || !activa || fila.scrollWidth <= fila.clientWidth) return;
+    const f = fila.getBoundingClientRect();
+    const a = activa.getBoundingClientRect();
+    if (a.left < f.left || a.right > f.right - 32) fila.scrollLeft += a.left - f.left - (f.width - a.width) / 2;
+  }, [pathname, cuantas]);
   return (
     <nav
+      ref={barra}
       className={cn(
         // Los margenes negativos deshacen el relleno del contenido (AppLayout:
         // p-4 lg:p-6; rediseño #1441, sin el 8 de las pantallas anchas). Sin esto la barra sale metida hacia dentro y su
         // borde inferior corta por la mitad de la pantalla.
         '-mx-4 -mt-4 mb-4 lg:-mx-6 lg:-mt-6 lg:mb-5',
         // Rediseño #1441: pestañas subrayadas, pegadas a la línea de abajo.
-        'flex items-end gap-0.5 overflow-x-auto border-b border-border',
+        'flex items-end gap-0.5 overflow-x-auto overflow-y-hidden border-b border-border',
         'bg-background px-2 sm:px-4 lg:px-6',
         // En el móvil y la tableta desliza sin enseñar la barra gris de debajo
         // (pasada 2); el aviso de que hay más es el degradado del final.
