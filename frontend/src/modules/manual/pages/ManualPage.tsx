@@ -740,7 +740,7 @@ export default function ManualPage() {
             lleva a Tutores con la formación ya elegida.
           </FeatureCard>
           <FeatureCard title="Comisiones de tutores">
-            Lo que se debe a cada tutor por lo cobrado de sus formaciones, en Finanzas. Liquidarlas mueve dinero y lleva su propio permiso.
+            Lo que se debe a cada tutor por lo cobrado de sus formaciones, en Alumnos y campus › Tutores › Comisiones. Liquidarlas mueve dinero y lleva su propio permiso.
           </FeatureCard>
         </FeatureGrid>
         <Callout type="info">
