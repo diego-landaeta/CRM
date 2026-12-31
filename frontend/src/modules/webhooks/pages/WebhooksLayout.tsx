@@ -23,7 +23,7 @@ export default function WebhooksLayout() {
   const tipo = tipoDelMenu(activeProject?.type);
   return (
     <div className="flex flex-col h-full">
-      <SubNav tabs={pestanasDe(activeProject?.modules, tipo)} sectionLabel="Webhooks" sectionIcon={WebhooksLogo} />
+      <SubNav tabs={pestanasDe(activeProject?.modules, tipo)} sectionLabel="Webhooks" sectionIcon={WebhooksLogo} recorrido="webhooks-pestanas" />
       {/* Sin desplazamiento propio: recortaba la pantalla por los lados y los paneles que se abren. */}
       <div className="min-w-0 flex-1">
         <Outlet />

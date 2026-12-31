@@ -5,6 +5,8 @@ import {
   ChartBar, WhatsappLogo, Cloud, ShoppingBag, Robot, Lightning, Copy,
 } from '@phosphor-icons/react';
 import PageHeader from '@/shared/components/ui/PageHeader';
+// El recorrido guiado de la pantalla (#941, tanda L).
+import VerRecorrido from '@/shared/components/ui/VerRecorrido';
 import { Pantalla } from '@/shared/components/ui/Seccion';
 import { FranjaCifras, CifraFranja } from '@/shared/components/ui/FranjaCifras';
 import EmptyState from '@/shared/components/ui/EmptyState';
@@ -147,7 +149,7 @@ Lo que la use dejara de funcionar en cuanto se despliegue. ¿Seguir?`)) return;
   const sinUsar = claves.filter((c) => olvidada(c.last_used_at)).length;
 
   return (
-    <Pantalla>
+    <Pantalla className="max-sm:[&_[data-recorrido]]:scroll-mt-64">
       <PageHeader
         title="Claves y variables"
         subtitle={puedeGuardar
@@ -155,22 +157,25 @@ Lo que la use dejara de funcionar en cuanto se despliegue. ¿Seguir?`)) return;
           : 'Qué hay puesto en tus campus y en cada entorno · guardar o ver una clave es de soporte'}
         actions={
           <>
-            <Button
-              onClick={() => setVerRegistro(true)}
-              aria-label="Registro"
-              variant="ghost">
-              <ClockCounterClockwise size={14} /> <span className="hidden sm:inline">Registro</span>
-            </Button>
-            {puedeGuardar && <Button
-              onClick={() => setEditando(null)}
-              aria-label="Añadir clave">
-              <Plus size={14} /> <span className="hidden sm:inline">Añadir clave</span>
-            </Button>}
+            <VerRecorrido id="claves" listo={!cargando} />
+            <div className="flex items-center gap-2" data-recorrido="claves-acciones">
+              <Button
+                onClick={() => setVerRegistro(true)}
+                aria-label="Registro"
+                variant="ghost">
+                <ClockCounterClockwise size={14} /> <span className="hidden sm:inline">Registro</span>
+              </Button>
+              {puedeGuardar && <Button
+                onClick={() => setEditando(null)}
+                aria-label="Añadir clave">
+                <Plus size={14} /> <span className="hidden sm:inline">Añadir clave</span>
+              </Button>}
+            </div>
           </>
         }
       />
 
-      <FranjaCifras etiqueta="Resumen de las claves">
+      <FranjaCifras etiqueta="Resumen de las claves" recorrido="claves-cifras">
         <CifraFranja titulo="Claves guardadas" cifra={claves.length} />
         <CifraFranja titulo="Huecos entre entornos" cifra={huecos.length} tono={huecos.length > 0 ? 'peligro' : 'neutro'} />
         <CifraFranja titulo="Sin usarse en 90 días" cifra={sinUsar} tono={sinUsar > 0 ? 'aviso' : 'neutro'} />
@@ -180,7 +185,7 @@ Lo que la use dejara de funcionar en cuanto se despliegue. ¿Seguir?`)) return;
       {/* El aviso que motivó el ticket: si esto hubiera existido, no se habría
           perdido la mañana buscando en el código por qué no salían los correos. */}
       {huecos.length > 0 && (
-        <div className="flex gap-3 border-b border-border bg-warning-soft px-4 py-3 lg:px-6">
+        <div className="flex gap-3 border-b border-border bg-warning-soft px-4 py-3 lg:px-6" data-recorrido="claves-huecos">
           <WarningCircle size={18} weight="fill" className="text-warning flex-shrink-0 mt-0.5" />
           <div className="min-w-0">
             <p className="font-semibold text-sm text-warning-soft-foreground">
@@ -200,7 +205,7 @@ Lo que la use dejara de funcionar en cuanto se despliegue. ¿Seguir?`)) return;
         </div>
       )}
 
-      <div className="fila-desliza flex items-center gap-2 flex-wrap border-b border-border bg-card px-4 py-2.5 lg:px-6">
+      <div className="fila-desliza flex items-center gap-2 flex-wrap border-b border-border bg-card px-4 py-2.5 lg:px-6" data-recorrido="claves-filtros">
         <div className="inline-flex gap-1">
           {(['produccion', 'pruebas', 'todos'] as const).map((e) => (
             <button
@@ -223,7 +228,7 @@ Lo que la use dejara de funcionar en cuanto se despliegue. ¿Seguir?`)) return;
         </div>
       </div>
 
-      <div className="border-b border-border bg-card overflow-x-auto [&_td:first-child]:pl-4 [&_th:first-child]:pl-4 lg:[&_td:first-child]:pl-6 lg:[&_th:first-child]:pl-6 [&_td:last-child]:pr-4 [&_th:last-child]:pr-4 lg:[&_td:last-child]:pr-6 lg:[&_th:last-child]:pr-6">
+      <div data-recorrido="claves-lista" className="border-b border-border bg-card overflow-x-auto [&_td:first-child]:pl-4 [&_th:first-child]:pl-4 lg:[&_td:first-child]:pl-6 lg:[&_th:first-child]:pl-6 [&_td:last-child]:pr-4 [&_th:last-child]:pr-4 lg:[&_td:last-child]:pr-6 lg:[&_th:last-child]:pr-6">
         {cargando ? (
           <p className="p-8 text-center text-sm text-muted-foreground">Cargando…</p>
         ) : !mostradas.length ? (
@@ -243,7 +248,7 @@ Lo que la use dejara de funcionar en cuanto se despliegue. ¿Seguir?`)) return;
               </tr>
             </thead>
             <tbody>
-              {mostradas.map((c) => {
+              {mostradas.map((c, i) => {
                 const { Icon, que } = deServicio(c.service);
                 const abierta = visible?.id === c.id;
                 return (
@@ -289,6 +294,7 @@ Lo que la use dejara de funcionar en cuanto se despliegue. ¿Seguir?`)) return;
                       <div className="flex justify-end">
                         {puedeRevelar && <Button
                           onClick={() => ver(c.id)}
+                          data-recorrido={i === 0 ? 'claves-ver' : undefined}
                           aria-label={abierta ? 'Ocultar la clave' : 'Ver la clave entera'}
                           variant="ghost" className="text-primary"
                         >

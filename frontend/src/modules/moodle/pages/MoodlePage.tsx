@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { ArrowsClockwise, GraduationCap, Info, PlugsConnected } from '@phosphor-icons/react';
 import PageHeader from '@/shared/components/ui/PageHeader';
+// El recorrido guiado de la pantalla (#941, tanda L).
+import VerRecorrido from '@/shared/components/ui/VerRecorrido';
 import EmptyState from '@/shared/components/ui/EmptyState';
 import SkeletonTable from '@/shared/components/ui/SkeletonTable';
 import { Pantalla } from '@/shared/components/ui/Seccion';
@@ -82,19 +84,22 @@ function TodosLosCampus() {
   }, [campus]);
 
   return (
-    <Pantalla>
+    <Pantalla className="max-sm:[&_[data-recorrido]]:scroll-mt-64">
       <PageHeader
         title="Cursos y alumnos"
         subtitle="El Moodle de cada campus · solo lectura"
         actions={(
-          <button
-            type="button"
-            onClick={() => cargar(true)}
-            disabled={actualizando}
-            className="inline-flex h-8 items-center gap-1.5 rounded-[7px] px-2.5 text-sm font-medium text-muted-foreground hover:bg-muted hover:text-foreground disabled:opacity-60"
-          >
-            <ArrowsClockwise size={15} className={actualizando ? 'animate-spin' : undefined} /> Actualizar
-          </button>
+          <>
+            <VerRecorrido id="moodle" listo={campus !== null} />
+            <button
+              type="button"
+              onClick={() => cargar(true)}
+              disabled={actualizando}
+              className="inline-flex h-8 items-center gap-1.5 rounded-[7px] px-2.5 text-sm font-medium text-muted-foreground hover:bg-muted hover:text-foreground disabled:opacity-60"
+            >
+              <ArrowsClockwise size={15} className={actualizando ? 'animate-spin' : undefined} /> Actualizar
+            </button>
+          </>
         )}
       />
 
@@ -115,7 +120,7 @@ function TodosLosCampus() {
             <CifraFranja titulo="Cursos en total" cifra={cifras.total} />
           </FranjaCifras>
 
-          <section aria-labelledby="titulo-conectados" className="border-b border-border bg-card">
+          <section aria-labelledby="titulo-conectados" className="border-b border-border bg-card" data-recorrido="moodle-conectados">
             <h2 id="titulo-conectados" className="px-4 pt-5 pb-2 text-sm font-semibold lg:px-6">Campus conectados</h2>
             <div className="border-t border-border">
               {conectados.length > 0 ? (
@@ -131,7 +136,7 @@ function TodosLosCampus() {
           </section>
 
           {pendientes.length > 0 && (
-            <section aria-labelledby="titulo-pendientes" className="border-b border-border bg-card">
+            <section aria-labelledby="titulo-pendientes" className="border-b border-border bg-card" data-recorrido="moodle-pendientes">
               <div className="flex items-baseline justify-between gap-3 px-4 pt-5 pb-2 lg:px-6">
                 <h2 id="titulo-pendientes" className="text-sm font-semibold">Pendientes de conectar <span className="font-normal text-muted-foreground">· {pendientes.length}</span></h2>
                 {!puedeConectar && <p className="text-xs text-muted-foreground">Solo un super admin puede conectar un Moodle.</p>}
