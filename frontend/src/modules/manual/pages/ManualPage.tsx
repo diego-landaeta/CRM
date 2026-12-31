@@ -1652,7 +1652,7 @@ export default function ManualPage() {
         <SectionHeader id="roles" label="Roles y permisos"
           description="Qué puede hacer cada rol, y los roles a medida para lo que no encaja en ninguno" />
         <P>
-          Está en <strong>Configuración</strong>, pestaña «Roles y Permisos». A la izquierda, los roles fijos y los roles a
+          Está en <strong>Configuración del CRM</strong> (pulsa tu nombre, abajo en el menú), pestaña «Roles y Permisos». A la izquierda, los roles fijos y los roles a
           medida, cada uno con cuántas personas lo tienen. A la derecha, todo lo que trae el elegido, por secciones del menú, con
           casillas. Lo de una persona suelta no se cambia aquí: se cambia en su ficha de Usuarios.
         </P>
@@ -1684,7 +1684,9 @@ export default function ManualPage() {
         <SectionHeader id="conexiones" label="Conexiones"
           description="Lo que une el CRM con fuera: Claude, el Moodle de cada campus, conectores, webhooks y el reparto de formularios" />
         <P>
-          El apartado <strong>Conexión</strong> del menú reúne cinco pantallas. Cada una pide su permiso: quien no lo tiene no ve la entrada.
+          MCP, Conectores y Webhooks están en <strong>Ajustes › Conexiones</strong>; la Asignación de leads, en <strong>Ajustes ›
+          Reparto de prospectos</strong>, y Moodle, en <strong>Alumnos y campus › Cursos de Moodle</strong>. Cada pantalla pide su
+          permiso: quien no lo tiene no la ve en el menú.
         </P>
         <FeatureGrid>
           <FeatureCard title="MCP">
@@ -1736,7 +1738,7 @@ export default function ManualPage() {
         <SectionHeader id="claves" label="Claves y variables"
           description="Qué claves de servicios hay puestas en cada campus y en cada entorno, sin enseñarlas" />
         <P>
-          Las claves de Brevo, Stripe, Search Console, WooCommerce, Moodle y el resto de servicios, por campus y por entorno
+          En <strong>Ajustes › Sistema › Claves y variables</strong>. Las claves de Brevo, Stripe, Search Console, WooCommerce, Moodle y el resto de servicios, por campus y por entorno
           (<strong>Producción</strong> o <strong>Pruebas</strong>). La lista nunca trae el valor: solo los cuatro últimos caracteres.
           Arriba, las claves guardadas, los huecos entre entornos y las que llevan 90 días sin usarse.
         </P>
@@ -1754,7 +1756,7 @@ export default function ManualPage() {
         <SectionHeader id="registro" label="Registro"
           description="Qué ha pasado en el CRM y quién lo hizo" />
         <P>
-          Dos vistas. <strong>General</strong>: lo que ha hecho una persona (cambios en fichas, documentos y accesos). <strong>Todos</strong>:
+          Está en <strong>Ajustes › Sistema</strong>. Tiene dos vistas. <strong>General</strong>: lo que ha hecho una persona (cambios en fichas, documentos y accesos). <strong>Todos</strong>:
           además, los sucesos del sistema, como tareas programadas, webhooks y errores. Cada fila dice cuándo, dónde, quién y qué pasó.
         </P>
         <Steps items={[
@@ -1771,7 +1773,7 @@ export default function ManualPage() {
         <SectionHeader id="status" label="Status"
           description="Si algo del CRM está caído, y si los correos están saliendo" />
         <P>
-          En el menú se llama <strong>Status</strong>; la pantalla, «Estado del sistema». Tiene tres bloques, y cada uno sale solo a
+          En el menú se llama <strong>Status</strong> (Ajustes › Sistema); la pantalla, «Estado del sistema». Tiene tres bloques, y cada uno sale solo a
           quien tiene su permiso.
         </P>
         <FeatureGrid>
@@ -1850,7 +1852,7 @@ export default function ManualPage() {
           </FeatureCard>
         </FeatureGrid>
         <Steps items={[
-          { title: 'Abrir «Mis preferencias»', desc: 'En el menú, dentro de Sistema.' },
+          { title: 'Abrir «Mis preferencias»', desc: 'En Ajustes › Mi cuenta.' },
           { title: 'Cambiar lo que quieras', desc: 'Cada cambio se guarda al pulsarlo, sin botón de guardar. El menú y el dashboard cambian en el momento.' },
         ]} />
         <Callout type="info">
