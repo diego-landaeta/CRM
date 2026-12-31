@@ -120,7 +120,7 @@ export const RECORRIDOS_GESTORA_J: Record<IdRecorridoGestoraJ, RecorridoGestoraJ
       {
         donde: anclaje('moodle-pendientes'),
         titulo: 'Pendientes de conectar',
-        texto: 'Los campus que aún no tienen su Moodle conectado. Se conecta en Integraciones › Moodle, con la dirección del campus y su clave; solo un super admin puede hacerlo.',
+        texto: 'Los campus que aún no tienen su Moodle conectado. Se conecta en Alumnos y campus › Cursos de Moodle › Conexión del campus, con la dirección del campus y su clave; solo un super admin puede hacerlo.',
       },
       {
         donde: anclaje('moodle-estado'),
