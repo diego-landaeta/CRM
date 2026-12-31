@@ -14,6 +14,7 @@ import { buildPermissionsMap, resolveUserView } from '../permissions/permissions
 import { alcanceDeLider } from '../../shared/utils/roles.js';
 import { contenidoMoodleActivo, linksPagoActivos, pluginMoodleActivo, seguimientoLinksActivo, suspensionesMoodleActivas, certifexPanelActivo } from '../../shared/config/soloEnPruebas.js';
 import { monitaskActivo } from '../monitask/interruptor.js';
+import { paypalActivo, santanderActivo } from '../cobros-externos/interruptores.js';
 import { horasActivas } from '../horas/interruptor.js';
 
 function getClientIp(req) {
@@ -192,6 +193,8 @@ export async function me(req, res, next) {
             plugin_moodle: pluginMoodleActivo(),
             recordatorios_links: seguimientoLinksActivo(),
             monitask: monitaskActivo(),
+            // «PayPal y banco» (CRM#1205): sale en el menú con cualquiera de los dos encendido.
+            cobros_externos: paypalActivo() || santanderActivo(),
             // Control de horas propio (#1712): HORAS_ACTIVO. Apagado, ni la entrada «Horas».
             horas: horasActivas(),
             suspensiones_moodle: suspensionesMoodleActivas(),
