@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { armarNuevo, armarExistente, ENLACE_RETIRADO } from '../src/modules/matricula-moodle/matricula-moodle.correo.js';
+import { correoAlAlumno } from '../src/modules/impagos/impagos.service.js';
 import { idiomaDelCampus, correo } from '../src/shared/services/email-plantilla.service.js';
 
 /**
@@ -53,5 +54,21 @@ describe('los demás campus, igual que siempre', () => {
     expect(c.textContent).toMatch(/Hola John,/);
     expect(armarNuevo(datos(null)).asunto).toBe('tu acceso al campus');
     expect(correo({ titulo: 'x', saludo: 'Ana' }).htmlContent).toContain('Hola Ana,');
+  });
+});
+
+describe('el correo de impago al alumno', () => {
+  const con = (p) => ({ ...p, correo_facturacion: 'billing@ejemplo.test' });
+  it.each([[false, 'Your campus access is temporarily suspended'], [true, 'Your campus access is active again']])('campus en inglés (reactivado: %s): sin un solo resto en español', (reactivado, asunto) => {
+    const c = correoAlAlumno(con(US), { alumno: 'John Test', reactivado });
+    expect(c.asunto).toBe(asunto);
+    expect(c.htmlContent).toContain('<html lang="en">');
+    expect(c.textContent).toMatch(/Hi John,/);
+    if (!reactivado) expect(c.textContent).toContain('billing@ejemplo.test');
+    expect(`${c.asunto}\n${c.textContent}`.replace(/\(?mailto:[^)\s]*\)?|\S+@\S+/g, '')).not.toMatch(ESPANOL);
+  });
+
+  it('los demás campus, en español como siempre', () => {
+    expect(correoAlAlumno(con(ES), { alumno: 'Ana' }).asunto).toBe('Tu acceso al campus está suspendido temporalmente');
   });
 });
