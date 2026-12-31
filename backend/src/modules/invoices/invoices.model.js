@@ -1,4 +1,5 @@
 import { idDeFicha } from '../../shared/utils/idDeFicha.js';
+import { FACTURA_FUERA, VENTA_SIN_FACTURA, exigirFacturaEnElCrm } from '../../shared/utils/facturaFuera.js';
 import { query, getClient } from '../../shared/config/db.js';
 import { lineasDeLaFactura, lineasDeLaVentaEntera } from '../conversions/adicionales.js';
 import { AppError } from '../../shared/utils/AppError.js';
@@ -354,6 +355,11 @@ export async function create(data, userId) {
 
     // Con la facturacion pausada por la auditoria (#765) no se gasta ningun
     // numero nuevo. Un borrador si se guarda: no es documento fiscal.
+    // Un campus que factura en otro programa no gasta número aquí. El abono de una
+    // factura que ya existe no pasa por aquí y se sigue pudiendo hacer.
+    if (!isBorrador && data.tipo !== 'rectificativa') {
+      await exigirFacturaEnElCrm(data.projectId, (sql, params) => client.query(sql, params));
+    }
     if (!isBorrador) await exigirFacturacionActiva({ paymentId: data.paymentId || null });
 
     // El numero: el que elija quien emite, o el siguiente libre si no dice nada.
@@ -2275,6 +2281,7 @@ export async function emitirBorrador(id, patch = {}) {
     }
 
     // Con la facturacion pausada por la auditoria no se emite (#765).
+    if (inv.tipo !== 'rectificativa') await exigirFacturaEnElCrm(inv.project_id);
     await exigirFacturacionActiva({ paymentId: inv.payment_id || null });
 
     // Numeración fiscal AHORA (el borrador nunca consumió número).
@@ -2795,7 +2802,7 @@ export async function listVentasSinFactura({ projectId = null, projectIds = null
       WHERE ($1::int[] IS NULL OR c.project_id = ANY($1::int[]))
         AND COALESCE(c.importe_total, 0) > 0
         AND i.id IS NULL
-        AND c.factura_no_requerida IS NOT TRUE
+        AND NOT ${VENTA_SIN_FACTURA('c')}
         -- El periodo de arriba (#233): con septiembre puesto salían ventas de junio.
         AND ($2::date IS NULL OR c.fecha_conversion::date >= $2::date)
         AND ($3::date IS NULL OR c.fecha_conversion::date <= $3::date)
@@ -2815,7 +2822,7 @@ export async function getProjectInvoicerData(projectId) {
   // porque esa columna no existe en todas las instancias.
   const { rows } = await query(
     `SELECT p.id, p.nombre, p.slug, p.logo_url,
-            p.factura_pie_default, p.factura_serie_default, p.factura_metodo_default,
+            p.factura_pie_default, p.factura_serie_default, p.factura_metodo_default, p.factura_fuera_crm,
             -- Si las gestoras de esa empresa pueden numerar al registrar la venta,
             -- en vez de mandarla a la cola. Va en la empresa: CEDIA lleva siete
             -- campus y en los siete decide la misma gente.
@@ -2871,13 +2878,14 @@ export async function listSequences(projectId) {
   return rows;
 }
 
-export async function updateProjectFacturacionConfig(projectId, { piePagoDefault, serieDefault, metodoDefault }) {
+export async function updateProjectFacturacionConfig(projectId, { piePagoDefault, serieDefault, metodoDefault, facturaFueraCrm }) {
   const sets = [];
   const params = [];
   let i = 1;
   if (piePagoDefault !== undefined) { sets.push(`factura_pie_default = $${i++}`); params.push(piePagoDefault); }
   if (serieDefault !== undefined) { sets.push(`factura_serie_default = $${i++}`); params.push(serieDefault); }
   if (metodoDefault !== undefined) { sets.push(`factura_metodo_default = $${i++}`); params.push(metodoDefault); }
+  if (facturaFueraCrm !== undefined) { sets.push(`factura_fuera_crm = $${i++}`); params.push(facturaFueraCrm); }
   if (!sets.length) return;
   params.push(projectId);
   await query(`UPDATE projects SET ${sets.join(', ')}, updated_at = NOW() WHERE id = $${i}`, params);
@@ -3150,6 +3158,7 @@ export async function listPagosSinFactura(projectId, hasta = null) {
        LEFT JOIN users u ON u.id = l.responsable_id
        LEFT JOIN users uv ON uv.id = c.vendedora_id
       WHERE c.project_id = $1
+        AND NOT ${FACTURA_FUERA('c')}
         ${filtroFecha}
         ${desdeEjercicio}
         ${yaHecho}
