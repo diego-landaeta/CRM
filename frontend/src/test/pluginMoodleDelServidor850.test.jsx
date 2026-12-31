@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, waitFor } from '@testing-library/react';
+import { MemoryRouter } from 'react-router-dom';
 
 /**
  * #850 · El bloque «Plugin del CRM» de Integraciones › Campus (Moodle), en /crm.
@@ -45,7 +46,7 @@ beforeEach(() => {
 });
 
 async function abrirIntegraciones() {
-  render(<IntegrationsPage />);
+  render(<MemoryRouter><IntegrationsPage /></MemoryRouter>);
   // La tarjeta de Moodle ya ha pedido su conexión: lo de abajo es ya su estado final.
   await waitFor(() => expect(get).toHaveBeenCalledWith('/integrations/moodle?projectId=1'));
   await screen.findByText('Campus (Moodle)');
