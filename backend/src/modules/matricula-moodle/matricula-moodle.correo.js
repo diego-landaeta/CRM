@@ -15,36 +15,43 @@ import * as P from '../../shared/services/email-plantilla.service.js';
       «¿Has olvidado tu contraseña?». Solo con MATRICULA_MOODLE_CORREO_EXISTENTES.
 
   Ningún texto dice «CRM»: el alumno no sabe qué es (por eso el pie propio).
+
+  En el idioma de su campus (`idiomaDelCampus`): un alumno de ICTESS United States, cuyo
+  campus está solo en inglés, recibe los dos en inglés.
 */
 
 const primerNombre = (n) => String(n || '').trim().split(/\s+/)[0] || null;
 
 const marcaDe = (p) => (p ? { id: p.id, nombre: p.nombre, slug: p.slug, logo_url: p.logo_url, emoji: p.emoji } : {});
 
-const nombreDelCurso = (c) => c.curso_nombre || 'Tu curso';
+const idiomaDe = (p) => P.idiomaDelCampus(p?.slug);
 
-/** «7 de diciembre», en la hora de Madrid. */
-const fmtDia = (d) => new Date(d).toLocaleDateString('es-ES', {
+const nombreDelCurso = (c, idioma) => c.curso_nombre || (idioma === 'en' ? 'Your course' : 'Tu curso');
+
+/** «7 de diciembre» («December 7»), en la hora de Madrid. */
+const fmtDia = (d, idioma) => new Date(d).toLocaleDateString(idioma === 'en' ? 'en-US' : 'es-ES', {
   day: 'numeric', month: 'long', timeZone: process.env.APP_TIMEZONE || 'Europe/Madrid',
 });
 
 /** La lista de cursos, cada uno con su enlace al curso en el campus. */
-function listaDeCursos(cursos, campusUrl) {
+function listaDeCursos(cursos, campusUrl, idioma) {
   const T = P.T;
   const filas = cursos.map((c) => {
     const url = `${campusUrl}/course/view.php?id=${encodeURIComponent(c.curso_moodle_id)}`;
     return `<tr><td class="txt" style="font-family:${T.fuente};font-size:14px;line-height:22px;color:${T.texto};
                padding:8px 12px;border-bottom:1px solid ${T.borde}">
-      <a class="enlace" href="${P.esc(url)}" style="color:${T.primario};text-decoration:none;font-weight:600">${P.esc(nombreDelCurso(c))}</a>
+      <a class="enlace" href="${P.esc(url)}" style="color:${T.primario};text-decoration:none;font-weight:600">${P.esc(nombreDelCurso(c, idioma))}</a>
     </td></tr>`;
   }).join('');
   return `<table cellpadding="0" cellspacing="0" border="0" width="100%"
     style="border:1px solid ${T.borde};border-radius:${T.radio.md};border-collapse:separate;margin:0 0 16px">${filas}</table>`;
 }
 
-const pie = (campus) => `Has recibido este correo porque te has matriculado en
+const pie = (campus, idioma) => (idioma === 'en' ? `You are receiving this email because you have enrolled at
+  <strong class="txt" style="color:${P.T.texto}">${P.esc(campus || 'our campus')}</strong>.
+  If this wasn't you, please reply to this email.` : `Has recibido este correo porque te has matriculado en
   <strong class="txt" style="color:${P.T.texto}">${P.esc(campus || 'el campus')}</strong>.
-  Si no has sido tú, contesta a este correo.`;
+  Si no has sido tú, contesta a este correo.`);
 
 /**
  * Lo que se GUARDA del correo del alumno nuevo (`email_envios.cuerpo_html` y la
@@ -62,6 +69,7 @@ export function sinElEnlace(html, enlace) {
  * `cursos`: los que se acaban de matricular (o ya estaban), con `curso_nombre`.
  */
 export function armarNuevo({ alumno, proyecto, campusUrl, cursos, enlace, caduca = null }) {
+  if (idiomaDe(proyecto) === 'en') return nuevoEnIngles({ alumno, proyecto, campusUrl, cursos, enlace, caduca });
   const campus = proyecto?.nombre || 'el campus';
   const hasta = caduca || new Date(Date.now() + 7 * 24 * 3600 * 1000);
   const { htmlContent, textContent } = P.correo({
@@ -93,6 +101,7 @@ export function armarNuevo({ alumno, proyecto, campusUrl, cursos, enlace, caduca
 
 /** El correo de quien YA tenía cuenta: sus cursos nuevos y cómo entrar. */
 export function armarExistente({ alumno, proyecto, campusUrl, cursos }) {
+  if (idiomaDe(proyecto) === 'en') return existenteEnIngles({ alumno, proyecto, campusUrl, cursos });
   const campus = proyecto?.nombre || 'el campus';
   const { htmlContent, textContent } = P.correo({
     proyecto: marcaDe(proyecto),
@@ -112,4 +121,57 @@ export function armarExistente({ alumno, proyecto, campusUrl, cursos }) {
     ],
   });
   return { asunto: `${proyecto?.nombre ? `${proyecto.nombre} · ` : ''}tus cursos nuevos en el campus`, htmlContent, textContent };
+}
+
+// ─── En inglés ───────────────────────────────────────────────────────────────
+// Los mismos dos correos, con las mismas piezas y los mismos enlaces.
+
+function nuevoEnIngles({ alumno, proyecto, campusUrl, cursos, enlace, caduca }) {
+  const campus = proyecto.nombre;
+  const hasta = caduca || new Date(Date.now() + 7 * 24 * 3600 * 1000);
+  const { htmlContent, textContent } = P.correo({
+    idioma: 'en',
+    proyecto: marcaDe(proyecto),
+    titulo: 'Your campus access is ready',
+    saludo: primerNombre(alumno),
+    resumen: `Your ${campus} campus account is ready. Set your password to log in.`,
+    pie: pie(campus, 'en'),
+    bloques: [
+      P.parrafo(`Welcome! Your account on the <strong>${P.esc(campus)}</strong> virtual campus is ready, `
+        + `and you now have access to ${cursos.length > 1 ? 'these courses' : 'this course'}:`),
+      listaDeCursos(cursos, campusUrl, 'en'),
+      P.parrafo('To log in for the first time, choose your password:'),
+      P.boton({ texto: 'Set my password', url: enlace }),
+      P.nota(`This link is personal and works only once, until <strong>${P.esc(fmtDia(hasta, 'en'))}</strong>. `
+        + 'Once you set your password, you will go straight to your courses.'),
+      P.parrafo(`Next time, log in at <a class="enlace" href="${P.esc(`${campusUrl}/login/index.php`)}" `
+        + `style="color:${P.T.primario};text-decoration:none">${P.esc(campusUrl.replace(/^https?:\/\//, ''))}</a> `
+        + 'with your email address and the password you chose.'),
+    ],
+  });
+  return { asunto: `${campus} · your campus access`, htmlContent, textContent, guardado: sinElEnlace(htmlContent, enlace) };
+}
+
+function existenteEnIngles({ alumno, proyecto, campusUrl, cursos }) {
+  const campus = proyecto.nombre;
+  const varios = cursos.length > 1;
+  const { htmlContent, textContent } = P.correo({
+    idioma: 'en',
+    proyecto: marcaDe(proyecto),
+    titulo: varios ? 'You have new courses on campus' : 'You have a new course on campus',
+    saludo: primerNombre(alumno),
+    resumen: `You now have access to your new ${varios ? 'courses' : 'course'} at ${campus}.`,
+    pie: pie(campus, 'en'),
+    bloques: [
+      P.parrafo(`You now have access to ${varios ? 'these courses' : 'this course'} on the `
+        + `<strong>${P.esc(campus)}</strong> virtual campus:`),
+      listaDeCursos(cursos, campusUrl, 'en'),
+      P.parrafo('Log in with your usual account: your email address and your password.'),
+      P.boton({ texto: 'Go to the campus', url: `${campusUrl}/login/index.php` }),
+      P.nota(`If you don't remember it, click <a class="enlace" href="${P.esc(`${campusUrl}/login/forgot_password.php`)}" `
+        + `style="color:${P.T.primario};text-decoration:none;font-weight:600">Forgot your password?</a> `
+        + 'and we will send you a link to set a new one.'),
+    ],
+  });
+  return { asunto: `${campus} · your new courses on campus`, htmlContent, textContent };
 }
