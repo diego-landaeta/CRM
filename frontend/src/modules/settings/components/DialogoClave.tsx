@@ -198,7 +198,7 @@ const DE_DONDE: Record<string, ReactNode> = {
   r2: <>En Cloudflare: <EnlaceFuera href="https://dash.cloudflare.com/?to=/:account/r2/api-tokens">R2 › Administrar tokens de API de R2</EnlaceFuera> › <Ruta>Crear token de API</Ruta>, con permiso de lectura y escritura sobre el bucket.</>,
   make: <>En Make: <EnlaceFuera href="https://www.make.com/en/help/general/api-access-management">tu perfil › API › Añadir token</EnlaceFuera>.</>,
   claude: <>En <EnlaceFuera href="https://console.anthropic.com/settings/keys">console.anthropic.com › Settings › API keys</EnlaceFuera> › <Ruta>Create Key</Ruta>. La global va mejor en <Ruta>Configuración › APIs globales</Ruta>.</>,
-  moodle: <>Se conecta en <Ruta>Integraciones › Campus (Moodle)</Ruta> del campus, con el plugin del CRM y un código.</>,
+  moodle: <>Se conecta en <Ruta>Alumnos y campus › Cursos de Moodle › Conexión del campus</Ruta>, con el campus elegido, el plugin del CRM y un código.</>,
   github: <>Se conecta en <Ruta>Tareas › Configurar tablero › GitHub</Ruta>, con su paso a paso.</>,
 };
 
