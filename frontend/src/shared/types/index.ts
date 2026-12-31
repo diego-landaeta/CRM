@@ -181,6 +181,8 @@ export interface Client {
   email: string;
   telefono?: string | null;
   responsable_id?: number | null;
+  /** 'wordpress': la creó el CRM al cobrarse una compra de la web. */
+  alta_automatica?: string | null;
   responsable_nombre?: string | null;
   // El nombre del campus, para la columna «Campus» con varios a la vez (#1388).
   proyecto_nombre?: string | null;
