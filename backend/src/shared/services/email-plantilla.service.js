@@ -598,6 +598,8 @@ const CABECERA_HTML = `<!DOCTYPE html>
        siendo una fila de tabla y envuelve cada celda suelta en otra anonima,
        que se encoge a su contenido. Resultado: las tarjetas bajaban en
        escalera, cada una de un ancho. Hay que romper los tres niveles. */
+    /* La hoja, al ancho de la pantalla: con sus 600 px fijos, en un móvil se salía. */
+    .hoja { width:100% !important; }
     .rejilla, .fila, .col { display:block !important; width:100% !important; }
     .col { max-width:100% !important; padding:0 0 8px !important; }
     /* Y la tabla de dentro, que es la que pinta la tarjeta. */
