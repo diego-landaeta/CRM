@@ -1,3 +1,4 @@
+import { sinGestor } from '@/shared/lib/altaAutomatica';
 import { useEffect, useState, useCallback, lazy, Suspense, useRef } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
 import { abrirChatCrm } from '@/shared/lib/abrirChatCrm';
@@ -48,7 +49,7 @@ function exportCSV(clients: Client[], filename: string, etiquetaPlural: string):
       c.nombre || '',
       c.email || '',
       c.telefono || '',
-      c.responsable_nombre || '',
+      c.responsable_nombre || sinGestor(c, ''),
       ((c.programas && c.programas.length ? c.programas : c.cursos) || []).join(' · '),
       Number(c.total_cuotas) || 0,
       Number(c.cuotas_pagadas) || 0,
@@ -636,7 +637,7 @@ export default function ClientsPage() {
                           </span>
                         ) : <span className="text-tenue">—</span>}
                       </td>
-                      <td className="px-4 h-10 text-muted-foreground whitespace-nowrap">{c.responsable_nombre || '—'}</td>
+                      <td className="px-4 h-10 text-muted-foreground whitespace-nowrap">{c.responsable_nombre || sinGestor(c, '—')}</td>
                       {isAllProjects && <td className="px-4 h-10 text-muted-foreground whitespace-nowrap">{c.proyecto_nombre || '—'}</td>}
                       {/* Sin la columna «Compras» (#1388): el número de ventas ya lo
                           dicen «Facturado» y «Cuotas», y está en la ficha. */}
