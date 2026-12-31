@@ -66,6 +66,8 @@ router.put('/:id/equipo-comercial', puede('equipos.gestionar'), equipoController
 // Su cuenta de Moodle en cada campus conectado, desde la ficha (CRM#1263): para quien use «Mi campus».
 router.get('/:id/moodle-campus', puede('users.edit'), moodleController.ver);
 router.get('/:id/moodle-campus/:projectId/buscar-cuenta', puede('users.edit'), moodleController.buscarCuenta);
+router.get('/:id/moodle-campus/:projectId/buscar-cuentas', puede('users.edit'), moodleController.buscarCuentas);
+router.post('/:id/moodle-campus/:projectId/responder', puede('users.edit'), moodleController.responder);
 router.post('/:id/moodle-campus/:projectId/vincular', puede('users.edit'), moodleController.vincular);
 router.post('/:id/moodle-campus/:projectId/desvincular', puede('users.edit'), moodleController.desvincular);
 router.post('/:id/availability-blocks', puede('users.edit'), availabilityController.createBlock);
