@@ -5,7 +5,7 @@
 > y de las comprobaciones a mano apuntadas en `inventario/manuales.js`. Una prueba
 > falla si el código cambia y esto no.
 
-1177 rutas en 83 módulos, y 38 acciones con condición dentro de una ruta.
+1228 rutas en 88 módulos, y 38 acciones con condición dentro de una ruta.
 Ningún guardia sin clasificar.
 
 **Cómo leerlo.** «Qué la protegía» es lo que había en el código antes de #423 (congelado en `inventario/antes-423.json`): `roleGuard` dejaba pasar
@@ -103,12 +103,32 @@ alcance —qué campus, qué prospectos— no cambia quién entra y va al final.
 | pedirCodigoMiCorreo | `POST /api/auth/me/email/codigo` | (no existía) | (ruta nueva) | `cuenta.cambiar_correo` |
 | updateMyEmail | `PATCH /api/auth/me/email` | sesión · a mano: auth.controller.js · updateMyEmail | tutor | `cuenta.cambiar_correo` |
 
+## automatizaciones
+
+| Acción | Método y ruta | Qué la protegía | Quién podía | Permiso |
+|---|---|---|---|---|
+| (anónima) | `GET /api/automatizaciones/` | (no existía) | (ruta nueva) | `automatizaciones.view` |
+| (anónima) | `GET /api/automatizaciones/:id/ejecuciones` | (no existía) | (ruta nueva) | `automatizaciones.view` |
+| (anónima) | `GET /api/automatizaciones/:id/simular` | (no existía) | (ruta nueva) | `automatizaciones.view` |
+| (anónima) | `POST /api/automatizaciones/` | (no existía) | (ruta nueva) | `automatizaciones.edit` |
+| (anónima) | `PATCH /api/automatizaciones/:id` | (no existía) | (ruta nueva) | `automatizaciones.edit` |
+| (anónima) | `DELETE /api/automatizaciones/:id` | (no existía) | (ruta nueva) | `automatizaciones.edit` |
+| (anónima) | `POST /api/automatizaciones/ejecuciones/:ejecucionId/reintentar` | (no existía) | (ruta nueva) | `automatizaciones.edit` |
+
 ## avisos-sistema
 
 | Acción | Método y ruta | Qué la protegía | Quién podía | Permiso |
 |---|---|---|---|---|
 | verAvisos | `GET /api/avisos-sistema/` | (no existía) | (ruta nueva) | `avisos_sistema.view` |
 | guardarAvisos | `PUT /api/avisos-sistema/` | (no existía) | (ruta nueva) | `avisos_sistema.edit` |
+
+## campanas-control
+
+| Acción | Método y ruta | Qué la protegía | Quién podía | Permiso |
+|---|---|---|---|---|
+| ver | `GET /api/campanas-control/:projectId` | (no existía) | (ruta nueva) | `campanas_control.cambiar` |
+| guardarAjustes | `PUT /api/campanas-control/:projectId/ajustes` | (no existía) | (ruta nueva) | `campanas_control.ajustes` |
+| cambiar | `POST /api/campanas-control/:projectId/cambios` | (no existía) | (ruta nueva) | `campanas_control.cambiar` |
 
 ## certifex
 
@@ -212,6 +232,15 @@ alcance —qué campus, qué prospectos— no cambia quién entra y va al final.
 | statsAll | `GET /api/commissions/stats` | sesión · roleGuard(admin, superadmin) +superadmin +soporte por el atajo | superadmin, admin, soporte | `commissions.view` |
 | pay | `PATCH /api/commissions/:id/pay` | sesión · roleGuard(admin, superadmin) +superadmin +soporte por el atajo | superadmin, admin, soporte | `commissions.pagar` |
 | recalculate | `POST /api/commissions/recalculate/:conversionId` | sesión · roleGuard(admin, superadmin) +superadmin +soporte por el atajo | superadmin, admin, soporte | `commissions.edit` |
+
+## compras-meta
+
+| Acción | Método y ruta | Qué la protegía | Quién podía | Permiso |
+|---|---|---|---|---|
+| ver | `GET /api/compras-meta/:projectId` | (no existía) | (ruta nueva) | `compras_meta.gestionar` |
+| guardar | `PUT /api/compras-meta/:projectId/ajustes` | (no existía) | (ruta nueva) | `compras_meta.gestionar` |
+| probar | `POST /api/compras-meta/:projectId/prueba` | (no existía) | (ruta nueva) | `compras_meta.gestionar` |
+| reenviar | `POST /api/compras-meta/:projectId/reenviar` | (no existía) | (ruta nueva) | `compras_meta.gestionar` |
 
 ## conciliacion
 
@@ -610,6 +639,38 @@ alcance —qué campus, qué prospectos— no cambia quién entra y va al final.
 | paginas | `GET /api/google-analytics/paginas` | (no existía) | (ruta nueva) | `google_analytics.view` |
 | sincronizar | `POST /api/google-analytics/sincronizar` | (no existía) | (ruta nueva) | `google_analytics.edit` |
 
+## horas
+
+| Acción | Método y ruta | Qué la protegía | Quién podía | Permiso |
+|---|---|---|---|---|
+| (anónima) | `POST /api/horas/contador/entrar` | (no existía) | (ruta nueva) | `horas.fichar` |
+| (anónima) | `POST /api/horas/contador/salir` | (no existía) | (ruta nueva) | `horas.fichar` |
+| (anónima) | `GET /api/horas/contador/estado` | (no existía) | (ruta nueva) | `horas.fichar` |
+| (anónima) | `POST /api/horas/contador/aceptar` | (no existía) | (ruta nueva) | `horas.fichar` |
+| (anónima) | `POST /api/horas/contador/tramo` | (no existía) | (ruta nueva) | `horas.fichar` |
+| (anónima) | `PUT /api/horas/contador/captura/:id` | (no existía) | (ruta nueva) | `horas.fichar` |
+| (anónima) | `GET /api/horas/contador/tareas` | (no existía) | (ruta nueva) | `horas.fichar` |
+| (anónima) | `POST /api/horas/contador/tareas` | (no existía) | (ruta nueva) | `horas.fichar` |
+| (anónima) | `PATCH /api/horas/contador/tareas/:id` | (no existía) | (ruta nueva) | `horas.fichar` |
+| (anónima) | `DELETE /api/horas/contador/tareas/:id` | (no existía) | (ruta nueva) | `horas.fichar` |
+| (anónima) | `GET /api/horas/tramos` | (no existía) | (ruta nueva) | `horas.view` o `horas.fichar` |
+| (anónima) | `GET /api/horas/tareas` | (no existía) | (ruta nueva) | `horas.view` o `horas.fichar` |
+| (anónima) | `GET /api/horas/tareas/proyectos` | (no existía) | (ruta nueva) | `horas.fichar` |
+| (anónima) | `POST /api/horas/tareas` | (no existía) | (ruta nueva) | `horas.fichar` |
+| (anónima) | `PATCH /api/horas/tareas/:id` | (no existía) | (ruta nueva) | `horas.fichar` |
+| (anónima) | `DELETE /api/horas/tareas/:id` | (no existía) | (ruta nueva) | `horas.fichar` |
+| (anónima) | `GET /api/horas/capturas` | (no existía) | (ruta nueva) | `horas.capturas` o `horas.fichar` |
+| imagen | `GET /api/horas/capturas/:id/imagen` | (no existía) | (ruta nueva) | `horas.capturas` o `horas.fichar` |
+| (anónima) | `GET /api/horas/equipo` | (no existía) | (ruta nueva) | `horas.view` |
+| equipoExcel | `GET /api/horas/equipo/excel` | (no existía) | (ruta nueva) | `horas.view` |
+| (anónima) | `GET /api/horas/ahora` | (no existía) | (ruta nueva) | `horas.view` |
+| (anónima) | `GET /api/horas/borrado/ensayo` | (no existía) | (ruta nueva) | `horas.configurar` |
+| (anónima) | `GET /api/horas/ajustes` | (no existía) | (ruta nueva) | `horas.configurar` |
+| (anónima) | `PUT /api/horas/ajustes` | (no existía) | (ruta nueva) | `horas.configurar` |
+| (anónima) | `GET /api/horas/ajustes/personas` | (no existía) | (ruta nueva) | `horas.configurar` |
+| (anónima) | `GET /api/horas/ajustes/personas/:userId` | (no existía) | (ruta nueva) | `horas.configurar` |
+| (anónima) | `PUT /api/horas/ajustes/personas/:userId` | (no existía) | (ruta nueva) | `horas.configurar` |
+
 ## ia-analisis
 
 | Acción | Método y ruta | Qué la protegía | Quién podía | Permiso |
@@ -986,6 +1047,11 @@ alcance —qué campus, qué prospectos— no cambia quién entra y va al final.
 | cursos | `GET /api/moodle/contenido/cursos` | (no existía) | (ruta nueva) | `moodle.subir_contenido` |
 | curso | `GET /api/moodle/contenido/cursos/:id` | (no existía) | (ruta nueva) | `moodle.subir_contenido` |
 | subir | `POST /api/moodle/contenido/cursos/:id/secciones/:seccion` | (no existía) | (ruta nueva) | `moodle.subir_contenido` |
+| verAjustes | `GET /api/moodle/suspension/ajustes` | (no existía) | (ruta nueva) | `moodle.suspender_ajustes` |
+| guardarAjuste | `PUT /api/moodle/suspension/ajustes/:projectId` | (no existía) | (ruta nueva) | `moodle.suspender_ajustes` |
+| ver | `GET /api/moodle/suspension/alumnos/:leadId` | (no existía) | (ruta nueva) | `moodle.suspender` |
+| suspender | `POST /api/moodle/suspension/alumnos/:leadId` | (no existía) | (ruta nueva) | `moodle.suspender` |
+| reactivar | `POST /api/moodle/suspension/alumnos/:leadId/reactivar` | (no existía) | (ruta nueva) | `moodle.suspender` |
 | conectar | `POST /api/moodle/campus/:id/conexion` | (no existía) | (ruta nueva) | `moodle.conectar` |
 | desconectar | `DELETE /api/moodle/campus/:id/conexion` | (no existía) | (ruta nueva) | `moodle.conectar` |
 
@@ -1210,6 +1276,16 @@ alcance —qué campus, qué prospectos— no cambia quién entra y va al final.
 | getDetail | `GET /api/reports-ia/detail/:id` | sesión | superadmin, admin, gestor, soporte, project_manager | `reports_ia.view` |
 | generate | `POST /api/reports-ia/:projectId/generate` | sesión · roleGuard(admin, superadmin, soporte) +superadmin +soporte por el atajo | superadmin, admin, soporte | `reports_ia.generar` |
 | exportPdf | `POST /api/reports-ia/:id/export-pdf` | sesión · roleGuard(admin, superadmin, soporte) +superadmin +soporte por el atajo | superadmin, admin, soporte | `reports_ia.generar` |
+
+## revision-formularios
+
+| Acción | Método y ruta | Qué la protegía | Quién podía | Permiso |
+|---|---|---|---|---|
+| (anónima) | `GET /api/revision-formularios/` | (no existía) | (ruta nueva) | `forms.edit` |
+| (anónima) | `POST /api/revision-formularios/revisar` | (no existía) | (ruta nueva) | `forms.edit` |
+| (anónima) | `POST /api/revision-formularios/exclusiones` | (no existía) | (ruta nueva) | `forms.edit` |
+| (anónima) | `DELETE /api/revision-formularios/exclusiones/:id` | (no existía) | (ruta nueva) | `forms.edit` |
+| (anónima) | `PUT /api/revision-formularios/cruce` | (no existía) | (ruta nueva) | `forms.edit` |
 
 ## sales
 
@@ -1748,6 +1824,13 @@ lo que pide para tener sentido (editar pide ver).
 | Borrar secuencias | `email_sequences.delete` | Quitar una secuencia. | Admin, Soporte | `email_sequences.view` |
 | Lanzar y parar secuencias | `email_sequences.lanzar` | Poner a un prospecto en una secuencia o sacarlo. | Admin, Gestora, Soporte, Líder de equipo | `email_sequences.view` |
 
+### Respuesta automática
+
+| Permiso | Clave | Qué deja hacer | De serie | Necesita |
+|---|---|---|---|---|
+| Ver la respuesta automática | `automatizaciones.view` | Las reglas que contestan solas a un prospecto nuevo, su historial y la prueba en seco. | Admin |  |
+| Cambiar la respuesta automática | `automatizaciones.edit` | Crear, cambiar, encender y apagar reglas, y reintentar un envío fallido. | Admin | `automatizaciones.view` |
+
 ### Plantillas de correo
 
 | Permiso | Clave | Qué deja hacer | De serie | Necesita |
@@ -1809,12 +1892,25 @@ lo que pide para tener sentido (editar pide ver).
 | Conectar y sincronizar Meta Ads | `meta_ads.edit` | Conectar cuentas, sincronizarlas y asociar campañas a productos. | Admin, Soporte | `meta_ads.view` |
 | Configurar la app de Meta | `meta_ads.app` | El ID y el secreto de la app de Meta de todo el CRM, probarla y quitarla, y la renovación automática de los tokens de todos los campus (encenderla, sus días y «Renovar ahora»). Solo para quien ve el CRM entero. | solo superadmin | `meta_ads.edit`, `meta_ads.view` |
 
+### Pausar y activar campañas
+
+| Permiso | Clave | Qué deja hacer | De serie | Necesita |
+|---|---|---|---|---|
+| Pausar y activar campañas | `campanas_control.cambiar` | Desde Meta Ads y Google Ads, pausar o activar una campaña de verdad en la plataforma. Solo donde esté encendido en el campus; queda apuntado quién y cuándo. | solo superadmin |  |
+| Encender el control de campañas | `campanas_control.ajustes` | Por campus y por plataforma, permitir (o no) que desde el CRM se pausen y activen campañas. | solo superadmin | `campanas_control.cambiar` |
+
 ### Google Analytics
 
 | Permiso | Clave | Qué deja hacer | De serie | Necesita |
 |---|---|---|---|---|
 | Ver Google Analytics | `google_analytics.view` | Visitas por canal y por página de curso, y cuántas acaban en prospecto y en venta. | Admin, Soporte, Project manager |  |
 | Sincronizar Google Analytics | `google_analytics.edit` | Traer ya los datos de GA4 de un campus. | Admin, Soporte | `google_analytics.view` |
+
+### Enviar las compras a Meta
+
+| Permiso | Clave | Qué deja hacer | De serie | Necesita |
+|---|---|---|---|---|
+| Enviar las compras a Meta | `compras_meta.gestionar` | Por campus, conectar el píxel, encender o apagar el envío de las compras cobradas, ver qué ha salido y reenviar las fallidas. | solo superadmin |  |
 
 ### Search Console
 
@@ -2023,6 +2119,15 @@ lo que pide para tener sentido (editar pide ver).
 | Ver las capturas de Monitask | `monitask.capturas` | Las capturas de pantalla del día de cada persona (de sus empresas). El CRM no las guarda. | Admin | `monitask.view` |
 | Configurar Monitask | `monitask.configurar` | Conectar la cuenta de Monitask, sincronizar y emparejar sus personas con las del CRM. | Admin |  |
 
+### Control de horas
+
+| Permiso | Clave | Qué deja hacer | De serie | Necesita |
+|---|---|---|---|---|
+| Ver las horas | `horas.view` | Las horas que mide el contador a cada persona (de sus empresas). | Admin |  |
+| Ver las capturas del contador | `horas.capturas` | Las capturas de pantalla de cada persona (de sus empresas). | Admin | `horas.view` |
+| Configurar el control de horas | `horas.configurar` | Los ajustes del contador, generales y de cada persona. | Admin |  |
+| Usar el contador de horas | `horas.fichar` | Registrar sus horas con el programa, llevar sus tareas y ver sus capturas. | Admin, Colaborador, Tutor redactor |  |
+
 ### Integraciones
 
 | Permiso | Clave | Qué deja hacer | De serie | Necesita |
@@ -2154,6 +2259,8 @@ lo que pide para tener sentido (editar pide ver).
 | Permiso | Clave | Qué deja hacer | De serie | Necesita |
 |---|---|---|---|---|
 | Ver el Moodle de los campus | `moodle.view` | Los cursos, alumnos y recursos del Moodle de cada campus. Solo lectura. | Admin, Project manager |  |
+| Suspender y reactivar a un alumno | `moodle.suspender` | Desde su ficha, suspender la cuenta de un alumno en el Moodle de su campus, con un motivo, y volver a activarla. No borra nada. Solo donde esté encendido en el campus. | Admin, Soporte |  |
+| Encender la suspensión a mano | `moodle.suspender_ajustes` | Por campus, permitir (o no) que se suspenda a un alumno desde su ficha. | solo superadmin |  |
 | Conectar un Moodle | `moodle.conectar` | Guardar o quitar el token de un campus. | solo superadmin | `moodle.view` |
 | Unir productos con cursos de Moodle | `moodle.cursos_producto` | Elegir, cambiar o quitar el curso de Moodle de cada producto de sus campus. | Admin, Soporte |  |
 | Crear cursos en Moodle | `moodle.crear_cursos` | Crear o actualizar en el Moodle de sus campus el curso de una formación, con una sección por módulo. | Admin, Soporte |  |

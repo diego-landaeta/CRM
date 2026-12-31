@@ -21,9 +21,11 @@ import tutoresModule from './modules/tutores/index.js';
 import consultasModule from './modules/consultas/index.js';
 import notificationsModule from './modules/notifications/index.js';
 import metaAdsModule from './modules/meta-ads/index.js';
+import comprasMetaModule from './modules/compras-meta/index.js';
 import googleAnalyticsModule from './modules/google-analytics/index.js';
 import searchConsoleModule from './modules/search-console/index.js';
 import googleAdsModule from './modules/google-ads/index.js';
+import campanasControlModule from './modules/campanas-control/index.js';
 import accountingModule from './modules/accounting/index.js';
 import expensesModule from './modules/expenses/index.js';
 import integrationsModule from './modules/integrations/index.js';
@@ -69,6 +71,8 @@ import permissionsModule from './modules/permissions/index.js';
 import connectorsModule from './modules/connectors/index.js';
 import webhooksSalientesModule from './modules/webhooks-salientes/index.js';
 import asignacionModule from './modules/asignacion/index.js';
+import automatizacionesModule from './modules/automatizaciones/index.js';
+import revisionFormulariosModule from './modules/revision-formularios/index.js';
 import { registrarActividad } from './shared/middleware/registrarActividad.js';
 import { senalDeLaPeticion } from './shared/services/moodle.limitador.js';
 import makeModule from './modules/make/index.js';
@@ -105,6 +109,9 @@ import linksPagoModule from './modules/links-pago/index.js';
 // Registro automático de cobros: PayPal y extractos del banco (#766). Cada parte, con su interruptor.
 import cobrosExternosModule from './modules/cobros-externos/index.js';
 import monitaskModule from './modules/monitask/index.js';
+import horasModule from './modules/horas/index.js';
+import { startHorasBorradoScheduler } from './jobs/horasBorradoScheduler.js';
+import { cuerpoDeCaptura } from './modules/horas/horas.routes.js';
 import { resolveActiveModules } from './bundles/manifest.js';
 import { query } from './shared/config/db.js';
 import { startEmailSequenceScheduler } from './jobs/emailSequenceScheduler.js';
@@ -118,6 +125,7 @@ import { startZadarmaAsignarScheduler } from './jobs/zadarmaAsignarScheduler.js'
 import { startStripeSinAsociarCorreo } from './jobs/stripeSinAsociarCorreo.js';
 import { startStripeDisputasScheduler } from './jobs/stripeDisputasScheduler.js';
 import { startImpagoScheduler } from './jobs/impagoScheduler.js';
+import { startComprasMetaScheduler } from './jobs/comprasMetaScheduler.js';
 import { startDocumentOrphanScheduler } from './jobs/documentOrphanScheduler.js';
 import { startGoogleAdsTokenScheduler } from './jobs/googleAdsTokenScheduler.js';
 import { startMetaAdsSyncScheduler } from './jobs/metaAdsSyncScheduler.js';
@@ -166,6 +174,8 @@ import { startDiplomaConfirmacionScheduler } from './jobs/diplomaConfirmacionSch
 import { startMatriculaMoodleScheduler } from './jobs/matriculaMoodleScheduler.js';
 import { startWebhooksSalientesScheduler } from './jobs/webhooksSalientesScheduler.js';
 import { startAsignacionScheduler } from './jobs/asignacionScheduler.js';
+import { startAutomatizacionesScheduler } from './jobs/automatizacionesScheduler.js';
+import { startRevisionFormulariosJob } from './jobs/revisionFormulariosJob.js';
 import { startNovedadesScheduler } from './jobs/novedadesScheduler.js';
 import { startTasksDailySummaryScheduler } from './jobs/tasksDailySummaryJob.js';
 import { startTareasResumenScheduler } from './jobs/tareasResumenJob.js';
@@ -245,6 +255,9 @@ app.use('/api/paypal-webhook', express.raw({ type: 'application/json', limit: '1
 // 19 MB: por debajo de los 20 MB de Nginx, como la admisión, para que lo que no
 // quepa lo diga la app («demasiado grande») y no un 413 de Nginx.
 app.use('/api/whatsapp-app/app/adjunto', express.raw({ type: () => true, limit: '19mb' }));
+
+// Las capturas del contador de horas (#1712), en bruto.
+app.use('/api/horas/contador/captura', ...cuerpoDeCaptura);
 
 app.use(express.json({ limit: '5mb' }));
 app.use(express.urlencoded({ extended: true, limit: '5mb' }));  // Elementor envía form-encoded
@@ -371,11 +384,15 @@ const ALL_MODULES = [
   { name: 'consultas', mod: consultasModule },
   { name: 'notifications', mod: notificationsModule },
   { name: 'meta-ads', mod: metaAdsModule },
+  // Las compras cobradas, a Meta (API de conversiones). Apagado hasta que se enciende por campus.
+  { name: 'compras-meta', mod: comprasMetaModule },
   // Google Analytics 4 (CRM#55): lo que pasa antes del lead.
   { name: 'google-analytics', mod: googleAnalyticsModule },
   { name: 'search-console', mod: searchConsoleModule },
   // Google Ads (CRM#54): campañas y gasto, con el coste por venta.
   { name: 'google-ads', mod: googleAdsModule },
+  // Pausar y activar campañas de Meta y de Google Ads. Apagado hasta que se enciende por campus.
+  { name: 'campanas-control', mod: campanasControlModule },
   { name: 'accounting', mod: accountingModule },
   // Egresos, su propio modulo e igual que en CRM-ISEIE (#227). Va DESPUES de
   // `accounting`: su alias /api/accounting/expenses cuelga de ese prefijo.
@@ -423,6 +440,10 @@ const ALL_MODULES = [
   { name: 'webhooks-salientes', mod: webhooksSalientesModule },
   // Conexión → «Asignación de leads» por actividad (CRM#513, 27/10/2026). Migración 230.
   { name: 'asignacion', mod: asignacionModule },
+  // Automatizaciones propias, en vez de Make (CRM#1714). Migración 408.
+  { name: 'automatizaciones', mod: automatizacionesModule },
+  // La revisión diaria de los formularios de las webs. Migración 409.
+  { name: 'revision-formularios', mod: revisionFormulariosModule },
   { name: 'make', mod: makeModule },
   { name: 'messages', mod: messagesModule },
   { name: 'registro', mod: registroModule },
@@ -455,6 +476,8 @@ const ALL_MODULES = [
   { name: 'cobros-externos', mod: cobrosExternosModule },
   // Monitask (#236): siempre montado; cada ruta contesta 404 con MONITASK_ACTIVO apagado.
   { name: 'monitask', mod: monitaskModule },
+  // Control de horas propio (#1712): cada ruta contesta 404 con HORAS_ACTIVO apagado.
+  { name: 'horas', mod: horasModule },
   // Configuración › Módulos y tareas programadas (#1276): solo super admin.
   { name: 'tareas-programadas', mod: tareasProgramadasModule },
 ];
@@ -623,6 +646,8 @@ if (process.env.NODE_ENV !== 'test') {
     startPaypalCobrosSyncScheduler();
     // Monitask (#236): cada noche, solo con MONITASK_ACTIVO=1.
     startMonitaskSyncScheduler();
+    // Control de horas (#1329): las capturas de meses pagados. Apagado de serie: HORAS_BORRADO_ACTIVO.
+    startHorasBorradoScheduler();
     // Zadarma: un correo al día a quien diga la tarjeta cuando queda poco saldo.
     startZadarmaSaldoScheduler();
     startZadarmaAsignarScheduler();
@@ -630,6 +655,7 @@ if (process.env.NODE_ENV !== 'test') {
     // Disputas de Stripe (#396): traerlas de cada cuenta y avisar a los admins. Solo con STRIPE_DISPUTAS_ACTIVO=1.
     startStripeDisputasScheduler();
     startImpagoScheduler();
+    startComprasMetaScheduler();
     startDocumentOrphanScheduler();
     startGoogleAdsTokenScheduler();
     startMetaAdsSyncScheduler();
@@ -679,6 +705,9 @@ if (process.env.NODE_ENV !== 'test') {
     startCorreoEntranteScheduler();
     startWebhooksSalientesScheduler();
     startAsignacionScheduler();
+    startAutomatizacionesScheduler();
+    // La revisión diaria de los formularios (apagada: REVISION_FORMULARIOS_ACTIVA).
+    startRevisionFormulariosJob();
     startTasksDailySummaryScheduler();
     // El resumen de la tarde y los correos de cambio de estado (26/10/2026).
     startTareasResumenScheduler();
