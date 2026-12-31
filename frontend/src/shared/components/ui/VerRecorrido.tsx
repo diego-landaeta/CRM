@@ -49,7 +49,7 @@ function usePuede(): (p: string) => boolean {
   }
 }
 
-export default function VerRecorrido({ id, compacto = false, soloIcono = false, comoOpcion = false, claseFila, dentroDe }: {
+export default function VerRecorrido({ id, compacto = false, soloIcono = false, comoOpcion = false, claseFila, dentroDe, listo }: {
   id: IdRecorridoCobros;
   /**
    * El recorrido explica una ventana (el asistente de crear link, el plan de
@@ -57,8 +57,8 @@ export default function VerRecorrido({ id, compacto = false, soloIcono = false, 
    */
   dentroDe?: string;
   /**
-   * La pantalla ya tiene lo que se va a señalar. Solo decidía cuándo abrirlo
-   * solo; desde la #1012 no se usa (se acepta para no tocar cada pantalla).
+   * La pantalla ya tiene lo que se va a señalar. Con `false`, el recorrido espera
+   * a que cargue en vez de saltarse los pasos de lo que aún no se ha pintado.
    */
   listo?: boolean;
   /** Dentro de una tarjeta: el botón, pequeño. */
@@ -127,6 +127,7 @@ export default function VerRecorrido({ id, compacto = false, soloIcono = false, 
           Dentro de ella, en el PC el recuadro salía corrido a la derecha el ancho
           del menú lateral, el cartel se salía de la pantalla y la página
           ensanchaba (Ventas a 1280 px, #941). */}
+      {listo === false && <span hidden data-recorrido-cargando={clave} />}
       {abierto && createPortal(
         <RecorridoGuiado pasos={pasos} clave={clave} alCerrar={() => setAbierto(false)} />,
         document.body,
