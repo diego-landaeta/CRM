@@ -63,8 +63,8 @@ export function soloEsColaborador(user) {
  */
 export const RUTAS_DEL_COLABORADOR = [
   /^\/api\/auth(?:\/|$)/,
-  // Control de horas (#1712): sus horas, sus tareas y sus capturas. Cada ruta pide su permiso.
-  /^\/api\/horas\/(?:tramos|tareas|capturas)(?:\/|$)/,
+  // Control de horas (#1712): sus horas, sus tareas, sus capturas y el programa. Cada ruta pide su permiso.
+  /^\/api\/horas\/(?:tramos|tareas|capturas|instaladores)(?:\/|$)/,
   /^\/api\/tasks(?:\/|$)/,
   // «Mi factura» (#202): solo lo suyo. Lo de administración, nunca.
   /^\/api\/facturas-colaborador\/mias(?:\/|$)/,
@@ -128,8 +128,8 @@ export const RUTAS_DEL_TUTOR = [
  */
 export const RUTAS_DEL_TUTOR_REDACTOR = [
   /^\/api\/auth(?:\/|$)/,
-  // Control de horas (#1712): sus horas, sus tareas y sus capturas. Cada ruta pide su permiso.
-  /^\/api\/horas\/(?:tramos|tareas|capturas)(?:\/|$)/,
+  // Control de horas (#1712): sus horas, sus tareas, sus capturas y el programa. Cada ruta pide su permiso.
+  /^\/api\/horas\/(?:tramos|tareas|capturas|instaladores)(?:\/|$)/,
   /^\/api\/tasks(?:\/|$)/,
   /^\/api\/facturas-colaborador\/mias(?:\/|$)/,
   /^\/api\/tutores(?:\/|$)/,
