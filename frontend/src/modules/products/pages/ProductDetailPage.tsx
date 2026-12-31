@@ -8,6 +8,8 @@ import { textoDeSeccion } from '@/shared/lib/entidadesHtml';
 import DossierPanel from '../components/DossierPanel';
 import EmptyState from '@/shared/components/ui/EmptyState';
 import PageHeader from '@/shared/components/ui/PageHeader';
+// El recorrido guiado de la pantalla (#941, tanda O).
+import VerRecorrido from '@/shared/components/ui/VerRecorrido';
 import { Badge } from '@/shared/components/ui/badge';
 import { Button } from '@/shared/components/ui/button';
 import { Progress } from '@/shared/components/ui/progress';
@@ -101,6 +103,7 @@ function ConvocatoriaCard({ product }: { product: Product }) {
 
   return (
     <Seccion
+      data-recorrido="producto-convocatoria"
       titulo="Convocatoria"
       detalle="Las ocupadas se cuentan de las ventas. Este es el número de ahora: compruébalo antes de cada envío."
     >
@@ -225,12 +228,13 @@ export default function ProductDetailPage() {
     : [];
 
   return (
-    <Pantalla>
+    <Pantalla className="max-sm:[&_[data-recorrido]]:scroll-mt-64">
       <PageHeader
         title={product.nombre}
         subtitle={product.nombre}
         alVolver={() => navigate('/productos')}
         estado={product.categoria_nombre ? <Badge variant="secondary">{product.categoria_nombre}</Badge> : null}
+        actions={<VerRecorrido id="ficha-producto" />}
       />
 
       {/* Lo que identifica el producto. En el móvil el título de arriba se corta: aquí va el nombre entero. */}
@@ -250,7 +254,7 @@ export default function ProductDetailPage() {
             />
           )}
           {product.url_info && (
-            <p className="mt-2 flex min-w-0 items-center gap-1.5 text-sm">
+            <p data-recorrido="producto-landing" className="mt-2 flex min-w-0 items-center gap-1.5 text-sm">
               <span className="shrink-0 text-muted-foreground">Landing pública:</span>
               <a href={product.url_info} target="_blank" rel="noopener noreferrer" className="inline-flex min-w-0 items-center gap-1 text-primary hover:underline">
                 <span className="truncate">{product.url_info}</span>
@@ -266,7 +270,7 @@ export default function ProductDetailPage() {
 
       {/* Los datos, en una fila. */}
       {(hasMeta || product.precio != null) && (
-        <div className="flex flex-wrap gap-x-10 gap-y-3 border-b border-border bg-card px-4 py-3 text-sm lg:px-6">
+        <div data-recorrido="producto-datos" className="flex flex-wrap gap-x-10 gap-y-3 border-b border-border bg-card px-4 py-3 text-sm lg:px-6">
           {product.precio != null && (
             <MetaPill label="Precio" value={precioDe(product)} />
           )}
@@ -287,21 +291,21 @@ export default function ProductDetailPage() {
 
       {/* SECCIONES extraídas por scraper / ACF */}
       {sectionsWithContent.length === 0 && otrasSecciones.length === 0 ? (
-        <div className="border-b border-border bg-warning-soft px-4 py-2.5 text-sm text-warning-soft-foreground lg:px-6">
+        <div data-recorrido="producto-secciones" className="border-b border-border bg-warning-soft px-4 py-2.5 text-sm text-warning-soft-foreground lg:px-6">
           <p>Este producto no tiene secciones extraídas (Módulos, FAQs, Profesores, etc.).</p>
           <p>
             Configura el scraper y el mapeo en <Link to="/productos/woocommerce" className="font-semibold underline">WooCommerce → Mapeo</Link> y vuelve a importar.
           </p>
         </div>
       ) : (
-        <>
+        <div data-recorrido="producto-secciones">
           {sectionsWithContent.map((s) => (
             <SectionBlock key={s.key as string} label={s.label} content={product[s.key] as string} />
           ))}
           {otrasSecciones.map(([k, v]) => (
             <SectionBlock key={`otra-${k}`} label={`Otra sección: ${k}`} content={String(v)} />
           ))}
-        </>
+        </div>
       )}
 
       <DossierPanel productId={product.id} projectId={projectId} />

@@ -202,8 +202,8 @@ describe('el bloque Académico, en el modelo (#941, tanda I)', () => {
     expect(recorridosDeLaRuta('/productos/arbol')).toEqual(['productos-por-categoria']);
     expect(recorridosDeLaRuta('/productos/categorias')).toEqual(['arbol-categorias']);
     expect(recorridosDeLaRuta('/tutores/sin-tutor')).toEqual(['sin-tutor']);
-    // La ficha de un producto no es el catálogo.
-    expect(recorridosDeLaRuta('/productos/5')).toEqual([]);
+    // La ficha de un producto no es el catálogo: tiene el suyo (tanda O).
+    expect(recorridosDeLaRuta('/productos/5')).toEqual(['ficha-producto']);
   });
 
   it('la tutora (solo «Sus cursos») tiene el de Cursos pendientes, sin cambiar de vista; quien solo ve la tienda, sin conectarla', () => {
