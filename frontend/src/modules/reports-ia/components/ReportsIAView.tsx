@@ -84,7 +84,7 @@ export default function ReportsIAView({ project, showGenerateButton = true, ambi
   return (
     <div className="space-y-3">
       {showGenerateButton && isAdmin && can('reports_ia.generar') && (
-        <div className="flex flex-wrap items-center justify-end gap-2">
+        <div className="flex flex-wrap items-center justify-end gap-2" data-recorrido="analisis-ia-generar">
           {general && <ElegirCampus campus={campus} que="el informe nuevo" />}
           <Button
             onClick={handleGenerate}
@@ -97,7 +97,7 @@ export default function ReportsIAView({ project, showGenerateButton = true, ambi
         </div>
       )}
       <div className="-mx-4 grid grid-cols-1 border-t border-border lg:-mx-6 lg:grid-cols-[260px_1fr]">
-        <div className="border-b border-border lg:border-b-0 lg:border-r">
+        <div className="border-b border-border lg:border-b-0 lg:border-r" data-recorrido="analisis-ia-historial">
           <div className="px-4 py-2.5 border-b border-border flex items-center gap-2 lg:pl-6">
             <ClockCounterClockwise size={16} className="text-muted-foreground" />
             <h3 className="font-semibold text-sm">Historial</h3>
@@ -148,7 +148,7 @@ export default function ReportsIAView({ project, showGenerateButton = true, ambi
           )}
         </div>
 
-        <div className="min-w-0">
+        <div className="min-w-0" data-recorrido="analisis-ia-informe">
           {reportsIA.error ? (
             <div className="p-6 text-center" role="alert">
               <WarningCircle size={28} className="text-destructive mx-auto mb-2" weight="regular" />
@@ -187,6 +187,7 @@ export default function ReportsIAView({ project, showGenerateButton = true, ambi
                 </div>
                 <Button
                   onClick={handleExportPdf}
+                  data-recorrido="analisis-ia-pdf"
                   disabled={pdfLoading}
                   aria-label="Exportar reporte a PDF"
                   variant="outline" className="flex-shrink-0"

@@ -2,6 +2,8 @@ import { useMemo } from 'react';
 import { Link } from 'react-router-dom';
 import { useProjectContext } from '@/contexts/ProjectContext';
 import PageHeader from '@/shared/components/ui/PageHeader';
+// El recorrido guiado de la pantalla (#941, tanda M).
+import VerRecorrido from '@/shared/components/ui/VerRecorrido';
 import EmptyState from '@/shared/components/ui/EmptyState';
 import { Pantalla } from '@/shared/components/ui/Seccion';
 import { Button } from '@/shared/components/ui/button';
@@ -35,7 +37,7 @@ export default function ReportsIAPage() {
   // Rediseño #1441: de borde a borde. El informe va en una banda con su relleno,
   // como en la pestaña IA de Reportes.
   return (
-    <Pantalla>
+    <Pantalla className="max-sm:[&_[data-recorrido]]:scroll-mt-64">
       <PageHeader
         title="Análisis IA"
         subtitle={
@@ -45,6 +47,7 @@ export default function ReportsIAPage() {
             ? `Reportes generados con Claude AI · ${activeProject.nombre}`
             : 'Reportes generados con Claude AI'
         }
+        actions={<VerRecorrido id="analisis-ia" />}
       />
 
       {!activeProject ? (

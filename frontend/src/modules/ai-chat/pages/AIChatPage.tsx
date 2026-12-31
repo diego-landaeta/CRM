@@ -5,6 +5,8 @@ import {
 } from '@phosphor-icons/react';
 import { toast } from '@/shared/hooks/useToast';
 import PageHeader from '@/shared/components/ui/PageHeader';
+// El recorrido guiado de la pantalla (#941, tanda M).
+import VerRecorrido from '@/shared/components/ui/VerRecorrido';
 import EmptyState from '@/shared/components/ui/EmptyState';
 import Markdown from '@/shared/components/ui/Markdown';
 import { useCampusDeLaPantalla } from '@/shared/hooks/useCampusDeLaPantalla';
@@ -258,6 +260,9 @@ export default function AIChatPage() {
   }, [texto]);
 
   const bloqueado = Boolean(porQueNoSePuede);
+  // Se elige el campus aquí (con «Todos» o una empresa arriba): lo que señala el recorrido.
+  // Solo si sale, para no señalar un hueco vacío (`ElegirCampus` no se pinta con uno arriba).
+  const eligeAqui = !campus.fijo && campus.opciones.length > 0;
 
   async function mandar(t: string) {
     if (!t.trim() || bloqueado || enviando) return;
@@ -267,9 +272,13 @@ export default function AIChatPage() {
 
   if (!projectId) {
     return (
-      <div className="space-y-4">
-        <PageHeader title="Preguntar a la IA" subtitle="Sobre los datos del CRM, en castellano." />
-        <ElegirCampus campus={campus} que="la conversación" />
+      <div className="space-y-4 [&_[data-recorrido]]:scroll-mt-40 max-sm:[&_[data-recorrido]]:scroll-mt-64">
+        <PageHeader
+          title="Preguntar a la IA"
+          subtitle="Sobre los datos del CRM, en castellano."
+          actions={<VerRecorrido id="chat-ia" />}
+        />
+        {eligeAqui && <div data-recorrido="chat-ia-campus"><ElegirCampus campus={campus} que="la conversación" /></div>}
         <EmptyState
           icon={ChatCircleText}
           title="Elige un campus"
@@ -280,12 +289,14 @@ export default function AIChatPage() {
   }
 
   return (
-    <div className="-mx-4 -mt-4 flex h-[calc(100vh-7.5rem)] min-h-[30rem] flex-col lg:-mx-6 lg:-mt-5">
+    <div className="-mx-4 -mt-4 flex h-[calc(100vh-7.5rem)] min-h-[30rem] flex-col lg:-mx-6 lg:-mt-5 [&_[data-recorrido]]:scroll-mt-40 max-sm:[&_[data-recorrido]]:scroll-mt-64">
       <PageHeader
         title="Preguntar a la IA"
         subtitle={`Sobre los datos de ${activeProject?.nombre || 'este proyecto'}, en castellano.`}
         actions={
-          <div className="flex items-center gap-2">
+          <>
+          <VerRecorrido id="chat-ia" />
+          <div className="flex items-center gap-2" data-recorrido="chat-ia-acciones">
             {gasto && <Gasto g={gasto} />}
             {/* Solo con algo que exportar. Un boton que genera un PDF de una
                 pagina en blanco es peor que no tenerlo. */}
@@ -311,15 +322,16 @@ export default function AIChatPage() {
               <Plus size={14} weight="bold" /> Nueva
             </Button>
           </div>
+          </>
         }
       />
-      <div className="border-b border-border px-4 py-2.5 empty:hidden lg:px-6"><ElegirCampus campus={campus} que="la conversación" /></div>
+      {eligeAqui && <div className="border-b border-border px-4 py-2.5 empty:hidden lg:px-6" data-recorrido="chat-ia-campus"><ElegirCampus campus={campus} que="la conversación" /></div>}
 
       {/* El motivo por el que no se puede escribir, arriba y en una frase.
           Cada uno se arregla en un sitio distinto, asi que decir «no se puede»
           a secas no sirve: hay que decir CUAL de los cuatro es. */}
       {porQueNoSePuede && (
-        <div className="flex items-start gap-2.5 border-b border-border bg-warning-soft px-4 py-2.5 text-sm text-warning-soft-foreground lg:px-6">
+        <div className="flex items-start gap-2.5 border-b border-border bg-warning-soft px-4 py-2.5 text-sm text-warning-soft-foreground lg:px-6" data-recorrido="chat-ia-aviso">
           <WarningCircle size={17} weight="fill" className="text-warning shrink-0 mt-0.5" />
           <span className="leading-relaxed">{porQueNoSePuede}</span>
         </div>
@@ -328,7 +340,7 @@ export default function AIChatPage() {
       <div className="grid xl:grid-cols-[15rem_1fr] flex-1 min-h-0">
         {/* Las conversaciones de antes. Se guardan en el servidor desde
             siempre y no habia forma de volver a ellas. */}
-        <aside className="hidden xl:flex flex-col min-h-0 border-r border-border bg-card py-3 pl-4 pr-3">
+        <aside className="hidden xl:flex flex-col min-h-0 border-r border-border bg-card py-3 pl-4 pr-3" data-recorrido="chat-ia-anteriores">
           <p className="text-xs font-semibold text-muted-foreground mb-2.5 px-1">
             Anteriores
           </p>
@@ -383,7 +395,7 @@ export default function AIChatPage() {
                     Si algo no lo sabe, lo dice en vez de inventárselo.
                   </p>
                 </div>
-                <div className="grid gap-2 w-full max-w-lg sm:grid-cols-1">
+                <div className="grid gap-2 w-full max-w-lg sm:grid-cols-1" data-recorrido="chat-ia-sugerencias">
                   {SUGERENCIAS.map(({ icono: Icono, texto: s }) => (
                     <button
                       key={s}
@@ -422,7 +434,7 @@ export default function AIChatPage() {
           {/* La caja. Es un solo bloque que se ilumina entero al escribir, no un
               campo suelto con un boton al lado. */}
           <div className="border-t border-border px-4 py-3 lg:px-6">
-            <div className="rounded-lg border border-border bg-muted/40 transition-all focus-within:border-primary focus-within:bg-card focus-within:ring-4 focus-within:ring-primary/10">
+            <div className="rounded-lg border border-border bg-muted/40 transition-all focus-within:border-primary focus-within:bg-card focus-within:ring-4 focus-within:ring-primary/10" data-recorrido="chat-ia-caja">
               <textarea
                 ref={caja}
                 value={texto}
