@@ -373,7 +373,7 @@ export default function ManualPage() {
         </Filas>
         <Callout type="tip">
           Si no ves alguna sección en el menú, tu rol no tiene acceso o el módulo está desactivado para ese proyecto.
-          Un Admin puede habilitarlo en Configuración → Proyecto → Módulos.
+          Un Admin puede habilitarlo en Configuración del CRM (pulsa tu nombre, abajo en el menú), en los módulos del proyecto.
         </Callout>
 
         {/* ── DASHBOARD ── */}
@@ -620,7 +620,7 @@ export default function ManualPage() {
 
         <SubHeader>Actividad</SubHeader>
         <P>
-          Si cada gestora responde: una fila por persona, con cuántos le escribieron, a cuántos respondió, cuántos esperan
+          Está en <strong>Más › Informes</strong>, pestaña «Actividad de WhatsApp». Si cada gestora responde: una fila por persona, con cuántos le escribieron, a cuántos respondió, cuántos esperan
           respuesta, cuánto tarda en responder y cuántos mensajes y audios mandó. Hoy, los últimos 7 días o los últimos 30.
           «Apuntó» son los contactos que registró en las fichas. Sin número conectado, las cifras del chat salen a cero.
         </P>
@@ -634,7 +634,7 @@ export default function ManualPage() {
         <SectionHeader id="apostillas" label="Apostillas"
           description="El trámite de cada apostilla de La Haya vendida, paso a paso" />
         <P>
-          Cada apostilla que se vende, en qué paso va y quién la lleva. Está en <strong>Clientes › Apostillas</strong>.
+          Cada apostilla que se vende, en qué paso va y quién la lleva. Está en <strong>Comercial › Clientes › Apostillas</strong>.
           Es una pantalla del equipo: desde aquí no se escribe nada al alumno.
         </P>
 
@@ -788,9 +788,9 @@ export default function ManualPage() {
         <SectionHeader id="facturacion" label="Facturación"
           description="Facturas fiscales con multi-emisor, editor visual (Canva) y numeración por empresa" />
         <P>
-          La facturación vive en <b>Finanzas → Facturación</b>. Emite facturas y rectificativas (de abono),
+          La facturación vive en <b>Dinero › Facturación</b>. Emite facturas y rectificativas (de abono),
           con datos fiscales del cliente, IVA/descuentos, y un diseño de PDF totalmente personalizable.
-          Los certificados/diplomas están aparte, en <b>Catálogo → Certificados</b>.
+          Los diplomas están aparte, en <b>Alumnos y campus › Diplomas</b>.
         </P>
 
         <SubHeader>Empresas emisoras (multi-emisor)</SubHeader>
@@ -818,7 +818,7 @@ export default function ManualPage() {
 
         <SubHeader>Editor visual de facturas (Canva)</SubHeader>
         <P>
-          Desde Configuración → <b>Diseñador de facturas</b> armás el PDF arrastrando bloques en una hoja A4:
+          Desde <b>Dinero › Facturación</b>, menú «⋮» › Configuración › <b>Diseñador de facturas</b>, armás el PDF arrastrando bloques en una hoja A4:
           logo, datos emisor, datos cliente, Nº/fecha, tabla de ítems, totales/IVA, pie y texto libre.
           Cada bloque se mueve, redimensiona y se le ajusta fuente, alineación, color. Los <b>encabezados de
           la tabla</b> (Descripción, Cant., Precio, Total) son editables — por ejemplo, escribí «Precio unitario».
@@ -854,7 +854,7 @@ export default function ManualPage() {
 
         {/* ── CERTIFICADOS (ex Documentos) ── */}
         <SectionHeader id="documentos" label="Certificados"
-          description="Certificados y diplomas en PDF. Las facturas ahora se emiten en Finanzas → Facturación." />
+          description="Certificados y diplomas en PDF. Las facturas ahora se emiten en Dinero › Facturación." />
         <P>
           Genera facturas y certificados en PDF directamente desde el CRM, sin depender de Canva o
           herramientas externas. Cada documento se numera secuencialmente por proyecto y queda
@@ -901,7 +901,7 @@ export default function ManualPage() {
 
         <SubHeader>Configuración avanzada</SubHeader>
         <P>
-          En <strong>Configuración → Numeración docs</strong> (solo SA/Admin) tienes el panel de
+          En <strong>Configuración del CRM › Numeración docs</strong> (solo SA/Admin; pulsa tu nombre, abajo en el menú) tienes el panel de
           administración cross-proyecto:
         </P>
         <FeatureGrid>
@@ -933,7 +933,7 @@ export default function ManualPage() {
           description="Cobrar con tarjeta por un enlace de Stripe: el cobro entra solo en la venta y en su cuota" />
         <P>
           Un link de pago es un enlace de Stripe. El alumno lo abre y paga con tarjeta, y el cobro entra solo en el CRM,
-          en su venta y en su cuota. Se crean y se siguen en <strong>Links de pago</strong>, en el menú detrás de Ventas.
+          en su venta y en su cuota. Se crean y se siguen en <strong>Comercial › Links de pago</strong>.
         </P>
 
         <SubHeader>Crear un link</SubHeader>
@@ -978,7 +978,7 @@ export default function ManualPage() {
         <SubHeader>Cuando el alumno paga (lo hace solo)</SubHeader>
         <P>
           No hay que apuntar nada. El cobro entra en su venta, salda su cuota con la etiqueta Stripe y va a la cola de
-          facturación de <strong>Finanzas › Facturación</strong>: una factura por cobro. El link pasa a «Pagado». Si aún no
+          facturación de <strong>Dinero › Facturación</strong>: una factura por cobro. El link pasa a «Pagado». Si aún no
           había venta, la crea el CRM al entrar el pago y te avisa.
         </P>
 
@@ -998,7 +998,7 @@ export default function ManualPage() {
         </P>
         <Callout type="warn">
           Si sale «Falta conectar Stripe» o «Cuotas no disponibles», el campus no tiene Stripe conectado para los
-          links o no tiene permitido el cobro automático. Lo conecta un admin en Configuración › Integraciones › Links de pago.
+          links o no tiene permitido el cobro automático. Lo conecta un admin en Ajustes › Conexiones › Integraciones, en «Links de pago».
           Mientras, cobra con «Pago único» o con un link por cuota.
         </Callout>
         <Callout type="info">
@@ -1012,7 +1012,7 @@ export default function ManualPage() {
         <SectionHeader id="impagos" label="Impagos y suspensiones"
           description="El aviso del día que vence una cuota, la suspensión en Moodle y la vuelta al pagar" />
         <P>
-          Para no perseguir a mano las cuotas sin pagar. Está en <strong>Finanzas › Impagos y suspensiones</strong>.
+          Para no perseguir a mano las cuotas sin pagar. Está en <strong>Dinero › Cobros</strong>, pestaña «Impagos».
           Lo importante pasa solo: el CRM lo revisa cada hora.
         </P>
 
@@ -1074,7 +1074,7 @@ export default function ManualPage() {
         <SectionHeader id="conciliacion" label="Conciliación"
           description="Que cada factura tenga su cobro y cada cargo de Stripe esté en un cobro del CRM" />
         <P>
-          En <strong>Finanzas › Conciliación</strong>, con dos pestañas: <strong>Facturas y cobros</strong> y
+          En <strong>Dinero › Cobros › Conciliación</strong>, con dos pestañas: <strong>Facturas y cobros</strong> y
           <strong> Cargos de Stripe</strong>. Enlazar no cambia el número, el importe ni los datos del cliente de una factura.
         </P>
 
@@ -1118,7 +1118,7 @@ export default function ManualPage() {
 
         <SubHeader>Cobros sin asociar</SubHeader>
         <P>
-          En <strong>Finanzas › Pagos Stripe</strong> entran solos, cada cinco minutos, los pagos con tarjeta de tus campus.
+          En <strong>Dinero › Cobros › Pagos Stripe</strong> entran solos, cada cinco minutos, los pagos con tarjeta de tus campus.
           «Sincronizar» trae los de los últimos 30 días, con un campus elegido arriba. Un pago en rojo no está unido a ningún
           alumno: el filtro «Sin asociar» deja solo esos.
         </P>
@@ -1136,7 +1136,7 @@ export default function ManualPage() {
           description="Cuando un alumno reclama un pago a su banco: el plazo, quién la lleva y cómo se responde" />
         <P>
           Una disputa es cuando el alumno reclama un pago a su banco. Stripe retiene ese dinero hasta que se resuelve, y hay
-          un plazo para responder. Están en <strong>Finanzas › Disputas de Stripe</strong>.
+          un plazo para responder. Están en <strong>Dinero › Cobros</strong>, pestaña «Disputas».
         </P>
         <Callout type="warn">
           Si no se responde antes del plazo, la disputa se pierde. Empieza siempre por las que vencen pronto.
@@ -1169,7 +1169,7 @@ export default function ManualPage() {
         {/* ── CONFIGURACIÓN ── */}
         <SectionHeader id="configuracion" label="Configuración"
           description="Gestión de usuarios, proyectos, módulos, API keys y webhooks" />
-        <Callout type="info">Solo accesible para roles Admin y Superadmin.</Callout>
+        <Callout type="info">Solo accesible para roles Admin y Superadmin. Se abre pulsando tu nombre, abajo en el menú, en «Configuración del CRM».</Callout>
 
         <SubHeader>Crear un nuevo usuario</SubHeader>
         <Steps items={[
@@ -1199,7 +1199,7 @@ export default function ManualPage() {
             Añade campos extra a la ficha del prospecto (texto, número, fecha, lista, sí/no). Agrúpalos por sección.
           </FeatureCard>
           <FeatureCard title="Email automático docs">
-            Toggle desde «Configuración → Numeración docs» que activa el envío automático de facturas y
+            Toggle desde «Configuración del CRM › Numeración docs» que activa el envío automático de facturas y
             certificados al cliente al generarse.
           </FeatureCard>
         </FeatureGrid>
@@ -1369,7 +1369,7 @@ export default function ManualPage() {
 
         <SubHeader>Dónde se gestiona</SubHeader>
         <Steps items={[
-          { title: 'Ve a Configuración → tab «Disponibilidad»', desc: 'Lista todos los gestores del CRM con su estado actual.' },
+          { title: 'Ve a Configuración del CRM › «Disponibilidad»', desc: 'Lista todos los gestores del CRM con su estado actual.' },
           { title: 'Toggle Disponible / No disponible', desc: 'Botón verde/rojo a la derecha de cada gestor. Al marcar como No disponible, el sistema pide un motivo opcional ("enfermo", "formación", etc.) que queda registrado.' },
           { title: 'Botón «Bloques»', desc: 'Despliega un panel para programar ausencias futuras (vacaciones, baja, formación). Indica fecha inicio, fecha fin y motivo. El sistema lo aplica automáticamente cuando llega el día y lo desactiva cuando termina.' },
         ]} />
