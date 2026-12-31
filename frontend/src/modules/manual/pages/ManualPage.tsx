@@ -21,6 +21,10 @@ const ETIQUETA: Record<string, string> = {
   matriculas: 'Solicitud de admisión',
   whatsapp: 'WhatsApp',
   apostillas: 'Apostillas',
+  tareas: 'Tareas',
+  tutores: 'Tutores',
+  consultas: 'Consultas de alumnos',
+  'mi-campus': 'Mi campus',
   campanas: 'Campañas',
   seo: 'Tráfico orgánico',
   ia: 'IA y Reportes',
@@ -47,6 +51,10 @@ const CLAVES: Record<string, string> = {
   matriculas: 'matricula admision solicitud webhook',
   whatsapp: 'chat mensajes conexion enlazar numero codigo qr plantillas banco de mensajes actividad nota de voz llamadas bloqueo topes desvincular',
   apostillas: 'apostilla la haya tramite documentos atascadas adicionales',
+  tareas: 'tablero tarea columnas por hacer en curso en revision hecha supervisor aprobar devolver archivar historial configurar areas equipos',
+  tutores: 'tutor profesor profesora formaciones porcentaje comisiones iban retirar sin tutor no disponible vacaciones',
+  consultas: 'consulta duda alumno chat moodle responder tutora plazo nota interna respuestas guardadas carga de trabajo metricas sin mensajes',
+  'mi-campus': 'moodle corregir entregas nota por responder por desarrollar cursos alumnos supervision tutores comisiones',
   campanas: 'meta ads google ads publicidad cpa',
   seo: 'seo search console gsc organico keywords',
   ia: 'reportes informes mrr suscripciones excel csv claude',
@@ -209,7 +217,8 @@ function Kbd({ children }: { children: React.ReactNode }) {
 // El índice, por grupos, y el nombre de cada apartado.
 const NAV_GROUPS: { label: string; ids: string[] }[] = [
   { label: 'Empezar', ids: ['introduccion', 'dashboard', 'atajos'] },
-  { label: 'Operación', ids: ['prospectos', 'clientes', 'productos', 'matriculas', 'whatsapp', 'apostillas'] },
+  { label: 'Operación', ids: ['prospectos', 'clientes', 'productos', 'matriculas', 'whatsapp', 'apostillas', 'tareas'] },
+  { label: 'Campus y tutores', ids: ['tutores', 'consultas', 'mi-campus'] },
   { label: 'Cobros', ids: ['links-pago', 'impagos', 'conciliacion', 'disputas'] },
   { label: 'Análisis', ids: ['campanas', 'seo', 'ia'] },
   { label: 'Sistema', ids: ['contabilidad', 'facturacion', 'documentos', 'configuracion', 'integraciones', 'disponibilidad'] },
@@ -663,6 +672,155 @@ export default function ManualPage() {
         <Callout type="info">
           <strong>Quién lo ve:</strong> quien tiene el permiso de Apostillas. Asociar cobros, crear una apostilla a mano y
           cambiar el aviso de atascadas llevan su propio permiso.
+        </Callout>
+
+        {/* ── TAREAS (#1584, Manual-2) ── */}
+        <SectionHeader id="tareas" label="Tareas"
+          description="Un solo tablero para todo el equipo, con filtros, revisión e historial" />
+        <P>
+          El tablero de <strong>Tareas</strong> tiene cuatro columnas: <strong>Por hacer</strong>, <strong>En curso</strong>,{' '}
+          <strong>En revisión</strong> y <strong>Hecha</strong>. Es un solo tablero: lo que se ve lo deciden los filtros, no
+          hay uno por persona.
+        </P>
+        <SubHeader>Qué ver</SubHeader>
+        <FeatureGrid>
+          <FeatureCard title="«Ver»">
+            Mis tareas, las de mi equipo o todo. «Todo» nunca enseña más de lo que deja tu permiso.
+          </FeatureCard>
+          <FeatureCard title="Filtros">
+            Persona, equipo, área, campus, prioridad, etiqueta y proyecto propio. Y un buscador por el título o la descripción.
+          </FeatureCard>
+          <FeatureCard title="Cifras del equipo">
+            Con el permiso de ver todo el equipo: por persona y por área, cuántas tiene abiertas, vencidas y cerradas.
+          </FeatureCard>
+        </FeatureGrid>
+        <SubHeader>Crear y cerrar una tarea</SubHeader>
+        <Steps items={[
+          { title: 'Crear tarea', desc: 'El título, a quién le toca, la fecha límite, la prioridad y, si quieres, el campus, el área, las etiquetas y una lista de pasos. Si puedes asignar, también eliges un supervisor.' },
+          { title: 'Moverla', desc: 'Arrástrala de columna o cámbiala desde la tarea. En la tarea quedan los comentarios, los enlaces y su historial.' },
+          { title: 'Cerrarla', desc: 'Sin supervisor, la pasa a «Hecha» quien la lleva. Con supervisor, quien la lleva pulsa «Mandar a revisar» y la cierra el supervisor con «Aprobar».' },
+          { title: 'Devolverla', desc: 'Una hecha o en revisión puede volver a «En curso» con «Devolver», y hay que decir el motivo.' },
+        ]} />
+        <Callout type="tip">
+          <strong>Archivar no borra:</strong> la tarea sale del tablero, pero sigue contando en las cifras del equipo.
+        </Callout>
+        <SubHeader>Historial y configuración</SubHeader>
+        <FeatureGrid>
+          <FeatureCard title="Historial de tareas">
+            Lo que ya está hecho: quién lo hizo, quién lo cerró y cuándo. Por semana, por mes o todo, con lo que hizo cada persona.
+          </FeatureCard>
+          <FeatureCard title="Configurar tablero">
+            Las columnas (añadir, ordenar, renombrar o archivar), las áreas y los proyectos propios. Vale para todo el equipo.
+            Las cuatro columnas fijas no se archivan, ni una que tenga tareas.
+          </FeatureCard>
+        </FeatureGrid>
+        <Callout type="info">
+          <strong>Quién lo ve:</strong> cada uno, su tablero. Ver todo el equipo, asignar a otros, devolver, archivar y
+          configurar el tablero llevan cada uno su permiso. Quién cierra una tarea no es un permiso: lo decide la propia tarea.
+        </Callout>
+
+        {/* ── TUTORES (#1584, Manual-2) ── */}
+        <SectionHeader id="tutores" label="Tutores"
+          description="Quién imparte cada formación, cuánto cobra y qué consultas atiende" />
+        <P>
+          En <strong>Tutores</strong>, a la izquierda está la lista y a la derecha la ficha del tutor que elijas. Busca por nombre o
+          correo, sin preocuparte de las tildes. Los retirados no salen salvo que marques la casilla de debajo.
+        </P>
+        <Steps items={[
+          { title: 'Nuevo tutor', desc: 'Sus datos y su IBAN. Desde su ficha se editan, se le cambia la contraseña (si eres admin) o se retira.' },
+          { title: 'Sus formaciones', desc: 'Cada una con su campus, el porcentaje que cobra de lo que se cobra de ella y desde y hasta cuándo. «Editar» cambia porcentaje y fechas sin perder lo pagado; «Desactivar» la apaga sin borrarla.' },
+          { title: 'Sus consultas', desc: 'En qué campus atiende las dudas de los alumnos y si está matriculado en ese Moodle: sin matrícula no le llegan. «Marcar no disponible» pasa sus consultas a otro tutor mientras esté fuera.' },
+        ]} />
+        <Callout type="warn">
+          <strong>Retirar no borra:</strong> lo que ya ganó un tutor se le sigue debiendo.
+        </Callout>
+        <FeatureGrid>
+          <FeatureCard title="Sin tutor">
+            Las formaciones que ya han cobrado algo y no tienen tutor: ese dinero no le genera comisión a nadie. «Asignar tutor»
+            lleva a Tutores con la formación ya elegida.
+          </FeatureCard>
+          <FeatureCard title="Comisiones de tutores">
+            Lo que se debe a cada tutor por lo cobrado de sus formaciones, en Alumnos y campus › Tutores › Comisiones. Liquidarlas mueve dinero y lleva su propio permiso.
+          </FeatureCard>
+        </FeatureGrid>
+        <Callout type="info">
+          <strong>Quién lo ve:</strong> quien gestiona colaboraciones da de alta tutores, les asigna formaciones y ve sus fichas.
+          Liquidar comisiones, cambiar porcentajes y poner contraseñas llevan cada uno su permiso.
+        </Callout>
+
+        {/* ── CONSULTAS (#1584, Manual-2) ── */}
+        <SectionHeader id="consultas" label="Consultas de alumnos"
+          description="Las dudas que el alumno escribe en el chat de Moodle, contestadas desde el CRM" />
+        <P>
+          Lo que el alumno escribe en el chat de su campus llega a <strong>Consultas</strong>. La respuesta le sale en Moodle,
+          a nombre de su tutora. El CRM lee los campus cada 5 minutos; «Leer el campus ahora» no espera.
+        </P>
+        <SubHeader>Contestar</SubHeader>
+        <Steps items={[
+          { title: 'Pendientes primero', desc: 'Las que esperan respuesta. El color dice cuánto llevan: verde, a tiempo; ámbar, cerca del plazo; rojo, pasado.' },
+          { title: 'Abrir la consulta', desc: 'Toda la conversación por días. La doble marca dice que la respuesta ya está en el campus; si no llegó, sale «Reintentar».' },
+          { title: 'Escribir', desc: 'Con respuestas guardadas (las tuyas y las del campus) y adjuntos: PDF, imágenes, Word, Excel o texto. Ctrl + Intro envía.' },
+          { title: 'Enviar o enviar y cerrar', desc: '«Enviar» la deja abierta; «Enviar y cerrar» la da por resuelta. Si el alumno vuelve a escribir por privado, se abre sola.' },
+        ]} />
+        <Callout type="tip">
+          <strong>Nota interna:</strong> para dejar algo al resto del equipo sin que lo vea el alumno. Administración solo puede dejar notas: responde la tutora.
+        </Callout>
+        <SubHeader>Las demás pestañas</SubHeader>
+        <FeatureGrid>
+          <FeatureCard title="Alumnos sin mensajes">
+            Matriculados que aún no han hablado con su tutor. Los días se cuentan desde la matrícula: ámbar desde el 5 y rojo desde el 7.
+            «Escribir al alumno» le manda un mensaje al campus.
+          </FeatureCard>
+          <FeatureCard title="Mi carga de trabajo">
+            La tutora dice si tiene carga baja, media, alta o completa y en qué está. Hay que guardarla una vez por semana o sale
+            «desactualizada». Con «Completa» no le entran consultas nuevas si hay otro tutor en el campus.
+          </FeatureCard>
+          <FeatureCard title="Tutores">
+            Para quien lleva el equipo: la carga de cada tutor al lado de lo que cuenta el CRM, y los campus sin tutor, cuyas consultas entran sin asignar.
+          </FeatureCard>
+          <FeatureCard title="Métricas">
+            La primera respuesta y la resolución (mediana y media), cuántas en plazo, las de fuera de plazo y el ranking de tutores y campus.
+          </FeatureCard>
+          <FeatureCard title="Respuestas del campus">
+            Las que coordinación deja preparadas para todas las tutoras de un campus. <Kbd>{'{nombre}'}</Kbd> se cambia por el del alumno.
+          </FeatureCard>
+        </FeatureGrid>
+        <Callout type="info">
+          <strong>Quién lo ve:</strong> la tutora, su bandeja, su carga y sus métricas. El panel de todos lo ve quien tiene el
+          permiso de ver consultas. Reasignar, leer los campus y sincronizar alumnos llevan el de gestionarlas.
+        </Callout>
+
+        {/* ── MI CAMPUS (#1584, Manual-2) ── */}
+        <SectionHeader id="mi-campus" label="Mi campus"
+          description="Lo que a una tutora le toca en Moodle, sin entrar en Moodle" />
+        <P>
+          <strong>Mi campus</strong> junta lo de todos los campus de la tutora, o solo los que pulse: lo elegido se queda guardado.
+          Arriba, la cuenta de lo de hoy y «Actualizar» para volver a leer Moodle.
+        </P>
+        <FeatureGrid>
+          <FeatureCard title="Por responder">
+            Las consultas que esperan, con su último mensaje. «Responder» contesta ahí mismo y el alumno lo ve en Moodle, a su nombre.
+          </FeatureCard>
+          <FeatureCard title="Por corregir">
+            Cada entrega sin nota, la más antigua primero. «Corregir» abre la entrega para poner la nota y el comentario, que el alumno ve en Moodle.
+          </FeatureCard>
+          <FeatureCard title="Cada curso">
+            Lo pendiente de ese curso, todas sus tareas y sus alumnos con el último acceso y el % hecho.
+          </FeatureCard>
+          <FeatureCard title="Por desarrollar">
+            Los cursos que prepara: el plazo, el % de módulos y si ya están la foto y el vídeo.
+          </FeatureCard>
+        </FeatureGrid>
+        <Callout type="warn">
+          <strong>Campus sin conectar:</strong> si en un campus su cuenta de Moodle no está unida a la del CRM, sale aparte. Lo arregla coordinación.
+        </Callout>
+        <P>
+          La pestaña <strong>Mis cursos y comisiones</strong> tiene sus cursos en el CRM y lo que le corresponde.
+          Administración tiene su propio «Mi campus» con todos los cursos de sus campus, solo para mirar. Lo que abra en Moodle se abre con su cuenta.
+          Quien supervisa tutores ve, en <strong>Supervisión de tutores</strong>, lo de cada tutor sin tocar nada.
+        </P>
+        <Callout type="info">
+          <strong>Quién lo ve:</strong> la tutora, lo suyo. El «Mi campus» de administración y la supervisión de tutores llevan cada uno su permiso.
         </Callout>
 
         {/* ── CAMPAÑAS ── */}
