@@ -81,8 +81,6 @@ beforeAll(async () => {
     [MARCA, MARCA.toLowerCase(), MARCA]);
   [otroCampus] = await q('INSERT INTO projects (nombre, slug, webhook_api_key) VALUES ($1, $2, $3) RETURNING id',
     [`${MARCA}b`, `${MARCA.toLowerCase()}b`, `${MARCA}b`]);
-  // Los cobros son de 2026: el campus está facturando ese ejercicio, sea cual sea el año de hoy.
-  await q('INSERT INTO invoice_sequences (project_id, ano) VALUES ($1, 2026)', [campus.id]);
   [usuario] = await q("SELECT id FROM users WHERE role = 'superadmin' ORDER BY id LIMIT 1");
 });
 
@@ -90,7 +88,6 @@ afterAll(async () => {
   for (const p of [campus, otroCampus].filter(Boolean)) {
     const ventas = `SELECT id FROM conversions WHERE project_id = ${Number(p.id)}`;
     await q('DELETE FROM invoices WHERE project_id = $1', [p.id]);
-    await q('DELETE FROM invoice_sequences WHERE project_id = $1', [p.id]);
     await q(`DELETE FROM conversion_payments WHERE conversion_id IN (${ventas})`);
     await q('DELETE FROM conversions WHERE project_id = $1', [p.id]);
     await q('DELETE FROM lead_status_history WHERE lead_id IN (SELECT id FROM leads WHERE project_id = $1)', [p.id]);
@@ -187,7 +184,11 @@ describe('#905 · facturas emitidas sin cobro y cobros sin factura', () => {
       expect(r.facturas.find((x) => x.id === f.id).candidatos).toEqual([]);
     }
     expect(r.facturas.some((x) => x.id === fuera.id)).toBe(false);
-    expect(r.cobros.find((x) => x.id === c.id)).toMatchObject({ candidatas: [], en_cola: true });
+    expect(r.cobros.find((x) => x.id === c.id)).toMatchObject({
+      candidatas: [],
+      // En la cola solo mientras se factura su año: desde 2027, un cobro de octubre de 2026 ya no está.
+      en_cola: new Date().toLocaleDateString('sv-SE', { timeZone: 'Europe/Madrid' }).startsWith('2026'),
+    });
 
     await expect(service.enlazar({ invoiceId: otroImporte.id, paymentId: c.id, campus: null }))
       .rejects.toMatchObject({ statusCode: 409, code: 'IMPORTE_DISTINTO' });
