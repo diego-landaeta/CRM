@@ -132,7 +132,7 @@ export const MODULOS = [
   },
   {
     clave: 'INSTAGRAM_EN_PRODUCCION', grupo: 'pruebas', tipo: 'pruebas', titulo: 'Instagram: palabras clave y mensajes',
-    frase: 'Contesta por privado a quien comenta o escribe una palabra clave y lo pasa al equipo como prospecto. ESCRIBE A GENTE DE FUERA. Cada cuenta se enciende además en Meta Ads › Instagram.',
+    frase: 'Contesta por privado a quien comenta o escribe una palabra clave y lo pasa al equipo como prospecto. ESCRIBE A GENTE DE FUERA. Cada cuenta se enciende además en Anuncios › Instagram.',
     encendido: instagramActivo,
   },
 

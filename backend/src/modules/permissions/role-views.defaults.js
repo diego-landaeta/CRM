@@ -45,7 +45,7 @@ export const SIDEBAR_ITEMS_CATALOG = [
   { id: 'matriculas',        label: 'Solicitud de admisión', rutas: ['/clientes/matriculas'] },
   { id: 'email_sequences',   label: 'Email (correos automáticos)', rutas: ['/secuencias-email'] },
   { id: 'forms',             label: 'Formularios',          rutas: ['/captacion'] },
-  { id: 'campaigns',         label: 'Publicidad (Meta Ads, Google Ads, Analytics y Tráfico orgánico)', rutas: ['/meta-ads', '/google-ads', '/google-analytics', '/trafico-organico'] },
+  { id: 'campaigns',         label: 'Publicidad (Meta Ads, Instagram, Google Ads, Analytics y Tráfico orgánico)', rutas: ['/meta-ads', '/instagram', '/google-ads', '/google-analytics', '/trafico-organico'] },
   { id: 'products',          label: 'Catálogo de productos', rutas: ['/productos', '/productos/pendientes', '/productos/woocommerce', '/productos/arbol', '/productos/categorias', '/productos/cursos-moodle'] },
   { id: 'accounting',        label: 'Caja (resumen, ingresos, conversiones, egresos y por pagar)', rutas: ['/finanzas', '/finanzas/ingresos', '/finanzas/conversiones', '/finanzas/egresos', '/finanzas/por-pagar'] },
   { id: 'commissions',       label: 'Comisiones',           rutas: ['/finanzas/comisiones'] },

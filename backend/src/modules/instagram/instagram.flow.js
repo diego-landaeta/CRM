@@ -41,15 +41,24 @@ export function sinPalabraSola(textos, reglas) {
 }
 
 /**
+ * Lo que no dice qué busca es repetir la palabra con la que empezó: si empezó con «info»,
+ * contestar «Máster» sí lo dice, aunque también sea una palabra clave. Si empezó con la
+ * bienvenida, ninguna palabra sola lo dice.
+ */
+export const queNoCuenta = (reglas, empezo) => (empezo ? [{ keyword: empezo }] : reglas);
+
+const palabraDe = (regla) => (regla ? normalizar(regla.keyword) : null);
+
+/**
  * Los mensajes privados que ha escrito seguidos, juntos. → { respuesta, paso, entregar }
  * `respuesta: null` = no se le escribe nada. `avisar` = que lo mire su gestora.
+ * `empezo`: la palabra con la que empezó esta vez; `palabra`, la que la empieza ahora.
  */
-export function decidirMensaje({ paso, pausada = false, textos, reglas, config }) {
+export function decidirMensaje({ paso, pausada = false, textos, reglas, config, empezo = null }) {
   const nada = { respuesta: null, paso, entregar: false, avisar: false };
   const activas = (reglas || []).filter((r) => r.active !== false);
   const delPrivado = activas.filter((r) => r.applies_to !== 'comment');
-  // Una palabra de «solo comentarios», repetida por privado, tampoco dice qué busca.
-  const dicho = sinPalabraSola(textos, activas);
+  const dicho = sinPalabraSola(textos, queNoCuenta(activas, empezo));
 
   // La lleva una persona: el bot no escribe. Pero si estaba diciendo qué busca, es un
   // prospecto igual, y se crea sin mandarle nada.
@@ -58,17 +67,20 @@ export function decidirMensaje({ paso, pausada = false, textos, reglas, config }
   const regla = buscarRegla(delPrivado, textos.join(' '), 'dm');
   if (paso === 'preguntado') {
     // «INFO» otra vez no es una respuesta a «qué buscas»: se le repite la pregunta.
-    if (!dicho.length) return { ...nada, respuesta: (regla || buscarRegla(activas, textos.join(' '), 'comment'))?.private_message || null };
+    if (!dicho.length) {
+      const suya = activas.find((r) => normalizar(r.keyword) === empezo) || regla || buscarRegla(activas, textos.join(' '), 'comment');
+      return { ...nada, respuesta: suya?.private_message || null, palabra: empezo || palabraDe(suya) };
+    }
     return { respuesta: config?.handoff_message || TEXTOS_DE_SERIE.handoff_message, paso: 'entregado', entregar: true };
   }
   if (paso === 'entregado') {
     // Vuelve a empezar solo si manda la palabra sola: «más info del pago» es de su charla con el equipo.
     const vuelve = regla && sinPalabraSola(textos, delPrivado).length < textos.length;
-    return vuelve ? { respuesta: regla.private_message, paso: 'preguntado', entregar: false } : { ...nada, avisar: true };
+    return vuelve ? { respuesta: regla.private_message, paso: 'preguntado', entregar: false, palabra: palabraDe(regla) } : { ...nada, avisar: true };
   }
   const respuesta = regla?.private_message
     || (config?.welcome_enabled ? config.welcome_message || TEXTOS_DE_SERIE.welcome_message : null);
-  return respuesta ? { respuesta, paso: 'preguntado', entregar: false } : nada;
+  return respuesta ? { respuesta, paso: 'preguntado', entregar: false, palabra: palabraDe(regla) } : nada;
 }
 
 const MAX_BYTES = 1000;

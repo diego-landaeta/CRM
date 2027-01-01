@@ -9,7 +9,7 @@ import * as model from './instagram.model.js';
 import * as ig from './instagram.client.js';
 import { notifyUsers } from '../notifications/notifications.service.js';
 import { quienPuedeReconectar } from '../../jobs/metaTokensScheduler.js';
-import { buscarRegla, decidirMensaje, normalizar, sinPalabraSola, trocear } from './instagram.flow.js';
+import { buscarRegla, decidirMensaje, normalizar, queNoCuenta, sinPalabraSola, trocear } from './instagram.flow.js';
 
 const DIA_MS = 24 * 60 * 60 * 1000;
 
@@ -165,14 +165,14 @@ export async function atender(convId) {
   // Una pregunta de hace días ya no se está contestando: lo que escriba es otra cosa.
   const paso = conv.step === 'preguntado' && conv.caducada ? (conv.lead_id ? 'entregado' : 'nuevo') : conv.step;
   const d = decidirMensaje({
-    paso, pausada: conv.pausada, textos: pendientes.map((p) => p.text), reglas, config: cuenta,
+    paso, pausada: conv.pausada, textos: pendientes.map((p) => p.text), reglas, config: cuenta, empezo: conv.started_with,
   });
   const token = unpackToken(cuenta.access_token_cifrado);
   // Desde el primer mensaje: sin su nombre, en la lista no se sabe a quién buscar en Instagram.
   if (!conv.username || (d.entregar && !conv.nombre)) conv = await ponerPerfil(conv, token);
 
   if (d.entregar) {
-    const busca = sinPalabraSola(await model.dichoHoy(conv.id), reglas).join(' / ')
+    const busca = sinPalabraSola(await model.dichoHoy(conv.id), queNoCuenta(reglas, conv.started_with)).join(' / ')
       || pendientes.map((p) => p.text).join(' / ');
     try {
       await entregar(cuenta, conv, busca);
@@ -184,6 +184,7 @@ export async function atender(convId) {
   }
   // Se da por atendido ANTES de escribirle: si algo se corta, no recibe dos veces lo mismo.
   if (d.paso !== conv.step) await model.cambiarPaso(conv.id, conv.step, d.paso);
+  if (d.paso === 'preguntado' && d.respuesta) await model.empezoCon(conv.id, d.palabra);
   if (d.entregar) await model.pausar(conv.id, cuenta.human_pause_hours ?? 24, 'handoff');
   await model.atendido(conv.id, hasta);
   if (d.avisar && conv.lead_id && !(await model.yaAvisada(conv.id))) {
@@ -241,7 +242,13 @@ async function entregar(cuenta, conv, texto) {
     idempotency_key: `ig-${cuenta.id}-${conv.igsid}`,
   });
   // El origen, antes: si falla, el reintento repite todo (el alta devuelve la misma ficha).
-  await model.apuntarOrigen(r.lead_id, conv.igsid, cuenta.id);
+  // En el último, la ficha ya está: se sigue sin el origen, en vez de pedir que la creen a mano.
+  try {
+    await model.apuntarOrigen(r.lead_id, conv.igsid, cuenta.id);
+  } catch (err) {
+    if (conv.lead_attempts < REINTENTOS.length) throw err;
+    logger.warn({ err: err.message, leadId: r.lead_id }, 'Instagram: ficha creada sin apuntar su origen');
+  }
   await model.ponerProspecto(conv.id, r.lead_id, r.responsable_id);
 }
 
@@ -291,7 +298,7 @@ async function procesarComentario(cuenta, v) {
     const conv = await model.abrirConversacion(cuenta, String(r.recipient_id || v.from?.id), username);
     const { id } = await model.prepararSaliente(conv.id, texto);
     await model.cerrarSaliente(id, conv.id, { mid: r.message_id || null });
-    await model.preguntada(conv.id);
+    await model.preguntada(conv.id, regla.keyword);
     if (regla.public_reply) {
       hecho.publicaId = (await ig.responderEnPublico(token, String(v.id), regla.public_reply)).id || null;
       hecho.publica = regla.public_reply;
@@ -405,11 +412,11 @@ async function apagarSinPalabras(cuenta) {
 }
 
 /** El chat de prueba: lo mismo que contestaría, sin enviar ni guardar nada. */
-export async function probar(cuenta, { texto, paso, donde }) {
+export async function probar(cuenta, { texto, paso, donde, palabra }) {
   const reglas = await model.reglas(cuenta.id);
   if (donde === 'comment') {
     const r = buscarRegla(reglas, texto, 'comment');
-    return { respuesta: r?.private_message || null, publica: r?.public_reply || null, paso: r ? 'preguntado' : paso, entregar: false };
+    return { respuesta: r?.private_message || null, publica: r?.public_reply || null, paso: r ? 'preguntado' : paso, entregar: false, palabra: r?.keyword || null };
   }
-  return decidirMensaje({ paso, textos: [texto], reglas, config: cuenta });
+  return decidirMensaje({ paso, textos: [texto], reglas, config: cuenta, empezo: palabra });
 }

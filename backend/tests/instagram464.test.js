@@ -421,6 +421,18 @@ describe('si no se puede crear el prospecto', () => {
     await vencer();
     expect(await conv('p-alta3')).toMatchObject({ step: 'entregado', lead_error: null });
   });
+  it('si el origen no se puede apuntar ni a la tercera, la ficha entra igual y no se pide crearla a mano', async () => {
+    await q(`ALTER TABLE lead_utms ADD CONSTRAINT prueba464b CHECK (igsid IS DISTINCT FROM 'p-origen2') NOT VALID`);
+    try {
+      await dm('p-origen2', 'info');
+      await dm('p-origen2', 'El máster');
+      await vencer(); await vencer();
+    } finally { await q('ALTER TABLE lead_utms DROP CONSTRAINT prueba464b'); }
+    const c = await conv('p-origen2');
+    expect(c).toMatchObject({ step: 'entregado', lead_error: null });
+    expect(c.lead_id).toBeTruthy();
+    expect(await avisosA('instagram_sin_prospecto')).toHaveLength(0);
+  });
   it('si falla al apuntar el origen, el reintento lo guarda sin avisar de que «vuelve»', async () => {
     await q(`ALTER TABLE lead_utms ADD CONSTRAINT prueba464 CHECK (igsid IS DISTINCT FROM 'p-origen') NOT VALID`);
     try {
@@ -452,6 +464,17 @@ describe('si no se puede crear el prospecto', () => {
 });
 
 describe('lo menor', () => {
+  it('empieza con INFO y contesta con otra palabra clave: es lo que busca, y entra como prospecto', async () => {
+    await api('put', `/accounts/${cuenta}/rules`).send({ keyword: 'Máster', private_message: '¿Cuál?', applies_to: 'comment' });
+    await dm('p-pal', 'info');
+    expect((await conv('p-pal')).started_with).toBe('info');
+    await dm('p-pal', 'Info');
+    expect((await conv('p-pal')).step).toBe('preguntado');
+    await dm('p-pal', 'Máster');
+    const c = await conv('p-pal');
+    expect(c.step).toBe('entregado');
+    expect((await q('SELECT notas FROM leads WHERE id = $1', [c.lead_id]))[0].notas).toContain('Busca: Máster');
+  });
   it('a quien solo ha dicho la palabra ya se le conoce por su usuario', async () => {
     await dm('NOM', 'info');
     expect(await conv('NOM')).toMatchObject({ step: 'preguntado', lead_id: null, username: 'lucia_p' });
@@ -497,6 +520,8 @@ describe('qué se contesta', () => {
   it('una palabra de «solo comentarios» por privado tampoco es una respuesta', () => {
     const soloComentarios = [{ keyword: 'info', applies_to: 'comment', private_message: 'A' }];
     expect(decidirMensaje({ paso: 'preguntado', textos: ['INFO'], reglas: soloComentarios, config: {} })).toMatchObject({ respuesta: 'A', entregar: false });
+    // Pero si empezó con otra palabra, «Info» sí contesta a qué busca.
+    expect(decidirMensaje({ paso: 'preguntado', textos: ['INFO'], reglas: soloComentarios, config: {}, empezo: 'beca' }).entregar).toBe(true);
     expect(decidirMensaje({ paso: 'nuevo', textos: ['INFO'], reglas: soloComentarios, config: {} }).respuesta).toBeNull();
     expect(decidirMensaje({ paso: 'entregado', textos: ['INFO'], reglas: soloComentarios, config: {} })).toMatchObject({ respuesta: null, avisar: true });
   });

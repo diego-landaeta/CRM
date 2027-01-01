@@ -19,4 +19,5 @@ export const probarSchema = z.object({
   texto: z.string().trim().min(1).max(1000),
   paso: z.enum(['nuevo', 'preguntado', 'entregado']).default('nuevo'),
   donde: z.enum(['comment', 'dm']).default('dm'),
+  palabra: z.string().max(60).nullish(),
 });

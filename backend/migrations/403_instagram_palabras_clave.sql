@@ -11,7 +11,7 @@
 --     manda con `welcome_enabled`, que nace apagado: por privado también escriben
 --     alumnos con sus dudas.
 --     (`handoff_message`, que ya existía, es lo que se dice al pasarlo al equipo.)
---   · `ig_conversations.step`: por dónde va la conversación.
+--   · `ig_conversations.step`: por dónde va la conversación, y `started_with`, con qué palabra empezó.
 --   · `ig_conversations.reply_due_at` y `handled_up_to`: los mensajes seguidos se
 --     contestan juntos (`debounce_seconds`) y un reinicio no los pierde.
 --   · `ig_conversations.lead_attempts` y `lead_error`: el alta que falla se reintenta.
@@ -60,6 +60,8 @@ ALTER TABLE ig_conversations ADD COLUMN IF NOT EXISTS reply_due_at TIMESTAMPTZ;
 ALTER TABLE ig_conversations ADD COLUMN IF NOT EXISTS handled_up_to BIGINT NOT NULL DEFAULT 0;
 ALTER TABLE ig_conversations ADD COLUMN IF NOT EXISTS lead_attempts INTEGER NOT NULL DEFAULT 0;
 ALTER TABLE ig_conversations ADD COLUMN IF NOT EXISTS lead_error TEXT;
+-- La palabra con la que empezó esta vez (NULL = con la bienvenida): repetirla no dice qué busca.
+ALTER TABLE ig_conversations ADD COLUMN IF NOT EXISTS started_with VARCHAR(60);
 CREATE INDEX IF NOT EXISTS idx_ig_conversations_por_atender ON ig_conversations (reply_due_at)
     WHERE reply_due_at IS NOT NULL;
 

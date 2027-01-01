@@ -113,8 +113,12 @@ export const pausar = (id, horas, motivo) => query(
     WHERE id = $1`, [id, horas, motivo]);
 
 /** Se le acaba de preguntar qué busca (desde un comentario), viniera de donde viniera. */
-export const preguntada = (id) => query(
-  `UPDATE ig_conversations SET step = 'preguntado', updated_at = NOW() WHERE id = $1`, [id]);
+export const preguntada = (id, palabra) => query(
+  `UPDATE ig_conversations SET step = 'preguntado', started_with = $2, updated_at = NOW() WHERE id = $1`, [id, palabra]);
+
+/** Con qué palabra ha empezado esta vez (nada = con la bienvenida). */
+export const empezoCon = (id, palabra) => query(
+  'UPDATE ig_conversations SET started_with = $2 WHERE id = $1', [id, palabra]);
 
 /** Sin crearla. Por su id o, si Meta no lo da al leer los comentarios, por su usuario. */
 export const buscarConversacion = (accountId, igsid, username) => uno(
