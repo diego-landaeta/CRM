@@ -6,6 +6,7 @@ import { sendEmail } from '../../shared/services/brevo.service.js';
 import { notifyUsers } from '../notifications/notifications.service.js';
 import * as leadModel from '../leads/lead.model.js';
 import * as model from './feedback.model.js';
+import { sinElEnlace } from '../matricula-moodle/matricula-moodle.correo.js';
 import { versionDe } from './cabecera.js';
 import { DISPARADORES, MOTIVOS } from './motivos.js';
 import {
@@ -240,6 +241,9 @@ async function mandar(envio, datos) {
     fromName: remitente.nombre,
     // Una sola vez por persona, también para Brevo.
     clave: `feedback:${envio.lead_id}`,
+    // El enlace es una credencial (abre la encuesta de esta persona sin
+    // contraseña): no se guarda en el registro de correos (#1132).
+    cuerpoGuardado: sinElEnlace(html, enlaceDe(envio.token)),
   };
   // Por la cuenta de Brevo de la marca si la tiene; si no sale con su
   // remitente, `sendEmail` lo reintenta solo por la del CRM. Si algo revienta
@@ -321,6 +325,7 @@ async function mandarVistaPrevia(envio, datos, userId) {
     fromName: remitenteDe(datos).nombre,
     tags: ['feedback', 'vista-previa'],
     projectId: envio.project_id,
+    cuerpoGuardado: sinElEnlace(html, enlaceDe(envio.token, { vista: true })),
   }).catch((err) => logger.warn({ err: err.message }, 'feedback: no salió la vista previa'));
   await apuntarEnSuHistorial(envio.lead_id,
     `👀 Correo de feedback preparado, sin enviar: ${quien.nombre || 'alguien'} pidió verlo antes`, userId);
@@ -353,7 +358,7 @@ export async function noEnviar(leadId, userId) {
 }
 
 export async function deUnLead(leadId) {
-  return model.porLead(leadId);
+  return model.porLeadParaFicha(leadId);
 }
 
 /** La encuesta pública: lo justo para pintarla, sin datos de nadie más. */
