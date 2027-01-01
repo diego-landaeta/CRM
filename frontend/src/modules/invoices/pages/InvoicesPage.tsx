@@ -11,6 +11,8 @@ import PageHeader from '@/shared/components/ui/PageHeader';
 import FacturacionAlDiaCard from '../components/FacturacionAlDiaCard';
 import { colasQueSeVen } from '../lib/colasDeFacturacion';
 import AvisoHuecosFacturas from '../components/AvisoHuecosFacturas';
+import AnoFacturacion from '../components/AnoFacturacion';
+import { anoDelPeriodo, anosDeFacturacion } from '../lib/anoFacturacion';
 import { Pantalla } from '@/shared/components/ui/Seccion';
 import { FranjaCifras, CifraFranja } from '@/shared/components/ui/FranjaCifras';
 import client from '@/shared/api/client';
@@ -677,7 +679,10 @@ export default function InvoicesPage() {
       />
 
       {/* Si la serie tiene agujeros, se dice aqui: es donde se factura. */}
-      <AvisoHuecosFacturas projectId={activeProject?.id} />
+      {/* Cada año lleva su serie: la del año elegido o, sin elegir, las dos. */}
+      {(anoDelPeriodo(filters) ? [anoDelPeriodo(filters)] : anosDeFacturacion()).map((a) => (
+        <AvisoHuecosFacturas key={a} projectId={activeProject?.id} ano={a} />
+      ))}
 
       {canManage && llevaEquipo && !accesoFacturacion && (
         <p role="note" className="border-b border-border px-4 py-2 text-xs text-muted-foreground lg:px-6">
@@ -710,6 +715,10 @@ export default function InvoicesPage() {
           pestanas={[{ clave: 'facturas', texto: 'Facturas' }, { clave: 'proformas', texto: 'Proformas' }, { clave: 'abonos', texto: 'Abonos' }]}
         />
       </div>
+
+      <AnoFacturacion periodo={filters} refresco={totalFacturas}
+        projectId={porSociedad ? (Number(filterProject) || sociedadProjects[0]?.id) : pid}
+        alElegir={(r) => setFilters((f) => ({ ...f, ...r }))} />
 
       {!esProformas && stats && puedeFacturar && (
         // En el móvil cada tarjeta mide media pantalla: la cifra baja de tamaño y,
