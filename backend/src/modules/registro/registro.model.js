@@ -298,6 +298,29 @@ function detalleQueSePuedeVer(action, details, verTodo) {
 }
 
 /**
+ * Matricular a un tutor como profesor en Moodle o quitarle esas matrículas al retirarlo
+ * (CRM#1395 y #1425): a quién, en qué campus, con qué rol y cuántos cursos salieron
+ * bien y cuántos no. El detalle de cada curso va en `details.cursos`.
+ */
+export function contarMatriculaDeTutor(action, details, { campus: campusDeLaFila = null } = {}) {
+  const d = details || {};
+  const quien = d.nombre || `usuario ${d.usuario_id ?? '—'}`;
+  const campus = d.campus || campusDeLaFila || (d.project_id != null ? `campus ${d.project_id}` : 'un campus');
+  const cursos = Array.isArray(d.cursos) ? d.cursos : [];
+  const n = (r) => cursos.filter((c) => c?.resultado === r).length;
+  const fallos = n('error');
+  const conFallos = fallos ? `; ${fallos} sin hacer` : '';
+  if (action === 'moodle.matricular_tutor') {
+    const hechos = n('matriculado');
+    const ya = n('ya_estaba');
+    return `Matriculó a ${quien} como ${d.rol_nombre || d.rol || 'profesor'} en ${hechos} ${hechos === 1 ? 'curso' : 'cursos'} de Moodle (${campus})`
+      + `${ya ? `; en ${ya} ya estaba` : ''}${conFallos}`;
+  }
+  const quitados = n('quitado');
+  return `Quitó a ${quien} la matrícula de profesor en ${quitados} ${quitados === 1 ? 'curso' : 'cursos'} de Moodle (${campus})${conFallos}`;
+}
+
+/**
  * Un `action` como `credencial.ver`, contado en cristiano.
  *
  * Se traduce lo que hay hoy y lo que no, se enseña tal cual — un `action` nuevo
@@ -309,6 +332,7 @@ export function enCristiano(action, details, { campus = null } = {}) {
   // Credenciales, GA4 / Search Console y la app de Meta (CRM#1249).
   const deIntegraciones = contarIntegracion(action, details, { campus });
   if (deIntegraciones) return deIntegraciones;
+  if (action === 'moodle.matricular_tutor' || action === 'moodle.quitar_cursos_tutor') return contarMatriculaDeTutor(action, d, { campus });
   const M = {
     login: 'Inició sesión',
     logout: 'Cerró sesión',
