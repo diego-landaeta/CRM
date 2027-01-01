@@ -131,6 +131,13 @@ const LOGOS = {
   'fono-aprende': 'fono-aprende.webp',
 };
 
+/**
+ * El idioma en que se escribe a los alumnos de un campus. En español, salvo los de esta
+ * lista: el campus de ICTESS United States está entero en inglés y sus alumnos también.
+ */
+const CAMPUS_EN_INGLES = new Set(['ictess-us']);
+export const idiomaDelCampus = (slug) => (CAMPUS_EN_INGLES.has(slug) ? 'en' : 'es');
+
 export function logoDeProyecto(slug) {
   const f = slug ? LOGOS[slug] : null;
   return f ? `${base()}/projects/${f}` : null;
@@ -591,6 +598,8 @@ const CABECERA_HTML = `<!DOCTYPE html>
        siendo una fila de tabla y envuelve cada celda suelta en otra anonima,
        que se encoge a su contenido. Resultado: las tarjetas bajaban en
        escalera, cada una de un ancho. Hay que romper los tres niveles. */
+    /* La hoja, al ancho de la pantalla: con sus 600 px fijos, en un móvil se salía. */
+    .hoja { width:100% !important; }
     .rejilla, .fila, .col { display:block !important; width:100% !important; }
     .col { max-width:100% !important; padding:0 0 8px !important; }
     /* Y la tabla de dentro, que es la que pinta la tarjeta. */
@@ -634,17 +643,20 @@ const CABECERA_HTML = `<!DOCTYPE html>
  * @param {string}   [opts.pie]     HTML del pie en lugar de «Te lo manda el CRM…», para
  *                                  los correos al alumno que no deben nombrar el CRM
  *                                  (la bienvenida al campus, #767)
+ * @param {'es'|'en'} [opts.idioma] el de lo que pone la plantilla (el saludo, la fecha y el
+ *                                  idioma del documento). El resto lo escribe quien llama.
  * @returns {{ htmlContent: string, textContent: string }}
  */
-export function correo({ proyecto = {}, titulo, saludo, bloques = [], apagar = null, resumen = null, pie = null }) {
+export function correo({ proyecto = {}, titulo, saludo, bloques = [], apagar = null, resumen = null, pie = null, idioma = 'es' }) {
+  const enIngles = idioma === 'en';
   const cuerpo = bloques.filter(Boolean).join('\n');
   const urlPreferencias = enlace('preferencias');
   // La fecha de hoy, escrita como la escribiria una persona. Va en la cabecera
   // porque un correo automatico sin fecha visible obliga a mirar la del buzon
   // para saber si es el de hoy o uno de la semana pasada.
-  const fecha = new Date().toLocaleDateString('es-ES', { day: 'numeric', month: 'long' });
+  const fecha = new Date().toLocaleDateString(enIngles ? 'en-US' : 'es-ES', { day: 'numeric', month: 'long' });
 
-  const html = `${CABECERA_HTML}
+  const html = `${enIngles ? CABECERA_HTML.replace('<html lang="es">', '<html lang="en">') : CABECERA_HTML}
 <body class="fondo" style="margin:0;padding:0;background-color:${C.fondo}">
   ${preCabecera(resumen)}
   <table class="fondo" cellpadding="0" cellspacing="0" border="0" width="100%"
@@ -680,7 +692,7 @@ export function correo({ proyecto = {}, titulo, saludo, bloques = [], apagar = n
             <td style="padding:28px">
               ${titulo ? `<h1 class="txt" style="font-family:${FUENTE};font-size:21px;font-weight:600;
                                      line-height:30px;color:${C.texto};margin:0 0 18px">${esc(titulo)}</h1>` : ''}
-              ${saludo ? parrafo(`Hola ${esc(saludo)},`) : ''}
+              ${saludo ? parrafo(`${enIngles ? 'Hi' : 'Hola'} ${esc(saludo)},`) : ''}
               ${cuerpo}
             </td>
           </tr>
