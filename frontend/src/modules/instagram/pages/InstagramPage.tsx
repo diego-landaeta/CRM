@@ -288,7 +288,7 @@ function Probar({ cuenta }: { cuenta: CuentaInstagram }) {
         <Select ariaLabel="Dónde escribe" className="w-32 shrink-0" value={donde} onChange={setDonde}
           options={[{ value: 'comment', label: 'Comentario' }, { value: 'dm', label: 'Mensaje' }]} />
         <input aria-label="Texto de prueba" className={inputClass} value={texto} maxLength={1000} onChange={(e) => setTexto(e.target.value)} />
-        <Button type="submit" variant="outline" size="icon" aria-label="Probar"><PaperPlaneRight aria-hidden /></Button>
+        <Button type="submit" variant="outline" size="icon" className="shrink-0" aria-label="Probar"><PaperPlaneRight aria-hidden /></Button>
       </form>
     </Seccion>
   );
