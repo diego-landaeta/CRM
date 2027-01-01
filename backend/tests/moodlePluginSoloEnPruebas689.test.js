@@ -57,6 +57,8 @@ vi.mock('../src/modules/consultas/consultas.controller.js', () => {
     'sincronizarAlumnosAhora', 'tokensDelTutor', 'tutoresPosibles', 'ver', 'verMetricas',
     // Notas internas, respuestas guardadas y la ficha del alumno (#679, parte 3).
     'anotar', 'respuestas', 'crearRespuesta', 'cambiarRespuesta', 'borrarRespuesta', 'importarRespuestas', 'contexto',
+    // Los avisos del campus de la tutora (#1360).
+    'avisosDelCampus', 'marcarAvisosLeidos',
   ].map((n) => [n, ok]));
 });
 
