@@ -1,5 +1,7 @@
 import { Link } from 'react-router-dom';
 import PageHeader from '@/shared/components/ui/PageHeader';
+// El recorrido guiado de la pantalla (#941, tanda K).
+import VerRecorrido from '@/shared/components/ui/VerRecorrido';
 import SpamReportsSection from '../components/SpamReportsSection';
 import NotificationsList from '../components/NotificationsList';
 import QueAvisosQuiero from '../components/QueAvisosQuiero';
@@ -84,15 +86,18 @@ export default function NotificacionesPage() {
   const bloqueado = permission === 'denied';
 
   return (
-    <Pantalla>
+    <Pantalla className="max-sm:[&_[data-recorrido]]:scroll-mt-64">
       <PageHeader
         title="Centro de notificaciones"
         subtitle="Tus avisos, y cuáles quieres recibir."
         actions={(
-          <Button variant="ghost" onClick={handleTest} disabled={permission !== 'granted'}
-            aria-label="Probar" title="Mandar una notificación de prueba a este navegador">
-            <Lightning size={16} aria-hidden="true" /> <span className="max-sm:hidden">Probar</span>
-          </Button>
+          <>
+            <VerRecorrido id="notificaciones" />
+            <Button variant="ghost" onClick={handleTest} disabled={permission !== 'granted'} data-recorrido="notificaciones-probar"
+              aria-label="Probar" title="Mandar una notificación de prueba a este navegador">
+              <Lightning size={16} aria-hidden="true" /> <span className="max-sm:hidden">Probar</span>
+            </Button>
+          </>
         )}
       />
 
@@ -104,6 +109,7 @@ export default function NotificacionesPage() {
 
       {/* El permiso de este navegador: su estado en una píldora y, al lado, lo que se puede hacer. */}
       <Seccion
+        data-recorrido="notificaciones-navegador"
         titulo={(
           <span className="flex flex-wrap items-center gap-2">
             Notificaciones en este navegador
@@ -151,7 +157,9 @@ export default function NotificacionesPage() {
           apagaban nada: guardaban en `localStorage` y encima con nombres de
           tipo que el backend no emite. Y solo se veían con el permiso de push
           concedido, que no tiene nada que ver con la campana de dentro. */}
-      <QueAvisosQuiero />
+      <div data-recorrido="notificaciones-tipos">
+        <QueAvisosQuiero />
+      </div>
 
       {/* Por dónde llegan los avisos: plegado, para quien lo busque. */}
       <details className="group border-b border-border bg-card px-4 text-sm text-muted-foreground lg:px-6">

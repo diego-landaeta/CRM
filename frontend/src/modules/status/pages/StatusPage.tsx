@@ -6,6 +6,8 @@ import usePermission from '@/shared/hooks/usePermission';
 import CorreosEnviados from '../components/CorreosEnviados';
 import PiezasDelSistema from '../components/PiezasDelSistema';
 import PageHeader from '@/shared/components/ui/PageHeader';
+// El recorrido guiado de la pantalla (#941, tanda K).
+import VerRecorrido from '@/shared/components/ui/VerRecorrido';
 import {
   CheckCircle, WarningCircle, ArrowClockwise,
   EnvelopeSimple, ChartBar, MagnifyingGlass, CreditCard, ShoppingBag,
@@ -101,28 +103,31 @@ export default function StatusPage() {
   const configured = integraciones.filter(i => getStatus(i.service) === 'ok').length;
 
   return (
-    <Pantalla>
+    <Pantalla className="max-sm:[&_[data-recorrido]]:scroll-mt-64">
       <PageHeader
         title="Estado del sistema"
         subtitle={activeProject ? (integraciones.length ? `${activeProject.nombre} — ${configured}/${integraciones.length} integraciones configuradas` : activeProject.nombre) : 'Selecciona un proyecto'}
         actions={
-          <Button
-            onClick={load}
-            disabled={loading}
-            variant="outline"
-          >
-            <ArrowClockwise size={14} weight="bold" className={loading ? 'animate-spin' : ''} />
-            Actualizar
-          </Button>
+          <>
+            <VerRecorrido id="status" listo={!loading} />
+            <Button
+              onClick={load}
+              disabled={loading}
+              variant="outline"
+            >
+              <ArrowClockwise size={14} weight="bold" className={loading ? 'animate-spin' : ''} />
+              Actualizar
+            </Button>
+          </>
         }
       />
 
       {/* Lo primero, porque es la pregunta que se hace de verdad. Lo de abajo
           —si hay una credencial guardada— solo importa cuando esto dice que
           algo no va. */}
-      {veEstado && <PiezasDelSistema />}
+      {veEstado && <div data-recorrido="status-piezas"><PiezasDelSistema /></div>}
 
-      {integraciones.length > 0 && <>
+      {integraciones.length > 0 && <div data-recorrido="status-credenciales">
       <h2 className="px-4 pb-1.5 pt-4 text-sm font-semibold lg:px-6">Credenciales guardadas</h2>
       <div className="grid grid-cols-1 border-b border-border sm:grid-cols-2 lg:grid-cols-3 sm:[&>*]:border-r [&>*]:border-border/60">
         {integraciones.map(({ service, name, desc, icon: Icon, color }) => {
@@ -143,12 +148,12 @@ export default function StatusPage() {
           );
         })}
       </div>
-      </>}
+      </div>}
 
       {/* Los correos, aqui y no en una pantalla propia: esto es «estado del
           sistema» y lo primero que se pregunta cuando algo no llega es si
           salio. Antes habia que entrar a Postgres para saberlo. */}
-      {veEstado && <CorreosEnviados />}
+      {veEstado && <div data-recorrido="status-correos"><CorreosEnviados /></div>}
 
       <p className="px-4 py-4 text-center text-xs text-muted-foreground lg:px-6">
         Las credenciales se configuran en <strong>Configuración → APIs</strong> de cada proyecto.

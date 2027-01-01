@@ -89,6 +89,7 @@ export default function SpamReportsSection() {
         ? 'No hay reportes pendientes de revisar. Cuando una gestora reporte un lead como spam aparecerá aquí.'
         : `${reports.length} reporte${reports.length !== 1 ? 's' : ''} esperando tu decisión`}
       sinRelleno
+      data-recorrido="notificaciones-spam"
       className="pb-2"
     >
       {reports.length > 0 && (
