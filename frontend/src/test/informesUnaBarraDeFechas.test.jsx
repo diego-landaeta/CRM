@@ -15,10 +15,6 @@ import { ATAJOS } from '@/shared/lib/rangosDeFecha';
 */
 
 const fuente = readFileSync(resolve(__dirname, '../modules/reports/pages/ReportsPage.tsx'), 'utf8');
-const hoyIso = () => {
-  const d = new Date();
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-};
 
 describe('Reportes tiene UNA barra de atajos de fecha', () => {
   it('un solo RangoRapido y ninguna fila de atajos propia', () => {
@@ -44,17 +40,26 @@ describe('RangoRapido con «Este año»', () => {
     expect(screen.getAllByRole('group', { name: 'Atajos de fecha' })).toHaveLength(1);
   });
 
-  it('pedido, va del 1 de enero a hoy y se marca cuando es ese rango', () => {
-    const alElegir = vi.fn();
-    const desde = `${new Date().getFullYear()}-01-01`;
-    const { rerender } = render(<RangoRapido valor={{ from: '', to: '' }} alElegir={alElegir} esteAno />);
-    fireEvent.click(screen.getByRole('button', { name: 'Este año' }));
-    expect(alElegir).toHaveBeenCalledWith({ from: desde, to: hoyIso() });
+  // Con el reloj fijado: el 1 de enero el mismo rango también es «Hoy», y en enero, «Este mes».
+  it.each([
+    ['2026-10-20', 'Este año'],
+    ['2027-01-15', 'Este mes'],
+    ['2027-01-01', 'Hoy'],
+  ])('pedido, va del 1 de enero a hoy y se marca el primer atajo con ese rango (%s: %s)', (hoy, marcado) => {
+    vi.useFakeTimers({ toFake: ['Date'], now: new Date(`${hoy}T12:00:00`) });
+    try {
+      const alElegir = vi.fn();
+      const rango = { from: `${hoy.slice(0, 4)}-01-01`, to: hoy };
+      const { rerender } = render(<RangoRapido valor={{ from: '', to: '' }} alElegir={alElegir} esteAno />);
+      fireEvent.click(screen.getByRole('button', { name: 'Este año' }));
+      expect(alElegir).toHaveBeenCalledWith(rango);
 
-    rerender(<RangoRapido valor={{ from: desde, to: hoyIso() }} alElegir={alElegir} esteAno />);
-    // En enero «Este mes» es el mismo rango y se marca ese, el primero.
-    const puesto = screen.getAllByRole('button').find((b) => b.getAttribute('aria-pressed') === 'true');
-    expect(puesto?.textContent).toBe(new Date().getMonth() === 0 ? 'Este mes' : 'Este año');
+      rerender(<RangoRapido valor={rango} alElegir={alElegir} esteAno />);
+      const puesto = screen.getAllByRole('button').find((b) => b.getAttribute('aria-pressed') === 'true');
+      expect(puesto?.textContent).toBe(marcado);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('cuenta lo mismo que el «Este año» de rangosDeFecha', () => {
