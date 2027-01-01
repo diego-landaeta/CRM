@@ -1,3 +1,4 @@
+import { sinGestor } from '@/shared/lib/altaAutomatica';
 import { useEffect, useState, useCallback, lazy, Suspense, useRef } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
 import { abrirChatCrm } from '@/shared/lib/abrirChatCrm';
@@ -48,7 +49,7 @@ function exportCSV(clients: Client[], filename: string, etiquetaPlural: string):
       c.nombre || '',
       c.email || '',
       c.telefono || '',
-      c.responsable_nombre || '',
+      c.responsable_nombre || sinGestor(c, ''),
       ((c.programas && c.programas.length ? c.programas : c.cursos) || []).join(' · '),
       Number(c.total_cuotas) || 0,
       Number(c.cuotas_pagadas) || 0,
@@ -100,7 +101,7 @@ function CeldaCuotas({ client: c }: { client: Client }) {
   const total = Number(c.total_cuotas) || 0;
   const pagadas = Number(c.cuotas_pagadas) || 0;
   const pendientes = Number(c.cuotas_pendientes) || 0;
-  if (total === 0) return <span className="text-muted-foreground/60">Sin plan</span>;
+  if (total === 0) return <span className="text-tenue">Sin plan</span>;
   // Rediseño #1441 (pasada 3): una sola línea en gris, sin la pastilla azul ni los
   // dos colores; el detalle de pagadas/pendientes, al pasar el ratón.
   return (
@@ -115,7 +116,7 @@ function CeldaCuotas({ client: c }: { client: Client }) {
 // que no se lea igual una cuota de hace dos meses que una de la semana que viene.
 function ProximoVencimiento({ fecha }: { fecha?: string | null }) {
   const texto = fmtFecha(fecha);
-  if (!texto) return <span className="text-muted-foreground/60">—</span>;
+  if (!texto) return <span className="text-tenue">—</span>;
   const dias = diasHasta(fecha);
   if (dias !== null && dias < 0) {
     return (
@@ -634,9 +635,9 @@ export default function ClientsPage() {
                             <span className="truncate">{progs[0]}</span>
                             {progs.length > 1 && <span className="shrink-0 text-muted-foreground">+{progs.length - 1}</span>}
                           </span>
-                        ) : <span className="text-muted-foreground/60">—</span>}
+                        ) : <span className="text-tenue">—</span>}
                       </td>
-                      <td className="px-4 h-10 text-muted-foreground whitespace-nowrap">{c.responsable_nombre || '—'}</td>
+                      <td className="px-4 h-10 text-muted-foreground whitespace-nowrap">{c.responsable_nombre || sinGestor(c, '—')}</td>
                       {isAllProjects && <td className="px-4 h-10 text-muted-foreground whitespace-nowrap">{c.proyecto_nombre || '—'}</td>}
                       {/* Sin la columna «Compras» (#1388): el número de ventas ya lo
                           dicen «Facturado» y «Cuotas», y está en la ficha. */}

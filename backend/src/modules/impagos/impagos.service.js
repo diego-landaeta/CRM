@@ -1,7 +1,7 @@
 import { logger } from '../../shared/utils/logger.js';
 import { hoyEnMadrid } from '../../shared/utils/diaDeMadrid.js';
 import { sendEmail } from '../../shared/services/brevo.service.js';
-import { correo, parrafo, boton, nota, esc, enlace } from '../../shared/services/email-plantilla.service.js';
+import { correo, parrafo, boton, nota, esc, enlace, idiomaDelCampus } from '../../shared/services/email-plantilla.service.js';
 import * as model from './impagos.model.js';
 import * as moodle from './impagos.moodle.js';
 import {
@@ -78,8 +78,9 @@ async function avisarComercial(ctx, { comercialId, comercialEmail, type, titulo,
   });
 }
 
-/** El correo al alumno al suspender (texto de Carlos, Campus-Moodle#38) y al reactivar. */
+/** El correo al alumno al suspender (texto de Carlos, Campus-Moodle#38) y al reactivar, en el idioma de su campus. */
 export function correoAlAlumno(campus, { alumno, reactivado = false }) {
+  if (idiomaDelCampus(campus.slug) === 'en') return correoEnIngles(campus, { alumno, reactivado });
   const facturacion = campus.correo_facturacion;
   const titulo = reactivado ? 'Tu acceso al campus vuelve a estar activo' : 'Tu acceso al campus está suspendido temporalmente';
   const bloques = reactivado
@@ -94,6 +95,24 @@ export function correoAlAlumno(campus, { alumno, reactivado = false }) {
     saludo: alumno ? String(alumno).trim().split(/\s+/)[0] : undefined, bloques,
     // Al alumno no se le nombra el CRM (como en la bienvenida al campus, #767).
     pie: `El equipo de ${esc(campus.nombre || 'tu campus')}`,
+  });
+  return { asunto: titulo, htmlContent, textContent };
+}
+
+/** El mismo correo en inglés (ICTESS United States): dice lo que el aviso del campus al entrar. */
+function correoEnIngles(campus, { alumno, reactivado }) {
+  const facturacion = campus.correo_facturacion;
+  const titulo = reactivado ? 'Your campus access is active again' : 'Your campus access is temporarily suspended';
+  const bloques = reactivado
+    ? [parrafo('We have received your payment and your campus access is active again. You can log in with your usual username and password.')]
+    : [
+      parrafo('Your access to the campus is temporarily suspended because we were unable to process one or more of your payments.'),
+      parrafo(`To settle your account and restore your access, write to us at <a href="mailto:${esc(facturacion)}">${esc(facturacion)}</a>.`),
+      nota('Nothing has been deleted: your account, your courses and your progress are just as you left them.'),
+    ];
+  const { htmlContent, textContent } = correo({
+    idioma: 'en', proyecto: campus, titulo, saludo: alumno ? String(alumno).trim().split(/\s+/)[0] : undefined, bloques,
+    pie: `The ${esc(campus.nombre || 'campus')} team`,
   });
   return { asunto: titulo, htmlContent, textContent };
 }

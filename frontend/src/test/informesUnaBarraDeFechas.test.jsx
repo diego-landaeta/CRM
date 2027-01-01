@@ -52,9 +52,9 @@ describe('RangoRapido con «Este año»', () => {
     expect(alElegir).toHaveBeenCalledWith({ from: desde, to: hoyIso() });
 
     rerender(<RangoRapido valor={{ from: desde, to: hoyIso() }} alElegir={alElegir} esteAno />);
-    // En enero «Este mes» es el mismo rango y se marca ese, el primero.
+    // En enero «Este mes» es el mismo rango y se marca ese, el primero; el día 1, «Hoy».
     const puesto = screen.getAllByRole('button').find((b) => b.getAttribute('aria-pressed') === 'true');
-    expect(puesto?.textContent).toBe(new Date().getMonth() === 0 ? 'Este mes' : 'Este año');
+    expect(puesto?.textContent).toBe(hoyIso() === desde ? 'Hoy' : new Date().getMonth() === 0 ? 'Este mes' : 'Este año');
   });
 
   it('cuenta lo mismo que el «Este año» de rangosDeFecha', () => {

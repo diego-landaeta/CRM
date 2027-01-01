@@ -1,3 +1,4 @@
+import { sinGestor } from '@/shared/lib/altaAutomatica';
 import SaludComercial from '../components/SaludComercial';
 import CifrasProspectos from '../components/CifrasProspectos';
 import SiguientesAcciones from '../components/SiguientesAcciones';
@@ -502,7 +503,7 @@ export default function LeadsPage() {
     const headers = ['nombre', 'email', 'telefono', 'estado', 'origen', 'gestor', 'fecha'];
     const rows = selected.map(l => [
       l.nombre, l.email, l.telefono || '', l.estado || '',
-      l.origen || l.canal_detectado || '', l.responsable_nombre || '',
+      l.origen || l.canal_detectado || '', l.responsable_nombre || sinGestor(l, ''),
       (l.created_at || '').slice(0, 10),
     ].map(v => `"${String(v).replace(/"/g, '""')}"`).join(','));
     const csv = [headers.join(','), ...rows].join('\n');
@@ -1173,7 +1174,7 @@ export default function LeadsPage() {
                     // Solo las iniciales (pasada 2), con el nombre entero al pasar el ratón y
                     // para los lectores de pantalla: a 1440 la columna se salía por la derecha.
                     <Td>
-                      <span className="inline-flex" title={lead.responsable_nombre || lead.gestor || 'Sin asignar'}>
+                      <span className="inline-flex" title={lead.responsable_nombre || lead.gestor || sinGestor(lead)}>
                         <Iniciales nombre={lead.responsable_nombre || lead.gestor || '?'} tamano="xs" neutro />
                         <span className="sr-only">{lead.responsable_id ? <NombreGestora id={lead.responsable_id} nombre={lead.responsable_nombre || lead.gestor || 'Sin asignar'} /> : (lead.responsable_nombre || lead.gestor || 'Sin asignar')}</span>
                       </span>
