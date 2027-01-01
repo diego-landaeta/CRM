@@ -28,7 +28,7 @@ export interface EstadoInstagram {
   textos_de_serie: { welcome_message: string; handoff_message: string };
   cuentas: CuentaInstagram[];
 }
-export interface Prueba { respuesta: string | null; publica?: string | null; paso: Paso; entregar: boolean; avisar?: boolean }
+export interface Prueba { respuesta: string | null; publica?: string | null; paso: Paso; entregar: boolean; avisar?: boolean; palabra?: string | null }
 export interface Conversacion {
   id: number; username: string | null; nombre: string | null; step: Paso; lead_id: number | null;
   last_incoming_at: string | null; ultimo: string | null; ultimo_de: 'user' | 'assistant' | 'human' | null; ultimo_error: string | null;
@@ -43,6 +43,6 @@ export const instagramApi = {
   guardarTextos: (id: number, t: { welcome_message: string; handoff_message: string; welcome_enabled: boolean }) => client.put(`${base}/${id}/texts`, t),
   guardarRegla: (id: number, r: Regla) => client.put<{ cuenta_apagada: boolean }>(`${base}/${id}/rules`, r),
   borrarRegla: (id: number, reglaId: number) => client.delete<{ cuenta_apagada: boolean }>(`${base}/${id}/rules/${reglaId}`),
-  probar: (id: number, d: { texto: string; paso: Paso; donde: 'comment' | 'dm' }) => client.post<Prueba>(`${base}/${id}/try`, d),
+  probar: (id: number, d: { texto: string; paso: Paso; donde: 'comment' | 'dm'; palabra?: string | null }) => client.post<Prueba>(`${base}/${id}/try`, d),
   conversaciones: (id: number) => client.get<Conversacion[]>(`${base}/${id}/conversations`),
 };
