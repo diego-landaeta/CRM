@@ -66,8 +66,8 @@ function sinCifrado(config) {
  *
  *   supabase      solo de los proyectos IA (#44)          PROYECTOS_IA_EN_PRODUCCION=1
  *   stripe_links  la clave de escritura de los links (#680) LINKS_PAGO_EN_PRODUCCION=1
- *   paypal        los cobros de PayPal (#766)              PAYPAL_COBROS_ACTIVO=1 (apagado
- *                 en todas partes, también fuera de producción)
+ *   paypal        los cobros de PayPal (#766)              PAYPAL_COBROS_ACTIVO, en la
+ *                 pantalla de módulos o en el .env (apagado de serie en todas partes)
  *
  * Eran dos funciones, una de cada PR (#715 y #713). Al juntarlas hay que mirar las
  * dos banderas: con una sola, el otro proveedor volvía a aceptarse en producción.

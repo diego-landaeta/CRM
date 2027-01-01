@@ -426,11 +426,10 @@ export function construirSecciones(certifexPanel = CERTIFEX_PANEL) {
       { label: 'Nóminas', salvoTipo: ['ia'], to: '/finanzas/nominas', detail: 'Pagos al equipo', icon: Calculator, roles: ['superadmin', 'admin'], module: 'payroll', statusTag: 'Pruebas', permiso: 'payroll.view' },
       { label: 'Pendientes de facturar', seguirPorRol: true, to: '/finanzas/pendiente-facturar', detail: 'Ventas sin factura', icon: WarningCircle, roles: ['superadmin', 'admin'], statusTag: 'Pruebas', permiso: 'facturas.view' },
       { label: 'Pagos Stripe', seguirPorRol: true, to: '/finanzas/pagos-stripe', detail: 'Cobros por Stripe', icon: CreditCard, roles: ['superadmin', 'admin'], statusTag: 'Pruebas', permiso: 'stripe.view' },
-      // Registro automático de cobros (#766): solo en /testeo y en local hasta que
-      // Diego lo apruebe. Además, cada parte va con su interruptor del servidor.
-      ...(SOLO_EN_PRUEBAS
-        ? [{ label: 'PayPal y banco', to: '/finanzas/cobros-externos', detail: 'Cobros de PayPal y extractos', icon: Wallet, roles: ['superadmin', 'admin'], statusTag: 'Pruebas', permiso: 'cobros_externos.view' }]
-        : []),
+      // Registro automático de cobros (#766): en /crm sale al encender PayPal o los
+      // extractos en Módulos y tareas programadas (CRM#1205, `funciones.cobros_externos`).
+      // En /testeo y en local, siempre: apagado, la pantalla dice dónde se enciende.
+      { label: 'PayPal y banco', to: '/finanzas/cobros-externos', detail: 'Cobros de PayPal y extractos', icon: Wallet, roles: ['superadmin', 'admin'], statusTag: 'Pruebas', permiso: 'cobros_externos.view', funcion: SOLO_EN_PRUEBAS ? undefined : 'cobros_externos' },
       // Disputas de Stripe (#396): solo admin y super admin, cada uno las de sus campus.
       { label: 'Disputas de Stripe', pestana: 'Disputas', to: '/finanzas/disputas', detail: 'Abiertas, por empresa y campus', icon: Warning, roles: ['superadmin', 'admin'], statusTag: 'Pruebas', permiso: 'stripe.edit' },
       // Conciliación (#905): facturas sin cobro y cobros sin factura, y enlazarlos.

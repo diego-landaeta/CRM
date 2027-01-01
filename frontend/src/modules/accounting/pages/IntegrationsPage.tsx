@@ -1,4 +1,5 @@
 import { Fragment, useEffect, useState, useCallback, useRef } from 'react';
+import { Link } from 'react-router-dom';
 import client from '@/shared/api/client';
 import { useProjectContext } from '@/contexts/ProjectContext';
 import PageHeader from '@/shared/components/ui/PageHeader';
@@ -272,7 +273,7 @@ export default function IntegrationsPage() {
           {/* Supabase solo en los proyectos IA: es donde vive su app. En un
               proyecto CRM la tarjeta no diría nada. */}
           {esIA && <div id="integracion-supabase" className={anillo('supabase')}><SupabaseCard key={`supabase-${pid}`} projectId={pid} /></div>}
-          {/* PayPal (#766): solo si el servidor tiene encendido PAYPAL_COBROS_ACTIVO. */}
+          {/* PayPal (#766): sus credenciales, si está encendido; apagado, dónde se enciende. */}
           <div id="integracion-paypal" className={anillo('paypal')}><PaypalSiEstaEncendido key={`paypal-${pid}`} projectId={pid} /></div>
           <div id="integracion-brevo" className={anillo('brevo')}><BrevoCard key={`brevo-${pid}`} projectId={pid} /></div>
           <div id="integracion-moodle" data-testid="integracion-moodle" className={anillo('moodle', irAMoodle)}>
@@ -998,8 +999,11 @@ function urlWebhookPaypal(projectId: number): string {
   return apiPublicUrl(`/paypal-webhook/${projectId}`);
 }
 
+// Apagado, la tarjeta sale igual para quien puede encenderlo (CRM#1205): antes no
+// salía nada y no había forma de saber que existía.
 function PaypalSiEstaEncendido({ projectId }: { projectId: number }) {
-  const [encendido, setEncendido] = useState(false);
+  const { can } = usePermission();
+  const [encendido, setEncendido] = useState<boolean | null>(null);
   useEffect(() => {
     let vivo = true;
     client.get<{ paypal: boolean }>('/cobros-externos/estado')
@@ -1007,7 +1011,21 @@ function PaypalSiEstaEncendido({ projectId }: { projectId: number }) {
       .catch(() => { /* sin permiso o sin módulo: no se enseña */ });
     return () => { vivo = false; };
   }, []);
-  return encendido ? <PaypalCard projectId={projectId} /> : null;
+  if (encendido) return <PaypalCard projectId={projectId} />;
+  if (encendido === null || !can('tareas_programadas.edit')) return null;
+  return (
+    <div className="flex items-start gap-3" data-testid="paypal-apagado">
+      <CreditCard size={20} className="mt-0.5 flex-shrink-0 text-muted-foreground" aria-hidden="true" />
+      <div className="flex-1">
+        <h3 className="font-semibold text-sm flex items-center gap-2">PayPal <EtiquetaEnPruebas /></h3>
+        <p className="text-xs text-muted-foreground">
+          Está apagado. Enciende «Cobros de PayPal» en{' '}
+          <Link to="/configuracion/tareas-programadas" className="text-primary hover:underline">Configuración › Módulos y tareas programadas</Link>
+          {' '}y aquí saldrán las credenciales de cada campus.
+        </p>
+      </div>
+    </div>
+  );
 }
 
 function PaypalCard({ projectId }: { projectId: number }) {

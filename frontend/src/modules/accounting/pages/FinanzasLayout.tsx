@@ -10,6 +10,7 @@ import BetaDisclaimer from '@/shared/components/ui/BetaDisclaimer';
 import usePermission from '@/shared/hooks/usePermission';
 import { esProyectoIA } from '@/shared/lib/proyectosIA';
 import { SOLO_EN_PRUEBAS } from '@/shared/lib/soloEnPruebas';
+import { funcionEncendida } from '@/shared/lib/funcionesDelServidor';
 import { sinFacturasYCobros } from './ConciliacionLayout';
 
 export const TABS = [
@@ -72,14 +73,14 @@ const EN_IA = new Set([
  * pestañas. En cualquiera de estas pantallas la barra enseña solo estas, sin
  * iconos. Las rutas no cambian: cada pestaña es la pantalla de siempre, y el
  * resto de Finanzas sigue en el menú. «PayPal y banco», solo donde sale en el
- * menú (#766, en pruebas).
+ * menú: en pruebas, siempre; en /crm, con PayPal o los extractos encendidos (CRM#1205).
  */
 export const PESTANAS_COBROS = [
   { label: 'Cuotas', to: '/finanzas/por-cobrar' },
   { label: 'Impagos', to: '/finanzas/impagos' },
   { label: 'Disputas', to: '/finanzas/disputas' },
   { label: 'Conciliación', to: '/finanzas/conciliacion', end: false },
-  ...(SOLO_EN_PRUEBAS ? [{ label: 'PayPal y banco', to: '/finanzas/cobros-externos' }] : []),
+  { label: 'PayPal y banco', to: '/finanzas/cobros-externos' },
   { label: 'Pagos Stripe', to: '/finanzas/pagos-stripe' },
 ];
 
@@ -99,11 +100,13 @@ export default function FinanzasLayout() {
   // Quien solo ve lo suyo únicamente podría entrar a los cargos de Stripe (`stripe.edit`).
   const { can } = usePermission();
   const { user } = useAuth() as { user?: unknown };
+  const vePaypalYBanco = SOLO_EN_PRUEBAS || funcionEncendida(user, 'cobros_externos');
   const veConciliacion = !sinFacturasYCobros(user) || can('stripe.edit');
   const tabs = enIA
     // En IA los cobros no entran por Stripe: la pestaña se llama como lo que enseña.
     ? TABS.filter((t) => EN_IA.has(t.to)).map((t) => (t.to === '/finanzas/pagos-stripe' ? { ...t, label: 'Cobros' } : t))
-    : (enCobros ? PESTANAS_COBROS : TABS).filter((t) => t.to !== '/finanzas/conciliacion' || veConciliacion);
+    : (enCobros ? PESTANAS_COBROS : TABS)
+      .filter((t) => (t.to !== '/finanzas/conciliacion' || veConciliacion) && (t.to !== '/finanzas/cobros-externos' || vePaypalYBanco));
 
   return (
     <div className="flex flex-col h-full">
