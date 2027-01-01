@@ -265,4 +265,12 @@ describe('el botón del rayo no tapa el de tickets', () => {
     expect(rayo).not.toMatch(/\bfixed\b[^"`]*\bright-\d+/);
     expect(leer('shared/components/layout/AppLayout.jsx')).not.toMatch(/<ShortcutsFAB|<BotonAtajos/);
   });
+
+  // En el móvil esa esquina es la de «Más», en la barra de abajo (4rem de alto).
+  it('en el móvil el de tickets queda por encima de la barra de abajo', () => {
+    const leer = (p) => fs.readFileSync(path.resolve(__dirname, '..', p), 'utf8');
+    expect(leer('shared/components/layout/BarraInferior.jsx')).toMatch(/fixed inset-x-0 bottom-0[^"]*lg:hidden/);
+    expect(leer('modules/soporte/components/TicketsLauncher.tsx'))
+      .toMatch(/fixed bottom-5 right-5[^`]*max-lg:bottom-\[calc\(5rem\+env\(safe-area-inset-bottom\)\)\]/);
+  });
 });
