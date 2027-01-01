@@ -329,6 +329,7 @@ export default function ExpensesPage() {
           <input
             value={busqueda}
             onChange={(e) => setBusqueda(e.target.value)}
+            maxLength={255}
             placeholder="Buscar concepto o nota…"
             className={inputClass + ' pl-8'}
           />

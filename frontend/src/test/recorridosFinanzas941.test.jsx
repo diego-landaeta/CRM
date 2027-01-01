@@ -260,7 +260,7 @@ describe('pintadas de verdad, se recorren enteras sin saltarse ningún paso', ()
     ['comisiones', CommissionsPage, {}, ['commissions.view', 'commissions.reglas', 'commissions.pagar'], 'Ana Pérez', []],
     ['comisiones-tutores', ComisionesTutoresPage, {}, ['tutores.gestionar', 'tutores.liquidar', 'tutores.avisar'], 'Luis Tutor', []],
     // Con una empresa elegida, para que salga también «elige un campus».
-    ['nominas', PayrollPage, {}, ['payroll.view', 'payroll.edit'], 'marta@example.com', []],
+    ['nominas', PayrollPage, {}, ['payroll.view', 'payroll.edit', 'users.view'], 'marta@example.com', []],
     ['pendientes-facturar', PendienteFacturarPage, {}, ['facturas.view'], 'Luis Sinprecio', []],
     ['ventas-sin-formacion', VentasSinFormacionPage, {}, ['ventas.view_equipo'], 'Eva Alumna', []],
     // Abre en el resumen: la tabla de «Por asesora» y «Por cliente» no está y su paso se salta.
