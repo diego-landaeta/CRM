@@ -5,7 +5,7 @@
 > y de las comprobaciones a mano apuntadas en `inventario/manuales.js`. Una prueba
 > falla si el código cambia y esto no.
 
-1185 rutas en 84 módulos, y 38 acciones con condición dentro de una ruta.
+1214 rutas en 85 módulos, y 38 acciones con condición dentro de una ruta.
 Ningún guardia sin clasificar.
 
 **Cómo leerlo.** «Qué la protegía» es lo que había en el código antes de #423 (congelado en `inventario/antes-423.json`): `roleGuard` dejaba pasar
@@ -609,6 +609,40 @@ alcance —qué campus, qué prospectos— no cambia quién entra y va al final.
 | embudo | `GET /api/google-analytics/embudo` | (no existía) | (ruta nueva) | `google_analytics.view` |
 | paginas | `GET /api/google-analytics/paginas` | (no existía) | (ruta nueva) | `google_analytics.view` |
 | sincronizar | `POST /api/google-analytics/sincronizar` | (no existía) | (ruta nueva) | `google_analytics.edit` |
+
+## horas
+
+| Acción | Método y ruta | Qué la protegía | Quién podía | Permiso |
+|---|---|---|---|---|
+| (anónima) | `POST /api/horas/contador/entrar` | (no existía) | (ruta nueva) | `horas.fichar` |
+| (anónima) | `POST /api/horas/contador/salir` | (no existía) | (ruta nueva) | `horas.fichar` |
+| (anónima) | `GET /api/horas/contador/estado` | (no existía) | (ruta nueva) | `horas.fichar` |
+| (anónima) | `POST /api/horas/contador/aceptar` | (no existía) | (ruta nueva) | `horas.fichar` |
+| (anónima) | `POST /api/horas/contador/tramo` | (no existía) | (ruta nueva) | `horas.fichar` |
+| (anónima) | `PUT /api/horas/contador/captura/:id` | (no existía) | (ruta nueva) | `horas.fichar` |
+| (anónima) | `GET /api/horas/contador/tareas` | (no existía) | (ruta nueva) | `horas.fichar` |
+| (anónima) | `POST /api/horas/contador/tareas` | (no existía) | (ruta nueva) | `horas.fichar` |
+| (anónima) | `PATCH /api/horas/contador/tareas/:id` | (no existía) | (ruta nueva) | `horas.fichar` |
+| (anónima) | `DELETE /api/horas/contador/tareas/:id` | (no existía) | (ruta nueva) | `horas.fichar` |
+| bajarInstalador | `GET /api/horas/instalador/:sistema` | (no existía) | (ruta nueva) | `horas.fichar` |
+| (anónima) | `GET /api/horas/tramos` | (no existía) | (ruta nueva) | `horas.view` o `horas.fichar` |
+| (anónima) | `GET /api/horas/instaladores` | (no existía) | (ruta nueva) | `horas.fichar` |
+| (anónima) | `GET /api/horas/tareas` | (no existía) | (ruta nueva) | `horas.view` o `horas.fichar` |
+| (anónima) | `GET /api/horas/tareas/proyectos` | (no existía) | (ruta nueva) | `horas.fichar` |
+| (anónima) | `POST /api/horas/tareas` | (no existía) | (ruta nueva) | `horas.fichar` |
+| (anónima) | `PATCH /api/horas/tareas/:id` | (no existía) | (ruta nueva) | `horas.fichar` |
+| (anónima) | `DELETE /api/horas/tareas/:id` | (no existía) | (ruta nueva) | `horas.fichar` |
+| (anónima) | `GET /api/horas/capturas` | (no existía) | (ruta nueva) | `horas.capturas` o `horas.fichar` |
+| imagen | `GET /api/horas/capturas/:id/imagen` | (no existía) | (ruta nueva) | `horas.capturas` o `horas.fichar` |
+| (anónima) | `GET /api/horas/equipo` | (no existía) | (ruta nueva) | `horas.view` |
+| equipoExcel | `GET /api/horas/equipo/excel` | (no existía) | (ruta nueva) | `horas.view` |
+| (anónima) | `GET /api/horas/ahora` | (no existía) | (ruta nueva) | `horas.view` |
+| (anónima) | `GET /api/horas/borrado/ensayo` | (no existía) | (ruta nueva) | `horas.configurar` |
+| (anónima) | `GET /api/horas/ajustes` | (no existía) | (ruta nueva) | `horas.configurar` |
+| (anónima) | `PUT /api/horas/ajustes` | (no existía) | (ruta nueva) | `horas.configurar` |
+| (anónima) | `GET /api/horas/ajustes/personas` | (no existía) | (ruta nueva) | `horas.configurar` |
+| (anónima) | `GET /api/horas/ajustes/personas/:userId` | (no existía) | (ruta nueva) | `horas.configurar` |
+| (anónima) | `PUT /api/horas/ajustes/personas/:userId` | (no existía) | (ruta nueva) | `horas.configurar` |
 
 ## ia-analisis
 
@@ -1942,7 +1976,7 @@ lo que pide para tener sentido (editar pide ver).
 | Auditoría de facturación | `facturas.auditoria` | Ver el aviso de facturación pausada, auditar y reanudarla con «Marcar como solucionado». | Admin | `facturas.view` |
 | Elegir el envío de la factura | `facturas.envio_auto` | «Enviar factura automáticamente: Sí / No» y «Enviar a este correo» al registrar una venta o crear un link, y cambiarlo en la venta. | Admin | `facturas.view` |
 | Ver la facturación automática | `facturas.automatica` | Los formularios de datos fiscales (enviados, contestados y vencidos), las facturas que salieron solas y las que esperan revisión. Una gestora, las de sus alumnos. | Admin, Gestora, Líder de equipo | `facturas.view` |
-| Configurar la facturación automática | `facturas.automatica_configurar` | Encender/apagar por campus, días de plazo, envío del PDF y la auditoría (antes solo por el .env, #1202). | Admin | `facturas.view` |
+| Configurar la facturación automática | `facturas.automatica_configurar` | Encender/apagar por campus, días de plazo, envío del PDF y la auditoría (antes solo por el .env, #1202). | solo superadmin | `facturas.view` |
 | Cambiar fechas | `facturas.editar_fechas` | Cambiar la fecha de emisión y de pago, sin tocar importes. | Admin, Gestora, Líder de equipo | `facturas.view` |
 | Editar facturas | `facturas.edit` | Cambiar cualquier dato de una factura. | Admin, Soporte, Gestora, Líder de equipo | `facturas.view` |
 | Configurar la facturación | `facturas.configurar` | Empresas emisoras, regímenes, plantillas, series y ajustes. | Admin, Soporte | `facturas.view` |
@@ -2035,6 +2069,15 @@ lo que pide para tener sentido (editar pide ver).
 | Ver la actividad de Monitask | `monitask.view` | Horas, % de actividad, proyectos y tareas de cada persona, y el cotejo con las horas de sus facturas (de sus empresas). | Admin |  |
 | Ver las capturas de Monitask | `monitask.capturas` | Las capturas de pantalla del día de cada persona (de sus empresas). El CRM no las guarda. | Admin | `monitask.view` |
 | Configurar Monitask | `monitask.configurar` | Conectar la cuenta de Monitask, sincronizar y emparejar sus personas con las del CRM. | Admin |  |
+
+### Control de horas
+
+| Permiso | Clave | Qué deja hacer | De serie | Necesita |
+|---|---|---|---|---|
+| Ver las horas | `horas.view` | Las horas que mide el contador a cada persona (de sus empresas). | Admin |  |
+| Ver las capturas del contador | `horas.capturas` | Las capturas de pantalla de cada persona (de sus empresas). | Admin | `horas.view` |
+| Configurar el control de horas | `horas.configurar` | Los ajustes del contador, generales y de cada persona. | Admin |  |
+| Usar el contador de horas | `horas.fichar` | Registrar sus horas con el programa, llevar sus tareas y ver sus capturas. | Admin, Colaborador, Tutor redactor |  |
 
 ### Integraciones
 

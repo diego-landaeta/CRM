@@ -1,4 +1,5 @@
 import { idDeFicha } from '../../shared/utils/idDeFicha.js';
+import { FACTURA_FUERA, VENTA_SIN_FACTURA, exigirFacturaEnElCrm } from '../../shared/utils/facturaFuera.js';
 import { query, getClient } from '../../shared/config/db.js';
 import { lineasDeLaFactura, lineasDeLaVentaEntera } from '../conversions/adicionales.js';
 import { AppError } from '../../shared/utils/AppError.js';
@@ -271,6 +272,13 @@ export async function create(data, userId) {
     // Una proforma emitida por una gestora queda pendiente de aprobacion:
     // se guarda como borrador y NO gasta correlativo hasta que la aprueban.
     const isBorrador = data.borrador === true || (isProforma && data.requiereAprobacion === true);
+
+    // Antes que nada: si aquí no se factura, da igual cómo esté el CIF.
+    // Un campus que factura en otro programa no gasta número aquí. El abono de una
+    // factura que ya existe no pasa por aquí y se sigue pudiendo hacer.
+    if (!isBorrador && data.tipo !== 'rectificativa') {
+      await exigirFacturaEnElCrm(data.projectId, (sql, params) => client.query(sql, params));
+    }
 
     // GATING FISCAL (España): se PERMITE emitir aunque falte el NIF. Solo se
     // bloquea si el CIF/NIF puesto es INVÁLIDO (typo/formato) — así no se emite
@@ -1652,6 +1660,66 @@ async function datosDelAlumno(conversionId) {
   }
 }
 
+// LOS DATOS DE LA FACTURA ANTERIOR DE LA MISMA VENTA (#1633). La ficha puede
+// estar sin rellenar aunque la primera factura ya saliera con NIF y direccion:
+// la de la cuota siguiente los perdia. Si a la ficha le falta el NIF, o la
+// direccion, se miran las facturas anteriores de ESTA venta, la ultima primero.
+//
+// Van juntos nombre, NIF y direccion, y nunca se mezclan dos personas:
+//   · ficha sin NIF → los de la ultima factura con NIF valido, con su nombre;
+//   · ficha con NIF → solo se completa con una factura de ese mismo NIF.
+// Una anulada no sirve (pudo anularse por llevar mal los datos).
+const sinDato = (v) => ['', '—', '-'].includes(String(v ?? '').trim());
+
+async function completarConFacturaAnterior(conversionId, cliente) {
+  const faltaNif = sinDato(cliente.clienteNif);
+  if (!faltaNif && !sinDato(cliente.clienteDireccion)) return cliente;
+  const { rows } = await query(
+    `SELECT cliente_nombre, cliente_tipo, cliente_nif, cliente_direccion, cliente_ciudad,
+            cliente_cp, cliente_pais, cliente_email
+       FROM invoices
+      WHERE conversion_id = $1 AND tipo = 'normal' AND numero IS NOT NULL
+        AND estado <> 'cancelada' AND anulada_at IS NULL
+      ORDER BY id DESC`, [conversionId]);
+  const validas = rows.filter((f) => !sinDato(f.cliente_nif)
+    && motivoNifNoValido(f.cliente_nif, f.cliente_pais) === null);
+  const nif = faltaNif ? validas[0]?.cliente_nif : cliente.clienteNif;
+  if (!nif) return cliente;
+  const suyas = validas.filter((f) => normalizarNif(f.cliente_nif) === normalizarNif(nif));
+  if (!suyas.length) return cliente;
+  // La direccion se toma entera de una sola factura: calle, ciudad, CP y pais van juntos.
+  const conDireccion = suyas.find((f) => !sinDato(f.cliente_direccion));
+  const deLaFactura = (f) => ({
+    clienteDireccion: f.cliente_direccion,
+    clienteCiudad: sinDato(f.cliente_ciudad) ? undefined : f.cliente_ciudad,
+    clienteCp: sinDato(f.cliente_cp) ? undefined : f.cliente_cp,
+    clientePais: sinDato(f.cliente_pais) ? cliente.clientePais : f.cliente_pais,
+  });
+  // La ficha trae su NIF: solo le faltaba la direccion.
+  if (!faltaNif) return conDireccion ? { ...cliente, ...deLaFactura(conDireccion) } : cliente;
+
+  // El NIF sale de la factura: el nombre y la direccion, tambien. La direccion
+  // de la ficha solo vale si es la misma persona: si paga una empresa, su NIF no
+  // puede ir con la calle de la alumna.
+  const [ultima] = suyas;
+  const nombre = sinDato(ultima.cliente_nombre) ? cliente.clienteNombre : ultima.cliente_nombre;
+  const igual = (a, b) => String(a || '').trim().toLowerCase() === String(b || '').trim().toLowerCase();
+  const quien = {
+    ...cliente,
+    clienteNombre: nombre,
+    clienteTipo: ultima.cliente_tipo || cliente.clienteTipo,
+    clienteNif: ultima.cliente_nif,
+    clienteEmail: ultima.cliente_email || cliente.clienteEmail,
+  };
+  if (conDireccion) return { ...quien, ...deLaFactura(conDireccion) };
+  if (igual(nombre, cliente.clienteNombre)) return quien;
+  return {
+    ...quien,
+    clienteDireccion: undefined, clienteCiudad: undefined, clienteCp: undefined,
+    clientePais: sinDato(ultima.cliente_pais) ? undefined : ultima.cliente_pais,
+  };
+}
+
 /*
   EL PAIS DEL CLIENTE, sin inventarlo. Diego, 23/11/2026: la 2026/1008 de
   ISEIE (Mariano, Buenos Aires) decia «..., España» al final de la direccion,
@@ -2001,7 +2069,10 @@ export async function emitirFacturaDePago(conversionId, { paymentId, importe, sa
     // de la serie, la de esa última, y se avisa (`aviso_fecha`). La proforma no
     // pasa por aquí: lleva la fecha del día en que se hace.
     fechaSiCabe: fechaDelCobro ? fechaPago : null,
-    ...clienteDeLaFactura(conv, datosCliente),
+    // Lo que dio el alumno manda. Si sale con la ficha y le falta algo, la
+    // factura anterior de la misma venta (#1633).
+    ...(datosCliente ? clienteDeLaFactura(conv, datosCliente)
+      : await completarConFacturaAnterior(conversionId, clienteDeLaFactura(conv))),
     clienteTelefono: telefonoClienteFactura(conv),
     // Con adicionales (la apostilla, CRM#1298) el cobro sale desglosado en sus
     // líneas; el IVA, uno solo para toda la factura, como siempre.
@@ -2199,6 +2270,9 @@ export async function emitirBorrador(id, patch = {}) {
         fecha: inv.fecha_emision || null, conversionId: inv.conversion_id || null, excluirId: inv.id,
       }, { confirmada: vieneConfirmada(patch), exec: (sql, params) => client.query(sql, params) });
     }
+
+    // El campus que factura en otro programa, antes que el CIF.
+    if (inv.tipo !== 'rectificativa') await exigirFacturaEnElCrm(inv.project_id);
 
     // Gating fiscal del emisor (igual que en create): NIF inválido bloquea.
     if (inv.issuer_id) {
@@ -2732,7 +2806,7 @@ export async function listVentasSinFactura({ projectId = null, projectIds = null
       WHERE ($1::int[] IS NULL OR c.project_id = ANY($1::int[]))
         AND COALESCE(c.importe_total, 0) > 0
         AND i.id IS NULL
-        AND c.factura_no_requerida IS NOT TRUE
+        AND NOT ${VENTA_SIN_FACTURA('c')}
         -- El periodo de arriba (#233): con septiembre puesto salían ventas de junio.
         AND ($2::date IS NULL OR c.fecha_conversion::date >= $2::date)
         AND ($3::date IS NULL OR c.fecha_conversion::date <= $3::date)
@@ -2752,7 +2826,7 @@ export async function getProjectInvoicerData(projectId) {
   // porque esa columna no existe en todas las instancias.
   const { rows } = await query(
     `SELECT p.id, p.nombre, p.slug, p.logo_url,
-            p.factura_pie_default, p.factura_serie_default, p.factura_metodo_default,
+            p.factura_pie_default, p.factura_serie_default, p.factura_metodo_default, p.factura_fuera_crm,
             -- Si las gestoras de esa empresa pueden numerar al registrar la venta,
             -- en vez de mandarla a la cola. Va en la empresa: CEDIA lleva siete
             -- campus y en los siete decide la misma gente.
@@ -2808,13 +2882,14 @@ export async function listSequences(projectId) {
   return rows;
 }
 
-export async function updateProjectFacturacionConfig(projectId, { piePagoDefault, serieDefault, metodoDefault }) {
+export async function updateProjectFacturacionConfig(projectId, { piePagoDefault, serieDefault, metodoDefault, facturaFueraCrm }) {
   const sets = [];
   const params = [];
   let i = 1;
   if (piePagoDefault !== undefined) { sets.push(`factura_pie_default = $${i++}`); params.push(piePagoDefault); }
   if (serieDefault !== undefined) { sets.push(`factura_serie_default = $${i++}`); params.push(serieDefault); }
   if (metodoDefault !== undefined) { sets.push(`factura_metodo_default = $${i++}`); params.push(metodoDefault); }
+  if (facturaFueraCrm !== undefined) { sets.push(`factura_fuera_crm = $${i++}`); params.push(facturaFueraCrm); }
   if (!sets.length) return;
   params.push(projectId);
   await query(`UPDATE projects SET ${sets.join(', ')}, updated_at = NOW() WHERE id = $${i}`, params);
@@ -3087,6 +3162,7 @@ export async function listPagosSinFactura(projectId, hasta = null) {
        LEFT JOIN users u ON u.id = l.responsable_id
        LEFT JOIN users uv ON uv.id = c.vendedora_id
       WHERE c.project_id = $1
+        AND NOT ${FACTURA_FUERA('c')}
         ${filtroFecha}
         ${desdeEjercicio}
         ${yaHecho}

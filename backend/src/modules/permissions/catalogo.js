@@ -406,7 +406,9 @@ export const SECCIONES = [
           // factura sigue el modo del CRM (en ISEIE, «Por enviar» para administración).
           a('envio_auto', 'Elegir el envío de la factura', '«Enviar factura automáticamente: Sí / No» y «Enviar a este correo» al registrar una venta o crear un link, y cambiarlo en la venta.', ADMIN),
           a('automatica', 'Ver la facturación automática', 'Los formularios de datos fiscales (enviados, contestados y vencidos), las facturas que salieron solas y las que esperan revisión. Una gestora, las de sus alumnos.', [...ADMIN, 'gestor']),
-          a('automatica_configurar', 'Configurar la facturación automática', 'Encender/apagar por campus, días de plazo, envío del PDF y la auditoría (antes solo por el .env, #1202).', ADMIN),
+          // Solo superadmin de serie: encender la emisión automática o quitar la pausa no lo decide
+          // cada empresa. A quien haga falta se le da en su ficha.
+          a('automatica_configurar', 'Configurar la facturación automática', 'Encender/apagar por campus, días de plazo, envío del PDF y la auditoría (antes solo por el .env, #1202).', NADIE),
           a('editar_fechas', 'Cambiar fechas', 'Cambiar la fecha de emisión y de pago, sin tocar importes.', [...ADMIN, 'gestor']),
           a('edit', 'Editar facturas', 'Cambiar cualquier dato de una factura.', [...ADMIN_SOPORTE, 'gestor']),
           a('configurar', 'Configurar la facturación', 'Empresas emisoras, regímenes, plantillas, series y ajustes.', ADMIN_SOPORTE),
@@ -499,6 +501,16 @@ export const SECCIONES = [
           a('view', 'Ver la actividad de Monitask', 'Horas, % de actividad, proyectos y tareas de cada persona, y el cotejo con las horas de sus facturas (de sus empresas).', ADMIN),
           a('capturas', 'Ver las capturas de Monitask', 'Las capturas de pantalla del día de cada persona (de sus empresas). El CRM no las guarda.', ADMIN, { requiere: ['monitask.view'] }),
           a('configurar', 'Configurar Monitask', 'Conectar la cuenta de Monitask, sincronizar y emparejar sus personas con las del CRM.', ADMIN, { independiente: true }),
+        ],
+      },
+      {
+        // Control de horas propio (#1712). Las horas, las capturas y los ajustes,
+        // por separado: las capturas son lo más delicado.
+        clave: 'horas', nombre: 'Control de horas', acciones: [
+          a('view', 'Ver las horas', 'Las horas que mide el contador a cada persona (de sus empresas).', ADMIN),
+          a('capturas', 'Ver las capturas del contador', 'Las capturas de pantalla de cada persona (de sus empresas).', ADMIN, { requiere: ['horas.view'] }),
+          a('configurar', 'Configurar el control de horas', 'Los ajustes del contador, generales y de cada persona.', ADMIN, { independiente: true }),
+          a('fichar', 'Usar el contador de horas', 'Registrar sus horas con el programa, llevar sus tareas y ver sus capturas.', ['admin', 'colaborador', 'tutor_redactor'], { propia: true, independiente: true }),
         ],
       },
       {
