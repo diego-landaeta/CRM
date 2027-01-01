@@ -13,6 +13,7 @@ import EstadoDeLaSincronizacion from '../components/EstadoDeLaSincronizacion';
 import SupabaseCard from '../components/SupabaseCard';
 import CategoriasFormacionesMoodle from '../components/CategoriasFormacionesMoodle';
 import RolesDeTutoraMoodle from '../components/RolesDeTutoraMoodle';
+import AjustesDelCampusMoodle from '../components/AjustesDelCampusMoodle';
 import MonitaskCard from '@/modules/monitask/components/MonitaskCard';
 import GoogleCredencialCard from '../components/GoogleCredencialCard';
 import GoogleAdsCard from '../components/GoogleAdsCard';
@@ -479,7 +480,7 @@ function StripeCard({ projectId }: { projectId: number }) {
 
         <div data-recorrido="stripe-clave">
           <label className="text-xs font-semibold text-muted-foreground mb-1 block">
-            Access token {data?.has_secret && <span className="font-normal text-muted-foreground/80 ml-1">(actualmente: <code className="bg-muted px-1 rounded text-[11px]">{data.secret_preview}</code> — deja vacío para no cambiar)</span>}
+            Access token {data?.has_secret && <span className="font-normal text-muted-foreground/80 ml-1">(actualmente: <code className="bg-muted px-1 rounded text-[11px] break-all">{data.secret_preview}</code> — deja vacío para no cambiar)</span>}
           </label>
           {/* CLAVE RESTRINGIDA DE SOLO LECTURA, NO LA SECRETA.
 
@@ -729,7 +730,7 @@ function StripeLinksCard({ projectId }: { projectId: number }) {
             Clave restringida de escritura
             {data?.has_secret && (
               <span className="font-normal text-muted-foreground/80 ml-1">
-                (actualmente: <code className="bg-muted px-1 rounded text-[11px]">{data.secret_preview}</code>
+                (actualmente: <code className="bg-muted px-1 rounded text-[11px] break-all">{data.secret_preview}</code>
                 {modo && <> · {modo === 'live' ? 'Real' : 'De pruebas'}{restringida ? ', restringida' : ', secreta'}</>}
                 {' '}— deja vacío para no cambiar)
               </span>
@@ -929,7 +930,7 @@ function BrevoCard({ projectId }: { projectId: number }) {
 
         <div>
           <label className="text-xs font-semibold text-muted-foreground mb-1 block">
-            API Key {data?.has_secret && <span className="font-normal text-muted-foreground/80 ml-1">(actualmente: <code className="bg-muted px-1 rounded text-[11px]">{data.secret_preview}</code> — deja vacío para no cambiar)</span>}
+            API Key {data?.has_secret && <span className="font-normal text-muted-foreground/80 ml-1">(actualmente: <code className="bg-muted px-1 rounded text-[11px] break-all">{data.secret_preview}</code> — deja vacío para no cambiar)</span>}
           </label>
           <div className="relative">
             <input
@@ -999,14 +1000,18 @@ function urlWebhookPaypal(projectId: number): string {
 }
 
 function PaypalSiEstaEncendido({ projectId }: { projectId: number }) {
+  // El servidor solo lo dice con este permiso: a quien solo mira las integraciones no se le pregunta.
+  const { can } = usePermission();
+  const puedeVer = can('cobros_externos.view');
   const [encendido, setEncendido] = useState(false);
   useEffect(() => {
+    if (!puedeVer) { setEncendido(false); return undefined; }
     let vivo = true;
     client.get<{ paypal: boolean }>('/cobros-externos/estado')
       .then((r) => { if (vivo) setEncendido(!!r.data?.paypal); })
-      .catch(() => { /* sin permiso o sin módulo: no se enseña */ });
+      .catch(() => { /* sin módulo: no se enseña */ });
     return () => { vivo = false; };
-  }, []);
+  }, [puedeVer]);
   return encendido ? <PaypalCard projectId={projectId} /> : null;
 }
 
@@ -1135,7 +1140,7 @@ function PaypalCard({ projectId }: { projectId: number }) {
         </div>
         <div>
           <label className="text-xs font-semibold text-muted-foreground mb-1 block">
-            Secret {data?.has_secret && <span className="font-normal text-muted-foreground/80 ml-1">(actualmente: <code className="bg-muted px-1 rounded text-[11px]">{data.secret_preview}</code> — deja vacío para no cambiar)</span>}
+            Secret {data?.has_secret && <span className="font-normal text-muted-foreground/80 ml-1">(actualmente: <code className="bg-muted px-1 rounded text-[11px] break-all">{data.secret_preview}</code> — deja vacío para no cambiar)</span>}
           </label>
           <div className="relative">
             <input type={showKey ? 'text' : 'password'} value={secret} onChange={(e) => setSecret(e.target.value)}
@@ -1343,7 +1348,7 @@ function MoodleCard({ projectId, alCambiar }: { projectId: number; alCambiar: ()
 
         <div>
           <label htmlFor={`moodle-token-${projectId}`} className="text-xs font-semibold text-muted-foreground mb-1 block">
-            Token del campus * {data?.has_secret && <span className="font-normal text-muted-foreground/80 ml-1">(actualmente: <code className="bg-muted px-1 rounded text-[11px]">{data.secret_preview}</code> — deja vacío para no cambiar)</span>}
+            Token del campus * {data?.has_secret && <span className="font-normal text-muted-foreground/80 ml-1">(actualmente: <code className="bg-muted px-1 rounded text-[11px] break-all">{data.secret_preview}</code> — deja vacío para no cambiar)</span>}
           </label>
           <div className="relative">
             <input
@@ -1383,6 +1388,8 @@ function MoodleCard({ projectId, alCambiar }: { projectId: number; alCambiar: ()
         {data?.has_secret && <CategoriasFormacionesMoodle projectId={projectId} />}
         {/* CRM#1393: qué roles del curso cuentan como tutora en este campus (manda sobre el .env). */}
         {data?.has_secret && <RolesDeTutoraMoodle projectId={projectId} />}
+        {/* CRM#1207 (gemela de CRM-ISEIE#840): matrícula automática, plazos y avisos de este campus, en vez del .env. Sin token también: la matrícula sin plugin queda «lista» para hacerla a mano. */}
+        <AjustesDelCampusMoodle projectId={projectId} />
 
         <TestStatus data={data} aviso={faltas.length > 0} />
         {funcionesProbadas?.grupos && (

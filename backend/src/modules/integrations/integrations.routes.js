@@ -8,6 +8,7 @@ import * as salud from './salud.controller.js';
 import * as categoriasMoodle from './moodle-categorias.controller.js';
 import * as ritmoMoodle from './moodle-ritmo.controller.js';
 import * as rolesTutoraMoodle from './moodle-roles-tutora.controller.js';
+import * as ajustesMoodle from './moodle-ajustes.controller.js';
 import * as google from './google.controller.js';
 import * as conexiones from './conexiones.js';
 
@@ -57,6 +58,11 @@ router.put('/moodle/categorias', puede('integrations.edit'), projectAccess, cate
 // y manda sobre `MOODLE_ROLES_TUTORA` del `.env`. Antes de `/:provider`.
 router.get('/moodle/roles-tutora', puede('integrations.view'), projectAccess, rolesTutoraMoodle.ver);
 router.put('/moodle/roles-tutora', puede('integrations.edit'), projectAccess, rolesTutoraMoodle.guardar);
+// Los ajustes de Moodle de cada campus (#1207, gemela de CRM-ISEIE#840): matrícula automática,
+// plazos y avisos, en vez del `.env`. Ver, quien ve Integraciones; cambiarlos, su permiso propio
+// (`integrations.moodle_ajustes`): encienden la matrícula y correos. Antes de `/:provider`.
+router.get('/moodle/ajustes', puede('integrations.view'), projectAccess, ajustesMoodle.ver);
+router.put('/moodle/ajustes', puede('integrations.moodle_ajustes'), projectAccess, ajustesMoodle.guardar);
 // Google Analytics 4 y Search Console del campus (CRM#1099): la cuenta de servicio
 // y la propiedad, guardadas en `api_credentials` como las lee el módulo de cada uno.
 // Ver, quien ve Integraciones; guardar, probar y quitar, solo admin y superadmin
