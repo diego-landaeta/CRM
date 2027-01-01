@@ -2,6 +2,7 @@ import { useEffect, useState, useCallback } from 'react';
 import { Database, ArrowsClockwise, FloppyDisk, PlugsConnected } from '@phosphor-icons/react';
 import client from '@/shared/api/client';
 import { toast } from '@/shared/hooks/useToast';
+import { claveCorta } from '@/shared/lib/claveCorta';
 
 /**
  * Supabase, para los proyectos IA (#44).
@@ -194,7 +195,7 @@ Cada una se marca con su id, así que volver a pulsar no duplica nada.
               Access token{' '}
               {data?.has_secret && (
                 <span className="font-normal">
-                  (actual: <code className="bg-muted px-1 rounded text-[11px]">{data.secret_preview}</code>)
+                  (actual: <code className="bg-muted px-1 rounded text-[11px] break-words">{claveCorta(data.secret_preview)}</code>)
                 </span>
               )}
             </label>

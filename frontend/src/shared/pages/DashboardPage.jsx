@@ -345,7 +345,7 @@ export default function DashboardPage({ vista = 'hoy' }) {
       {/* Si falta algun numero en la serie de facturas, se avisa arriba del
           todo: es lo que mira Hacienda y no puede quedarse escondido dentro
           del formulario de crear una factura. */}
-      <div className="px-4 pt-4 empty:hidden lg:px-6">
+      <div className="px-4 py-4 empty:hidden lg:px-6">
         <AvisoHuecosFacturas projectId={proyectoReal} />
       </div>
 
