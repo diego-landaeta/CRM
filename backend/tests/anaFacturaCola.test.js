@@ -43,7 +43,11 @@ const one = async (sql, p) => (await q(sql, p))[0];
 const ids = { users: [], projects: [], issuers: [], leads: [], conversions: [] };
 let SUPER;
 const como = (u) => ({ Authorization: `Bearer ${jwt.sign({ userId: u.id, role: u.role }, process.env.JWT_SECRET, { expiresIn: '10m' })}` });
-const dia = async (n) => (await one(`SELECT ((NOW() AT TIME ZONE 'Europe/Madrid')::date + $1::int)::text AS d`, [n])).d;
+// La cola solo lleva cobros del ejercicio que se factura. Los primeros días de enero
+// «hace 5 días» es del año anterior y no entraría: entonces se cuenta desde el día 6.
+const dia = async (n) => (await one(
+  `SELECT (GREATEST(h.hoy, date_trunc('year', h.hoy)::date + 5) + $1::int)::text AS d
+     FROM (SELECT (NOW() AT TIME ZONE 'Europe/Madrid')::date AS hoy) h`, [n])).d;
 
 let campus = 0;
 async function nuevoCampus() {
@@ -132,7 +136,7 @@ describe('1 · la factura hecha a mano va con su cobro (las 0311 y 0312 del 23/1
 
   it('sin cobro del mismo importe, como hasta hoy: sin cobro', async () => {
     const V = await venta(P, 'Importe distinto', { total: 900, cobros: [{ importe: 300, fecha: await dia(0) }] });
-    const r = await factura(P, V, 250);
+    const r = await factura(P, V, 250, { fechaEmision: await dia(0) });
     expect(r.status, JSON.stringify(r.body)).toBe(200);
     expect(r.body.data.payment_id).toBeNull();
   });
