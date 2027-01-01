@@ -1,11 +1,13 @@
-// Las llamadas a la Instagram API with Instagram Login (graph.instagram.com).
+// Las llamadas a la Instagram API with Unified Login (graph.facebook.com): la única que
+// Meta da a las apps nuevas. El token es de un usuario del sistema y no caduca; `/me` es
+// ese usuario, no la cuenta de Instagram.
 //
 // El token va en la cabecera, nunca en la dirección, y ni él ni el cuerpo se
 // registran. Un fallo es un AppError con lo que dijo Meta.
 import { AppError } from '../../shared/utils/AppError.js';
 import { logger } from '../../shared/utils/logger.js';
 
-const BASE = () => `https://graph.instagram.com/${process.env.IG_GRAPH_VERSION || 'v25.0'}`;
+const BASE = () => `https://graph.facebook.com/${process.env.IG_GRAPH_VERSION || 'v27.0'}`;
 const ESPERA_MS = 15_000;
 
 async function llamar(camino, { token, metodo = 'GET', params = {}, cuerpo } = {}) {
@@ -34,11 +36,10 @@ async function llamar(camino, { token, metodo = 'GET', params = {}, cuerpo } = {
   return data;
 }
 
-/** De quién es el token. `user_id` es el id que llega en los avisos. */
-export async function quienSoy(token) {
-  const d = await llamar('/me', { token, params: { fields: 'user_id,username' } });
-  const fila = Array.isArray(d.data) ? d.data[0] : d;
-  return { igUserId: String(fila?.user_id || ''), username: fila?.username || null };
+/** A qué cuentas de Instagram da paso el token. Su `id` es el que llega en los avisos. */
+export async function cuentasDelToken(token) {
+  const d = await llamar('/me/assigned_instagram_accounts', { token, params: { fields: 'id,username' } });
+  return (d.data || []).map((c) => ({ igUserId: String(c.id), username: c.username || null }));
 }
 
 export const suscribir = (token, igUserId) => llamar(`/${igUserId}/subscribed_apps`, {

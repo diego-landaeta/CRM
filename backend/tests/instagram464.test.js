@@ -22,7 +22,7 @@ const q = async (sql, p) => (await query(sql, p)).rows;
 const MARCA = `ig464${Date.now().toString(36)}`;
 const IG = `1784${Date.now()}`;
 const SECRETO = 'secreto-de-instagram';
-const TOKEN = 'IGAA-token-largo-de-prueba-0123456789';
+const TOKEN = 'EAA-token-largo-de-prueba-0123456789';
 let campus; let otro; let admin; let gestora; let sesion; let cuenta; let fetchReal;
 let enviados; let publicos; let meta;
 
@@ -31,10 +31,10 @@ let n = 0;
 function fetchFalso() {
   return async (url, { method, body, headers } = {}) => {
     const u = new URL(url);
-    if (u.hostname !== 'graph.instagram.com') throw new Error(`Sale a la red: ${u.hostname}`);
+    if (u.hostname !== 'graph.facebook.com') throw new Error(`Sale a la red: ${u.hostname}`);
     expect(headers.Authorization).toBe(`Bearer ${TOKEN}`);
     const camino = u.pathname.replace(/^\/v[\d.]+/, '');
-    if (camino === '/me') return resp(200, { data: [{ user_id: IG, username: 'campus_prueba' }] });
+    if (camino === '/me/assigned_instagram_accounts') return resp(200, { data: meta.cuentas });
     if (camino.endsWith('/subscribed_apps')) return meta.suscribir;
     if (camino.endsWith('/messages')) {
       if (meta.fallaEnvio) return resp(400, { error: { message: 'fuera de la ventana' } });
@@ -104,7 +104,7 @@ afterAll(async () => {
 
 beforeEach(async () => {
   enviados = []; publicos = [];
-  meta = { suscribir: resp(200, { success: true }), quienComenta: 'p-com', comentarios: [], lecturas: 0, fallaEnvio: false };
+  meta = { cuentas: [{ id: IG, username: 'campus_prueba' }], suscribir: resp(200, { success: true }), quienComenta: 'p-com', comentarios: [], lecturas: 0, fallaEnvio: false };
   fetchReal = globalThis.fetch;
   globalThis.fetch = fetchFalso();
   await q('DELETE FROM ig_accounts WHERE project_id = ANY($1::int[])', [[campus, otro]]);
@@ -147,13 +147,26 @@ describe('conectar', () => {
     const [f] = await q('SELECT access_token_cifrado FROM ig_accounts WHERE id = $1', [cuenta]);
     expect(f.access_token_cifrado).not.toContain(TOKEN);
     const r = await api('get', `/accounts?projectId=${campus}`);
-    expect(JSON.stringify(r.body)).not.toMatch(/token_cifrado|IGAA/);
+    expect(JSON.stringify(r.body)).not.toMatch(/token_cifrado|EAA-/);
     expect(r.body.data.cuentas[0]).toMatchObject({ username: 'campus_prueba', webhook_error: null });
   });
   it('si Meta no deja suscribir los avisos, se conecta igual y lo dice', async () => {
     meta.suscribir = resp(400, { error: { message: 'necesita acceso avanzado' } });
     const r = await api('post', '/accounts').send({ project_id: campus, access_token: TOKEN });
     expect(r.body.data.webhook_error).toMatch(/acceso avanzado/);
+  });
+  it('un token que da paso a varias cuentas, o a ninguna, no se acepta', async () => {
+    meta.cuentas = [{ id: '1', username: 'uno' }, { id: '2', username: 'dos' }];
+    const varias = await api('post', '/accounts').send({ project_id: campus, access_token: TOKEN });
+    expect(varias.status).toBe(400);
+    expect(varias.body).toMatchObject({ code: 'VARIAS_CUENTAS', error: expect.stringContaining('@uno, @dos') });
+    meta.cuentas = [];
+    expect((await api('post', '/accounts').send({ project_id: campus, access_token: TOKEN })).status).toBe(400);
+  });
+  it('el aviso de un comentario vale con `id` y con `comment_id`', () => {
+    const de = (value) => svc.separar({ object: 'instagram', entry: [{ id: IG, changes: [{ field: 'comments', value }] }] });
+    expect(de({ comment_id: 'c9', text: 'info' })[0]).toMatchObject({ id: 'comment:c9', aviso: { dato: { id: 'c9', text: 'info' } } });
+    expect(de({ id: 'c9', text: 'info' })[0].id).toBe('comment:c9');
   });
   it('sin palabras clave no se enciende', async () => {
     await q('DELETE FROM ig_keyword_rules WHERE ig_account_id = $1', [cuenta]);

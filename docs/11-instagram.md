@@ -18,13 +18,15 @@ Pantalla: **Anuncios › Instagram** (`/instagram`, permiso `meta_ads.edit`). C�
 ## Ponerlo en marcha
 
 1. Migración `403` (como `postgres`; las tablas de la `284` tienen que estar).
-2. En el `.env`: `IG_WEBHOOK_VERIFY_TOKEN` y `IG_APP_SECRET`. En producción, además, `INSTAGRAM_EN_PRODUCCION=1`: enciende el servidor (la tarea y las respuestas), pero **no hace aparecer la entrada del menú**, que solo sale en /testeo y en local. Para eso hay que quitar `SOLO_EN_PRUEBAS` de «Instagram» en `Sidebar.jsx`, añadir `/instagram` a `betaConfig.ts` y desplegar; mientras, se entra por `/instagram`.
-3. En Meta, la app con el producto Instagram («API con inicio de sesión de Instagram»), la dirección `…/api/instagram/webhook` con esa misma frase, y los campos `messages` y `comments`.
-4. Añadir cada cuenta de Instagram a la app, generar su token y pegarlo en la pantalla.
-5. Encender la renovación de tokens (Meta Ads › Configuración › App de Meta): duran 60 días.
+2. En el `.env`: `IG_WEBHOOK_VERIFY_TOKEN` (una frase larga inventada) y `IG_APP_SECRET` (la clave secreta de la app de Meta: Configuración de la aplicación › Información básica). En producción, además, `INSTAGRAM_EN_PRODUCCION=1`: enciende el servidor (la tarea y las respuestas), pero **no hace aparecer la entrada del menú**, que solo sale en /testeo y en local. Para eso hay que quitar `SOLO_EN_PRUEBAS` de «Instagram» en `Sidebar.jsx`, añadir `/instagram` a `betaConfig.ts` y desplegar; mientras, se entra por `/instagram`.
+3. En Meta, la app con el caso de uso «API de Instagram» › «API setup with Unified login» y una configuración con `instagram_basic`, `instagram_manage_messages` e `instagram_manage_comments`. En «Configura los webhooks», la dirección `…/api/instagram/webhook` con esa misma frase, y los campos `messages` y `comments`.
+4. Añadir cada cuenta de Instagram a la app, generar su token **eligiendo solo esa cuenta** y pegarlo en la pantalla. Un token que da paso a varias no se acepta.
+5. Encender la revisión diaria de tokens (Meta Ads › Configuración › App de Meta). El de Instagram no caduca, pero deja de valer si se quita la app de la empresa o se mueve la cuenta: se comprueba cada día y se avisa.
 6. Poner las palabras, probar en el chat de la pantalla y encender la cuenta.
 
-## Reglas de Meta que condicionan el código (documentación leída el 30/12/2026)
+## Reglas de Meta que condicionan el código (documentación leída el 30/12/2026 y el 01/01/2027)
+
+- **[Inicio de sesión unificado](https://developers.facebook.com/documentation/instagram-platform/instagram-api-with-unified-login)**: las apps nuevas ya no pueden usar la «API con inicio de sesión de Instagram» (`graph.instagram.com`, tokens de 60 días). Con la unificada se llama a `graph.facebook.com`, `/me` no es la cuenta (se pide `/me/assigned_instagram_accounts`) y los permisos son `instagram_*`. Los comentarios pueden llegar con `comment_id` en vez de `id`.
 
 - **No hay aviso de «nuevo seguidor»**: no está en la [lista de avisos](https://developers.facebook.com/documentation/instagram-platform/webhooks/fields). No se puede dar la bienvenida a quien solo sigue.
 - **[Mensajes](https://developers.facebook.com/documentation/instagram-platform/instagram-api-with-instagram-login/messaging-api)**: solo después de que escriba la persona, y dentro de 24 horas. 1.000 bytes por mensaje.

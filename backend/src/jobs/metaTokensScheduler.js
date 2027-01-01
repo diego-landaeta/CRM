@@ -8,10 +8,8 @@
 //     si quedan menos de «renovar con N días» (40, o sea: tokens con más de
 //     20 días) se cambia por otro con grant_type=fb_exchange_token. Los de un
 //     usuario del sistema no caducan (expires_at = 0) y se dejan como están.
-//   · Instagram (ig_accounts, cuando exista: #465/#467): grant_type=
-//     ig_refresh_token con la misma regla. TODAS las cuentas, también las
-//     desactivadas: la cuenta nace apagada hasta tener cerebro y su token
-//     tiene que seguir vivo mientras tanto.
+//   · Instagram (ig_accounts): su token no caduca; se comprueba que siga
+//     dando paso a la cuenta. TODAS, también las apagadas.
 //
 // El token nuevo se guarda cifrado (AES-256-GCM, '<iv>:<tag>:<cifrado>', el
 // formato de meta_ad_accounts.access_token_enc) y la caducidad y el resultado
@@ -44,8 +42,9 @@ import { notifyUsers } from '../modules/notifications/notifications.service.js';
 import { explicarPermisos } from '../modules/permissions/permissions.service.js';
 import { packToken, unpackToken } from '../modules/meta-ads/meta-ads.service.js';
 import {
-  inspeccionarTokenMeta, renovarTokenMeta, renovarTokenInstagram,
+  inspeccionarTokenMeta, renovarTokenMeta,
 } from '../shared/services/metaTokens.service.js';
+import { cuentasDelToken } from '../modules/instagram/instagram.client.js';
 import { appEnUso, valoresDeAjustes, FALTA_LA_APP } from '../modules/meta-ads/meta-app.config.js';
 import { vigilar } from './latido.js';
 
@@ -109,7 +108,7 @@ async function cuentasInstagram(proyectoId) {
   return rows.map((r) => ({
     tipo: 'instagram', id: r.id, project_id: r.project_id,
     nombre: r.username ? `@${r.username}` : r.ig_user_id,
-    tokenCifrado: r.access_token_cifrado, expiresAtGuardada: r.token_expires_at,
+    igUserId: r.ig_user_id, tokenCifrado: r.access_token_cifrado, expiresAtGuardada: r.token_expires_at,
     proyecto: r,
   }));
 }
@@ -185,19 +184,17 @@ async function revisarMetaAds(cuenta, token, ahora, cfg) {
   return { ok: true, sinCaducidad: false, expiresAt, renovado: true };
 }
 
-async function revisarInstagram(cuenta, token, ahora, cfg) {
-  const guardada = cuenta.expiresAtGuardada;
-  if (guardada && !venceAntesDe(guardada, ahora, cfg.renovar_dias)) {
-    return { ok: true, sinCaducidad: false, expiresAt: guardada, renovado: false };
+/** El token de Instagram no caduca, pero deja de valer si se quita la app de la empresa o se mueve la cuenta. */
+async function revisarInstagram(cuenta, token) {
+  try {
+    const cuentas = await cuentasDelToken(token);
+    if (!cuentas.some((c) => c.igUserId === cuenta.igUserId)) {
+      return fallo('token_invalido', 'El token ya no da paso a esta cuenta de Instagram');
+    }
+    return { ok: true, sinCaducidad: true, expiresAt: null, renovado: false };
+  } catch (err) {
+    return fallo('instagram_error', err.message);
   }
-  const r = await renovarTokenInstagram({ token });
-  if (!r.ok) return fallo(r.code, r.message, guardada);
-  const expiresAt = new Date(ahora.getTime() + (r.expiresIn || 60 * 24 * 60 * 60) * 1000);
-  await query(
-    `UPDATE ig_accounts SET access_token_cifrado = $1, token_expires_at = $2, token_refreshed_at = $3 WHERE id = $4`,
-    [packToken(r.accessToken), expiresAt, ahora, cuenta.id]
-  );
-  return { ok: true, sinCaducidad: false, expiresAt, renovado: true };
 }
 
 // ── Avisar ──────────────────────────────────────────────────────────────────
@@ -260,6 +257,13 @@ function textos(motivo, cuenta, { error, expiresAt }) {
     ? 'el bot dejará de recibir y contestar mensajes'
     : 'las métricas de Meta Ads dejarán de sincronizarse';
   const cuando = expiresAt ? ` Caduca el ${fechaLegible(expiresAt)}.` : '';
+  if (motivo === 'fallo' && cuenta.tipo === 'instagram') {
+    return {
+      titulo: `El token de ${que} no responde bien`,
+      mensaje: `${campus}: al comprobarlo, Meta contesta «${error || 'sin detalle'}». Si se repite, genera otro token y pégalo en Anuncios › Instagram; sin él, ${efecto}.`,
+      asunto: `Token de Instagram con problemas · ${campus}`,
+    };
+  }
   if (motivo === 'fallo') {
     return {
       titulo: `No se pudo renovar el token de ${que}`,
@@ -283,7 +287,7 @@ async function avisar(motivo, cuenta, datos, ahora, destinatarios) {
     return false;
   }
   const t = textos(motivo, cuenta, datos);
-  const enlace = cuenta.tipo === 'meta_ads' ? '/meta-ads' : null;
+  const enlace = cuenta.tipo === 'instagram' ? '/instagram' : '/meta-ads';
   await notifyUsers({
     targetUserIds: destinatarios.map((d) => d.id),
     type: TIPO_AVISO, title: t.titulo, message: t.mensaje, link_path: enlace,
@@ -299,8 +303,8 @@ async function avisar(motivo, cuenta, datos, ahora, destinatarios) {
       bloques: [
         P.parrafo(P.esc(t.mensaje)),
         ...(motivo === 'fallo' && datos.error ? [P.nota(`Respuesta de Meta: <strong>${P.esc(datos.error)}</strong>`)] : []),
-        ...(enlace ? [P.boton({ texto: 'Abrir Meta Ads', url: P.enlace(enlace) })] : []),
-        P.parrafo('<span style="font-size:13px;line-height:20px;color:#71717a">El CRM renueva estos tokens solo una vez al día. Si se retiró el acceso a la app o cambió la contraseña de la cuenta, hay que volver a conectarla.</span>'),
+        P.boton({ texto: cuenta.tipo === 'instagram' ? 'Abrir Instagram' : 'Abrir Meta Ads', url: P.enlace(enlace) }),
+        P.parrafo('<span style="font-size:13px;line-height:20px;color:#71717a">El CRM revisa estos tokens una vez al día. Si se retiró el acceso a la app o cambió la contraseña de la cuenta, hay que volver a conectarla.</span>'),
       ],
     });
     // La clave evita repetir el correo si la vuelta se repite (reinicios).
@@ -340,7 +344,7 @@ async function revisarCuenta(cuenta, ahora, destinatarios, cfg) {
       r = fallo('token_ilegible', 'El token guardado no se puede descifrar', cuenta.expiresAtGuardada);
     } else {
       r = cuenta.tipo === 'instagram'
-        ? await revisarInstagram(cuenta, token, ahora, cfg)
+        ? await revisarInstagram(cuenta, token)
         : await revisarMetaAds(cuenta, token, ahora, cfg);
     }
   } catch (err) {

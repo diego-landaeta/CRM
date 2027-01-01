@@ -16,8 +16,8 @@ const DIA_MS = 24 * 60 * 60 * 1000;
 // ── La puerta: la firma de Meta ─────────────────────────────────────────────
 
 /**
- * Con qué secretos puede venir firmado. Con «Instagram Login», la app tiene DOS
- * parejas de ID y secreto (la de Meta y la de Instagram): valen las dos.
+ * Con qué secretos puede venir firmado: el de la app de Instagram (`.env`) y el de la
+ * app de Meta Ads de la pantalla, por si son la misma.
  */
 async function secretos() {
   const { appSecret } = await appEnUso({ marcar: false });
@@ -51,8 +51,10 @@ export function separar(payload) {
       if (m.message?.mid) out.push({ id: `dm:${m.message.mid}`, aviso: { tipo: 'dm', cuenta, dato: m } });
     }
     for (const c of entry.changes || []) {
-      if (c.field === 'comments' && c.value?.id) {
-        out.push({ id: `comment:${c.value.id}`, aviso: { tipo: 'comment', cuenta, dato: c.value } });
+      // Según el ejemplo de Meta, el id del comentario llega como `id` o como `comment_id`.
+      const comentarioId = c.value?.comment_id || c.value?.id;
+      if (c.field === 'comments' && comentarioId) {
+        out.push({ id: `comment:${comentarioId}`, aviso: { tipo: 'comment', cuenta, dato: { ...c.value, id: comentarioId } } });
       }
     }
   }
@@ -359,21 +361,26 @@ export async function vuelta() {
 // ── La pantalla ─────────────────────────────────────────────────────────────
 
 export async function conectar({ projectId, token, userId }) {
-  let igUserId; let username;
+  let cuentas;
   try {
-    ({ igUserId, username } = await ig.quienSoy(token));
+    cuentas = await ig.cuentasDelToken(token);
   } catch (err) {
     logger.warn({ err: err.message, projectId }, 'Instagram: token rechazado al conectar');
     if (err.statusCode === 502) throw err; // no contesta: no es culpa del token
     throw new AppError('Instagram no acepta ese token. Genera otro en la app de Meta y pégalo entero.', 400, 'INSTAGRAM_ERROR');
   }
-  if (!igUserId) throw new AppError('Instagram no dice de qué cuenta es ese token', 400, 'INSTAGRAM_ERROR');
+  if (!cuentas.length) throw new AppError('Ese token no da paso a ninguna cuenta de Instagram. Genera otro y elige la del campus.', 400, 'INSTAGRAM_ERROR');
+  // Con varias no se sabe cuál es la del campus, y el token de un campus no debe abrir las de otros.
+  if (cuentas.length > 1) {
+    const cuales = cuentas.map((c) => (c.username ? `@${c.username}` : c.igUserId)).join(', ');
+    throw new AppError(`Ese token da paso a varias cuentas (${cuales}). Genera otro eligiendo solo la de este campus.`, 400, 'VARIAS_CUENTAS');
+  }
+  const [{ igUserId, username }] = cuentas;
   let webhookError = null;
   try { await ig.suscribir(token, igUserId); } catch (err) { webhookError = err.message.slice(0, 500); }
   const id = await model.guardarCuenta({
     projectId, igUserId, username, tokenCifrado: packToken(token), webhookError, userId,
-    // Los tokens largos de Instagram duran 60 días; la tarea diaria los renueva (#471).
-    expiresAt: new Date(Date.now() + 60 * DIA_MS),
+    expiresAt: null, // no caduca; la tarea diaria mira que siga valiendo (#471)
   });
   if (!id) throw new AppError('Esa cuenta de Instagram ya está conectada a otro campus', 409, 'YA_CONECTADA');
   return model.cuenta(id);
