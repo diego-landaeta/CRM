@@ -95,7 +95,7 @@ function Conectar({ projectId, primera, hecho }: { projectId: number; primera: b
   };
   return (
     <Seccion
-      titulo={primera ? 'Conectar el Instagram del campus' : 'Conectar otra cuenta o renovar su token'}
+      titulo={primera ? 'Conectar el Instagram del campus' : 'Conectar otra cuenta o cambiar su token'}
       data-recorrido="instagram-conectar"
       accion={!primera && <Button type="button" variant="outline" aria-expanded={abierto} onClick={() => setAbierto(!abierto)}>{abierto ? 'Cerrar' : 'Ver pasos'}</Button>}
     >
@@ -103,8 +103,8 @@ function Conectar({ projectId, primera, hecho }: { projectId: number; primera: b
         <div className="space-y-3">
           <ol className="list-inside list-decimal space-y-1 text-sm text-muted-foreground">
             <li>Abre la app del CRM en <a className="text-primary hover:underline" href="https://developers.facebook.com/apps/" target="_blank" rel="noopener noreferrer">developers.facebook.com <ArrowSquareOut size={16} className="inline" aria-hidden /></a>.</li>
-            <li>Entra en Instagram › Configuración de la API con inicio de sesión de Instagram.</li>
-            <li>En «Generar tokens de acceso», añade la cuenta del campus y genera su token.</li>
+            <li>Entra en Casos de uso › API de Instagram › API setup with Unified login.</li>
+            <li>En «Genera identificadores de acceso», añade la cuenta del campus y genera su token eligiendo solo esa cuenta.</li>
             <li>Pégalo aquí. Se guarda cifrado y no se vuelve a enseñar.</li>
           </ol>
           <div className="flex gap-2">
