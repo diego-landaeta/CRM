@@ -9,8 +9,8 @@
  */
 
 export const TEXTOS_DE_SERIE = Object.freeze({
-  welcome_message: '¡Hola! 😊 Soy el asistente automático. Cuéntame qué formación o tema te interesa y te paso con el equipo.',
-  handoff_message: '¡Gracias! Se lo paso a una persona del equipo, que te contesta por aquí.',
+  welcome_message: '¡Hola! 👋 ¡Qué bien que nos escribas! Cuéntanos, ¿qué te ha gustado de nuestro perfil? Si hay algún tema o curso que te interese, dinos cuál y lo vemos contigo.',
+  handoff_message: '¡Gracias por contárnoslo! Lo miramos y te escribimos por aquí en cuanto podamos.',
 });
 
 /** Minúsculas, sin tildes ni signos, con un solo espacio. */
