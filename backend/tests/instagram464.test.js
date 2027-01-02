@@ -145,13 +145,17 @@ describe('la puerta', () => {
 describe('los avisos de la app', () => {
   const APP = { META_APP_ID: '1234567', META_APP_SECRET: 'b'.repeat(32), CRM_BASE_URL: 'https://crm.test/crm' };
   const AQUI = 'https://crm.test/crm/api/instagram/webhook';
-  let antes; let puesta; let pedidos; let superadmin;
+  let antes; let puesta; let pedidos; let superadmin; let jefa;
   const como = (m, ruta) => request(app)[m](`/api/instagram${ruta}`).set('Authorization', `Bearer ${superadmin}`);
+  beforeAll(async () => {
+    [{ id: jefa }] = await q(`INSERT INTO users (nombre, email, password_hash, role) VALUES ($1, $2, 'x', 'superadmin') RETURNING id`, [`${MARCA} S`, `s-${MARCA}@prueba.test`]);
+    superadmin = jwt.sign({ userId: jefa, role: 'superadmin' }, process.env.JWT_SECRET, { expiresIn: '10m' });
+  });
+  afterAll(() => q('DELETE FROM users WHERE id = $1', [jefa]).catch(() => {}));
   beforeEach(() => {
     antes = Object.fromEntries(Object.keys(APP).map((k) => [k, process.env[k]]));
     Object.assign(process.env, APP);
     puesta = null; pedidos = [];
-    superadmin = jwt.sign({ userId: admin, role: 'superadmin' }, process.env.JWT_SECRET, { expiresIn: '10m' });
     globalThis.fetch = async (url, { method, body, headers } = {}) => {
       const u = new URL(url);
       expect(u.pathname).toMatch(/\/1234567\/subscriptions$/);
