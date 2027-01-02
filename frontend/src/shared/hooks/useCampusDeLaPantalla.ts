@@ -27,11 +27,13 @@ export function useCampusDeLaPantalla() {
   const deLaCabecera = activeProject?.id && activeProject.id > 0 ? activeProject.id : null;
   // `?campus=12`: se viene de otra pantalla con el campus ya elegido (Conexión con Meta).
   const [elegido, setElegido] = useState<number | null>(campusDeLaDireccion);
-  const primera = useRef(true);
+  const cabecera = useRef(`${deLaCabecera}|${activeIssuerId}`);
 
   // Al cambiar la cabecera, lo elegido aquí ya no vale.
   useEffect(() => {
-    if (primera.current) { primera.current = false; return; }
+    const ahora = `${deLaCabecera}|${activeIssuerId}`;
+    if (cabecera.current === ahora) return; // al entrar no ha cambiado nada
+    cabecera.current = ahora;
     setElegido(null);
   }, [deLaCabecera, activeIssuerId]);
 

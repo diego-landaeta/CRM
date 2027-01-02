@@ -40,7 +40,7 @@ function Celda({ a, nombre, tono, estado, etiqueta }: { a: string; nombre?: stri
     <Td>
       <Link to={a} aria-label={`${etiqueta}: ${nombre ? `${nombre}, ` : ''}${estado}`} className="group inline-flex min-h-8 flex-col items-start justify-center gap-0.5">
         {nombre && <span className="group-hover:underline">{nombre}</span>}
-        <Estado tono={tono}>{estado}</Estado>
+        {estado === 'Conectar' ? <span className="font-medium text-primary group-hover:underline">Conectar</span> : <Estado tono={tono}>{estado}</Estado>}
       </Link>
     </Td>
   );

@@ -70,7 +70,7 @@ export default function ComprasMetaPanel({ projectId }: { projectId: number }) {
   const fallidas = (d?.cuentas.error || 0) + (d?.cuentas.sin_confirmar || 0);
 
   return (
-    <section aria-label="Enviar las compras a Meta" className="mt-6 space-y-4 border-t border-border pt-6">
+    <section aria-label="Enviar las compras a Meta" className="space-y-4 pt-4">
       <div>
         <h3 className="text-sm font-semibold">Enviar las compras a Meta</h3>
         <p className="mt-0.5 max-w-2xl text-xs text-muted-foreground">
