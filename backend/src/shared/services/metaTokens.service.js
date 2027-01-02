@@ -1,22 +1,19 @@
-// Las tres llamadas a la Graph API que necesita la renovación diaria de tokens (#471).
+// Las llamadas a la Graph API que necesita la renovación diaria de tokens (#471).
 //
 //   · inspeccionarTokenMeta  — GET graph.facebook.com/{v}/debug_token
 //                              ¿es válido y cuándo caduca? (expires_at = 0: nunca)
 //   · renovarTokenMeta       — GET graph.facebook.com/{v}/oauth/access_token
 //                              grant_type=fb_exchange_token (cuentas de Meta Ads)
-//   · renovarTokenInstagram  — GET graph.instagram.com/refresh_access_token
-//                              grant_type=ig_refresh_token (Instagram API with Instagram Login)
 //
 // Ninguna lanza: devuelven { ok: true, ... } o { ok: false, code, message }, como
 // refreshGoogleAdsAccessToken. Así quien llama decide qué es un fallo que avisar.
 //
-// EL TOKEN VA EN LA URL (así lo pide Meta en estas tres). Por eso aquí no se
+// EL TOKEN VA EN LA URL (así lo pide Meta). Por eso aquí no se
 // registra NUNCA la URL ni la respuesta entera: solo el código y el mensaje de error
 // que devuelve Meta, que no lo contienen.
 
 const versionGraph = () => process.env.IG_GRAPH_VERSION || 'v25.0';
 const GRAPH_FB = () => `https://graph.facebook.com/${versionGraph()}`;
-const GRAPH_IG = 'https://graph.instagram.com';
 
 /**
  * La app de Meta DEL SERVIDOR: META_APP_* y, si no, IG_APP_* (épica #464).
@@ -107,15 +104,5 @@ export async function renovarTokenMeta({ token, appId, appSecret }) {
   const url = `${GRAPH_FB()}/oauth/access_token?grant_type=fb_exchange_token`
     + `&client_id=${encodeURIComponent(appId)}&client_secret=${encodeURIComponent(appSecret)}`
     + `&fb_exchange_token=${encodeURIComponent(token)}`;
-  return conToken(await pedir(url));
-}
-
-/**
- * Token de 60 días de Instagram → otros 60 días. Meta exige que tenga al menos
- * 24 h y que no haya caducado. → { ok, accessToken, expiresIn }
- */
-export async function renovarTokenInstagram({ token }) {
-  if (!token) return { ok: false, code: 'missing_token', message: 'La cuenta no tiene token' };
-  const url = `${GRAPH_IG}/refresh_access_token?grant_type=ig_refresh_token&access_token=${encodeURIComponent(token)}`;
   return conToken(await pedir(url));
 }
