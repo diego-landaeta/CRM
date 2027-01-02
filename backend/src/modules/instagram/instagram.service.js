@@ -34,9 +34,52 @@ export async function firmaValida(cuerpo, cabecera) {
   return ok;
 }
 
-export function verificacionValida(q) {
-  const esperado = process.env.IG_WEBHOOK_VERIFY_TOKEN;
-  return !!esperado && q['hub.mode'] === 'subscribe' && q['hub.verify_token'] === esperado;
+/** La frase de la dirección sale del secreto de la app: nadie la inventa ni la copia. */
+const fraseDe = (secreto) => crypto.createHmac('sha256', secreto).update('instagram:webhook').digest('hex');
+
+/** Vale la del `.env`, si la hay, y la que sale de la app puesta en la pantalla. */
+export async function verificacionValida(q) {
+  const dada = q['hub.verify_token'];
+  if (q['hub.mode'] !== 'subscribe' || typeof dada !== 'string' || !dada) return false;
+  return [process.env.IG_WEBHOOK_VERIFY_TOKEN, ...(await secretos()).map(fraseDe)].filter(Boolean).includes(dada);
+}
+
+// ── Los avisos de la app: a qué dirección los manda Meta ────────────────────
+
+const direccionDeAvisos = () => {
+  const base = String(process.env.CRM_BASE_URL || '').trim().replace(/\/+$/, '');
+  return base ? `${base}/api/instagram/webhook` : null;
+};
+
+/** `estado`: sin_app · sin_poner · otra (van a otro sitio) · incompletos · bien · error. */
+export async function avisos() {
+  const direccion = direccionDeAvisos();
+  const { appId, appSecret } = await appEnUso({ marcar: false });
+  if (!appId) return { estado: 'sin_app', direccion };
+  try {
+    const hay = await ig.avisosDeLaApp(appId, `${appId}|${appSecret}`);
+    if (!hay) return { estado: 'sin_poner', direccion };
+    if (hay.direccion !== direccion) return { estado: 'otra', direccion, van_a: hay.direccion };
+    return { estado: ig.CAMPOS_DE_AVISOS.every((c) => hay.campos.includes(c)) ? 'bien' : 'incompletos', direccion };
+  } catch (err) {
+    return { estado: 'error', direccion, detalle: err.message };
+  }
+}
+
+/**
+ * Meta guarda UNA dirección por app: ponerla aquí quita la que hubiera. Si es la de
+ * otro sitio (pruebas y producción con la misma app), hay que decirlo: `cambiar`.
+ */
+export async function ponerAvisos({ cambiar = false } = {}) {
+  const direccion = direccionDeAvisos();
+  if (!direccion?.startsWith('https://')) throw new AppError('Este CRM no tiene una dirección pública a la que Meta pueda avisar.', 400, 'SIN_DIRECCION');
+  const { appId, appSecret } = await appEnUso({ marcar: false });
+  if (!appId) throw new AppError('Primero pon la app de Meta: su ID y su secreto.', 400, 'SIN_APP');
+  const ahora = await avisos();
+  if (ahora.estado === 'error') throw new AppError(ahora.detalle, 400, 'INSTAGRAM_ERROR');
+  if (ahora.estado === 'otra' && !cambiar) throw new AppError(`Los avisos de esa app van ahora a ${ahora.van_a}.`, 409, 'VAN_A_OTRO_SITIO');
+  await ig.ponerAvisosDeLaApp(appId, `${appId}|${appSecret}`, { direccion, frase: fraseDe(appSecret) });
+  return avisos();
 }
 
 // ── Recibir: se guarda, se contesta 200 y se procesa después ────────────────

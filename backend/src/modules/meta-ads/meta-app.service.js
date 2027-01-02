@@ -10,7 +10,7 @@ import {
 } from './meta-app.config.js';
 
 /**
- * LA TARJETA «APP DE META» (CRM#1209), en Meta Ads › Configuración.
+ * LA TARJETA «APP DE META» (CRM#1209), en Anuncios › Conexión con Meta.
  *
  *   · el ID y el secreto de la app, de todo el CRM. El secreto va cifrado
  *     (AES-256-GCM, `api_credentials`, servicio `meta_app`) y no se vuelve a

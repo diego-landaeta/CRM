@@ -21,3 +21,5 @@ export const probarSchema = z.object({
   donde: z.enum(['comment', 'dm']).default('dm'),
   palabra: z.string().max(60).nullish(),
 });
+
+export const avisosSchema = z.object({ cambiar: z.boolean().optional() });

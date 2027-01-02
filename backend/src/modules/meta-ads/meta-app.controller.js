@@ -6,7 +6,7 @@ import * as app from './meta-app.service.js';
 import { SERVICIO_APP } from './meta-app.config.js';
 
 /**
- * Meta Ads › Configuración › App de Meta (CRM#1209). Lo pide `meta_ads.edit`
+ * Anuncios › Conexión con Meta (CRM#1209). Lo pide `meta_ads.edit`
  * y `meta_ads.app` (ver meta-ads.routes.js). Ninguna respuesta lleva el
  * secreto ni un token; el registro (`user_activity_log`) anota QUÉ se tocó y
  * quién, nunca el valor.

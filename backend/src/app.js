@@ -663,7 +663,7 @@ if (process.env.NODE_ENV !== 'test') {
     startSearchConsoleSyncScheduler();
     // Sincronización de Google Ads (CRM#54). Se enciende por campus en su tarjeta de Integraciones; GOOGLE_ADS_SYNC_ACTIVO es solo la reserva.
     startGoogleAdsSyncScheduler();
-    // Renovación diaria de tokens de Meta e Instagram (#471). Se enciende en Meta Ads › Configuración › App de Meta (#1209).
+    // Renovación diaria de tokens de Meta e Instagram (#471). Se enciende en Anuncios › Conexión con Meta (#1209).
     startMetaTokensScheduler();
     startTutorCommissionsScheduler();
     startTutoresCampusScheduler();

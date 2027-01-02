@@ -189,7 +189,7 @@ export default function DialogoClave({ clave, onCerrar, onGuardada }: Props) {
 const DE_DONDE: Record<string, ReactNode> = {
   brevo: <>En <EnlaceFuera href="https://app.brevo.com/settings/keys/api">Brevo › SMTP y API › Claves API</EnlaceFuera> › <Ruta>Generar una nueva clave API</Ruta>. Empieza por <code>xkeysib-</code>. Mejor en <Ruta>Integraciones › Brevo (Sendinblue)</Ruta> del campus.</>,
   stripe: <>En <EnlaceFuera href="https://dashboard.stripe.com/apikeys">Stripe › Desarrolladores › Claves de API</EnlaceFuera>. Mejor en <Ruta>Integraciones › Stripe</Ruta> del campus, que la prueba.</>,
-  meta: <>Ya no va aquí: se conecta en <Ruta>Publicidad › Meta Ads › Configuración</Ruta>.</>,
+  meta: <>Ya no va aquí: se conecta en <Ruta>Captación › Anuncios › Conexión con Meta</Ruta>.</>,
   google_ads: <>El refresh token de OAuth de la cuenta de Google Ads. Cuando esté la tarjeta de Google Ads en <Ruta>Integraciones</Ruta> del campus (#1145), mejor allí, con su paso a paso.</>,
   gsc: <>Se conecta en <Ruta>Integraciones › Search Console</Ruta> del campus, subiendo el JSON de la cuenta de servicio.</>,
   google_analytics: <>Se conecta en <Ruta>Integraciones › Google Analytics 4</Ruta> del campus, subiendo el JSON de la cuenta de servicio.</>,

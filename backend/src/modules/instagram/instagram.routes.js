@@ -10,6 +10,10 @@ router.use(verifyToken);
 // decide qué se escribe a la gente. Y solo de SUS campus (lo mira el controlador).
 const configurar = puede('meta_ads.edit');
 
+// La app es de todo el CRM: cambiar a dónde manda sus avisos pide además `meta_ads.app`.
+router.get('/avisos', configurar, ctrl.avisos);
+router.post('/avisos', configurar, puede('meta_ads.app'), ctrl.ponerAvisos);
+
 router.get('/accounts', configurar, ctrl.listar);
 router.post('/accounts', configurar, ctrl.conectar);
 router.patch('/accounts/:id/active', configurar, ctrl.activar);

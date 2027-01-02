@@ -29,7 +29,7 @@
 // APAGADO DE SERIE: sin encenderla, `vuelta()` no llama a Meta ni toca la base.
 //
 // DESDE LA PANTALLA (CRM#1209): la app de Meta (ID y secreto), el interruptor y
-// los días se ponen en Meta Ads › Configuración › App de Meta. El `.env`
+// los días se ponen en Anuncios › Conexión con Meta. El `.env`
 // (META_APP_*, META_TOKENS_*) queda de reserva: ver meta-app.config.js. La tarea
 // arranca siempre y en cada vuelta mira si está encendida, para que encenderla
 // o apagarla en la pantalla no pida reiniciar el servidor.
@@ -460,7 +460,7 @@ export function startMetaTokensScheduler() {
   // Primera vuelta a los 15 min del arranque (la app ya estable), luego una al día.
   vigilar('tokens_meta', 'Renovación de tokens de Meta e Instagram', () => vuelta(), TICK_MS,
     { cadaCon: 'META_TOKENS_TICK_MS', alArrancarMs: 15 * 60 * 1000 });
-  logger.info({ tickMs: TICK_MS }, 'Renovación de tokens de Meta lista (se enciende en Meta Ads › Configuración › App de Meta)');
+  logger.info({ tickMs: TICK_MS }, 'Renovación de tokens de Meta lista (se enciende en Anuncios › Conexión con Meta)');
 }
 
 export const _internals = { revisarCuenta, leerEstado };

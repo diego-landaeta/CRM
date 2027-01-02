@@ -18,10 +18,10 @@ Pantalla: **Anuncios › Instagram** (`/instagram`, permiso `meta_ads.edit`). C�
 ## Ponerlo en marcha
 
 1. Migración `403` (como `postgres`; las tablas de la `284` tienen que estar).
-2. En el `.env`: `IG_WEBHOOK_VERIFY_TOKEN` (una frase larga inventada) y `IG_APP_SECRET` (la clave secreta de la app de Meta: Configuración de la aplicación › Información básica). En producción, además, `INSTAGRAM_EN_PRODUCCION=1`: enciende el servidor (la tarea y las respuestas). La entrada del menú no depende de él: sale también en producción a quien tiene `meta_ads.edit`, aunque el servidor esté apagado. Ese cambio de menú está pendiente de Diego (`menu-instagram-464` en `cambios-aprobados.js`).
-3. En Meta, la app con el caso de uso «API de Instagram» › «API setup with Unified login» y una configuración con `instagram_basic`, `instagram_manage_messages` e `instagram_manage_comments`. En «Configura los webhooks», la dirección `…/api/instagram/webhook` con esa misma frase, y los campos `messages` y `comments`.
+2. En Anuncios › Conexión con Meta, el ID y la clave secreta de la app (en Meta: Configuración de la aplicación › Información básica). Se guardan cifrados. De reserva valen `IG_APP_SECRET` e `IG_WEBHOOK_VERIFY_TOKEN` del `.env`. En producción, además, `INSTAGRAM_EN_PRODUCCION=1`: enciende el servidor (la tarea y las respuestas). La entrada del menú no depende de él: sale también en producción a quien tiene `meta_ads.edit`, aunque el servidor esté apagado. Ese cambio de menú está pendiente de Diego (`menu-instagram-464` en `cambios-aprobados.js`).
+3. En Meta, la app con el caso de uso «API de Instagram» › «API setup with Unified login» y una configuración con `instagram_basic`, `instagram_manage_messages` e `instagram_manage_comments`. La dirección de los avisos, su frase y los campos `messages` y `comments` los pone el botón «Activar» de Conexión con Meta. Meta guarda una sola dirección por app: si va a otro sitio, lo dice y pide confirmarlo.
 4. Añadir cada cuenta de Instagram a la app, generar su token **eligiendo solo esa cuenta** y pegarlo en la pantalla. Un token que da paso a varias no se acepta.
-5. Encender la revisión diaria de tokens (Meta Ads › Configuración › App de Meta). El de Instagram no caduca, pero deja de valer si se quita la app de la empresa o se mueve la cuenta: se comprueba cada día y se avisa.
+5. Encender la revisión diaria de tokens (Anuncios › Conexión con Meta). El de Instagram no caduca, pero deja de valer si se quita la app de la empresa o se mueve la cuenta: se comprueba cada día y se avisa.
 6. Poner las palabras, probar en el chat de la pantalla y encender la cuenta.
 
 ## Reglas de Meta que condicionan el código (documentación leída el 30/12/2026 y el 01/01/2027)

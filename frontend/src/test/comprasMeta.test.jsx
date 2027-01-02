@@ -2,7 +2,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 
-/** Meta Ads › Configuración › «Enviar las compras a Meta». */
+/** Anuncios › Píxel y compras › «Enviar las compras a Meta». */
 const p = vi.hoisted(() => ({ puede: true, api: null }));
 vi.mock('@/shared/hooks/usePermission', () => {
   const usar = () => ({ can: () => p.puede });

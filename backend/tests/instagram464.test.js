@@ -142,6 +142,68 @@ describe('la puerta', () => {
   });
 });
 
+describe('los avisos de la app', () => {
+  const APP = { META_APP_ID: '1234567', META_APP_SECRET: 'b'.repeat(32), CRM_BASE_URL: 'https://crm.test/crm' };
+  const AQUI = 'https://crm.test/crm/api/instagram/webhook';
+  let antes; let puesta; let pedidos; let superadmin; let jefa;
+  const como = (m, ruta) => request(app)[m](`/api/instagram${ruta}`).set('Authorization', `Bearer ${superadmin}`);
+  beforeAll(async () => {
+    [{ id: jefa }] = await q(`INSERT INTO users (nombre, email, password_hash, role) VALUES ($1, $2, 'x', 'superadmin') RETURNING id`, [`${MARCA} S`, `s-${MARCA}@prueba.test`]);
+    superadmin = jwt.sign({ userId: jefa, role: 'superadmin' }, process.env.JWT_SECRET, { expiresIn: '10m' });
+  });
+  afterAll(() => q('DELETE FROM users WHERE id = $1', [jefa]).catch(() => {}));
+  beforeEach(() => {
+    antes = Object.fromEntries(Object.keys(APP).map((k) => [k, process.env[k]]));
+    Object.assign(process.env, APP);
+    puesta = null; pedidos = [];
+    globalThis.fetch = async (url, { method, body, headers } = {}) => {
+      const u = new URL(url);
+      expect(u.pathname).toMatch(/\/1234567\/subscriptions$/);
+      expect(u.search).toBe(''); // el secreto va en la cabecera
+      expect(headers.Authorization).toBe(`Bearer ${APP.META_APP_ID}|${APP.META_APP_SECRET}`);
+      if (method === 'POST') {
+        const b = JSON.parse(body); pedidos.push(b);
+        puesta = { object: 'instagram', active: true, callback_url: b.callback_url, fields: b.fields.split(',').map((name) => ({ name })) };
+        return resp(200, { success: true });
+      }
+      return resp(200, { data: puesta ? [puesta] : [] });
+    };
+  });
+  afterEach(() => { for (const [k, v] of Object.entries(antes)) { if (v === undefined) delete process.env[k]; else process.env[k] = v; } });
+
+  it('se ponen con un botón, y Meta valida la dirección con la frase que se le dio', async () => {
+    expect((await como('get', '/avisos')).body.data.estado).toBe('sin_poner');
+    const r = await como('post', '/avisos').send({});
+    expect(r.body.data).toMatchObject({ estado: 'bien', direccion: AQUI });
+    expect(JSON.stringify(r.body)).not.toContain(APP.META_APP_SECRET);
+    expect(pedidos[0]).toMatchObject({ callback_url: AQUI, fields: 'messages,comments' });
+    const v = await request(app).get('/api/instagram/webhook').query({ 'hub.mode': 'subscribe', 'hub.verify_token': pedidos[0].verify_token, 'hub.challenge': '55' });
+    expect([v.status, v.text]).toEqual([200, '55']);
+  });
+  it('si van a otro sitio no se quitan sin confirmarlo', async () => {
+    puesta = { object: 'instagram', active: true, callback_url: 'https://otro.test/aviso', fields: [{ name: 'messages' }] };
+    expect((await como('get', '/avisos')).body.data).toMatchObject({ estado: 'otra', van_a: 'https://otro.test/aviso' });
+    expect((await como('post', '/avisos').send({})).body.code).toBe('VAN_A_OTRO_SITIO');
+    expect(pedidos).toHaveLength(0);
+    expect((await como('post', '/avisos').send({ cambiar: true })).body.data.estado).toBe('bien');
+  });
+  it('un admin de sus campus no los cambia', async () => {
+    expect((await api('post', '/avisos').send({})).status).toBe(403);
+    expect(pedidos).toHaveLength(0);
+  });
+});
+
+describe('qué tiene conectado cada campus', () => {
+  it('solo los suyos, con su Instagram y sin claves', async () => {
+    const r = await request(app).get('/api/meta-ads/conexiones').set('Authorization', `Bearer ${sesion}`);
+    expect(r.body.data.map((c) => c.id)).toEqual([campus]);
+    expect(r.body.data[0]).toMatchObject({ anuncios: [], pixel: null, instagram: [{ nombre: '@campus_prueba', encendida: true, falla: false }] });
+    expect(JSON.stringify(r.body)).not.toMatch(/cifrado|EAA-/);
+    const ajeno = await request(app).get(`/api/meta-ads/conexiones?projectId=${otro}`).set('Authorization', `Bearer ${sesion}`);
+    expect(ajeno.status).toBe(403);
+  });
+});
+
 describe('conectar', () => {
   it('guarda el token cifrado, no lo devuelve y nace apagada', async () => {
     const [f] = await q('SELECT access_token_cifrado FROM ig_accounts WHERE id = $1', [cuenta]);

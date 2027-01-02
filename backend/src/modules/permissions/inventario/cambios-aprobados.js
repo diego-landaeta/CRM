@@ -849,7 +849,18 @@ export const CAMBIOS_DE_MENU = [
     perfiles: Object.fromEntries(['superadmin', 'admin', 'soporte', 'gestora+admin']
       .map((perfil) => [perfil, ['+ Publicidad › Instagram']])),
     rutas: { 'Publicidad › Instagram': 'GET /api/instagram/accounts' },
-    aprobadoPor: 'Pendiente de Diego (CRM#464)',
+    aprobadoPor: 'Diego, 01/01/2027',
+  },
+  {
+    id: 'menu-seccion-meta',
+    que: 'En Anuncios, dos pestañas más: «Píxel y compras» (quien tiene `compras_meta.gestionar`) y «Conexión con Meta» (quien tiene `meta_ads.edit`): la app, los avisos y qué tiene conectado cada campus. «Meta Ads» se llama ahora «Campañas de Meta».',
+    motivo: 'Diego, 01/01/2027: «debe ser varias pestañas, tipo todo lo que pida de Meta, no solo eso, y su sección de las campañas». Lo de dentro ya estaba en Meta Ads › Configuración, con los mismos permisos.',
+    perfiles: {
+      superadmin: ['+ Publicidad › Píxel y compras', '+ Publicidad › Conexión con Meta'],
+      ...Object.fromEntries(['admin', 'soporte', 'gestora+admin'].map((perfil) => [perfil, ['+ Publicidad › Conexión con Meta']])),
+    },
+    rutas: { 'Publicidad › Píxel y compras': 'GET /api/compras-meta/:projectId', 'Publicidad › Conexión con Meta': 'GET /api/meta-ads/conexiones' },
+    aprobadoPor: 'Diego, 01/01/2027',
   },
 ];
 

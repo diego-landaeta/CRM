@@ -5,7 +5,7 @@
 > y de las comprobaciones a mano apuntadas en `inventario/manuales.js`. Una prueba
 > falla si el código cambia y esto no.
 
-1218 rutas en 86 módulos, y 38 acciones con condición dentro de una ruta.
+1221 rutas en 86 módulos, y 38 acciones con condición dentro de una ruta.
 Ningún guardia sin clasificar.
 
 **Cómo leerlo.** «Qué la protegía» es lo que había en el código antes de #423 (congelado en `inventario/antes-423.json`): `roleGuard` dejaba pasar
@@ -710,6 +710,8 @@ alcance —qué campus, qué prospectos— no cambia quién entra y va al final.
 
 | Acción | Método y ruta | Qué la protegía | Quién podía | Permiso |
 |---|---|---|---|---|
+| (anónima) | `GET /api/instagram/avisos` | (no existía) | (ruta nueva) | `meta_ads.edit` |
+| (anónima) | `POST /api/instagram/avisos` | (no existía) | (ruta nueva) | `meta_ads.edit` |
 | (anónima) | `GET /api/instagram/accounts` | (no existía) | (ruta nueva) | `meta_ads.edit` |
 | (anónima) | `POST /api/instagram/accounts` | (no existía) | (ruta nueva) | `meta_ads.edit` |
 | (anónima) | `PATCH /api/instagram/accounts/:id/active` | (no existía) | (ruta nueva) | `meta_ads.edit` |
@@ -984,6 +986,7 @@ alcance —qué campus, qué prospectos— no cambia quién entra y va al final.
 | quitar | `DELETE /api/meta-ads/app` | (no existía) | (ruta nueva) | `meta_ads.app` |
 | guardarAjustes | `PUT /api/meta-ads/app/ajustes` | (no existía) | (ruta nueva) | `meta_ads.app` |
 | renovar | `POST /api/meta-ads/app/renovar` | (no existía) | (ruta nueva) | `meta_ads.app` |
+| listar | `GET /api/meta-ads/conexiones` | (no existía) | (ruta nueva) | `meta_ads.edit` |
 | listAccounts | `GET /api/meta-ads/accounts` | sesión · roleGuard(admin, superadmin) +superadmin +soporte por el atajo | superadmin, admin, soporte | `meta_ads.view` |
 | getAccount | `GET /api/meta-ads/account` | sesión · roleGuard(admin, superadmin) +superadmin +soporte por el atajo | superadmin, admin, soporte | `meta_ads.view` |
 | connect | `POST /api/meta-ads/connect` | sesión · roleGuard(admin, superadmin) +superadmin +soporte por el atajo | superadmin, admin, soporte | `meta_ads.edit` |
