@@ -9615,6 +9615,56 @@
   "puertas": []
  },
  {
+  "id": "GET /api/instagram/avisos",
+  "tipo": "ruta",
+  "modulo": "instagram",
+  "metodo": "GET",
+  "ruta": "/api/instagram/avisos",
+  "relativa": "GET /avisos",
+  "controlador": null,
+  "publica": false,
+  "guardias": [
+   {
+    "tipo": "token"
+   },
+   {
+    "tipo": "puede",
+    "claves": [
+     "meta_ads.edit"
+    ]
+   }
+  ],
+  "puertas": []
+ },
+ {
+  "id": "POST /api/instagram/avisos",
+  "tipo": "ruta",
+  "modulo": "instagram",
+  "metodo": "POST",
+  "ruta": "/api/instagram/avisos",
+  "relativa": "POST /avisos",
+  "controlador": null,
+  "publica": false,
+  "guardias": [
+   {
+    "tipo": "token"
+   },
+   {
+    "tipo": "puede",
+    "claves": [
+     "meta_ads.edit"
+    ]
+   },
+   {
+    "tipo": "puede",
+    "claves": [
+     "meta_ads.app"
+    ]
+   }
+  ],
+  "puertas": []
+ },
+ {
   "id": "GET /api/instagram/accounts",
   "tipo": "ruta",
   "modulo": "instagram",
@@ -14354,6 +14404,28 @@
     "claves": [
      "meta_ads.app"
     ]
+   },
+   {
+    "tipo": "puede",
+    "claves": [
+     "meta_ads.edit"
+    ]
+   }
+  ],
+  "puertas": []
+ },
+ {
+  "id": "GET /api/meta-ads/conexiones",
+  "tipo": "ruta",
+  "modulo": "meta-ads",
+  "metodo": "GET",
+  "ruta": "/api/meta-ads/conexiones",
+  "relativa": "GET /conexiones",
+  "controlador": "listar",
+  "publica": false,
+  "guardias": [
+   {
+    "tipo": "token"
    },
    {
     "tipo": "puede",

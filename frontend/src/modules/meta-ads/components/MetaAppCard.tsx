@@ -20,7 +20,7 @@ import { cn } from '@/shared/lib/utils';
  * enseñar (solo sus cuatro últimos caracteres). Mientras convivan, el `.env`
  * vale de reserva y la tarjeta dice de dónde sale cada valor.
  *
- * La pinta Meta Ads (pestaña Configuración) solo a quien tiene `meta_ads.app`;
+ * La pinta Anuncios › Conexión con Meta solo a quien tiene `meta_ads.app`;
  * el servidor pide además `meta_ads.edit`.
  */
 
@@ -132,7 +132,7 @@ function Pasos() {
   );
 }
 
-export default function MetaAppCard() {
+export default function MetaAppCard({ alCambiar }: { alCambiar?: () => void } = {}) {
   const [data, setData] = useState<EstadoAppMeta | null>(null);
   const [cargando, setCargando] = useState(true);
   const [errorCarga, setErrorCarga] = useState<string | null>(null);
@@ -209,6 +209,7 @@ export default function MetaAppCard() {
       const res = await client.put<{ prueba: { ok: boolean; mensaje: string }; estado: EstadoAppMeta }>('/meta-ads/app', body);
       if (res?.data) {
         aplicar(res.data.estado);
+        alCambiar?.();
         setResultado(res.data.prueba);
         toast(res.data.prueba.ok
           ? { title: 'App de Meta guardada y probada', description: res.data.prueba.mensaje }
@@ -241,6 +242,7 @@ export default function MetaAppCard() {
     try {
       const res = await client.delete<EstadoAppMeta>('/meta-ads/app');
       if (res?.data) aplicar(res.data);
+      alCambiar?.();
       setResultado(null);
       setQuitarAbierto(false);
       toast({ title: 'App de Meta quitada' });
@@ -321,7 +323,7 @@ export default function MetaAppCard() {
         <div className="flex-1 min-w-0">
           <h3 className="text-sm font-semibold">App de Meta</h3>
           <p className="text-xs text-muted-foreground">
-            De todo el CRM, no de este campus: con ella se mira cuándo caduca el token de cada cuenta de Meta Ads y se renueva antes de que pase.
+            De todo el CRM, no de un campus: con ella se comprueban los avisos de Instagram y se renuevan los tokens antes de que caduquen.
           </p>
           <p className="text-xs text-muted-foreground mt-1" data-testid="meta-app-origen">
             Se está usando: <strong className="text-foreground">{app.origen === 'pantalla' ? 'la puesta aquí' : app.origen === 'servidor' ? 'la del servidor (.env), de reserva' : 'ninguna'}</strong>

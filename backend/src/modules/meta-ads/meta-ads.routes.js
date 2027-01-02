@@ -5,6 +5,7 @@ import { veTodoElCrm, campusDeLaPersona } from '../../shared/utils/ambito.js';
 import { AppError } from '../../shared/utils/AppError.js';
 import * as ctrl from './meta-ads.controller.js';
 import * as metaApp from './meta-app.controller.js';
+import { listar as conexiones } from './meta-conexiones.js';
 
 const router = Router();
 router.use(verifyToken);
@@ -46,6 +47,9 @@ router.post('/app/probar', appDeMeta, metaApp.probar);
 router.delete('/app', appDeMeta, metaApp.quitar);
 router.put('/app/ajustes', appDeMeta, metaApp.guardarAjustes);
 router.post('/app/renovar', appDeMeta, metaApp.renovar);
+
+// Qué tiene conectado cada campus. `listaDelAmbito` recorta a los de quien pide.
+router.get('/conexiones', puede('meta_ads.edit'), conexiones);
 
 // Multi-cuenta: el proyecto puede tener N cuentas. /accounts devuelve lista.
 router.get('/accounts', ver, ctrl.listAccounts);

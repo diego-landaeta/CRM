@@ -9,6 +9,7 @@ import { logger } from '../../shared/utils/logger.js';
 
 const BASE = () => `https://graph.facebook.com/${process.env.IG_GRAPH_VERSION || 'v27.0'}`;
 const ESPERA_MS = 15_000;
+export const CAMPOS_DE_AVISOS = ['messages', 'comments'];
 
 async function llamar(camino, { token, metodo = 'GET', params = {}, cuerpo } = {}) {
   const url = new URL(`${BASE()}${camino}`);
@@ -41,6 +42,16 @@ export async function cuentasDelToken(token) {
   const d = await llamar('/me/assigned_instagram_accounts', { token, params: { fields: 'id,username' } });
   return (d.data || []).map((c) => ({ igUserId: String(c.id), username: c.username || null }));
 }
+
+/** Los avisos de la app entera: a qué dirección manda Meta lo de Instagram. `token` es «ID|secreto». */
+export async function avisosDeLaApp(appId, token) {
+  const d = await llamar(`/${appId}/subscriptions`, { token });
+  const s = (d.data || []).find((x) => x.object === 'instagram' && x.active !== false);
+  return s ? { direccion: s.callback_url || null, campos: (s.fields || []).map((f) => f.name || f) } : null;
+}
+export const ponerAvisosDeLaApp = (appId, token, { direccion, frase }) => llamar(`/${appId}/subscriptions`, {
+  token, metodo: 'POST', cuerpo: { object: 'instagram', callback_url: direccion, verify_token: frase, fields: CAMPOS_DE_AVISOS.join(',') },
+});
 
 export const suscribir = (token, igUserId) => llamar(`/${igUserId}/subscribed_apps`, {
   token, metodo: 'POST', params: { subscribed_fields: 'messages,comments' },

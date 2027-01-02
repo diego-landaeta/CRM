@@ -6,7 +6,7 @@ import { appDeMeta } from '../../shared/services/metaTokens.service.js';
 /**
  * DE DÓNDE SALE LA APP DE META Y LOS AJUSTES DE SUS TOKENS (CRM#1209).
  *
- * Primero lo que se puso en la pantalla (Meta Ads › Configuración › App de
+ * Primero lo que se puso en la pantalla (Anuncios › Conexión con
  * Meta); si no hay nada, el `.env` del servidor, que queda de reserva mientras
  * convivan; y si tampoco, el valor de siempre. Cada lectura dice de dónde sale
  * (`origen`), para que la pantalla lo enseñe.
@@ -18,7 +18,7 @@ import { appDeMeta } from '../../shared/services/metaTokens.service.js';
 export const SERVICIO_APP = 'meta_app';
 
 /** Lo que dice la pantalla, en castellano, cuando falta la app. */
-export const FALTA_LA_APP = 'Falta la app de Meta: pon su ID y su secreto en Meta Ads › Configuración › App de Meta.';
+export const FALTA_LA_APP = 'Falta la app de Meta: pon su ID y su secreto en Anuncios › Conexión con Meta.';
 
 export const POR_DEFECTO = Object.freeze({
   renovacion_activa: false,

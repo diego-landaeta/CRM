@@ -469,7 +469,7 @@ async function recalcCampaignTotals(projectId) {
 // sincronización si falla: se apunta en el log y la próxima lo vuelve a probar.
 
 // Cada cuánto se vuelve a pedir a Meta el gasto de toda la vida (horas): se pone
-// en Meta Ads › Configuración › App de Meta, con META_GASTO_TOTAL_CADA_HORAS de
+// en Anuncios › Conexión con Meta, con META_GASTO_TOTAL_CADA_HORAS de
 // reserva (CRM#1209). Ver `horasGastoTotal` en meta-app.config.js.
 
 async function despuesDeSincronizar({ account, token, inicio, forzarGastoTotal = false }) {

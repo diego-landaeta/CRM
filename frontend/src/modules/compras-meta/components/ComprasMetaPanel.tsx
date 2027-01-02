@@ -16,7 +16,7 @@ const CAMPO = cn(inputClass, 'mt-1 text-foreground');
 const dinero = (n: number, moneda: string) => `${n.toLocaleString('es-ES', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} ${moneda}`;
 const deError = (err: unknown) => (err as { data?: { error?: string } })?.data?.error || 'No se ha podido hablar con el CRM.';
 
-/** Meta Ads › Configuración: las compras cobradas del campus, a su píxel. Conexión, interruptor y qué ha salido. */
+/** Anuncios › Píxel y compras: las compras cobradas del campus, a su píxel. Conexión, interruptor y qué ha salido. */
 export default function ComprasMetaPanel({ projectId }: { projectId: number }) {
   const { can } = usePermission();
   const puede = can('compras_meta.gestionar');

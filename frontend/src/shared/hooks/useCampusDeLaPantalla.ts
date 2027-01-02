@@ -1,8 +1,10 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useProjectContext } from '@/contexts/ProjectContext';
 import { useProyectosDelAmbito } from '@/shared/hooks/useAmbito';
 
 type Campus = { id: number; nombre: string; sociedad_emisora_id?: number | null; es_prueba?: boolean };
+
+const campusDeLaDireccion = () => Number(new URLSearchParams(window.location.search).get('campus')) || null;
 
 /**
  * El campus de una pantalla que es de UN campus (#218, tanda 3): buscar
@@ -23,12 +25,17 @@ export function useCampusDeLaPantalla() {
   };
   const opciones = useProyectosDelAmbito<Campus>();
   const deLaCabecera = activeProject?.id && activeProject.id > 0 ? activeProject.id : null;
-  const [elegido, setElegido] = useState<number | null>(null);
+  // `?campus=12`: se viene de otra pantalla con el campus ya elegido (Conexión con Meta).
+  const [elegido, setElegido] = useState<number | null>(campusDeLaDireccion);
+  const primera = useRef(true);
 
   // Al cambiar la cabecera, lo elegido aquí ya no vale.
-  useEffect(() => { setElegido(null); }, [deLaCabecera, activeIssuerId]);
+  useEffect(() => {
+    if (primera.current) { primera.current = false; return; }
+    setElegido(null);
+  }, [deLaCabecera, activeIssuerId]);
 
-  const id = deLaCabecera ?? elegido ?? (opciones.length === 1 ? opciones[0].id : null);
+  const id = deLaCabecera ?? (opciones.some((c) => c.id === elegido) ? elegido : null) ?? (opciones.length === 1 ? opciones[0].id : null);
   const nombre = useMemo(() => {
     if (deLaCabecera) return activeProject?.nombre || '';
     return opciones.find((c) => c.id === id)?.nombre || '';

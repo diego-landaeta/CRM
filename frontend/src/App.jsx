@@ -179,6 +179,8 @@ const SalesPage = lazy(() => import('./modules/sales/pages/SalesPage'));
 const LinksDePagoPage = lazy(() => import('./modules/links-pago/pages/LinksDePagoPage'));
 const MetaAdsPage = lazy(() => import('./modules/meta-ads/pages/MetaAdsPage'));
 // Google Analytics 4 (CRM#55): lo que pasa antes del lead.
+const MetaPixelPage = lazy(() => import('./modules/meta-ads/pages/MetaPixelPage'));
+const MetaConexionPage = lazy(() => import('./modules/meta-ads/pages/MetaConexionPage'));
 const InstagramPage = lazy(() => import('./modules/instagram/pages/InstagramPage'));
 const GoogleAnalyticsPage = lazy(() => import('./modules/google-analytics/pages/GoogleAnalyticsPage'));
 const SeoPage = lazy(() => import('./modules/seo/pages/SeoPage'));
@@ -326,6 +328,8 @@ function App() {
           </Route>
           <Route path="/ventas" element={<SalesPage />} />
           <Route path="/meta-ads" element={<MetaAdsPage />} />
+          <Route path="/meta-ads/pixel" element={<MetaPixelPage />} />
+          <Route path="/meta-ads/conexion" element={<MetaConexionPage />} />
           <Route path="/instagram" element={<InstagramPage />} />
           <Route path="/google-analytics" element={<GoogleAnalyticsPage />} />
           {/* CRM#36: Search Console de cada campus. */}

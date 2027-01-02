@@ -110,7 +110,7 @@ describe('menú por perfil (#423)', () => {
   }
   // Entradas que solo cambian de NOMBRE, no de acceso: la foto se lee con el nombre de hoy
   // (como en CRM-ISEIE). «Manual del CRM», el mismo nombre en los dos (03/12/2026).
-  const RENOMBRADAS = { 'Sistema › Manual de usuario': 'Sistema › Manual del CRM' };
+  const RENOMBRADAS = { 'Sistema › Manual de usuario': 'Sistema › Manual del CRM', 'Publicidad › Meta Ads': 'Publicidad › Campañas de Meta' };
   const foto = Object.fromEntries(Object.entries(JSON.parse(fs.readFileSync(FOTO, 'utf8')))
     .map(([k, v]) => [k, Array.isArray(v) ? v.map((x) => RENOMBRADAS[x] || x) : v]));
 
@@ -126,7 +126,7 @@ describe('menú por perfil (#423)', () => {
         return new Set(aplicarReubicaciones(aplicarTraslados([...conAprobado])));
       };
       // Lo aprobado tiene que ser un cambio de verdad respecto a la foto.
-      const aprobado = CAMBIOS_APROBADOS[perfil] || [];
+      const aprobado = (CAMBIOS_APROBADOS[perfil] || []).map((l) => l.slice(0, 2) + (RENOMBRADAS[l.slice(2)] || l.slice(2)));
       expect(aprobado.filter((l) => (l[0] === '+') === antes.has(l.slice(2)))).toEqual([]);
       const esperado = conTraslados(aprobado);
       const sinAprobar = [

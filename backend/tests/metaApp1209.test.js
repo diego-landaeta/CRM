@@ -274,7 +274,7 @@ describe('la reserva del .env', () => {
   it('sin ninguna, «Probar» dice dónde ponerla, sin nombres de variables', async () => {
     const r = await request.post('/api/meta-ads/app/probar').set(como('admin')).send({});
     expect(r.body.data.ok).toBe(false);
-    expect(r.body.data.mensaje).toMatch(/Meta Ads › Configuración › App de Meta/);
+    expect(r.body.data.mensaje).toMatch(/Anuncios › Conexión con Meta/);
     expect(r.body.data.mensaje).not.toMatch(/META_APP/);
   });
 });

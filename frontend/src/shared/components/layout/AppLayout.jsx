@@ -170,7 +170,7 @@ const ALL_PROJECTS_OK = [
   /^\/prospectos\/proceso$/,
   /^\/prospectos\/duplicados$/,
   /^\/prospectos\/revision-duplicados$/,
-  /^\/meta-ads$/,
+  /^\/meta-ads(\/(pixel|conexion))?$/,
   /^\/instagram$/, // #464: pide el campus dentro, como Meta Ads
   /^\/google-analytics$/, // CRM#55: pide el campus dentro, como Meta Ads
   /^\/trafico-organico$/, // CRM#36: pide el campus dentro, como Google Analytics
@@ -425,7 +425,7 @@ const CON_SOCIEDAD_OK = [
   /^\/prospectos\/proceso$/,
   /^\/prospectos\/duplicados$/,
   /^\/prospectos\/revision-duplicados$/,
-  /^\/meta-ads$/,
+  /^\/meta-ads(\/(pixel|conexion))?$/,
   /^\/instagram$/, // #464: pide el campus dentro, como Meta Ads
   /^\/google-analytics$/, // CRM#55: pide el campus dentro, como Meta Ads
   /^\/trafico-organico$/, // CRM#36: pide el campus dentro, como Google Analytics

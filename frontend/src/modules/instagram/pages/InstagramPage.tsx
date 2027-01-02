@@ -102,7 +102,8 @@ function Conectar({ projectId, primera, hecho }: { projectId: number; primera: b
       {abierto && (
         <div className="space-y-3">
           <ol className="list-inside list-decimal space-y-1 text-sm text-muted-foreground">
-            <li>Abre la app del CRM en <a className="text-primary hover:underline" href="https://developers.facebook.com/apps/" target="_blank" rel="noopener noreferrer">developers.facebook.com <ArrowSquareOut size={16} className="inline" aria-hidden /></a>.</li>
+            <li>La app y sus avisos se ponen una sola vez, en <Link className="text-primary hover:underline" to="/meta-ads/conexion">Conexión con Meta</Link>.</li>
+            <li>Abre esa app en <a className="text-primary hover:underline" href="https://developers.facebook.com/apps/" target="_blank" rel="noopener noreferrer">developers.facebook.com <ArrowSquareOut size={16} className="inline" aria-hidden /></a>.</li>
             <li>Entra en Casos de uso › API de Instagram › API setup with Unified login.</li>
             <li>En «Genera identificadores de acceso», añade la cuenta del campus y genera su token eligiendo solo esa cuenta.</li>
             <li>Pégalo aquí. Se guarda cifrado y no se vuelve a enseñar.</li>

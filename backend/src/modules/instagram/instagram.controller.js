@@ -1,5 +1,5 @@
 import { AppError } from '../../shared/utils/AppError.js';
-import { exigirCampusSuyo } from '../../shared/utils/ambito.js';
+import { exigirCampusSuyo, veTodoElCrm } from '../../shared/utils/ambito.js';
 import { logger } from '../../shared/utils/logger.js';
 import * as svc from './instagram.service.js';
 import * as model from './instagram.model.js';
@@ -22,9 +22,11 @@ async function cuentaSuya(req) {
 }
 
 // ── Público: lo llama Meta ──────────────────────────────────────────────────
-export function verificar(req, res) {
-  if (!svc.verificacionValida(req.query)) return res.sendStatus(403);
-  return res.type('text/plain').send(String(req.query['hub.challenge'] ?? ''));
+export async function verificar(req, res, next) {
+  try {
+    if (!(await svc.verificacionValida(req.query))) return res.sendStatus(403);
+    return res.type('text/plain').send(String(req.query['hub.challenge'] ?? ''));
+  } catch (err) { return next(err); }
 }
 
 export async function recibir(req, res, next) {
@@ -44,6 +46,14 @@ export async function recibir(req, res, next) {
     svc.encolar(ids);
   } catch (err) { next(err); }
 }
+
+// ── Los avisos de la app (Anuncios › Conexión con Meta) ─────────────────────
+export const avisos = ruta(async () => svc.avisos());
+export const ponerAvisos = ruta(async (req) => {
+  // Como la app: es de todo el CRM, no de un campus.
+  if (!veTodoElCrm(req.user)) throw new AppError('Los avisos de la app son de todo el CRM: los pone quien lo ve entero.', 403, 'FORBIDDEN');
+  return svc.ponerAvisos(leer(v.avisosSchema, req.body));
+});
 
 // ── La pantalla ─────────────────────────────────────────────────────────────
 export const listar = ruta(async (req) => {
