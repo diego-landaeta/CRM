@@ -28,6 +28,7 @@ export const BETA_ROUTES: readonly string[] = [
   '/ventas',                  // Ventas (ruta alternativa)
   '/links-pago',             // Links de pago de Stripe (v2.8.0; Diego, 19/11: «actívalo»)
   '/meta-ads',               // Meta Ads (metricas + ROI manual)
+  '/instagram',              // Instagram: palabras clave y mensajes (CRM#464)
   '/google-analytics',       // Google Analytics 4: visitas → prospectos → ventas (CRM#55)
   '/trafico-organico',       // Search Console: búsquedas, páginas e indexación (CRM#36)
   '/google-ads',             // Google Ads: campañas, gasto y coste por venta (CRM#54)

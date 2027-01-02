@@ -127,6 +127,15 @@ export function certifexPanelActivo(env = process.env) {
 }
 
 /**
+ * Instagram (épica #464): el webhook, la pantalla y la tarea que lee comentarios.
+ * ESCRIBE A GENTE DE FUERA, así que en producción va apagado hasta que se apruebe
+ * con INSTAGRAM_EN_PRODUCCION=1. Además, cada cuenta nace apagada.
+ */
+export function instagramActivo(env = process.env) {
+  return enPruebasOAprobado('INSTAGRAM_EN_PRODUCCION', env);
+}
+
+/**
  * Formaciones desde el CRM, fase 2 (CRM#1113): crear o actualizar el curso de Moodle de
  * una formación, con una sección por módulo. ESCRIBE en el Moodle del campus, así que en
  * producción va apagado hasta que se apruebe con FORMACIONES_MOODLE_EN_PRODUCCION=1 (y

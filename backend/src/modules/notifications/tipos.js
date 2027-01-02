@@ -344,6 +344,17 @@ export const TIPOS = {
     clase: ACCION, etiqueta: 'Token de Meta o Instagram', agrupa: false,
     descripcion: 'La renovación de un token de Meta Ads o Instagram ha fallado, o el token caduca en menos de 7 días',
   },
+  // #464: quien ya era prospecto vuelve a comentar o escribir la palabra clave en
+  // Instagram. A su gestora, para que le conteste.
+  instagram_vuelve: {
+    clase: ACCION, etiqueta: 'Vuelve a escribir por Instagram', agrupa: false,
+    descripcion: 'Alguien que ya es prospecto tuyo vuelve a pedir información por Instagram',
+  },
+  // #464: tres intentos y su ficha no se ha podido crear. A quien lleva la cuenta.
+  instagram_sin_prospecto: {
+    clase: ACCION, etiqueta: 'Instagram: prospecto sin crear', agrupa: false,
+    descripcion: 'Alguien pide información por Instagram y el CRM no ha podido crear su ficha',
+  },
   // MCP (Diego, 22/10): tu Claude consulta con la URL sola, conectado como antes
   // de la #326, y el CRM no le da datos. Hay que conectarlo una vez. Como mucho
   // uno al día por URL (mcp.conexiones.js).

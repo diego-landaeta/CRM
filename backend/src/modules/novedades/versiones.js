@@ -13,6 +13,29 @@ export const CRM = { nombre: 'MultiCRM', color: '#1f3a5f' };
 
 const LISTA = [
   {
+    "version": "4.0.5",
+    "fecha": "2027-01-01",
+    "titulo": "Versión 4.0.5",
+    "intro": "Quien comenta o escribe una palabra clave en Instagram recibe respuesta y entra como prospecto.",
+    "grupos": [
+      {
+        "titulo": "Anuncios",
+        "items": [
+          {
+            "titulo": "Instagram: palabras clave",
+            "texto": "Conecta la cuenta de un campus y elige la palabra, por ejemplo «INFO», y el mensaje que se manda. La persona dice qué busca, entra como prospecto y desde ahí la atiende el equipo. Cada cuenta empieza apagada.",
+            "roles": ["superadmin", "admin"],
+            "ruta": "/instagram",
+            "boton": "Ir a Instagram"
+          }
+        ]
+      }
+    ],
+    "arreglos": [
+      "Un enlace largo en las notas de un prospecto ya no ensancha su ficha en el móvil."
+    ]
+  },
+  {
     "version": "4.0.4",
     "fecha": "2027-01-01",
     "titulo": "Versión 4.0.4",

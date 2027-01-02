@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import {
-  inspeccionarTokenMeta, renovarTokenMeta, renovarTokenInstagram, appDeMeta,
+  inspeccionarTokenMeta, renovarTokenMeta, appDeMeta,
 } from '../src/shared/services/metaTokens.service.js';
 
 /**
@@ -32,17 +32,6 @@ describe('Graph API de la renovación de tokens (#471)', () => {
     expect(url.searchParams.get('client_id')).toBe('app-de-prueba');
   });
 
-  it('Instagram: renueva con grant_type=ig_refresh_token en graph.instagram.com', async () => {
-    globalThis.fetch = vi.fn(async () => respuesta(200, { access_token: 'ig-nuevo', token_type: 'bearer', expires_in: 5183944 }));
-    const r = await renovarTokenInstagram({ token: 'ig-viejo' });
-    expect(r).toEqual({ ok: true, accessToken: 'ig-nuevo', expiresIn: 5183944 });
-    const url = new URL(globalThis.fetch.mock.calls[0][0]);
-    expect(url.origin).toBe('https://graph.instagram.com');
-    expect(url.pathname).toBe('/refresh_access_token');
-    expect(url.searchParams.get('grant_type')).toBe('ig_refresh_token');
-    expect(url.searchParams.get('access_token')).toBe('ig-viejo');
-  });
-
   it('debug_token: válido con fecha, y expires_at = 0 es «no caduca»', async () => {
     const exp = Math.floor(Date.now() / 1000) + 86400 * 30;
     globalThis.fetch = vi.fn(async () => respuesta(200, { data: { is_valid: true, expires_at: exp } }));
@@ -64,11 +53,11 @@ describe('Graph API de la renovación de tokens (#471)', () => {
     globalThis.fetch = vi.fn(async () => respuesta(400, {
       error: { message: 'Error validating access token: Session has expired', code: 190, error_subcode: 463 },
     }));
-    const r = await renovarTokenInstagram({ token: 'ig-viejo' });
+    const r = await renovarTokenMeta({ token: 'token-viejo', ...APP });
     expect(r.ok).toBe(false);
     expect(r.code).toBe('meta_190_463');
     expect(r.message).toContain('Session has expired');
-    expect(r.message).not.toContain('ig-viejo');
+    expect(r.message).not.toContain('token-viejo');
   });
 
   it('fallo de red y respuesta sin access_token', async () => {

@@ -52,6 +52,7 @@ function fetchFalso() {
   return vi.fn(async (url) => {
     const u = new URL(url);
     if (u.pathname.endsWith('/debug_token')) return graph.debug(u.searchParams.get('input_token'));
+    if (u.pathname.endsWith('/me/assigned_instagram_accounts')) return graph.instagram();
     if (u.pathname.endsWith('/oauth/access_token')) return graph.cambio(u.searchParams.get('fb_exchange_token'));
     throw new Error(`llamada inesperada a ${u.hostname}${u.pathname}`);
   });
@@ -248,6 +249,33 @@ describe('Renovación diaria de tokens de Meta (#471)', () => {
     process.env.META_TOKENS_RENOVACION_ACTIVA = '0';
     expect(await vuelta()).toEqual({ apagado: true });
     expect(globalThis.fetch).not.toHaveBeenCalled();
+  });
+
+  it('Instagram: el token no caduca; si deja de dar paso a la cuenta, avisa una vez', async () => {
+    graph.debug = debugQueCaduca(50);
+    const ig = `1784${Date.now()}`;
+    const [{ id }] = await q(
+      `INSERT INTO ig_accounts (project_id, ig_user_id, username, access_token_cifrado) VALUES ($1, $2, 'campus_ig', $3) RETURNING id`,
+      [PROYECTO, ig, packToken('EAA-token-de-instagram-de-prueba')]);
+    const suEstado = async () => (await q(`SELECT * FROM meta_tokens_renovacion WHERE tipo = 'instagram' AND cuenta_id = $1`, [id]))[0];
+    const susAvisos = () => q(
+      `SELECT * FROM admin_notifications WHERE type = $1 AND metadata->>'tipo' = 'instagram' AND metadata->>'cuenta_id' = $2`, [TIPO_AVISO, String(id)]);
+    try {
+      graph.instagram = () => resp(200, { data: [{ id: ig, username: 'campus_ig' }] });
+      await vuelta({ proyectoId: PROYECTO });
+      expect(await suEstado()).toMatchObject({ estado: 'sin_caducidad', sin_caducidad: true, expires_at: null });
+      expect(await susAvisos()).toHaveLength(0);
+
+      graph.instagram = () => resp(200, { data: [] });
+      await vuelta({ proyectoId: PROYECTO });
+      await vuelta({ proyectoId: PROYECTO });
+      expect((await suEstado()).ultimo_error).toMatch(/ya no da paso/);
+      const [aviso, ...otros] = await susAvisos();
+      expect(otros).toHaveLength(0);
+      expect(aviso).toMatchObject({ link_path: '/instagram', title: 'El token de Instagram @campus_ig no responde bien' });
+    } finally {
+      await q('DELETE FROM ig_accounts WHERE id = $1', [id]);
+    }
   });
 
   it('sin la tabla de Instagram (#465 aún no está) la vuelta sigue con Meta Ads', async () => {
