@@ -33,6 +33,9 @@ describe('Guardar cuotas', () => {
     api.generateInstallments.mockReturnValue(new Promise((r) => { acaba = r; }));
     render(<InstallmentsDialog conversion={conversion} onClose={vi.fn()} onSaved={vi.fn()} />);
     const b = await screen.findByRole('button', { name: /Guardar cuotas/ });
+    // El botón se pinta un instante antes que las cuotas (las rellena un efecto): en una
+    // máquina lenta el clic llegaba con la lista vacía y no guardaba nada.
+    await screen.findByText('#1');
     b.click(); b.click();
     await waitFor(() => expect(screen.getByRole('button', { name: /Guardando/ })).toBeDisabled());
     acaba({ success: true });

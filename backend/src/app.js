@@ -21,6 +21,8 @@ import tutoresModule from './modules/tutores/index.js';
 import consultasModule from './modules/consultas/index.js';
 import notificationsModule from './modules/notifications/index.js';
 import metaAdsModule from './modules/meta-ads/index.js';
+import instagramModule from './modules/instagram/index.js';
+import instagramWebhook from './modules/instagram/instagram.webhook.js';
 import comprasMetaModule from './modules/compras-meta/index.js';
 import googleAnalyticsModule from './modules/google-analytics/index.js';
 import searchConsoleModule from './modules/search-console/index.js';
@@ -172,6 +174,7 @@ import { startMatriculaMoodleScheduler } from './jobs/matriculaMoodleScheduler.j
 import { startWebhooksSalientesScheduler } from './jobs/webhooksSalientesScheduler.js';
 import { startAsignacionScheduler } from './jobs/asignacionScheduler.js';
 import { startNovedadesScheduler } from './jobs/novedadesScheduler.js';
+import { startInstagramScheduler } from './jobs/instagramScheduler.js';
 import { startTasksDailySummaryScheduler } from './jobs/tasksDailySummaryJob.js';
 import { startTareasResumenScheduler } from './jobs/tareasResumenJob.js';
 import { startFacturasColaboradorScheduler } from './jobs/facturasColaboradorJob.js';
@@ -181,7 +184,7 @@ import { startFacturacionAuditoriaScheduler } from './jobs/facturacionAuditoriaJ
 import { startInformeMensualScheduler } from './jobs/informeMensualJob.js';
 import { startBrevoBloqueadosScheduler } from './jobs/brevoBloqueadosScheduler.js';
 import { startApostillasScheduler } from './jobs/apostillasScheduler.js';
-import { tareasActivas, facturasColaboradorActivas, linksPagoActivos, proyectosIAActivos, pluginMoodleActivo } from './shared/config/soloEnPruebas.js';
+import { tareasActivas, facturasColaboradorActivas, linksPagoActivos, proyectosIAActivos, pluginMoodleActivo, instagramActivo } from './shared/config/soloEnPruebas.js';
 import { porteroDelWebhook, topeDelEnvio, traducirTope } from './modules/webhook-tokens/portero.js';
 import { MAX_ENVIO_BYTES } from './modules/matriculas/admision.archivos.js';
 // La versión del CRM: la primera de Novedades, la misma que enseña el frontal (25/11).
@@ -235,6 +238,10 @@ app.use('/api/moodle-avisos', soloConModulo(pluginMoodleActivo), moodleAvisos);
 // GITHUB_TABLERO_ACTIVO encendido (apagado de serie): si no, 404.
 // Siempre montado (CRM#1276): se mira en cada petición, así se enciende sin reiniciar.
 app.use('/api/github/webhook', soloConModulo(() => tareasActivas() && githubTableroActivo()), githubWebhook);
+
+// El aviso de Instagram (#466), igual: firmado y en bruto. Escribe a gente de fuera:
+// si el interruptor falla, apagado.
+app.use('/api/instagram/webhook', soloConModulo(instagramActivo, { siFalla: false }), instagramWebhook);
 
 // El aviso de Stripe (#680), igual: en bruto y ANTES del express.json general. La firma
 // se calcula sobre el cuerpo tal cual llega; el express.json de abajo lo convertía en
@@ -379,6 +386,8 @@ const ALL_MODULES = [
   { name: 'consultas', mod: consultasModule },
   { name: 'notifications', mod: notificationsModule },
   { name: 'meta-ads', mod: metaAdsModule },
+  // Instagram (épica #464): palabras clave y mensajes. Solo en pruebas hasta que Diego lo apruebe.
+  { name: 'instagram', mod: instagramModule, encendido: instagramActivo, siFalla: false },
   // Las compras cobradas, a Meta (API de conversiones). Apagado hasta que se enciende por campus.
   { name: 'compras-meta', mod: comprasMetaModule },
   // Google Analytics 4 (CRM#55): lo que pasa antes del lead.
@@ -685,6 +694,7 @@ if (process.env.NODE_ENV !== 'test') {
     startDiplomaConfirmacionScheduler();
     startMatriculaMoodleScheduler();
     startNovedadesScheduler();
+    startInstagramScheduler();
     startResumenDiarioScheduler();
     startPrioridadesCorreoScheduler();
     startReporteSemanalScheduler();

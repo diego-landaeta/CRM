@@ -2,7 +2,7 @@ import {
   tareasActivas, facturasColaboradorActivas, linksPagoActivos, proyectosIAActivos,
   pluginMoodleActivo, formacionesMoodleActivas, cobroAutomaticoActivo, seguimientoLinksActivo,
   recordatorioWhatsappActivo, redactorasMoodleActivo, origenEnProduccion, encendibleDesdePantalla,
-  certifexPanelActivo,
+  certifexPanelActivo, instagramActivo,
 } from '../../shared/config/soloEnPruebas.js';
 import { valorEnPantalla } from '../../shared/config/modulosPantalla.js';
 import { monitaskActivo } from '../monitask/interruptor.js';
@@ -129,6 +129,11 @@ export const MODULOS = [
     clave: 'CERTIFEX_PANEL', grupo: 'pruebas', tipo: 'pruebas', pantallasAlCompilar: true, titulo: 'Panel de Certifex',
     frase: 'Matrículas → Certificaciones y Diplomas, y el buscador (Ctrl+K). Apagado, esas pantallas no aparecen.',
     encendido: certifexPanelActivo,
+  },
+  {
+    clave: 'INSTAGRAM_EN_PRODUCCION', grupo: 'pruebas', tipo: 'pruebas', titulo: 'Instagram: palabras clave y mensajes',
+    frase: 'Contesta por privado a quien comenta o escribe una palabra clave y lo pasa al equipo como prospecto. ESCRIBE A GENTE DE FUERA. Cada cuenta se enciende además en Anuncios › Instagram.',
+    encendido: instagramActivo,
   },
 
   // ── Stripe ─────────────────────────────────────────────────────────────────

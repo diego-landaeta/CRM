@@ -72,7 +72,7 @@ import {
   // Subir al campus (tutoras redactoras, 11/12).
   UploadSimple,
   // La app de escritorio de WhatsApp (CRM#1572).
-  Desktop,
+  Desktop, InstagramLogo,
 } from '@phosphor-icons/react';
 import { IconoHoy, IconoWhatsApp, IconoTareas, IconoProspectos, IconoVentas, IconoCobros, IconoAlumnos, IconoCatalogo, IconoDinero, IconoNota, IconoCampana, IconoVista, IconoInformes, IconoConexion, IconoAvisos, IconoAyuda, IconoClientes, IconoEquipo, IconoTutores, IconoCursos, IconoAnuncios } from '@/shared/components/ui/iconosDelMenu';
 import { linksPagoEncendidos } from '@/shared/lib/linksPago';
@@ -323,6 +323,8 @@ export function construirSecciones(certifexPanel = CERTIFEX_PANEL) {
       // Meta Ads: administración por su rol; y en solo lectura a quien se le da
       // `meta_ads.view` (26/10/2026: el equipo de desarrollo), también si es solo colaborador.
       { label: 'Meta Ads', to: '/meta-ads', detail: 'Gasto y resultados', icon: ChartBar, roles: ['superadmin', 'admin'], permiso: 'meta_ads.view', oPermiso: 'meta_ads.view', colaboradorConPermiso: 'meta_ads.view' },
+      // Instagram (épica #464): palabras clave y mensajes.
+      { label: 'Instagram', to: '/instagram', detail: 'Palabras clave y mensajes', icon: InstagramLogo, roles: ['superadmin', 'admin'], permiso: 'meta_ads.edit' },
       // Google Analytics (CRM#55): visitas → prospectos → ventas, por canal y por página.
       { label: 'Google Analytics', to: '/google-analytics', detail: 'Lo que pasa antes del lead', icon: ChartLineUp, roles: ['superadmin', 'admin'], permiso: 'google_analytics.view', oPermiso: 'google_analytics.view' },
       // Tráfico orgánico (CRM#36): Search Console, búsquedas, páginas e indexación.

@@ -32,6 +32,7 @@ export const ROUTE_TITLES = {
   '/campanas/google': 'Google Ads',
   '/google-ads': 'Google Ads',
   '/meta-ads': 'Meta Ads',
+  '/instagram': 'Instagram',
   '/google-analytics': 'Google Analytics',
   '/trafico-organico': 'Tráfico orgánico',
   // La ficha de una consulta no trae cabecera propia: sin esto, la barra salía vacía.

@@ -9615,6 +9615,182 @@
   "puertas": []
  },
  {
+  "id": "GET /api/instagram/accounts",
+  "tipo": "ruta",
+  "modulo": "instagram",
+  "metodo": "GET",
+  "ruta": "/api/instagram/accounts",
+  "relativa": "GET /accounts",
+  "controlador": null,
+  "publica": false,
+  "guardias": [
+   {
+    "tipo": "token"
+   },
+   {
+    "tipo": "puede",
+    "claves": [
+     "meta_ads.edit"
+    ]
+   }
+  ],
+  "puertas": []
+ },
+ {
+  "id": "POST /api/instagram/accounts",
+  "tipo": "ruta",
+  "modulo": "instagram",
+  "metodo": "POST",
+  "ruta": "/api/instagram/accounts",
+  "relativa": "POST /accounts",
+  "controlador": null,
+  "publica": false,
+  "guardias": [
+   {
+    "tipo": "token"
+   },
+   {
+    "tipo": "puede",
+    "claves": [
+     "meta_ads.edit"
+    ]
+   }
+  ],
+  "puertas": []
+ },
+ {
+  "id": "PATCH /api/instagram/accounts/:id/active",
+  "tipo": "ruta",
+  "modulo": "instagram",
+  "metodo": "PATCH",
+  "ruta": "/api/instagram/accounts/:id/active",
+  "relativa": "PATCH /accounts/:id/active",
+  "controlador": null,
+  "publica": false,
+  "guardias": [
+   {
+    "tipo": "token"
+   },
+   {
+    "tipo": "puede",
+    "claves": [
+     "meta_ads.edit"
+    ]
+   }
+  ],
+  "puertas": []
+ },
+ {
+  "id": "PUT /api/instagram/accounts/:id/texts",
+  "tipo": "ruta",
+  "modulo": "instagram",
+  "metodo": "PUT",
+  "ruta": "/api/instagram/accounts/:id/texts",
+  "relativa": "PUT /accounts/:id/texts",
+  "controlador": null,
+  "publica": false,
+  "guardias": [
+   {
+    "tipo": "token"
+   },
+   {
+    "tipo": "puede",
+    "claves": [
+     "meta_ads.edit"
+    ]
+   }
+  ],
+  "puertas": []
+ },
+ {
+  "id": "PUT /api/instagram/accounts/:id/rules",
+  "tipo": "ruta",
+  "modulo": "instagram",
+  "metodo": "PUT",
+  "ruta": "/api/instagram/accounts/:id/rules",
+  "relativa": "PUT /accounts/:id/rules",
+  "controlador": null,
+  "publica": false,
+  "guardias": [
+   {
+    "tipo": "token"
+   },
+   {
+    "tipo": "puede",
+    "claves": [
+     "meta_ads.edit"
+    ]
+   }
+  ],
+  "puertas": []
+ },
+ {
+  "id": "DELETE /api/instagram/accounts/:id/rules/:reglaId",
+  "tipo": "ruta",
+  "modulo": "instagram",
+  "metodo": "DELETE",
+  "ruta": "/api/instagram/accounts/:id/rules/:reglaId",
+  "relativa": "DELETE /accounts/:id/rules/:reglaId",
+  "controlador": null,
+  "publica": false,
+  "guardias": [
+   {
+    "tipo": "token"
+   },
+   {
+    "tipo": "puede",
+    "claves": [
+     "meta_ads.edit"
+    ]
+   }
+  ],
+  "puertas": []
+ },
+ {
+  "id": "POST /api/instagram/accounts/:id/try",
+  "tipo": "ruta",
+  "modulo": "instagram",
+  "metodo": "POST",
+  "ruta": "/api/instagram/accounts/:id/try",
+  "relativa": "POST /accounts/:id/try",
+  "controlador": null,
+  "publica": false,
+  "guardias": [
+   {
+    "tipo": "token"
+   },
+   {
+    "tipo": "puede",
+    "claves": [
+     "meta_ads.edit"
+    ]
+   }
+  ],
+  "puertas": []
+ },
+ {
+  "id": "GET /api/instagram/accounts/:id/conversations",
+  "tipo": "ruta",
+  "modulo": "instagram",
+  "metodo": "GET",
+  "ruta": "/api/instagram/accounts/:id/conversations",
+  "relativa": "GET /accounts/:id/conversations",
+  "controlador": null,
+  "publica": false,
+  "guardias": [
+   {
+    "tipo": "token"
+   },
+   {
+    "tipo": "puede",
+    "claves": [
+     "meta_ads.edit"
+    ]
+   }
+  ],
+  "puertas": []
+ },
+ {
   "id": "GET /api/installation/",
   "tipo": "ruta",
   "modulo": "installation",

@@ -294,6 +294,9 @@ export async function mergeLeads({ winnerId, loserId, loserIds, comment, userId 
       // La conversacion de WhatsApp tambien es historial: si no se mueve, el
       // chat se queda colgado de una ficha que esta en la papelera.
       'wa_conversaciones',
+      // Y la de Instagram (#464): sin moverla, lo que escriba después y su aviso
+      // van a la ficha de la papelera.
+      'ig_conversations', 'ig_comments',
       // El dinero de la ficha (CRM#1452, Diego 07/12/2026): sus cargos de
       // Stripe y PayPal, sus links de pago y pedidos, y las facturas y datos
       // fiscales de sus ventas (que ya se mueven arriba). Antes se quedaban en

@@ -842,6 +842,15 @@ export const CAMBIOS_DE_MENU = [
     rutas: { 'Conexión › Lectura de mensajes con IA': 'GET /api/connectors/lectura-mensajes' },
     aprobadoPor: 'Diego, 23/12',
   },
+  {
+    id: 'menu-instagram-464',
+    que: '«Publicidad › Instagram», nueva: conectar la cuenta de Instagram de un campus, su palabra clave, los mensajes que se mandan y las conversaciones (CRM#464). La ve quien tiene `meta_ads.edit`, cada uno en sus campus. También en producción.',
+    motivo: 'CRM#464 (Manuel): atender en el CRM a quien pide información por Instagram. Pantalla y rutas nuevas con un permiso que ya existía: nadie pierde nada.',
+    perfiles: Object.fromEntries(['superadmin', 'admin', 'soporte', 'gestora+admin']
+      .map((perfil) => [perfil, ['+ Publicidad › Instagram']])),
+    rutas: { 'Publicidad › Instagram': 'GET /api/instagram/accounts' },
+    aprobadoPor: 'Pendiente de Diego (CRM#464)',
+  },
 ];
 
 /**
