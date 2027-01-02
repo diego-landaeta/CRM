@@ -13,6 +13,29 @@ export const CRM = { nombre: 'MultiCRM', color: '#1f3a5f' };
 
 const LISTA = [
   {
+    "version": "4.0.4",
+    "fecha": "2027-01-01",
+    "titulo": "Versión 4.0.4",
+    "intro": "Los alumnos de ICTESS US reciben sus correos en inglés.",
+    "grupos": [
+      {
+        "titulo": "Campus",
+        "items": [
+          {
+            "titulo": "Correos en inglés en ICTESS US",
+            "texto": "El acceso al campus y los avisos de pago le llegan al alumno en inglés. En los demás campus siguen en español.",
+            "roles": ["superadmin", "admin"],
+            "ruta": null,
+            "boton": null
+          }
+        ]
+      }
+    ],
+    "arreglos": [
+      "Los correos del CRM se ven enteros en la pantalla del móvil."
+    ]
+  },
+  {
     "version": "4.0.3",
     "fecha": "2027-01-01",
     "titulo": "Versión 4.0.3",
