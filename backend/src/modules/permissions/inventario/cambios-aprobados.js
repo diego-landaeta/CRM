@@ -844,7 +844,7 @@ export const CAMBIOS_DE_MENU = [
   },
   {
     id: 'menu-instagram-464',
-    que: '«Publicidad › Instagram», nueva: conectar la cuenta de Instagram de un campus, su palabra clave, los mensajes que se mandan y las conversaciones (CRM#464). La ve quien tiene `meta_ads.edit`, cada uno en sus campus. Solo en /testeo y en local; en producción no sale a nadie.',
+    que: '«Publicidad › Instagram», nueva: conectar la cuenta de Instagram de un campus, su palabra clave, los mensajes que se mandan y las conversaciones (CRM#464). La ve quien tiene `meta_ads.edit`, cada uno en sus campus. También en producción.',
     motivo: 'CRM#464 (Manuel): atender en el CRM a quien pide información por Instagram. Pantalla y rutas nuevas con un permiso que ya existía: nadie pierde nada.',
     perfiles: Object.fromEntries(['superadmin', 'admin', 'soporte', 'gestora+admin']
       .map((perfil) => [perfil, ['+ Publicidad › Instagram']])),
